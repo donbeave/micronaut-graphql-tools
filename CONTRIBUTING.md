@@ -108,6 +108,8 @@ The Groovy closures of the example compile to synthetic classes, and calling a c
 
 Test names follow one rule: a Groovy test class is a `*Spec` and a Java test method is a short sentence, never `testX`. `python3 .github/scripts/check-test-names.py` checks it (the `actionlint` job runs it) and `--rename` applies the rename. A Groovy class that the guide includes with `snippet::` keeps the `*Test` name of its Java and Kotlin twins, because the macro looks the three classes up by one name.
 
+`python3 .github/scripts/check-test-naming.py` also checks Java and Kotlin test methods in test source sets such as `serdeTest`, and checks the Spock class rule across the repository. It runs in the same `actionlint` job.
+
 Responses keep their null fields (#45): `example.nullfields` sends raw HTTP requests and checks that `null` values keep their keys, under each JSON configuration. The default stack (Jackson databind, with and without `jackson.serialization-inclusion=NON_NULL`) runs in `test`, so `nativeTest` runs it too. Micronaut Serialization (`micronaut-serde-jackson`, with the default inclusion, `NON_NULL` and `ALWAYS` set through `micronaut.serde.serialization.inclusion`) runs in the `test-suite-serde` module, `./gradlew :test-suite-serde:test` (part of `check`), because `micronaut-serde-jackson` makes its `JsonMapper` win and the two stacks cannot share a classpath. `./gradlew :test-suite-serde:nativeTest` runs the same classes as a native binary (the `native` CI job runs it). The guard test `usesTheExpectedJsonStack` asserts the mapper class in both modules.
 
 ### The execution-behaviour TCK

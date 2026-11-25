@@ -332,6 +332,28 @@ tasks.register<JavaExec>("nativeSmokeTest") {
     outputs.upToDateWhen { false }
 }
 
+// The synthetic classes of Groovy closures (`example.data.BookRepository$_findById_closure1`) are called reflectively in a native image. Their
+// names change with every rename of a method or a closure, so no checked-in file lists them: this task reads the compiled classes and writes
+// the reflection entries next to the hand-written metadata of `src/main/resources`.
+val groovyClosureMetadata = tasks.register("groovyClosureMetadata") {
+    val classes = tasks.named<GroovyCompile>("compileGroovy").flatMap { it.destinationDirectory }
+    val output = layout.buildDirectory.dir("generated/closure-metadata")
+    inputs.dir(classes).withPropertyName("classes").withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(output)
+    doLast {
+        val root = classes.get().asFile
+        val names = root.walkTopDown().filter { it.isFile && it.extension == "class" }
+            .map { it.relativeTo(root).invariantSeparatorsPath.removeSuffix(".class").replace('/', '.') }
+            .filter { it.contains("\$_") && Regex("_closure\\d+$").containsMatchIn(it) }.sorted().toList()
+        val file = output.get().file("META-INF/native-image/example/test-suite-groovy-closures/reflect-config.json").asFile
+        file.parentFile.mkdirs()
+        file.writeText(names.joinToString(",\n", prefix = "[\n", postfix = "\n]\n") {
+            """  {"name": "$it", "allDeclaredMethods": true}"""
+        })
+    }
+}
+sourceSets.main { resources.srcDir(groovyClosureMetadata) }
+
 // The schema index of the discovery test (SchemaDiscoveryTest): a native image cannot list a classpath directory, so the
 // wildcard location reads this file. The same task is in the Schema page of the guide.
 val graphqlSchemaIndex = tasks.register("graphqlSchemaIndex") {

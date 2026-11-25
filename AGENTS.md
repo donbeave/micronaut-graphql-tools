@@ -40,6 +40,7 @@ Run the checks that cover what you changed, and before you push run the full bui
 | Workflow lint | `mise exec -- jactionlint` and `python3 .github/scripts/check-gate.py` | Any change under `.github/` |
 | Vulnerability audit | `.github/scripts/vulnerability-audit.sh` (needs `osv-scanner` from mise, the network and JDK 25) | Dependency changes; the canary workflow runs it weekly and on demand (job `vulnerability audit`); accepted findings go in `osv-scanner.toml` with a reason |
 | Module lists | `python3 .github/scripts/check-modules.py` | Adding or renaming a module, or editing a list of modules (the `actionlint` job runs it) |
+| Test naming guard | `python3 .github/scripts/check-test-naming.py` | Adding or renaming a test class or method (Spock classes are `*Spec` unless the guide includes them with `snippet::`; test methods have no `test` prefix; the `actionlint` job runs it) |
 | Gradle DSL guard | `python3 .github/scripts/check-gradle-dsl.py` | Adding or renaming a Gradle script (fails on a tracked `*.gradle` file; the `actionlint` job runs it) |
 
 - Leg values are roles (`floor`, `default`, `ceiling`, `latest`). The floor and ceiling versions are in
