@@ -74,7 +74,6 @@ snippet::example.migration.MigrationFixtures[project-base="test-suite", source="
 * An annotation of the library does not make a class a bean. Add a scope annotation such as `@Singleton` to a class that no factory exposes. A class with no scope annotation is not a bean, as <<resolverContracts,Resolver Contracts>> describes.
 * A type resolver class that implements an interface or extends a class needs `micronaut-graphql-tools-processor` from the start, because the build records the inherited contracts. Add it with the processor option `micronaut.graphql.tools.processor.checks=false` and remove the option when the manifest has no `!` line left (see <<resolverContracts,Resolver Contracts>>).
 * A class with `@GraphQLRootResolver` binds its public methods to the root fields of the same name. A method name that exists on several operation types, such as a query and a mutation both named `stock`, needs `@GraphQLSchemaCoordinate`.
-* A class that served several operations in the old setup can stay one class.
 
 == Method names
 
@@ -102,18 +101,17 @@ The name of a field is not converted. A field `created_at` is not bound by a mem
 
 snippet::example.migration.MigrationFixtures[project-base="test-suite", source="test", tags="renamed-field", indent="0"]
 
-The same field on a class without the annotation fails the startup with `[field-not-bound]`. The compile-time checks read the processor option `micronaut.graphql.tools.processor.resolver.accessor.prefixes` for the prefix setting, so give the option and the key the same value (see <<configuration,Configuration>>).
+The same field on a class without the annotation fails the startup with `[field-not-bound]`. See <<configuration,Configuration>> for the matching processor option.
 
-A field that a model member and a resolver method both bind is ambiguous, and `precedence` decides it (see above). With `resolver-accessor-prefixes` on, the methods `getAuthor` and `author` of one resolver class both bind `author` and fail with `[multiple-methods-found]`.
+A field that a model member and a resolver method both bind is ambiguous, and `precedence` decides it (see above).
 
 == Arguments
 
 Arguments bind by name here. The parameters of a method can be in any order, and the order of the schema field does not matter. In the example, the schema declares `notes(tag: String, limit: Int!)` and the method takes `(int limit, ArgumentValue<String> tag)`.
 
 * A parameter that names no argument fails the startup with `[argument-mismatch]`, and there is no positional fallback. Rename the parameter, or bind it with `@GraphQLArgument("name")`. See <<inputs,Inputs>>.
-* The parameter names come from the source of a class that Micronaut processes, so a class of the application needs no compiler flag.
 * A `DataFetchingEnvironment`, a `GraphQLContext`, a `DataLoader` and the other kinds of <<resolverParameters,Resolver Parameters>> are injected by type and can be in any position after the source object.
-* An input object is a class with `@GraphQLInput`, built from its bean introspection. The library reads no Jackson annotation and uses no `ObjectMapper` (see <<inputs,Inputs>>).
+* An input object is a class with `@GraphQLInput` (see <<inputs,Inputs>>).
 
 An `Optional` argument is not accepted, see the gaps below. `ArgumentValue<T>` tells an omitted argument from a `null` one, and `asOptional()` gives the `Optional`.
 
@@ -123,7 +121,7 @@ The binding reads the classes behind object types through their bean introspecti
 
 * A class you write carries `@GraphQLType`. A Kotlin data class needs the same annotation and nothing else.
 * A class that cannot carry an annotation, such as a generated class or a class of a library, is listed in `@GraphQLModels`. See <<models,Model Classes>>.
-* A class that nothing introspects fails the startup with `[class-not-introspected]`, and the message names the class and the field.
+* A class that nothing introspects fails the startup with `[class-not-introspected]`.
 * The class of an interface or union member that no field returns comes from the dictionary, from `@GraphQLType(name)` or from `type-class-convention`. See <<typeSystem,Type System>>.
 
 A `Map` as the source of an object type is a gap, see below.
@@ -134,9 +132,7 @@ graphql-java-tools reads the files that the application code names. Here the sch
 
 == Optional and nullability
 
-* `Optional<T>` and the primitive optionals are accepted as the return type of a field with a nullable GraphQL type. An empty one becomes `null`. On a non-null type the startup fails. See <<typeSystem,Type System>>. The `note` field of the example returns `Optional<Note>`.
-* A primitive parameter at a nullable position fails with `[nullable-primitive]`, because a `null` does not fit it. Use the wrapper class, or make the GraphQL type non-null.
-* The compile-time checks read the nullability of Kotlin types (see <<languageSupport,Language Support>>).
+* `Optional<T>` and the primitive optionals are accepted as the return type of a field with a nullable GraphQL type. An empty one becomes `null`. See <<typeSystem,Type System>>. The `note` field of the example returns `Optional<Note>`.
 
 == Errors
 
@@ -166,24 +162,22 @@ See <<dataLoaders,Data Loaders>>.
 
 == Kotlin
 
-A `suspend` function is a resolver method like any other, see <<execution,Execution>>, and needs `kotlinx-coroutines-core` on the classpath of the application. A `Flow` is accepted on a field of the subscription type, see <<subscriptions,Subscriptions>>, and needs `kotlinx-coroutines-reactive` as well. Add them as dependencies of the application if graphql-java-tools supplied them before. A `ReceiveChannel` is a gap, see below.
+A `suspend` function is a resolver method like any other, see <<execution,Execution>>, and needs `kotlinx-coroutines-core` on the classpath of the application. A `Flow` is accepted on a field of the subscription type, see <<subscriptions,Subscriptions>>, and needs `kotlinx-coroutines-reactive` as well..
 
 == Gaps
 
-These are the places where a resolver of the old setup does not carry over as it is at this version, with the change that makes it work.
+These are the places where a resolver of the old setup does not carry over as it is, with a change that makes it work.
 
 [cols="3,3,4", options="header"]
 |===
 |Old resolver |What the startup reports |Workaround
-|An `Optional<T>` argument |`[incorrect-class-mapping]` |Declare the parameter as `ArgumentValue<T>` and call `asOptional()`, or use the wrapper class and test for `null`.
-|A `Map` as the source of an object type |`[implementation-not-found]` |Return a class with `@GraphQLType`, such as a record, and give it the accessors of the fields.
+|An `Optional<T>` argument |`[incorrect-class-mapping]` |Declare the parameter as `ArgumentValue<T>` and call `asOptional()`.
+|A `Map` as the source of an object type |`[implementation-not-found]` |Return a class with `@GraphQLType`.
 |A method named `getX` or `isX` on a resolver |`[field-not-bound]` |Rename the method to `x`, or set `resolver-accessor-prefixes: true`.
 |A field with an underscore, bound by a member with the camel-case name |`[field-not-bound]` |Put `@GraphQLField("created_at")` on the member, or `@GraphQLSchemaCoordinate` on the resolver method.
-|A `ReceiveChannel` returned by a subscription resolver |The type is not one of the return types of <<subscriptions,Subscriptions>> |Return a `Flow` (`receiveAsFlow()` of kotlinx-coroutines converts a channel) or a `Publisher`.
-|A class that nothing introspects |`[class-not-introspected]` |Add `@GraphQLType`, or list the class in `@GraphQLModels`.
 |===
 
-The tests of the first four rows are in `MigrationTest` of the three example suites. The migration page of the snapshot line lists the other breaking changes by number.
+The tests of these rows are in `MigrationTest` of the three example suites.
 
 == Checklist of what the checks report
 
@@ -192,14 +186,10 @@ The tests of the first four rows are in `MigrationTest` of the three example sui
 |Code |What to do
 |`field-not-bound` |A schema field has no member. Name the member after the field, add `@GraphQLField` to a model member or `@GraphQLSchemaCoordinate` to a resolver method, or turn on `resolver-accessor-prefixes` for `getX` resolver methods.
 |`argument-mismatch` |A parameter names no argument. Rename it or add `@GraphQLArgument`.
-|`precedence-ambiguity` |A model member and a resolver method bind one field. Declare the coordinate on the method or put `@GraphQLIgnore` on the member; `precedence` decides it for the migration only.
-|`multiple-methods-found` |Two members bind one field. Remove one.
-|`class-not-introspected` |A model class has no introspection. Add `@GraphQLType` or list it in `@GraphQLModels`.
-|`incorrect-class-mapping` |A parameter has a Java type that the GraphQL type cannot fill, such as `Optional`. Use `ArgumentValue` or the wrapper class.
-|`implementation-not-found` |An object type has an interface, such as `Map`, with no class behind it. Return a class.
-|`data-loader-registry-bean` |An application bean of type `DataLoaderRegistry`, with the library's invocation. Register batch loader beans.
-|`unbound-resolver-method` |A public method of a resolver binds no field. Remove it, bind it, or add `@GraphQLIgnore`.
+|`precedence-ambiguity` |A model member and a resolver method bind one field. Declare the coordinate on the method or put `@GraphQLIgnore` on the member.
+|`incorrect-class-mapping` |A parameter has a Java type that the GraphQL type cannot fill, such as `Optional`.
+|`implementation-not-found` |An object type has an interface, such as `Map`, with no class behind it.
 |`unreachable-type` |A schema type that no field reaches. Remove it, bind it, or list it in `allow.unreachable`.
 |===
 
-Each message names the code, the coordinate and the member, and the full list of codes is in <<exceptions,Exceptions>> and <<checkSeverity,Check severity>>.
+The full list of codes is in <<exceptions,Exceptions>> and <<checkSeverity,Check severity>>.
