@@ -19,18 +19,23 @@ import io.micronaut.graphql.tools.codegen.ir.AbstractType;
 import io.micronaut.graphql.tools.codegen.ir.EnumType;
 import io.micronaut.graphql.tools.codegen.ir.EnumValue;
 import io.micronaut.graphql.tools.codegen.ir.Field;
+import io.micronaut.graphql.tools.codegen.ir.InputField;
+import io.micronaut.graphql.tools.codegen.ir.InputType;
 import io.micronaut.graphql.tools.codegen.ir.Ir;
 import io.micronaut.graphql.tools.codegen.ir.ModelType;
 import io.micronaut.graphql.tools.codegen.ir.NameClass;
 import io.micronaut.graphql.tools.codegen.ir.NameConstant;
 import io.micronaut.graphql.tools.codegen.ir.shared.Docs;
 import io.micronaut.graphql.tools.codegen.ir.shared.Names;
+import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 import io.micronaut.sourcegen.javapoet.AnnotationSpec;
 import io.micronaut.sourcegen.javapoet.ClassName;
 import io.micronaut.sourcegen.javapoet.FieldSpec;
 import io.micronaut.sourcegen.javapoet.JavaFile;
 import io.micronaut.sourcegen.javapoet.MethodSpec;
 import io.micronaut.sourcegen.javapoet.ParameterSpec;
+import io.micronaut.sourcegen.javapoet.ParameterizedTypeName;
+import io.micronaut.sourcegen.javapoet.TypeName;
 import io.micronaut.sourcegen.javapoet.TypeSpec;
 
 import javax.lang.model.element.Modifier;
@@ -43,7 +48,7 @@ import java.util.TreeSet;
 
 /**
  * The Java emitter: writes the enums, the unions and interfaces (as sealed interfaces where the IR seals them), the object
- * models (as records) and the name classes of the IR with the JavaPoet fork of sourcegen, and one {@code package-info.java} for each package that holds a generated type. Output is Java 17 source, UTF-8,
+ * models and the input types (as records) and the name classes of the IR with the JavaPoet fork of sourcegen, and one {@code package-info.java} for each package that holds a generated type. Output is Java 17 source, UTF-8,
  * {@code \n} line endings and one newline at the end. The models of a client mode IR are written by {@link ClientEmitter}.
  */
 final class JavaEmitter implements Emitter {
@@ -53,6 +58,7 @@ final class JavaEmitter implements Emitter {
     private static final ClassName STRING = ClassName.get(String.class);
     private static final ClassName INTROSPECTED = ClassName.get("io.micronaut.core.annotation", "Introspected");
     private static final ClassName ACCESSORS_STYLE = ClassName.get("io.micronaut.core.annotation", "AccessorsStyle");
+    private static final ClassName ARGUMENT_VALUE = ClassName.get("io.micronaut.graphql.tools.input", "ArgumentValue");
     private static final ClassName GRAPHQL_TYPE = ClassName.get("io.micronaut.graphql.tools.annotation", "GraphQLType");
     private static final String JSPECIFY = "org.jspecify.annotations";
 
@@ -84,6 +90,12 @@ final class JavaEmitter implements Emitter {
                 packages.add(names.packageName());
                 modelPackages.add(names.packageName());
             }
+        }
+        for (InputType type : ir.inputs()) {
+            Names names = type.names();
+            files.add(new GeneratedFile(path(names.packageName(), names.simpleName()), inputFile(type, options)));
+            packages.add(names.packageName());
+            modelPackages.add(names.packageName());
         }
         for (NameClass nameClass : ir.nameClasses()) {
             files.add(new GeneratedFile(path(nameClass.packageName(), nameClass.simpleName()), nameClassFile(nameClass, options)));
@@ -118,6 +130,7 @@ final class JavaEmitter implements Emitter {
         TypeSpec.Builder spec = TypeSpec.enumBuilder(type.names().simpleName()).addModifiers(Modifier.PUBLIC);
         documentation(spec, type.docs());
         generated(spec, options);
+        spec.addAnnotation(INTROSPECTED);
         for (EnumValue value : type.values()) {
             TypeSpec.Builder constant = TypeSpec.anonymousClassBuilder("");
             documentation(constant, value.docs());
@@ -190,6 +203,36 @@ final class JavaEmitter implements Emitter {
             spec.addRecordComponent(component.build());
         }
         return write(names.packageName(), spec);
+    }
+
+    private static String inputFile(InputType type, Options options) {
+        Names names = type.names();
+        TypeSpec.Builder spec = TypeSpec.recordBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
+        generated(spec, options);
+        spec.addAnnotation(INTROSPECTED);
+        List<Field> documented = new ArrayList<>(type.fields().size());
+        for (InputField field : type.fields()) {
+            documented.add(new Field(field.sdlName(), field.name(), field.type(), false, List.of(), field.docs(), field.directives(),
+                    field.origin()));
+        }
+        recordDocumentation(spec, type.docs(), documented);
+        JavaTypes types = new JavaTypes(options.nullableAnnotation());
+        for (InputField field : type.fields()) {
+            TypeName componentType = field.omission() ? omissionValue(types, field.type()) : types.component(field.type(), false);
+            ParameterSpec.Builder component = ParameterSpec.builder(componentType, field.name());
+            if (field.docs().deprecation() != null) {
+                component.addAnnotation(DEPRECATED);
+            }
+            spec.addRecordComponent(component.build());
+        }
+        return write(names.packageName(), spec);
+    }
+
+    private static TypeName omissionValue(JavaTypes types, TypeRef type) {
+        TypeName value = type instanceof TypeRef.ListOf list
+                ? ParameterizedTypeName.get(ClassName.get(List.class), types.reference(list.element()))
+                : types.plain(type);
+        return ParameterizedTypeName.get(ARGUMENT_VALUE, value);
     }
 
     static void recordDocumentation(TypeSpec.Builder spec, Docs docs, List<Field> components) {

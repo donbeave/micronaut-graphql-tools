@@ -30,6 +30,8 @@ class OptionsSpec extends Specification {
         o.modelStyle() == ModelStyle.RECORD
         o.nameConstants() == NameConstants.FIELDS
         o.sealedAbstractTypes() == SealedAbstractTypes.AUTO
+        o.inputOmission() == InputOmission.NONE
+        o.omissionFields() == []
         o.generatedAnnotation() == 'javax.annotation.processing.Generated'
         o.nullableAnnotation() == 'io.micronaut.core.annotation.Nullable'
         o.rootContracts()
@@ -105,9 +107,9 @@ class OptionsSpec extends Specification {
 
     def "the round trip holds for every combination of the enums and booleans"() {
         expect:
-        [Language.values(), Mode.values(), ModelStyle.values(), NameConstants.values(), SealedAbstractTypes.values(), [true, false], [true, false]].combinations().every {
+        [Language.values(), Mode.values(), ModelStyle.values(), NameConstants.values(), SealedAbstractTypes.values(), InputOmission.values(), [true, false], [true, false]].combinations().every {
             def o = Options.builder().packageName('p').language(it[0]).mode(it[1]).modelStyle(it[2]).nameConstants(it[3])
-                    .sealedAbstractTypes(it[4]).rootContracts(it[5]).commentsAsDescriptions(it[6]).build()
+                    .sealedAbstractTypes(it[4]).inputOmission(it[5]).rootContracts(it[6]).commentsAsDescriptions(it[7]).build()
             Options.fromMap(o.toMap()).options() == o
         }
     }
@@ -169,6 +171,7 @@ class OptionsSpec extends Specification {
         'modelStyle'       | ''       | Diagnostic.INVALID_OPTION_VALUE
         'nameConstants'    | 'ALL'    | Diagnostic.INVALID_OPTION_VALUE
         'sealedAbstractTypes' | 'ALWAYS' | Diagnostic.INVALID_OPTION_VALUE
+        'inputOmission'    | 'ALWAYS' | Diagnostic.INVALID_OPTION_VALUE
         'rootContracts'    | 'yes'    | Diagnostic.INVALID_OPTION_VALUE
         'kotlinSuspend'    | 'TRUE'   | Diagnostic.INVALID_OPTION_VALUE
         'includes.size'    | 'many'   | Diagnostic.INVALID_OPTION_VALUE
@@ -258,6 +261,10 @@ class OptionsSpec extends Specification {
         base().typeMappings([Date: 'not a class']).build()                                 | 'typeMappings.Date'
         base().includes([]).build()                                                        | 'includes'
         base().excludes(['  ']).build()                                                    | 'excludes.0'
+        base().omissionFields(['Pet.*', 'Pet']).inputOmission(InputOmission.ARGUMENT_VALUE).build() | 'omissionFields.1'
+        base().omissionFields(['*.1x']).inputOmission(InputOmission.ARGUMENT_VALUE).build() | 'omissionFields.0'
+        base().omissionFields(['Pet.name']).build()                                        | 'omissionFields'
+        base().inputOmission(InputOmission.ARGUMENT_VALUE).mode(Mode.CLIENT).build()       | 'inputOmission'
         base().kotlinSuspend(true).build()                                                 | 'kotlinSuspend'
         base().kotlinSuspend(true).language(Language.GROOVY).build()                       | 'kotlinSuspend'
         base().mode(Mode.CLIENT).language(Language.KOTLIN).build()                         | 'mode'
@@ -269,6 +276,7 @@ class OptionsSpec extends Specification {
         base().language(Language.KOTLIN).kotlinSuspend(true).build().validate().empty
         base().typeMappings([Date: 'java.time.LocalDate', 'Query.now': 'a.b.Now']).contractNameTemplate('{Operation}{Field}').build().validate().empty
         base().nullableAnnotation('').generatedAnnotation('').build().validate().empty
+        base().inputOmission(InputOmission.ARGUMENT_VALUE).omissionFields(['*.*', 'A.b', '*.c', 'D.*']).build().validate().empty
     }
 
     def "validate reports every problem at once, and never throws for an invalid value"() {
@@ -303,7 +311,8 @@ class OptionsSpec extends Specification {
     static Options everything() {
         Options.builder().language(Language.KOTLIN).mode(Mode.SERVER).packageName('com.example.api').modelPackage('com.example.m')
                 .resolverPackage('com.example.r').namesPackage('com.example.n').generatedAnnotation('jakarta.annotation.Generated')
-                .modelStyle(ModelStyle.BEAN).interfaceTypes(['Node', 'Entity']).sealedAbstractTypes(SealedAbstractTypes.NEVER).typeNamePrefix('Gql').typeNameSuffix('Dto')
+                .modelStyle(ModelStyle.BEAN).interfaceTypes(['Node', 'Entity']).sealedAbstractTypes(SealedAbstractTypes.NEVER).inputOmission(InputOmission.ARGUMENT_VALUE)
+                .omissionFields(['PetInput.*', '*.note']).typeNamePrefix('Gql').typeNameSuffix('Dto')
                 .nullableAnnotation('org.jspecify.annotations.Nullable').rootContracts(false)
                 .contractNameTemplate('{Operation}{Field}Contract').kotlinSuspend(true)
                 .subscriptionReturnType('kotlinx.coroutines.flow.Flow')
