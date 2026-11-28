@@ -33,3 +33,4 @@ unreturned-interface-resolver
 protection
 http
 http-conformance
+suffixed-models
