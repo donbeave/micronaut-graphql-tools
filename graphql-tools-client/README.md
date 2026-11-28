@@ -7,7 +7,7 @@ Gradle project `:micronaut-graphql-tools-client`, folder `graphql-tools-client/`
 
 The GraphQL client of the library for Micronaut 4: the runtime that an application uses to call a GraphQL server. The module
 holds the packages, the dependencies, the check that keeps the server stack out and the annotations of the declarative client
-(`@GraphQLClient`, `@GraphQLOperation` and `@GraphQLVariable`, described in the guide section Client: overview, low-level client, declarative client, compile-time checks, errors, configuration, security, testing and native image). The types of a call (request, response, error, exceptions) and the Serde codec of the wire format are here too. The low-level client, `GraphQLHttpClient`, is here: reactive, `CompletableFuture` and blocking calls over the Micronaut HTTP client, an injection-point factory (`@Inject @GraphQLClient("id") GraphQLHttpClient`), the classification of responses, GET queries and `GraphQLSession`, a client with a cookie and header session. The declarative client is here too:
+(`@GraphQLClient`, `@GraphQLOperation` and `@GraphQLVariable`, described in the guide section Client: overview, low-level client, declarative client, compile-time checks, errors, configuration, security, testing and native image). The types of a call (request, response, error, exceptions) and the Serde codec of the wire format are here too. The low-level client, `GraphQLHttpClient`, is here: it sends a `GraphQLRequest` or an `OperationDescriptor` (the contract that the generated request classes implement: name, kind, document, hash, typed variables and decoders that need no client), reactive, `CompletableFuture` and blocking calls over the Micronaut HTTP client, an injection-point factory (`@Inject @GraphQLClient("id") GraphQLHttpClient`), the classification of responses, GET queries and `GraphQLSession`, a client with a cookie and header session. The declarative client is here too:
 `GraphQLClientIntroductionAdvice` is the Micronaut introduction advice of an interface annotated with `@GraphQLClient`. It implements each method that carries
 `@GraphQLOperation` from a plan that it builds on the first call (the compiled operation that the processor wrote, and the signature of the method), and leaves
 any other method to the Micronaut HTTP client.
@@ -15,7 +15,7 @@ any other method to the Micronaut HTTP client.
 ## Responsibility
 
 - The public packages of the client: `io.micronaut.graphql.tools.client` (the root), `...client.annotation` and
-  `...client.exceptions`. The root holds `GraphQLHttpClient`, `GraphQLRequest`, `GraphQLResponse`, `GraphQLSession`, `GraphQLError`, `OperationType`, `GraphQLMediaTypes` and
+  `...client.exceptions`. The root holds `GraphQLHttpClient`, `GraphQLRequest`, `GraphQLResponse`, `GraphQLSession`, `GraphQLError`, `OperationDescriptor`, `OperationType`, `GraphQLMediaTypes` and
   `GraphQLClientAttributes`; the annotation package holds the three annotations; the exceptions package holds `GraphQLClientException`,
   `GraphQLErrorsException` and `GraphQLTransportException`.
 - The internal packages: `...client.internal` (the call path), `...client.internal.serde` (the Micronaut Serialization codec: it
@@ -33,7 +33,7 @@ Each package has a `package-info.java`. See the [API map](../CONTRIBUTING.md#api
 
 | Package | Audience | Holds |
 | --- | --- | --- |
-| `io.micronaut.graphql.tools.client` | Public API | The low-level client, the request, response, error, operation type, media types and request attributes, and `InputValue`, the omitted, `null` or present state of a nullable variable or input field |
+| `io.micronaut.graphql.tools.client` | Public API | The low-level client, the request, response, error, operation descriptor, operation type, media types and request attributes, and `InputValue`, the omitted, `null` or present state of a nullable variable or input field |
 | `...client.annotation` | Public API | `GraphQLClient`, `GraphQLOperation` and `GraphQLVariable` |
 | `...client.exceptions` | Public API | The exceptions of a client call |
 | `...client.internal` | Internal | The call path (the implementation of `GraphQLHttpClient`, the response classifier and the factory of the injection points), the introduction advice of the declarative client with its per-method `OperationPlan`, the startup check for Micronaut Serialization and `GraphQLOperationMetadata`, the annotation that the compile-time visitor writes on an operation method |
@@ -65,5 +65,5 @@ Run from the repository root:
 ./gradlew :micronaut-graphql-tools-client:check
 ```
 
-The module compiles with `--release 17`, so the check also runs on JDK 17. The Spock specs run the codec on Micronaut Serialization, and `GraphQLHttpClientSpec` runs the client against a stub server on an embedded Netty server (the matrix of statuses by body kind, the POST and GET requests, the filters, the discovery by service id, the timeouts and the blocking call on an event loop). `ClientAnnotationsSpec` checks that the aliases of `@GraphQLClient` resolve to `@Client`. `DeclarativeClientSpec` runs declarative clients, with hand-written compiled operations, against an echo server: every return type, the variables and their encoding, headers and cookies, GET, errors, Micronaut Retry, a filter by service id and the refusals of an unsupported signature. The end-to-end run, with the compiled operations that the processor writes, is `DeclarativeLibraryClientTest` in `test-suite-serde`. `checkNoGraphQLJava` runs as
+The module compiles with `--release 17`, so the check also runs on JDK 17. The Spock specs run the codec on Micronaut Serialization, and `OperationDescriptorSpec` runs the operation descriptors: the decoders on their own, the execution of a query and a mutation against a stub library server, and a transport of the consumer that posts a document itself. `GraphQLHttpClientSpec` runs the client against a stub server on an embedded Netty server (the matrix of statuses by body kind, the POST and GET requests, the filters, the discovery by service id, the timeouts and the blocking call on an event loop). `ClientAnnotationsSpec` checks that the aliases of `@GraphQLClient` resolve to `@Client`. `DeclarativeClientSpec` runs declarative clients, with hand-written compiled operations, against an echo server: every return type, the variables and their encoding, headers and cookies, GET, errors, Micronaut Retry, a filter by service id and the refusals of an unsupported signature. The end-to-end run, with the compiled operations that the processor writes, is `DeclarativeLibraryClientTest` in `test-suite-serde`. `checkNoGraphQLJava` runs as
 part of `check`.

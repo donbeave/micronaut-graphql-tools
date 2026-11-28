@@ -25,6 +25,7 @@ import io.micronaut.graphql.tools.client.GraphQLMediaTypes;
 import io.micronaut.graphql.tools.client.GraphQLRequest;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
 import io.micronaut.graphql.tools.client.GraphQLSession;
+import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.OperationType;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLClientException;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException;
@@ -115,6 +116,38 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
         return await(call(request, customizer));
     }
 
+    @Override
+    public <V, R> Publisher<GraphQLResponse<R>> execute(OperationDescriptor<V, R> operation) {
+        return execute(operation, null);
+    }
+
+    @Override
+    public <V, R> Publisher<GraphQLResponse<R>> execute(OperationDescriptor<V, R> operation, @Nullable Consumer<MutableHttpRequest<?>> customizer) {
+        return Publishers.fromCompletableFuture(() -> executeAsync(operation, customizer));
+    }
+
+    @Override
+    public <V, R> CompletableFuture<GraphQLResponse<R>> executeAsync(OperationDescriptor<V, R> operation) {
+        return executeAsync(operation, null);
+    }
+
+    @Override
+    public <V, R> CompletableFuture<GraphQLResponse<R>> executeAsync(OperationDescriptor<V, R> operation,
+                                                                     @Nullable Consumer<MutableHttpRequest<?>> customizer) {
+        return call(operation, customizer, null);
+    }
+
+    @Override
+    public <V, R> GraphQLResponse<R> executeBlocking(OperationDescriptor<V, R> operation) {
+        return executeBlocking(operation, null);
+    }
+
+    @Override
+    public <V, R> GraphQLResponse<R> executeBlocking(OperationDescriptor<V, R> operation, @Nullable Consumer<MutableHttpRequest<?>> customizer) {
+        requireBlockingAllowed();
+        return await(call(operation, customizer, null));
+    }
+
     /**
      * Sends the call of a declarative client.
      *
@@ -194,6 +227,16 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
         }
     }
 
+    <V, R> CompletableFuture<GraphQLResponse<R>> call(OperationDescriptor<V, R> operation, @Nullable Consumer<MutableHttpRequest<?>> customizer,
+                                                      @Nullable Consumer<HttpHeaders> observer) {
+        try {
+            boolean unwrap = operation.getRootField() != null;
+            return send(build(operation), customizer, codec.responseType(operation.getResultType(), unwrap), unwrap, Outcome.RESPONSE, observer);
+        } catch (Exception e) {
+            return CompletableFuture.failedFuture(e);
+        }
+    }
+
     private <R> CompletableFuture<R> send(MutableHttpRequest<?> http, @Nullable Consumer<MutableHttpRequest<?>> customizer,
                                           Argument<?> responseType, boolean unwrap, Outcome outcome, @Nullable Consumer<HttpHeaders> observer) {
         if (customizer != null) {
@@ -227,6 +270,12 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
             http = HttpRequest.POST(endpoint, codec.encode(request)).contentType(MediaType.APPLICATION_JSON_TYPE);
         }
         return decorate(http, request.operationName(), request.operationType());
+    }
+
+    private MutableHttpRequest<?> build(OperationDescriptor<?, ?> operation) {
+        requireHttp(operation.getKind());
+        MutableHttpRequest<?> http = HttpRequest.POST(endpoint, codec.encode(operation)).contentType(MediaType.APPLICATION_JSON_TYPE);
+        return decorate(http, operation.getName(), operation.getKind());
     }
 
     private static void requireHttp(OperationType type) {
