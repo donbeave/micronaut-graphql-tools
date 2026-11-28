@@ -19,6 +19,7 @@ import io.micronaut.graphql.tools.codegen.Diagnostic;
 import io.micronaut.graphql.tools.codegen.GeneratedFile;
 import io.micronaut.graphql.tools.codegen.GenerationResult;
 import io.micronaut.graphql.tools.codegen.GraphQLCodeGenerator;
+import io.micronaut.graphql.tools.codegen.Mode;
 import io.micronaut.graphql.tools.codegen.Options;
 import io.micronaut.graphql.tools.codegen.OptionsResult;
 import io.micronaut.graphql.tools.codegen.schema.SchemaFileSelector;
@@ -35,7 +36,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -62,19 +66,45 @@ public abstract class GenerateAction implements WorkAction<GenerateParameters> {
             throw new GradleException("No GraphQL schema file found in " + parameters.getSchemaDirectories().getFiles()
                     + " for the includes " + parsed.options().includes() + " and the excludes " + parsed.options().excludes() + ".");
         }
-        GenerationResult result = GraphQLCodeGenerator.builder()
+        GraphQLCodeGenerator.Builder builder = GraphQLCodeGenerator.builder()
                 .withSchemaFiles(schemaFiles)
                 .withOutputDirectory(parameters.getOutputDirectory().get().getAsFile().toPath())
                 .withDependencies(parameters.getDependencies().getFiles().stream().map(File::toPath).toList())
-                .withOptions(parsed.options())
-                .build()
-                .generate();
+                .withOptions(parsed.options());
+        if (parsed.options().mode() == Mode.CLIENT) {
+            builder.withOperationDirectories(operationRoots(parameters));
+        }
+        GenerationResult result = builder.build().generate();
         report(result.diagnostics().stream().filter(diagnostic -> !validation.contains(diagnostic)).toList());
         fail(result.diagnostics());
         Path sources = parameters.getOutputDirectory().get().getAsFile().toPath().toAbsolutePath().normalize();
         Path resources = parameters.getResourcesDirectory().get().getAsFile().toPath().toAbsolutePath().normalize();
         for (GeneratedFile file : result.files()) {
             write(TypeMappingsFile.PATH.equals(file.path()) ? resources : sources, file);
+        }
+    }
+
+    /**
+     * The operation directories by label. The label is the path of the directory relative to the project directory, so a diagnostic
+     * that names two documents of one operation names two paths that the build file also shows. Without an operation directory the
+     * schema directories are read, as the generator does.
+     */
+    private static Map<String, Path> operationRoots(GenerateParameters parameters) {
+        Path project = parameters.getProjectDirectory().get().getAsFile().toPath().toAbsolutePath().normalize();
+        Map<String, Path> roots = new LinkedHashMap<>();
+        Collection<File> directories = parameters.getOperationDirectories().getFiles();
+        for (File directory : new TreeSet<>(directories.isEmpty() ? parameters.getSchemaDirectories().getFiles() : directories)) {
+            Path root = directory.toPath().toAbsolutePath().normalize();
+            roots.put(label(project, root), root);
+        }
+        return roots;
+    }
+
+    private static String label(Path project, Path root) {
+        try {
+            return project.relativize(root).toString().replace('\\', '/');
+        } catch (IllegalArgumentException e) {
+            return root.toString().replace('\\', '/');
         }
     }
 

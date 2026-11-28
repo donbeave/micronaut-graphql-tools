@@ -1,4 +1,5 @@
 public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements org.gradle.api.Named {
+  public abstract org.gradle.api.file.ConfigurableFileCollection getOperationDirs();
   public abstract org.gradle.api.file.ConfigurableFileCollection getSchemaDirs();
   public abstract org.gradle.api.file.DirectoryProperty getOutputDirectory();
   public abstract org.gradle.api.file.DirectoryProperty getResourcesDirectory();
@@ -9,7 +10,9 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getOperationIncludes();
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getTypeMappings();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getCommentsAsDescriptions();
+  public abstract org.gradle.api.provider.Property<java.lang.Boolean> getEnabled();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getKotlinSuspend();
+  public abstract org.gradle.api.provider.Property<java.lang.Boolean> getPublishTypeMappings();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getRootContracts();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getTypeMappingsFromDependencies();
   public abstract org.gradle.api.provider.Property<java.lang.String> getContractNameTemplate();
@@ -39,9 +42,11 @@ public abstract class io.micronaut.graphql.tools.gradle.GenerateAction implement
 
 public abstract class io.micronaut.graphql.tools.gradle.GenerateGraphQLTask extends org.gradle.api.DefaultTask {
   protected abstract org.gradle.api.file.FileSystemOperations getFileSystemOperations();
+  protected abstract org.gradle.api.file.ProjectLayout getProjectLayout();
   protected abstract org.gradle.workers.WorkerExecutor getWorkerExecutor();
   public abstract org.gradle.api.file.ConfigurableFileCollection getDependencyClasspath();
   public abstract org.gradle.api.file.ConfigurableFileCollection getGeneratorClasspath();
+  public abstract org.gradle.api.file.ConfigurableFileCollection getOperationDirectories();
   public abstract org.gradle.api.file.ConfigurableFileCollection getSchemaDirectories();
   public abstract org.gradle.api.file.DirectoryProperty getOutputDirectory();
   public abstract org.gradle.api.file.DirectoryProperty getResourcesDirectory();
@@ -52,8 +57,10 @@ public abstract class io.micronaut.graphql.tools.gradle.GenerateGraphQLTask exte
 
 public interface io.micronaut.graphql.tools.gradle.GenerateParameters extends org.gradle.workers.WorkParameters {
   public abstract org.gradle.api.file.ConfigurableFileCollection getDependencies();
+  public abstract org.gradle.api.file.ConfigurableFileCollection getOperationDirectories();
   public abstract org.gradle.api.file.ConfigurableFileCollection getSchemaDirectories();
   public abstract org.gradle.api.file.DirectoryProperty getOutputDirectory();
+  public abstract org.gradle.api.file.DirectoryProperty getProjectDirectory();
   public abstract org.gradle.api.file.DirectoryProperty getResourcesDirectory();
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getOptions();
 }

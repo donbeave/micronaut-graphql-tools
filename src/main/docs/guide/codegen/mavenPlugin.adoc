@@ -35,9 +35,28 @@ include::{samples}/maven-plugin-java/src/main/java/example/Main.java[tags=use]
 
 The test {tests}/JavaMavenPluginSampleTest.java[JavaMavenPluginSampleTest] asserts the generated sources and the compiled classes, and that a type that is removed from the schema leaves no stale record.
 
+[[codegenMavenPluginClient]]
+== Client mode
+
+With `mode` set to `CLIENT` the goal also reads operation documents and generates the client models of the guide page on code generation. The documents are the files of the `operationDirectories` that match `operationIncludes` and not `operationExcludes`; a directory can be outside the project, and without one the goal reads the documents from `schemaDirectory`. Each execution of a project is one generation unit: it has its own `<id>`, `schemaDirectory`, `packageName` and `outputDirectory`, which holds the manifest of the execution, so an execution whose schema and documents did not change is skipped while another one runs. A module has one type mappings file, so all executions but one set `publishTypeMappings` to `false`; otherwise the resource roots of the executions copy the file over each other. The sample has a catalog client with a directory of operations beside the project and an inventory client with its own schema:
+
+[source,xml]
+----
+include::{samples}/maven-plugin-client/pom.xml[tags=client-executions]
+----
+
+The client library and Micronaut Serialization are dependencies of the project:
+
+[source,xml]
+----
+include::{samples}/maven-plugin-client/pom.xml[tags=dependencies]
+----
+
+Two operations with one name in two files fail the build with one `[duplicate-operation]` error that names both files, whether or not their selections or arguments differ, and the generated sources do not depend on the order of the files and the directories. {tests}/MavenPluginClientSampleTest.java[MavenPluginClientSampleTest] builds the sample with each of these cases.
+
 == Parameters
 
-A parameter is a component of `Options` of the generator, with the same name and default (the Javadoc of `Options` is the reference for the meaning), and its value is the string form of the option: an enum is its constant name, a list is a list of child elements, a map is child elements named by key. Three parameters belong to the plugin: `skip`, `schemaDirectory` and `outputDirectory`.
+A parameter is a component of `Options` of the generator, with the same name and default (the Javadoc of `Options` is the reference for the meaning), and its value is the string form of the option: an enum is its constant name, a list is a list of child elements, a map is child elements named by key. Five parameters belong to the plugin: `skip`, `schemaDirectory`, `operationDirectories`, `publishTypeMappings` and `outputDirectory`.
 
 [cols="2,3,3"]
 |===
@@ -45,6 +64,8 @@ A parameter is a component of `Options` of the generator, with the same name and
 
 | `skip` | `micronaut.graphql.tools.codegen.skip` | `false`
 | `schemaDirectory` | `micronaut.graphql.tools.codegen.schema.directory` | `${project.basedir}/src/main/resources/graphql`
+| `operationDirectories` | none (a list of directories) | `schemaDirectory`
+| `publishTypeMappings` | `micronaut.graphql.tools.codegen.publish.type.mappings` | `true`
 | `outputDirectory` | `micronaut.graphql.tools.codegen.output.directory` | `${project.build.directory}/generated-sources/graphql-tools`
 | `language` | `micronaut.graphql.tools.codegen.language` | `JAVA`
 | `mode` | `micronaut.graphql.tools.codegen.mode` | `SERVER`
@@ -73,7 +94,7 @@ A parameter is a component of `Options` of the generator, with the same name and
 | `operationExcludes` | `micronaut.graphql.tools.codegen.operation.excludes` (comma separated) | empty
 |===
 
-`includes` and `excludes` are globs relative to `schemaDirectory`; the selected files are read in the order of their relative path. `operationIncludes` and `operationExcludes` select the operation documents of client mode in the same way, from the directory that holds them. An empty element is an absent value in Maven, which has the default, so the options that name a class and are empty for none (`generatedAnnotation` and `nullableAnnotation`) take the word `none` for no annotation. A list is written as child elements, a map by key:
+`includes` and `excludes` are globs relative to `schemaDirectory`; the selected files are read in the order of their relative path. `operationIncludes` and `operationExcludes` select the operation documents of client mode in the same way, from each of the `operationDirectories`. An empty element is an absent value in Maven, which has the default, so the options that name a class and are empty for none (`generatedAnnotation` and `nullableAnnotation`) take the word `none` for no annotation. A list is written as child elements, a map by key:
 
 [source,xml]
 ----
@@ -116,13 +137,13 @@ include::{samples}/maven-plugin-groovy/pom.xml[tags=groovy-sources]
 
 A module that depends on another module that ran the generator needs no `typeMappings` entry for the types of that module. The goal asks Maven for the compile class path of the project (`requiresDependencyResolution` is `compile`, so the goal also fails early when a dependency cannot be resolved) and gives the generator the jars and class directories on it, except the classes of the project itself. With `typeMappingsFromDependencies` on (the default) the generator reads `META-INF/micronaut-graphql-tools/type-mappings.properties` from each of them, below the `typeMappings` parameter. With `false` the dependencies are not read, and a type that the schema does not define and no `typeMappings` entry maps is the error `[unknown-type]`.
 
-The goal writes the file of the module itself to `<outputDirectory>/resources/META-INF/micronaut-graphql-tools/type-mappings.properties` and adds `<outputDirectory>/resources` to the resources of the project, so it is in the jar of the module and the modules that depend on it read it. The file lists the types that the module generates and the custom scalars it maps, and exists only when there is one.
+The goal writes the file of the module itself to `<outputDirectory>/resources/META-INF/micronaut-graphql-tools/type-mappings.properties` and adds `<outputDirectory>/resources` to the resources of the project, so it is in the jar of the module and the modules that depend on it read it. The file lists the types that the module generates and the custom scalars it maps, and exists only when there is one. With `publishTypeMappings` set to `false` the goal writes no file and adds no resource root, which an execution of a module that has several clients does.
 
 The fingerprint of a run holds, for each dependency on the compile class path, its path and the bytes of its mappings file, so a new version of a dependency that changes a mapping runs the generator again, and a dependency that changes nothing else does not. The test {tests}/MavenPluginSampleContract.java[MavenPluginSampleContract] builds each sample with a dependency jar that maps `Pet` and `Money`, and with the option off.
 
 == Incremental runs
 
-Maven has no up-to-date engine, so the plugin keeps its own state in `.graphql-tools-generated` in the output directory: the fingerprint of the run and the paths of the files it wrote. The fingerprint covers the relative path and the content of each selected schema file, the canonical string form of the options and the version of the generator.
+Maven has no up-to-date engine, so the plugin keeps its own state in `.graphql-tools-generated` in the output directory: the fingerprint of the run and the paths of the files it wrote. The fingerprint covers the relative path and the content of each selected schema file and, in client mode, of each selected operation document (by the directory relative to the project and the path in it), the canonical string form of the options and the version of the generator.
 
 * A run whose fingerprint is the same, and whose files all still exist, is skipped (`The generated GraphQL sources in ... are up to date`). Hashing a large schema takes a few milliseconds.
 * A change to a schema file, to an option or to the plugin version runs the generator again, so upgrading the plugin regenerates.

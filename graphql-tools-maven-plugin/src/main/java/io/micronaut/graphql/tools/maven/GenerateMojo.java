@@ -19,6 +19,7 @@ import io.micronaut.graphql.tools.codegen.Diagnostic;
 import io.micronaut.graphql.tools.codegen.GeneratedFile;
 import io.micronaut.graphql.tools.codegen.GenerationResult;
 import io.micronaut.graphql.tools.codegen.GraphQLCodeGenerator;
+import io.micronaut.graphql.tools.codegen.Mode;
 import io.micronaut.graphql.tools.codegen.Options;
 import io.micronaut.graphql.tools.codegen.OptionsResult;
 import io.micronaut.graphql.tools.codegen.schema.SchemaFileSelector;
@@ -44,16 +45,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * The {@code generate} goal: generates Java, Kotlin or Groovy sources from the GraphQL schema files of a directory.
  *
  * <p>Every generator option is a parameter of the same name and default, and the parameter value is the string form of the option
  * ({@link Options#fromMap(Map)}): an enum is its constant name, a list is a list of child elements, a map is child elements named by
- * key. {@code schemaDirectory}, {@code outputDirectory} and {@code skip} belong to the plugin, as they are not options. The files are
+ * key. {@code schemaDirectory}, {@code operationDirectories}, {@code outputDirectory}, {@code publishTypeMappings} and {@code skip}
+ * belong to the plugin, as they are not options. The files are
  * written under {@code <outputDirectory>/<language>} ({@code java}, {@code kotlin} or {@code groovy}), and that directory is added to
  * the compile source roots of the project. The type mappings file of the module is written under {@code <outputDirectory>/resources},
- * which is added as a resource root, and the goal needs the compile class path of the project to read the mappings of the dependencies.</p>
+ * which is added as a resource root unless {@code publishTypeMappings} is {@code false}, and the goal needs the compile class path of the project to read the mappings of the dependencies.</p>
  *
  * <p>The goal binds to {@code generate-sources} by default, but a third-party plugin cannot join the lifecycle mapping of a packaging,
  * so the project declares an {@code <execution>}.</p>
@@ -78,6 +81,22 @@ public class GenerateMojo extends AbstractMojo {
     /** The directory that holds the schema files. */
     @Parameter(property = PROPERTY + "schema.directory", defaultValue = "${project.basedir}/src/main/resources/graphql")
     private File schemaDirectory;
+
+    /**
+     * The directories that hold the operation documents of client mode. A directory can be outside the project. The documents are the
+     * files that match {@code operationIncludes} and not {@code operationExcludes}, relative to their directory. Without a directory the
+     * goal reads the documents from {@code schemaDirectory}. Server mode does not read them.
+     */
+    @Parameter
+    private List<File> operationDirectories;
+
+    /**
+     * Whether the type mappings file is a resource of the project, so that it is in the jar and the modules that depend on this one read
+     * it. An execution that generates one of several clients of a module sets it to {@code false} on all but one execution: a module has
+     * one mappings file, and the resource roots of the executions would copy it over each other.
+     */
+    @Parameter(property = PROPERTY + "publish.type.mappings", defaultValue = "true")
+    private boolean publishTypeMappings;
 
     /** The directory that the generated sources are written under, in a subdirectory of the language. */
     @Parameter(property = PROPERTY + "output.directory", defaultValue = "${project.build.directory}/generated-sources/graphql-tools")
@@ -212,16 +231,20 @@ public class GenerateMojo extends AbstractMojo {
         Path outputRoot = outputDirectory.toPath().toAbsolutePath().normalize();
         String languageDirectory = options.language().name().toLowerCase(Locale.ROOT);
         project.addCompileSourceRoot(outputRoot.resolve(languageDirectory).toString());
-        Resource resources = new Resource();
-        resources.setDirectory(outputRoot.resolve(RESOURCES).toString());
-        project.addResource(resources);
+        if (publishTypeMappings) {
+            Resource resources = new Resource();
+            resources.setDirectory(outputRoot.resolve(RESOURCES).toString());
+            project.addResource(resources);
+        }
         List<Path> dependencies = typeMappingsFromDependencies ? dependencyPaths() : List.of();
 
+        Map<String, Path> operationRoots = options.mode() == Mode.CLIENT ? operationRoots(schemaRoot) : Map.of();
         List<Path> schemaFiles;
         String fingerprint;
         try {
             schemaFiles = SchemaFileSelector.select(schemaRoot, options.includes(), options.excludes());
-            fingerprint = GeneratedSources.fingerprint(generatorVersion(), options.toMap(), schemaRoot, schemaFiles, dependencies);
+            fingerprint = GeneratedSources.fingerprint(generatorVersion(), options.toMap(), schemaRoot, schemaFiles, dependencies,
+                    operationDocuments(operationRoots, options));
         } catch (UncheckedIOException e) {
             String message = "[" + Diagnostic.SCHEMA_FILE_UNREADABLE + "] A schema file cannot be read: " + e.getCause().getMessage();
             getLog().error(message);
@@ -237,13 +260,15 @@ public class GenerateMojo extends AbstractMojo {
             return;
         }
 
-        GenerationResult result = GraphQLCodeGenerator.builder()
+        GraphQLCodeGenerator.Builder builder = GraphQLCodeGenerator.builder()
                 .withSchemaFiles(schemaFiles)
                 .withOutputDirectory(outputRoot.resolve(languageDirectory))
                 .withDependencies(dependencies)
-                .withOptions(options)
-                .build()
-                .generate();
+                .withOptions(options);
+        if (options.mode() == Mode.CLIENT) {
+            builder.withOperationDirectories(operationRoots);
+        }
+        GenerationResult result = builder.build().generate();
         report(result.diagnostics().stream().filter(diagnostic -> !validation.contains(diagnostic)).toList());
         if (result.hasErrors()) {
             throw new MojoFailureException("The GraphQL code generation failed with " + result.diagnostics().stream().filter(Diagnostic::isError).count()
@@ -251,10 +276,51 @@ public class GenerateMojo extends AbstractMojo {
         }
         Map<String, String> files = new LinkedHashMap<>();
         for (GeneratedFile file : result.files()) {
-            String directory = TypeMappingsFile.PATH.equals(file.path()) ? RESOURCES : languageDirectory;
-            files.put(directory + "/" + file.path(), file.content());
+            boolean mappings = TypeMappingsFile.PATH.equals(file.path());
+            if (mappings && !publishTypeMappings) {
+                continue;
+            }
+            files.put((mappings ? RESOURCES : languageDirectory) + "/" + file.path(), file.content());
         }
         reconcile(outputRoot, fingerprint, files);
+    }
+
+    /**
+     * The operation directories by label, the path of the directory relative to the project directory, so that a diagnostic that names two
+     * documents of one operation shows paths that the pom also shows. Without a configured directory it is the schema directory.
+     */
+    private Map<String, Path> operationRoots(Path schemaRoot) {
+        List<Path> roots = operationDirectories == null || operationDirectories.isEmpty() ? List.of(schemaRoot)
+                : operationDirectories.stream().map(File::toPath).toList();
+        Path base = project.getBasedir() != null ? project.getBasedir().toPath().toAbsolutePath().normalize() : null;
+        Map<String, Path> labelled = new TreeMap<>();
+        for (Path root : roots) {
+            Path absolute = root.toAbsolutePath().normalize();
+            labelled.put(label(base, absolute), absolute);
+        }
+        return labelled;
+    }
+
+    private static String label(Path base, Path root) {
+        try {
+            return (base == null ? root : base.relativize(root)).toString().replace('\\', '/');
+        } catch (IllegalArgumentException e) {
+            return root.toString().replace('\\', '/');
+        }
+    }
+
+    /** The documents that the generator reads, by their path as it shows it, for the fingerprint; a missing directory has none. */
+    private static Map<String, Path> operationDocuments(Map<String, Path> roots, Options options) {
+        Map<String, Path> documents = new TreeMap<>();
+        roots.forEach((label, root) -> {
+            if (root.toFile().isDirectory()) {
+                for (Path file : SchemaFileSelector.select(root, options.operationIncludes(), options.operationExcludes())) {
+                    String relative = root.relativize(file).toString().replace('\\', '/');
+                    documents.put(label.isEmpty() ? relative : label + "/" + relative, file);
+                }
+            }
+        });
+        return documents;
     }
 
     private List<Path> dependencyPaths() throws MojoExecutionException {

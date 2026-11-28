@@ -112,6 +112,8 @@ tasks.register<Test>("functionalTest") {
     systemProperty("plugin.ksp", pluginPin("com.google.devtools.ksp"))
     systemProperty("plugin.micronaut-platform", libs.versions.micronaut.platform.get())
     systemProperty("plugin.groovy", libs.versions.groovy.get())
+    // the client scenarios resolve the client library that the generated client code uses
+    dependsOn(":micronaut-graphql-tools-client:publishAllPublicationsToBuildRepository")
     outputs.upToDateWhen { false }
     testLogging {
         showStandardStreams = true

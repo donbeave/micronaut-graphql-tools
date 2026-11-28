@@ -31,7 +31,7 @@ class PluginDescriptorSpec extends Specification {
 
     static final Path SOURCES = Paths.get(System.getProperty('plugin.sources'))
 
-    static final Set<String> PLUGIN_ONLY = ['skip', 'schemaDirectory', 'outputDirectory'] as Set
+    static final Set<String> PLUGIN_ONLY = ['skip', 'schemaDirectory', 'operationDirectories', 'publishTypeMappings', 'outputDirectory'] as Set
     static final Set<String> INJECTED = ['project', 'plugin'] as Set
 
     /** The @Parameter fields of the mojo, read from its source (the annotation is not kept in the class file). */
@@ -151,6 +151,8 @@ class PluginDescriptorSpec extends Specification {
         descriptorParameters().skip.default == 'false'
         descriptorParameters().schemaDirectory.default == '${project.basedir}/src/main/resources/graphql'
         descriptorParameters().outputDirectory.default == '${project.build.directory}/generated-sources/graphql-tools'
+        descriptorParameters().publishTypeMappings.default == 'true'
+        descriptorParameters().operationDirectories.default == null
     }
 
     def "the property of a parameter is the dotted lowercase name under one prefix, equal in the mojo and in the descriptor"() {
@@ -158,7 +160,7 @@ class PluginDescriptorSpec extends Specification {
         (mojoParameters().keySet() - INJECTED).each { name ->
             def mojo = mojoParameters()[name].property
             def descriptor = descriptorParameters()[name].property
-            if (name in ['interfaceTypes', 'typeMappings']) {
+            if (name in ['interfaceTypes', 'typeMappings', 'operationDirectories']) {
                 assert mojo == null && descriptor == null, "${name} is a structure that a -D property cannot set"
             } else {
                 def expected = 'micronaut.graphql.tools.codegen.' + dotted(name)
@@ -172,7 +174,7 @@ class PluginDescriptorSpec extends Specification {
         expect:
         mojoParameters().each { name, mojo ->
             def type = descriptorParameters()[name].type
-            def expected = [boolean: 'boolean', String: 'java.lang.String', File: 'java.io.File', 'List<String>': 'java.util.List',
+            def expected = [boolean: 'boolean', String: 'java.lang.String', File: 'java.io.File', 'List<String>': 'java.util.List', 'List<File>': 'java.util.List',
                             'Map<String,String>': 'java.util.Map', MavenProject: 'org.apache.maven.project.MavenProject',
                             PluginDescriptor: 'org.apache.maven.plugin.descriptor.PluginDescriptor'][mojo.type]
             assert type == expected, "${name}: the descriptor type is ${type}, the mojo type ${mojo.type}"

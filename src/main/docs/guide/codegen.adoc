@@ -25,3 +25,67 @@ With `mode` set to `CLIENT` the generator reads the operation documents of the c
 * All the types are `@Serdeable`, and a nullable position carries the `nullableAnnotation` option. The generated records pass the compile-time checks of the declarative client.
 
 The sources compile with the dependencies that a client needs anyway: `micronaut-graphql-tools-client`, which exposes the JSpecify annotations as an API dependency, and `micronaut-serde-jackson`, which brings the Jackson annotations that the polymorphic types and the default constant of an enum use (annotations only, no Jackson databind). Kotlin callers read the JSpecify nullability and match the sealed interfaces exhaustively; a record component is a property in Kotlin, and an accessor of a fragment interface is a method.
+
+[[codegenClientBuild]]
+== Client mode in the build plugins
+
+Both plugins pass the operation documents to the generator, so `mode = CLIENT` works from a build file, in a Java, a Kotlin (KSP and kapt) and a Groovy project. The Gradle plugin adds the output directory of the spec to the Java source set, which the Kotlin and Groovy compilers read as well, and adds `micronaut-graphql-tools-client` to `implementation`; the Maven plugin adds the output directory to the compile source roots. Add `micronaut-serde-jackson` and the processors of Micronaut Serialization for the generated records, as the client models above say.
+
+=== Inputs
+
+* *Schema files.* The schema can be split over any number of files and directories, and `extend type` in one file extends a type of another. `includes` and `excludes` select the files of a schema directory.
+* *Operation documents.* They are the files that match `operationIncludes` (default `**/*.graphql`) and not `operationExcludes` in the operation directories: the Gradle property `operationDirs` of the spec, the Maven parameter `operationDirectories`. A directory can be outside the project, for example one that several clients share. Without a directory the documents are read from the schema directory, which is where the compile-time checks of the declarative client look for them, so a client whose schema and operations share a directory sets nothing. When the operations are in a schema directory, a `.graphql` file that holds only operations is not read as schema, so the default includes work.
+* *One package for each client.* `packageName` (and `modelPackage`, which defaults to `<packageName>.model`) is the package of every generated type of one generation, so two clients in one module use two packages.
+* *Any order.* The documents are read in the order of their paths, and the generated files are sorted, so the same documents give the same sources whatever the order of the files, of the directories and of the definitions of a schema type over the schema files. The Gradle task takes each directory by the relative path and the content of its files, not by its location, so a directory that moves, or a project that is checked out somewhere else, keeps the build cache key.
+* *One name, one operation.* The name of an operation is the name of its request class, so two operations with one name in two files, in one directory or in two, fail the build with one diagnostic, `[duplicate-operation]`, that names both files, whether or not their selections or their arguments differ. A file is named by its directory relative to the project and its path in the directory, such as `src/main/graphql/Books.graphql:1:1` and `../shared-operations/Books.graphql:1:1`.
+
+=== Canonical sources or one unit for each client
+
+A consumer chooses between two layouts with the options that exist already.
+
+*Canonical sources* are one schema and one set of operations, in one place, that every client module generates from. Each module sets its own package and points at the shared directories; a change to a canonical document regenerates every module, and a module restores its generation from the build cache:
+
+[source,kotlin]
+----
+// client-a/build.gradle.kts, and the same in client-b with another packageName
+graphqlTools {
+    codegen {
+        mode = "CLIENT"
+        packageName = "example.a"
+        schemaDirs.from(rootProject.file("canonical/schema"))
+        operationDirs.from(rootProject.file("canonical/operations"))
+    }
+}
+----
+
+*Separate generation units* are one spec for each client in one module, each with its own schema or operations, package, task and output directory. The spec `main` exists in every build: `enabled = false` turns it off, so that it needs no package and adds no dependency. The type mappings file is one file of a module, so one unit publishes it and the others set `publishTypeMappings = false`; the build fails with the names of the specs when two units publish it:
+
+[source,kotlin]
+----
+graphqlTools {
+    codegen { enabled = false }
+    codegen("catalog") {
+        mode = "CLIENT"
+        packageName = "example.catalog"
+        schemaDirs.from("src/main/graphql/shared-schema")
+        operationDirs.from("src/main/graphql/client/catalog")
+    }
+    codegen("inventory") {
+        mode = "CLIENT"
+        packageName = "example.inventory"
+        schemaDirs.from("src/main/graphql/client/inventory")   // the operations are in the schema directory
+        publishTypeMappings = false
+    }
+    codegen("reports") {
+        mode = "CLIENT"
+        packageName = "example.reports"
+        schemaDirs.from("src/main/graphql/shared-schema")      // the schema of the catalog, other operations
+        operationDirs.from("src/main/graphql/client/reports")
+        publishTypeMappings = false
+    }
+}
+----
+
+Each unit has its own task (`generateCatalogGraphQL`) and output directory (`build/generated/sources/graphqlTools/catalog`), so an edit of one document runs the task of the units that read it and no other. In Maven a unit is an `<execution>` with its own `<id>` and `<outputDirectory>`, which also holds the incremental state of the execution; the <<codegenMavenPluginClient,Maven page>> shows two executions.
+
+The Gradle scenarios of both layouts (`ClientLayoutsFunctionalSpec`), of the inputs, the cache and the diagnostics (`ClientModeFunctionalSpec`) and of the compilers (`ClientSourceSetsFunctionalSpec`) build real projects, and a sample with two Maven executions is built with the real `mvn`.

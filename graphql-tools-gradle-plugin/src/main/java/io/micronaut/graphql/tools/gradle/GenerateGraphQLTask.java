@@ -20,10 +20,12 @@ import org.gradle.api.GradleException;
 import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.FileSystemOperations;
+import org.gradle.api.file.ProjectLayout;
 import org.gradle.api.provider.MapProperty;
 import org.gradle.api.tasks.CacheableTask;
 import org.gradle.api.tasks.Classpath;
 import org.gradle.api.tasks.Input;
+import org.gradle.api.tasks.IgnoreEmptyDirectories;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.PathSensitive;
@@ -40,7 +42,8 @@ import java.util.List;
 import java.util.TreeSet;
 
 /**
- * Generates sources from the schema files of one {@link CodegenSpec}. The task is cacheable: its inputs are the schema directories, the
+ * Generates sources from the schema files of one {@link CodegenSpec}, and in client mode from its operation documents. The task is
+ * cacheable: its inputs are the schema directories, the operation directories, the
  * options in their string form, the generator's class path and the dependency class path. It recreates its output directory before every run, so a type that
  * the schema no longer has leaves no stale source, and it runs the generator in a worker with its own class loader, so that the
  * generator and its dependencies stay off the build's class path.
@@ -55,8 +58,21 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
      * @return the schema directories
      */
     @InputFiles
+    @IgnoreEmptyDirectories
     @PathSensitive(PathSensitivity.RELATIVE)
     public abstract ConfigurableFileCollection getSchemaDirectories();
+
+    /**
+     * The operation directories of client mode, empty for server mode. Like the schema directories they are inputs by the relative
+     * path and the content of their files, not by their location, so a directory that moves keeps the cache key. The worker selects
+     * the files in them with the options {@code operationIncludes} and {@code operationExcludes}.
+     *
+     * @return the operation directories
+     */
+    @InputFiles
+    @IgnoreEmptyDirectories
+    @PathSensitive(PathSensitivity.RELATIVE)
+    public abstract ConfigurableFileCollection getOperationDirectories();
 
     /**
      * The options in their string form, the input of {@code Options.fromMap}.
@@ -105,6 +121,9 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
     @Inject
     protected abstract FileSystemOperations getFileSystemOperations();
 
+    @Inject
+    protected abstract ProjectLayout getProjectLayout();
+
     /** Recreates the output directory and runs the generator in an isolated worker. */
     @TaskAction
     public void generate() {
@@ -124,6 +143,8 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
         WorkQueue queue = getWorkerExecutor().classLoaderIsolation(spec -> spec.getClasspath().from(getGeneratorClasspath()));
         queue.submit(GenerateAction.class, parameters -> {
             parameters.getSchemaDirectories().setFrom(schemaDirectories);
+            parameters.getOperationDirectories().setFrom(new TreeSet<>(getOperationDirectories().getFiles()));
+            parameters.getProjectDirectory().set(getProjectLayout().getProjectDirectory());
             parameters.getOutputDirectory().set(getOutputDirectory());
             parameters.getResourcesDirectory().set(getResourcesDirectory());
             parameters.getDependencies().setFrom(getDependencyClasspath());

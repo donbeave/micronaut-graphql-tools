@@ -1,0 +1,7 @@
+query StockOf($warehouse: ID!) {
+  stock(warehouse: $warehouse) {
+    item
+    count
+    unit
+  }
+}
