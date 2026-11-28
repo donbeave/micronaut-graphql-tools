@@ -254,6 +254,26 @@ class ClientModeMojoSpec extends Specification {
         !without.mojo.@publishTypeMappings
     }
 
+    def "switching publishTypeMappings regenerates, so the mappings file follows the setting"() {
+        given:
+        write('src/main/graphql/ListBooks.graphql', LIST_BOOKS)
+        def mappings = dir.resolve('target/generated-sources/graphql-tools/resources/META-INF/micronaut-graphql-tools/type-mappings.properties')
+        project('<publishTypeMappings>false</publishTypeMappings>').mojo.execute()
+        assert !Files.exists(mappings)
+
+        when:
+        project().mojo.execute()
+
+        then:
+        Files.exists(mappings)
+
+        when:
+        project('<publishTypeMappings>false</publishTypeMappings>').mojo.execute()
+
+        then:
+        !Files.exists(mappings)
+    }
+
     def "server mode does not read the operation directories"() {
         given:
         write('src/main/graphql/Broken.graphql', 'query Broken { nope }\n')

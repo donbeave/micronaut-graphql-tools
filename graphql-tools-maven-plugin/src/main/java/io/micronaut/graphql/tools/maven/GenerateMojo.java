@@ -243,7 +243,9 @@ public class GenerateMojo extends AbstractMojo {
         String fingerprint;
         try {
             schemaFiles = SchemaFileSelector.select(schemaRoot, options.includes(), options.excludes());
-            fingerprint = GeneratedSources.fingerprint(generatorVersion(), options.toMap(), schemaRoot, schemaFiles, dependencies,
+            Map<String, String> fingerprinted = new TreeMap<>(options.toMap());
+            fingerprinted.put("publishTypeMappings", Boolean.toString(publishTypeMappings));
+            fingerprint = GeneratedSources.fingerprint(generatorVersion(), fingerprinted, schemaRoot, schemaFiles, dependencies,
                     operationDocuments(operationRoots, options));
         } catch (UncheckedIOException e) {
             String message = "[" + Diagnostic.SCHEMA_FILE_UNREADABLE + "] A schema file cannot be read: " + e.getCause().getMessage();
