@@ -17,7 +17,6 @@ package example.client;
 
 import example.client.LibraryClient.Name;
 import example.client.LibraryClient.Person;
-import io.micronaut.core.io.socket.SocketUtils;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
@@ -45,8 +44,7 @@ class DeclarativeLibraryClientTest implements TestPropertyProvider {
 
     @Override
     public Map<String, String> getProperties() {
-        int port = SocketUtils.findAvailableTcpPort();
-        return Map.of("micronaut.server.port", String.valueOf(port), "micronaut.http.services.library.url", "http://127.0.0.1:" + port);
+        return Map.of("micronaut.server.port", "-1");
     }
 
     @Test
