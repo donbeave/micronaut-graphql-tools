@@ -16,7 +16,6 @@
 package example.client;
 
 import example.client.ServiceClient.Viewer;
-import io.micronaut.core.io.socket.SocketUtils;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import io.micronaut.test.support.TestPropertyProvider;
@@ -47,10 +46,7 @@ class ServiceClientTest implements TestPropertyProvider {
     // tag::discovery[]
     @Override
     public Map<String, String> getProperties() {
-        int port = SocketUtils.findAvailableTcpPort();
-        return Map.of(
-                "micronaut.server.port", String.valueOf(port),
-                "micronaut.http.services.example.urls", "http://127.0.0.1:" + port);
+        return Map.of("micronaut.server.port", "-1", "micronaut.http.services.example.read-timeout", "60s");
     }
     // end::discovery[]
 
