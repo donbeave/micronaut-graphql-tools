@@ -33,12 +33,15 @@ import java.util.Objects;
  * @param defaultValue the default value in GraphQL syntax, or {@code null} when there is none
  * @param presence     what a left-out, a {@code null} and a provided value mean for this field: a nullable field tells an omitted
  *                     key from an explicit {@code null}, as the {@code ArgumentValue} of the server inputs does
+ * @param omission     whether the field is written as an {@code ArgumentValue}, which tells a left-out field from an explicit
+ *                     {@code null}: only a nullable field of a server mode input that the options {@code inputOmission} and
+ *                     {@code omissionFields} select
  * @param docs         the description and the deprecation
  * @param directives   the applied directives, without {@code @deprecated}
  * @param origin       where the field is defined
  */
 public record InputField(String sdlName, String name, TypeRef type, String defaultValue, Presence presence,
-                         Docs docs, List<AppliedDirective> directives, Origin origin) {
+                         boolean omission, Docs docs, List<AppliedDirective> directives, Origin origin) {
 
     /**
      * Creates an input field, keeping an immutable copy of the list.

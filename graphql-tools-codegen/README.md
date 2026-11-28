@@ -8,7 +8,7 @@ Gradle project `:micronaut-graphql-tools-codegen`, folder `graphql-tools-codegen
 The code generator of the library, as a plain Java library: the Gradle plugin and the Maven plugin map their configuration one
 to one onto it and add only wiring. This module holds the entry point, the options model, the diagnostics, the schema loader and
 the intermediate representation (IR), including the operation IR of client mode. The Java emitter (`JavaEmitter`, behind the package-private `Emitter` interface) writes the
-enums, the unions and interfaces (sealed interfaces), the object models (records) and the name constants of the IR; in client mode `ClientEmitter` writes the client models (see "Client models"). The other languages and the bean model style, the inputs of server mode
+enums, the unions and interfaces (sealed interfaces), the object models and the input types (records) and the name constants of the IR; in client mode `ClientEmitter` writes the client models (see "Client models"). The other languages and the bean model style
 and contracts produce no source file yet. The type mappings file is written for every run that has no errors: it checks the options, loads the schema files,
 builds the IR and reports what is wrong.
 Each package that holds a generated type gets a `package-info.java`.
@@ -58,6 +58,8 @@ reference; this is the summary.
 | `modelStyle` | `RECORD` or `BEAN` | `RECORD` |
 | `interfaceTypes` | list of SDL object type names | empty |
 | `sealedAbstractTypes` | `AUTO` or `NEVER` | `AUTO`; `NEVER` writes plain interfaces |
+| `inputOmission` | `NONE` or `ARGUMENT_VALUE` | `NONE`; `ARGUMENT_VALUE` writes an `ArgumentValue` component for each selected nullable input field; server mode only |
+| `omissionFields` | list of `Type.field` selectors, `*` for either part | empty: every nullable field of every input type; needs `inputOmission` `ARGUMENT_VALUE` |
 | `typeNamePrefix`, `typeNameSuffix` | string | empty |
 | `nullableAnnotation` | class name, empty for none | `io.micronaut.core.annotation.Nullable`; `org.jspecify.annotations.Nullable` in client mode |
 | `rootContracts` | `true` or `false` | `true` |
@@ -192,6 +194,8 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `dependency-type-mappings` | warning | The mappings of a dependency conflict with another's, are unreadable or are not class names |
 | `unused-type-mapping` | warning | A `typeMappings` entry names no type or field of the schema |
 | `unused-interface-type` | warning | An `interfaceTypes` entry names no object type of the schema |
+| `unused-omission-field` | warning | An `omissionFields` entry selects no nullable field of an input type |
+| `input-too-wide` | error | An input type has more fields than a constructor takes: 254 parameter slots, where a primitive `double` (a non-null `Float`, except in client mode when it has a default value) takes two |
 
 The option diagnostics (`unknown-option`, `invalid-option-value`, `missing-option`, `invalid-option-combination`) are described under the
 options above. A keyword or `Object` method name is an error until a renaming rule exists; there is no renaming option yet.
@@ -217,6 +221,26 @@ The generator writes no type dictionary and no index of the generated contracts.
 | JSpecify | When `nullableAnnotation` is in `org.jspecify.annotations`, the `package-info.java` of the model package is `@NullMarked` |
 
 `modelStyle` `BEAN` writes no model yet.
+
+**Inputs.** The Java emitter writes one record for each input type in `modelPackage`, whatever the `modelStyle`: an input is a record in every
+case. The record has `@Generated` (no date) and `@Introspected`, which is all the library needs to build it through its canonical constructor. A
+`@GraphQLInput` annotation is not needed and is not written. The documentation rules and the type rules of the object model records apply, with these differences.
+
+| Rule | Result |
+| --- | --- |
+| Components | The input fields in schema order, the fields of an extension after those of the base definition |
+| A non-null field | Its type, a primitive for `Int`, `Float` and `Boolean`; a non-null field with a default value is the same, because the server applies the default |
+| A nullable field | The `nullableAnnotation` on the type (`@Nullable String`), and a reference type; a left-out field and an explicit `null` are both `null` |
+| `inputOmission` `ARGUMENT_VALUE` | A nullable field that `omissionFields` selects is `ArgumentValue<T>` of its reference type, which tells a left-out field from an explicit `null`; a list keeps the nullability of its elements (`ArgumentValue<List<@Nullable String>>`). A non-null field is never an `ArgumentValue`. Server mode only |
+| `omissionFields` | `Type.field` selects one field, `Type.*` every field of a type, `*.field` a field of that name in every input type, and `*.*` everything; empty selects every nullable field. An entry that selects no nullable field is the warning `unused-omission-field` |
+| Equality | A record has value equality (`equals`, `hashCode`, `toString`), and so does `ArgumentValue`, so an input is usable as a key of a data loader |
+| Width | A constructor takes at most 254 parameter slots, so an input type of more fields is the error `input-too-wide`; split it, or map it to a hand-written class with `typeMappings` |
+
+The runtime needs no option for omission: an `ArgumentValue` component is detected on its own (the option `micronaut.graphql.tools.input.detect-omission` is removed, see the
+guide), and a record without one pays nothing for it.
+
+**Enums.** In server mode an enum is `@Introspected`, because the library binds an enum through its introspection and fails the startup with
+`[class-not-introspected]` for one without it; a client mode enum carries no annotation.
 
 **Unions and interfaces.** The Java emitter writes one interface in `modelPackage` for each union, each interface type and each object type
 that `interfaceTypes` selects. A sealed one is `public sealed interface X permits A, B`, listing its `members` in schema order; every

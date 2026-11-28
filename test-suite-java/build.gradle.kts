@@ -354,4 +354,13 @@ val graphqlSchemaIndex = tasks.register("graphqlSchemaIndex") {
 }
 sourceSets.test { resources.srcDir(graphqlSchemaIndex) }
 
+// The input records of GeneratedInputsTest are the output of the code generator: its golden snapshot of the schema in
+// graphql-tools-codegen/src/test/resources/schema/generated-inputs is compiled with this module (the generator tests keep the snapshot
+// current), and the schema file is a test resource, so the test binds the generated records against the schema they came from.
+val generatedInputsRoot = rootProject.layout.projectDirectory.dir("graphql-tools-codegen/src/test/resources")
+sourceSets.test {
+    java.srcDir(generatedInputsRoot.dir("golden/input-omission-java"))
+    resources.srcDir(generatedInputsRoot.dir("schema/generated-inputs"))
+}
+
 apply(from = rootProject.file("config/compile-time-report.gradle.kts"))

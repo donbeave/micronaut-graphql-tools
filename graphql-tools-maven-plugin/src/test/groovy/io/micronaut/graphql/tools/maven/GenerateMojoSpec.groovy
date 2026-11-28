@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.maven
 
+import io.micronaut.graphql.tools.codegen.InputOmission
 import io.micronaut.graphql.tools.codegen.Language
 import io.micronaut.graphql.tools.codegen.Mode
 import io.micronaut.graphql.tools.codegen.ModelStyle
@@ -70,6 +71,8 @@ class GenerateMojoSpec extends Specification {
             <modelStyle>BEAN</modelStyle>
             <interfaceTypes><interfaceType>Node</interfaceType><interfaceType>Entity</interfaceType></interfaceTypes>
             <sealedAbstractTypes>NEVER</sealedAbstractTypes>
+            <inputOmission>ARGUMENT_VALUE</inputOmission>
+            <omissionFields><omissionField>BookInput.*</omissionField><omissionField>*.note</omissionField></omissionFields>
             <typeNamePrefix>Gql</typeNamePrefix>
             <typeNameSuffix>Dto</typeNameSuffix>
             <nullableAnnotation>example.Nullable</nullableAnnotation>
@@ -90,7 +93,8 @@ class GenerateMojoSpec extends Specification {
         built.mojo.options() == Options.builder()
                 .language(Language.KOTLIN).mode(Mode.SERVER).packageName('example.api').modelPackage('example.m')
                 .resolverPackage('example.r').namesPackage('example.n').generatedAnnotation('jakarta.annotation.Generated')
-                .modelStyle(ModelStyle.BEAN).interfaceTypes(['Node', 'Entity']).sealedAbstractTypes(SealedAbstractTypes.NEVER).typeNamePrefix('Gql').typeNameSuffix('Dto')
+                .modelStyle(ModelStyle.BEAN).interfaceTypes(['Node', 'Entity']).sealedAbstractTypes(SealedAbstractTypes.NEVER).inputOmission(InputOmission.ARGUMENT_VALUE)
+                .omissionFields(['BookInput.*', '*.note']).typeNamePrefix('Gql').typeNameSuffix('Dto')
                 .nullableAnnotation('example.Nullable').rootContracts(false).contractNameTemplate('{Operation}{Field}')
                 .kotlinSuspend(true).subscriptionReturnType('kotlinx.coroutines.flow.Flow')
                 .typeMappings([Date: 'java.time.LocalDate', 'Book.title': 'example.Title'])
