@@ -106,14 +106,14 @@ class ClientEmitterSpec extends Specification {
         (getUser.RESULT as Argument).type.simpleName == 'GetUserUser'
         (getUser.DATA as Argument).type == Map
         (getUser.DATA as Argument).typeParameters*.type*.simpleName == ['String', 'GetUserUser']
-        request.name() == 'GetUser'
-        request.document() == document
-        request.hash() == getUser.HASH
-        request.kind() == OperationType.QUERY
-        request.variables().id() == '7'
-        request.toString() == 'GetUser' + request.variables().toString()
-        request == getUser.getConstructor(variables).newInstance(request.variables())
-        request.hashCode() == request.variables().hashCode()
+        request.getName() == 'GetUser'
+        request.getDocument() == document
+        request.getHash() == getUser.HASH
+        request.getKind() == OperationType.QUERY
+        request.getVariables().id() == '7'
+        request.toString() == 'GetUser' + request.getVariables().toString()
+        request == getUser.getConstructor(variables).newInstance(request.getVariables())
+        request.hashCode() == request.getVariables().hashCode()
     }
 
     def "an operation without variables has an empty variables record and a constructor without arguments, and one that selects several root fields is read as the data object"() {
@@ -122,7 +122,7 @@ class ClientEmitterSpec extends Specification {
         def viewer = loader.loadClass('com.example.model.Viewer')
 
         expect:
-        viewer.getConstructor().newInstance().variables().class.recordComponents.length == 0
+        viewer.getConstructor().newInstance().getVariables().class.recordComponents.length == 0
         !viewer.declaredFields*.name.contains('FIELD')
         (viewer.RESULT as Argument).type.simpleName == 'ViewerData'
         viewer.DATA.is(viewer.RESULT)
@@ -141,8 +141,9 @@ class ClientEmitterSpec extends Specification {
         loader.loadClass('com.example.model.PostAddedPostAdded').recordComponents*.name == ['id', 'likes']
         source.contains('SUBSCRIPTION')
         source.readLines().findAll { it.startsWith('import ') } as Set == [
-                'import io.micronaut.core.type.Argument;', 'import io.micronaut.graphql.tools.client.OperationType;',
-                'import java.util.Map;', 'import java.util.Objects;', 'import javax.annotation.processing.Generated;'] as Set
+                'import io.micronaut.core.type.Argument;', 'import io.micronaut.graphql.tools.client.OperationDescriptor;',
+                'import io.micronaut.graphql.tools.client.OperationType;', 'import java.util.Map;', 'import java.util.Objects;',
+                'import javax.annotation.processing.Generated;', 'import org.jspecify.annotations.Nullable;'] as Set
         !source.contains('Publisher') && !source.contains('WebSocket') && !source.contains('GraphQLHttpClient')
     }
 
@@ -153,12 +154,12 @@ class ClientEmitterSpec extends Specification {
         def request = caller.request('1')
 
         expect:
-        request.variables().withPosts() == InputValue.of(true)
-        request.variables().first() == InputValue.omitted()
-        caller.request('1', InputValue.nullValue(), InputValue.of(3)).variables().first().value == 3
+        request.getVariables().withPosts() == InputValue.of(true)
+        request.getVariables().first() == InputValue.omitted()
+        caller.request('1', InputValue.nullValue(), InputValue.of(3)).getVariables().first().value == 3
         caller.input('t', InputValue.nullValue()).subtitle().null
         caller.input('t', InputValue.nullValue()).pages().omitted
-        caller.lowLevel(request).document == request.document()
+        caller.lowLevel(request).document == request.getDocument()
         caller.lowLevel(request).operationName == 'GetUser'
         caller.lowLevel(request).operationType == OperationType.QUERY
         caller.lowLevel(request).dataType.is(loader.loadClass('com.example.model.GetUser').DATA)
@@ -257,6 +258,56 @@ class ClientEmitterSpec extends Specification {
         book.tags() == ['x', null]
         book.editions()[0].isbns() == [['a'], ['b', 'c']]
         book.editions()[0].label() == null
+
+        cleanup:
+        context?.close()
+        Thread.currentThread().contextClassLoader = contextLoader
+    }
+
+    def "a request class is an operation descriptor that encodes its request and decodes the data, a response and a streamed payload"() {
+        given:
+        def loader = checkedCompilation().isolated()
+        def contextLoader = Thread.currentThread().contextClassLoader
+        Thread.currentThread().contextClassLoader = loader
+        def context = loader.loadClass('io.micronaut.context.ApplicationContext').builder().classLoader(loader).start()
+        def mapper = context.getBean(loader.loadClass('io.micronaut.serde.ObjectMapper'))
+        def descriptor = loader.loadClass('io.micronaut.graphql.tools.client.OperationDescriptor')
+        def getUser = loader.loadClass('com.example.model.GetUser')
+        def variables = loader.loadClass('com.example.model.GetUserVariables')
+        def inputValue = loader.loadClass('io.micronaut.graphql.tools.client.InputValue')
+        def request = getUser.getConstructor(variables).newInstance(variables.getConstructors()[0].newInstance('7', inputValue.of(true), inputValue.omitted()))
+        def viewer = loader.loadClass('com.example.model.Viewer').getConstructor().newInstance()
+        def added = loader.loadClass('com.example.model.PostAdded').getConstructor().newInstance()
+
+        expect: 'every request class implements the descriptor, with the root field when there is exactly one'
+        files.findAll { it.content().contains('The request of the ') }.every { it.content().contains(' implements OperationDescriptor<') }
+        descriptor.isInstance(request)
+        request.getRootField() == 'user'
+        request.getResultType().is(getUser.RESULT)
+        viewer.getRootField() == null
+        viewer.getResultType().is(viewer.class.RESULT)
+        added.getKind().name() == 'SUBSCRIPTION'
+
+        and: 'the request body holds the document, the name and the variables that are set'
+        mapper.readValue(request.encodeRequest(mapper), Object) == [query: getUser.DOCUMENT, operationName: 'GetUser',
+                                                                    variables: [id: '7', withPosts: true]]
+
+        when:
+        def user = request.decodeData(mapper, '{"user": {"id": "1", "name": "n", "role": "ADMIN"}}')
+        def response = request.decodeResponse(mapper, '{"data": {"user": null}, "errors": [{"message": "m", "path": ["user", 0]}], "extensions": {"cost": 1}}')
+        def several = viewer.decodeData(mapper, '{"viewer": {"id": "1", "tags": ["a"]}, "mine": {"id": "2"}}')
+        def payload = added.decodePayload(mapper, '{"data": {"postAdded": {"id": "9", "likes": 3}}}')
+
+        then:
+        user.name() == 'n'
+        response.hasData() && response.data() == null
+        response.errors()*.message() == ['m']
+        response.errors()[0].path() == ['user', 0]
+        response.extensions() == [cost: 1]
+        several.viewer().tags() == ['a']
+        several.mine().id() == '2'
+        payload.data().id() == '9'
+        payload.data().likes() == 3
 
         cleanup:
         context?.close()

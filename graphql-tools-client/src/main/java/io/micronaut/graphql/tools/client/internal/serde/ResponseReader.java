@@ -80,7 +80,8 @@ final class ResponseReader {
         Decoder data = decoder.decodeObject();
         String field = data.decodeKey();
         if (field == null) {
-            throw decoder.createDeserializationException("The data has no root field to unwrap", null);
+            data.finishStructure();
+            return null;
         }
         Object value = readData(data, context, type);
         if (data.decodeKey() != null) {
