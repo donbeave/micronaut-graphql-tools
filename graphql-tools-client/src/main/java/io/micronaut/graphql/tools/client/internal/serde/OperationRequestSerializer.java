@@ -17,6 +17,7 @@ package io.micronaut.graphql.tools.client.internal.serde;
 
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
+import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.Serializer;
 import jakarta.inject.Singleton;
@@ -57,8 +58,11 @@ final class OperationRequestSerializer implements Serializer<OperationRequest> {
         String[] names = value.variableNames();
         Encoder variables = encoder.encodeObject(MAP);
         for (int i = 0; i < names.length; i++) {
-            variables.encodeKey(names[i]);
             Object variable = value.variableValues()[i];
+            if (variable instanceof InputValue<?> input && input.isOmitted()) {
+                continue;
+            }
+            variables.encodeKey(names[i]);
             if (variable == null) {
                 variables.encodeNull();
             } else {

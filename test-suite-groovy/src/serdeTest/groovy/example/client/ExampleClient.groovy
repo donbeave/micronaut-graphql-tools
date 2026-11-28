@@ -22,6 +22,7 @@ import groovy.transform.CompileStatic
 import groovy.transform.Sealed
 import io.micronaut.core.annotation.Nullable
 import io.micronaut.graphql.tools.client.GraphQLResponse
+import io.micronaut.graphql.tools.client.InputValue
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient
 import io.micronaut.graphql.tools.client.annotation.GraphQLOperation
 import io.micronaut.http.annotation.Header
@@ -127,6 +128,13 @@ interface ExampleClient {
 
     @Serdeable
     @Canonical
+    static class RecentBook {
+        String id
+        String title
+    }
+
+    @Serdeable
+    @Canonical
     static class Profile {
         String username
         String fullName
@@ -176,6 +184,11 @@ interface ExampleClient {
     @GraphQLOperation('allBooks')
     GraphQLResponse<List<Book>> allBooks()
     // end::envelope[]
+
+    // tag::presence[]
+    @GraphQLOperation('recentBooks')
+    List<RecentBook> recentBooks(InputValue<Integer> limit)
+    // end::presence[]
 
     @GraphQLOperation('currentUser')
     GraphQLResponse<User> currentUser(@Nullable @Header('X-User') String user)

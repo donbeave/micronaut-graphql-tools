@@ -102,6 +102,21 @@ public static final class io.micronaut.graphql.tools.client.GraphQLSession$Cooki
   public java.time.Instant expires();
 }
 
+public final class io.micronaut.graphql.tools.client.InputValue<T> {
+  public T getRequired();
+  public T getValue();
+  public boolean equals(java.lang.Object);
+  public boolean isNull();
+  public boolean isOmitted();
+  public boolean isPresent();
+  public int hashCode();
+  public java.lang.String toString();
+  public static <T> io.micronaut.graphql.tools.client.InputValue<T> nullValue();
+  public static <T> io.micronaut.graphql.tools.client.InputValue<T> of(T);
+  public static <T> io.micronaut.graphql.tools.client.InputValue<T> ofNullable(T);
+  public static <T> io.micronaut.graphql.tools.client.InputValue<T> omitted();
+}
+
 public interface io.micronaut.graphql.tools.client.OperationDescriptor<V, R> {
   public abstract V getVariables();
   public abstract io.micronaut.core.type.Argument<R> getResultType();

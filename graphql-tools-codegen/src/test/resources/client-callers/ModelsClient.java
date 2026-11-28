@@ -27,6 +27,7 @@ import com.example.model.Status;
 import com.example.model.Viewer;
 import com.example.model.ViewerData;
 import io.micronaut.core.annotation.Nullable;
+import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient;
 import io.micronaut.graphql.tools.client.annotation.GraphQLOperation;
 
@@ -39,13 +40,13 @@ public interface ModelsClient {
     FindNodeNode findNode(String id);
 
     @GraphQLOperation(CreatePost.DOCUMENT)
-    CreatePostCreatePost createPost(String title, @Nullable String body);
+    CreatePostCreatePost createPost(String title, InputValue<String> body);
 
     @GraphQLOperation(Search.DOCUMENT)
     List<SearchSearch> search(String text, @Nullable PostFilter filter);
 
     @GraphQLOperation(GetUser.DOCUMENT)
-    GetUserUser getUser(String id, @Nullable Boolean withPosts, @Nullable Integer first);
+    GetUserUser getUser(String id, InputValue<Boolean> withPosts, InputValue<Integer> first);
 
     @GraphQLOperation(Viewer.DOCUMENT)
     ViewerData viewer();
@@ -57,7 +58,7 @@ public interface ModelsClient {
     ShelfViewShelf shelfView(String name);
 
     @GraphQLOperation(Books.DOCUMENT)
-    List<BooksBooks> books(@Nullable Status status, @Nullable Integer first, boolean withAuthor);
+    List<BooksBooks> books(InputValue<Status> status, InputValue<Integer> first, boolean withAuthor);
 
     @GraphQLOperation(BookCount.DOCUMENT)
     int bookCount();
@@ -75,5 +76,5 @@ public interface ModelsClient {
     Status topStatus();
 
     @GraphQLOperation(AddBook.DOCUMENT)
-    AddBookAddBook addBook(BookInput input, @Nullable Boolean dryRun);
+    AddBookAddBook addBook(BookInput input, InputValue<Boolean> dryRun);
 }

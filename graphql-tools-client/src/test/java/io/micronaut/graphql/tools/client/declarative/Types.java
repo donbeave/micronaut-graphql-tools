@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.client.declarative;
 
+import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.serde.annotation.Serdeable;
 
 import java.util.List;
@@ -37,6 +38,10 @@ public final class Types {
 
     @Serdeable
     public record Filter(String name, List<String> tags) {
+    }
+
+    @Serdeable
+    public record Patch(InputValue<String> name, InputValue<Integer> pages, InputValue<List<String>> tags, InputValue<Patch> nested) {
     }
 
     @Serdeable

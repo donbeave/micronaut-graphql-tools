@@ -16,6 +16,7 @@
 package io.micronaut.graphql.tools.codegen
 
 import io.micronaut.core.type.Argument
+import io.micronaut.graphql.tools.client.InputValue
 import io.micronaut.graphql.tools.client.OperationType
 import io.micronaut.graphql.tools.codegen.golden.Determinism
 import io.micronaut.graphql.tools.codegen.golden.GoldenFiles
@@ -93,7 +94,8 @@ class ClientEmitterSpec extends Specification {
         def getUser = loader.loadClass('com.example.model.GetUser')
         def variables = loader.loadClass('com.example.model.GetUserVariables')
         def document = getUser.DOCUMENT as String
-        def request = getUser.getConstructor(variables).newInstance(variables.getConstructors()[0].newInstance('7', true, null))
+        def inputValue = loader.loadClass('io.micronaut.graphql.tools.client.InputValue')
+        def request = getUser.getConstructor(variables).newInstance(variables.getConstructors()[0].newInstance('7', inputValue.of(true), inputValue.omitted()))
 
         expect:
         getUser.NAME == 'GetUser'
@@ -152,8 +154,11 @@ class ClientEmitterSpec extends Specification {
         def request = caller.request('1')
 
         expect:
-        request.getVariables().withPosts() == true
-        request.getVariables().first() == null
+        request.getVariables().withPosts() == InputValue.of(true)
+        request.getVariables().first() == InputValue.omitted()
+        caller.request('1', InputValue.nullValue(), InputValue.of(3)).getVariables().first().value == 3
+        caller.input('t', InputValue.nullValue()).subtitle().null
+        caller.input('t', InputValue.nullValue()).pages().omitted
         caller.lowLevel(request).document == request.getDocument()
         caller.lowLevel(request).operationName == 'GetUser'
         caller.lowLevel(request).operationType == OperationType.QUERY
@@ -269,7 +274,8 @@ class ClientEmitterSpec extends Specification {
         def descriptor = loader.loadClass('io.micronaut.graphql.tools.client.OperationDescriptor')
         def getUser = loader.loadClass('com.example.model.GetUser')
         def variables = loader.loadClass('com.example.model.GetUserVariables')
-        def request = getUser.getConstructor(variables).newInstance(variables.getConstructors()[0].newInstance('7', true, null))
+        def inputValue = loader.loadClass('io.micronaut.graphql.tools.client.InputValue')
+        def request = getUser.getConstructor(variables).newInstance(variables.getConstructors()[0].newInstance('7', inputValue.of(true), inputValue.omitted()))
         def viewer = loader.loadClass('com.example.model.Viewer').getConstructor().newInstance()
         def added = loader.loadClass('com.example.model.PostAdded').getConstructor().newInstance()
 
@@ -308,7 +314,7 @@ class ClientEmitterSpec extends Specification {
         Thread.currentThread().contextClassLoader = contextLoader
     }
 
-    def "Micronaut Serialization writes the variables and the inputs, and leaves out a value that is not set"() {
+    def "Micronaut Serialization writes the variables and the inputs with the three states of a value that may be left out"() {
         given:
         def loader = checkedCompilation().isolated()
         def contextLoader = Thread.currentThread().contextClassLoader
@@ -318,15 +324,107 @@ class ClientEmitterSpec extends Specification {
         def variables = loader.loadClass('com.example.model.GetUserVariables')
         def input = loader.loadClass('com.example.model.BookInput')
         def status = loader.loadClass('com.example.model.Status')
+        def value = loader.loadClass('io.micronaut.graphql.tools.client.InputValue')
+        def omitted = value.omitted()
+        def nul = value.nullValue()
 
-        expect:
-        mapper.writeValueAsString(variables.getConstructors()[0].newInstance('7', true, null)) == '{"id":"7","withPosts":true}'
-        mapper.writeValueAsString(input.getConstructors()[0].newInstance('t', null, 5, ['a'], status.OPEN, null)) ==
+        expect: 'a variable is left out, null or a value'
+        mapper.writeValueAsString(variables.getConstructors()[0].newInstance('7', value.of(true), omitted)) == '{"id":"7","withPosts":true}'
+        mapper.writeValueAsString(variables.getConstructors()[0].newInstance('7', omitted, nul)) == '{"id":"7","first":null}'
+        mapper.writeValueAsString(variables.getConstructors()[0].newInstance('7', omitted, value.of(3))) == '{"id":"7","first":3}'
+        mapper.writeValueAsString(variables.getConstructors()[0].newInstance('7', omitted, omitted)) == '{"id":"7"}'
+
+        and: 'so is a field of an input object, at any depth'
+        mapper.writeValueAsString(input.getConstructors()[0].newInstance('t', omitted, value.of(5), value.of(['a']), value.of(status.OPEN), omitted)) ==
                 '{"title":"t","pages":5,"tags":["a"],"status":"OPEN"}'
+        mapper.writeValueAsString(input.getConstructors()[0].newInstance('t', nul, omitted, omitted, nul, omitted)) ==
+                '{"title":"t","subtitle":null,"status":null}'
+        def inner = input.getConstructors()[0].newInstance('inner', omitted, omitted, value.of([]), omitted, nul)
+        mapper.writeValueAsString(input.getConstructors()[0].newInstance('outer', omitted, omitted, omitted, omitted, value.of(inner))) ==
+                '{"title":"outer","nested":{"title":"inner","tags":[],"nested":null}}'
 
         cleanup:
         context?.close()
         Thread.currentThread().contextClassLoader = contextLoader
+    }
+
+    def "a position that is required has its own type and cannot be left out, and one that may be left out is an InputValue"() {
+        given:
+        def loader = checkedCompilation().loader()
+        def types = { String name -> loader.loadClass("com.example.model.${name}").recordComponents.collectEntries { [(it.name): it.genericType.typeName] } }
+
+        expect:
+        types('GetBookVariables') == [id: 'java.lang.String']
+        types('GetUserVariables') == [id: 'java.lang.String', withPosts: 'io.micronaut.graphql.tools.client.InputValue<java.lang.Boolean>',
+                                     first: 'io.micronaut.graphql.tools.client.InputValue<java.lang.Integer>']
+        types('BooksVariables') == [status: 'io.micronaut.graphql.tools.client.InputValue<com.example.model.Status>',
+                                    first : 'io.micronaut.graphql.tools.client.InputValue<java.lang.Integer>', withAuthor: 'boolean']
+        types('BookInput') == [title: 'java.lang.String', subtitle: 'io.micronaut.graphql.tools.client.InputValue<java.lang.String>',
+                               pages: 'io.micronaut.graphql.tools.client.InputValue<java.lang.Integer>',
+                               tags: 'io.micronaut.graphql.tools.client.InputValue<java.util.List<java.lang.String>>',
+                               status: 'io.micronaut.graphql.tools.client.InputValue<com.example.model.Status>',
+                               nested: 'io.micronaut.graphql.tools.client.InputValue<com.example.model.BookInput>']
+    }
+
+    def "a Java caller that leaves out a required variable or input field does not compile, and one that leaves out an optional one does"() {
+        when:
+        def bad = ClientCompilation.plain(dir, files, ['bad/Bad.java': """
+            package bad;
+            import com.example.model.BookInput;
+            import com.example.model.GetUserVariables;
+            import io.micronaut.graphql.tools.client.InputValue;
+            class Bad {
+                GetUserVariables variables() { return new GetUserVariables(InputValue.omitted(), InputValue.omitted(), InputValue.omitted()); }
+                BookInput input() { return new BookInput(InputValue.omitted(), InputValue.omitted(), InputValue.omitted(), InputValue.omitted(), InputValue.omitted(), InputValue.omitted()); }
+            }
+        """.stripIndent()])
+
+        then:
+        !bad.success
+        bad.errors.size() == 2
+        bad.errors.every { it.contains('InputValue') && it.contains('String') }
+
+        when:
+        def good = ClientCompilation.plain(Files.createTempDirectory(dir, 'good'), files, ['good/Good.java': """
+            package good;
+            import com.example.model.BookInput;
+            import com.example.model.GetUserVariables;
+            import io.micronaut.graphql.tools.client.InputValue;
+            class Good {
+                GetUserVariables variables() { return new GetUserVariables("1", InputValue.omitted(), InputValue.nullValue()); }
+                BookInput input() { return new BookInput("t", InputValue.omitted(), InputValue.omitted(), InputValue.omitted(), InputValue.omitted(), InputValue.omitted()); }
+            }
+        """.stripIndent()])
+
+        then:
+        good.success
+    }
+
+    def "a Kotlin caller that leaves out a required variable does not compile, and one that leaves out an optional one does"() {
+        given:
+        def java = checkedCompilation()
+
+        when:
+        def bad = KotlinCompilation.compile(dir, ['Bad.kt': """
+            import com.example.model.GetUserVariables
+            import io.micronaut.graphql.tools.client.InputValue
+            fun bad() = GetUserVariables(InputValue.omitted(), InputValue.omitted(), InputValue.omitted())
+        """.stripIndent()], java.classes)
+
+        then:
+        !bad.success
+        bad.output.contains('Bad.kt')
+        bad.output.contains('String')
+
+        when:
+        def good = KotlinCompilation.compile(Files.createTempDirectory(dir, 'good'), ['Good.kt': """
+            import com.example.model.GetUserVariables
+            import io.micronaut.graphql.tools.client.InputValue
+            fun good() = GetUserVariables("1", InputValue.omitted(), InputValue.nullValue())
+        """.stripIndent()], java.classes)
+
+        then:
+        good.success
     }
 
     def "a client schema is one package with one package-info, which is null-marked with the JSpecify annotation"() {

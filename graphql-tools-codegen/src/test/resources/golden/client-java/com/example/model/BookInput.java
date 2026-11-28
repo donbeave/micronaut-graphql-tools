@@ -1,9 +1,10 @@
 package com.example.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.serde.annotation.Serdeable;
 import java.util.List;
 import javax.annotation.processing.Generated;
-import org.jspecify.annotations.Nullable;
 
 /**
  * What the library needs to add a book.
@@ -12,12 +13,13 @@ import org.jspecify.annotations.Nullable;
  */
 @Generated("io.micronaut.graphql.tools.codegen")
 @Serdeable
+@JsonInclude(JsonInclude.Include.NON_ABSENT)
 public record BookInput(
         String title,
-        @Nullable String subtitle,
-        @Nullable Integer pages,
-        @Nullable List<String> tags,
-        @Nullable Status status,
-        @Nullable BookInput nested
+        InputValue<String> subtitle,
+        InputValue<Integer> pages,
+        InputValue<List<String>> tags,
+        InputValue<Status> status,
+        InputValue<BookInput> nested
 ) {
 }

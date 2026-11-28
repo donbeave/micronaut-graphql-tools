@@ -276,8 +276,13 @@ its response key (through fragments), and `DATA` otherwise.
 holds for `InputField` too, in every mode: `REQUIRED` for a non-null type without a default, `OMITTABLE` for a non-null type with a
 default (the key may be left out and is never `null`), and `TRI_STATE` for a nullable type, with or without a default, where a left-out key, an explicit `null`
 and a value mean three things (an argument that a variable fills is left out when the variable is not provided, and the default of the
-argument or of the variable then applies). A generated request type shows `TRI_STATE` with the presence representation that the server
-inputs use (`ArgumentValue`) and serializes it so that a left-out key is not written.
+argument or of the variable then applies). The Java emitter of client mode writes a component of `TRI_STATE` or `OMITTABLE` as an
+`InputValue<T>` (`io.micronaut.graphql.tools.client`, the client's counterpart of the server's `ArgumentValue`, which the client cannot
+use because it does not depend on the server runtime): `InputValue.omitted()` writes no key, `InputValue.nullValue()` writes `null` and
+`InputValue.of(value)` writes the value, in the variables record and in every input record, at any depth and in lists. `T` is the type
+of the position without the outer nullable annotation, with the annotation kept on the nullable elements of a list. A `REQUIRED` component
+keeps its own type, so it cannot be left out, and a variables or input record with a component carries `@JsonInclude(NON_ABSENT)`,
+which leaves out an omitted `InputValue` whatever inclusion Micronaut Serialization is configured with and keeps a required empty list.
 
 **Selections.** `SelectionSet` keeps the fields, the inline fragments and the fragment spreads of the assembled document, each with its
 directives. A `SelectedField` has its alias, the schema type and its arguments as the document writes them; a field with a selection
@@ -344,7 +349,7 @@ A `@skip` or `@include` field, and a nullable schema field, is a nullable compon
 | `getVariables()` | The variables record; the constructor takes it, and an operation without variables also has a constructor without arguments |
 
 A subscription operation is the same class with `TYPE` `SUBSCRIPTION` and its result record; the transport is not part of the generated code. The request class has `equals`, `hashCode` and `toString` over the variables. The members above are the ones that
-later work builds on: the presence of variables and inputs and the scalar wire mappings change the types of the components or add members, and do not rename these.
+later work builds on: the scalar wire mappings change the types of the components or add members, and do not rename these.
 
 **What the generated sources compile against.** The client module and the JSON implementation of Micronaut Serialization (`io.micronaut.serde:micronaut-serde-jackson`, which the client needs anyway) are enough: the client module exposes JSpecify (`org.jspecify:jspecify`, an annotation-only jar) as an API dependency, Micronaut Serialization
 brings the Jackson annotations that the compile-time checks read for the polymorphic types and the enum default constant, and `Argument` and `Singleton` come with the Micronaut APIs. `ClientEmitterSpec` compiles the output against exactly that class path, with the processors of the compile-time checks over declarative client methods that use the result types, so
