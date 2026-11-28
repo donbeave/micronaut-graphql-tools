@@ -369,6 +369,19 @@ type Query {
         !generateResult(over.replace('Float!', 'Float'), options()).diagnostics()*.code().contains(Diagnostic.INPUT_TOO_WIDE)
     }
 
+    def "a client counts a non-null Float with a default as one slot, because the record boxes it so a caller can leave it out"() {
+        given:
+        def schema = write('client.graphqls', 'input Wide {\n' + (1..128).collect { "  f$it: Float! = 1.5" }.join('\n') + '\n}\ntype Query { f(i: Wide): Int }\n')
+        def operation = write('op.graphql', 'query Q($i: Wide) { f(i: $i) }\n')
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOperationFiles(operation)
+                .withOutputDirectory(dir.resolve('client-out')).withOptions(base().mode(Mode.CLIENT).build()).build().generate()
+
+        expect:
+        !result.diagnostics()*.code().contains(Diagnostic.INPUT_TOO_WIDE)
+        generateResult('input Wide {\n' + (1..128).collect { "  f$it: Float! = 1.5" }.join('\n') + '\n}\n', options()).diagnostics()*.code()
+                .contains(Diagnostic.INPUT_TOO_WIDE)
+    }
+
     def "an input type that typeMappings maps is not measured"() {
         given:
         def wide = 'input Wide {\n' + (1..300).collect { "  f$it: String" }.join('\n') + '\n}\n'

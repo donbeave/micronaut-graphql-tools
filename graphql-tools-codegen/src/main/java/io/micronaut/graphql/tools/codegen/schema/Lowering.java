@@ -492,7 +492,9 @@ final class Lowering {
     private void checkWidth(MergedType type, List<InputField> fields) {
         int slots = 0;
         for (InputField field : fields) {
-            slots += field.type() instanceof TypeRef.Builtin builtin && !builtin.nullable() && builtin.scalar() == BuiltinScalar.FLOAT ? 2 : 1;
+            boolean primitive = options.mode() == Mode.SERVER || field.presence() == Presence.REQUIRED;
+            slots += primitive && field.type() instanceof TypeRef.Builtin builtin && !builtin.nullable()
+                    && builtin.scalar() == BuiltinScalar.FLOAT ? 2 : 1;
         }
         if (slots > MAX_INPUT_SLOTS) {
             error(Diagnostic.INPUT_TOO_WIDE, "The input type '" + type.name + "' (" + type.origin + ") has " + fields.size() + " fields that take "

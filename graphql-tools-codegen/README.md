@@ -195,7 +195,7 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `unused-type-mapping` | warning | A `typeMappings` entry names no type or field of the schema |
 | `unused-interface-type` | warning | An `interfaceTypes` entry names no object type of the schema |
 | `unused-omission-field` | warning | An `omissionFields` entry selects no nullable field of an input type |
-| `input-too-wide` | error | An input type has more fields than a constructor takes: 254 parameter slots, where a non-null `Float` takes two |
+| `input-too-wide` | error | An input type has more fields than a constructor takes: 254 parameter slots, where a primitive `double` (a non-null `Float`, except in client mode when it has a default value) takes two |
 
 The option diagnostics (`unknown-option`, `invalid-option-value`, `missing-option`, `invalid-option-combination`) are described under the
 options above. A keyword or `Object` method name is an error until a renaming rule exists; there is no renaming option yet.
