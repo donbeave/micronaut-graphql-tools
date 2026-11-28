@@ -222,25 +222,31 @@ public final class GraphQLRequest<D> {
         }
 
         /**
-         * Sets one variable, replacing a variable of the same name. A {@code null} value is sent as JSON {@code null}.
+         * Sets one variable, replacing a variable of the same name. A {@code null} value is sent as JSON {@code null}, and an
+         * {@link InputValue#omitted() omitted} {@link InputValue} removes the variable, so that the request does not send it.
          *
          * @param name  the variable name
          * @param value the value
          * @return this builder
          */
         public Builder<D> variable(String name, @Nullable Object value) {
-            variables.put(Objects.requireNonNull(name, "name"), value);
+            Objects.requireNonNull(name, "name");
+            if (value instanceof InputValue<?> input && input.isOmitted()) {
+                variables.remove(name);
+            } else {
+                variables.put(name, value);
+            }
             return this;
         }
 
         /**
-         * Adds the variables of a map.
+         * Adds the variables of a map, each as {@link #variable(String, Object)} sets it.
          *
          * @param variables the variables
          * @return this builder
          */
         public Builder<D> variables(Map<String, ?> variables) {
-            this.variables.putAll(variables);
+            variables.forEach(this::variable);
             return this;
         }
 

@@ -18,11 +18,13 @@ package example.client
 import example.client.ExampleClient.OtherError
 import example.client.ExampleClient.Partial
 import example.client.ExampleClient.Profile
+import example.client.ExampleClient.RecentBook
 import example.client.ExampleClient.ProfileName
 import example.client.ExampleClient.SecurityError
 import example.client.ExampleClient.SignUpInput
 import example.client.ExampleClient.ValidationError
 import example.client.ExampleClient.ValidationErrorCode
+import io.micronaut.graphql.tools.client.InputValue
 import io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
 import kotlinx.coroutines.runBlocking
@@ -44,6 +46,19 @@ class DeclarativeClientTest(private val client: ExampleClient) {
 
         assertEquals(listOf(Profile("bob", "Bob Di")), profiles)
         // end::payload[]
+    }
+
+    @Test
+    fun anOmittedVariableAppliesTheDefaultAndAnExplicitNullDoesNot() = runBlocking {
+        // tag::presence[]
+        val byDefault: List<RecentBook> = client.recentBooks(InputValue.omitted())
+        val unlimited: List<RecentBook> = client.recentBooks(InputValue.nullValue())
+        val two: List<RecentBook> = client.recentBooks(InputValue.of(2))
+
+        assertEquals(3, byDefault.size)
+        assertEquals(5, unlimited.size)
+        assertEquals(2, two.size)
+        // end::presence[]
     }
 
     @Test
