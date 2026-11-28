@@ -20,12 +20,14 @@ import example.client.ExampleClient.OperationError
 import example.client.ExampleClient.OtherError
 import example.client.ExampleClient.Partial
 import example.client.ExampleClient.Profile
+import example.client.ExampleClient.RecentBook
 import example.client.ExampleClient.ProfileName
 import example.client.ExampleClient.SecurityError
 import example.client.ExampleClient.SignUpInput
 import example.client.ExampleClient.ValidationError
 import example.client.ExampleClient.ValidationErrorCode
 import io.micronaut.graphql.tools.client.GraphQLResponse
+import io.micronaut.graphql.tools.client.InputValue
 import io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
@@ -46,6 +48,19 @@ class DeclarativeClientTest extends Specification {
 
         profiles == [new Profile('bob', 'Bob Di')]
         // end::payload[]
+    }
+
+    def 'an omitted variable applies the default and an explicit null does not'() {
+        expect:
+        // tag::presence[]
+        List<RecentBook> byDefault = client.recentBooks(InputValue.omitted())
+        List<RecentBook> unlimited = client.recentBooks(InputValue.nullValue())
+        List<RecentBook> two = client.recentBooks(InputValue.of(2))
+
+        byDefault.size() == 3
+        unlimited.size() == 5
+        two.size() == 2
+        // end::presence[]
     }
 
     def 'an envelope method returns the response'() {

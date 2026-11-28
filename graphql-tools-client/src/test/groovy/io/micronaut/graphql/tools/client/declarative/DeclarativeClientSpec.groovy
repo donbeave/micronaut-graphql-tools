@@ -18,6 +18,7 @@ package io.micronaut.graphql.tools.client.declarative
 import io.micronaut.context.ApplicationContext
 import io.micronaut.core.io.socket.SocketUtils
 import io.micronaut.graphql.tools.client.GraphQLResponse
+import io.micronaut.graphql.tools.client.InputValue
 import io.micronaut.graphql.tools.client.call.StubController
 import io.micronaut.graphql.tools.client.declarative.Types.Book
 import io.micronaut.graphql.tools.client.declarative.Types.Filter
@@ -144,6 +145,36 @@ class DeclarativeClientSpec extends Specification {
         echo.last().method() == 'GET'
         echo.last().body().variables == [filter: [name: 'n', tags: ['a', 'b']], sorts: ['PAGES'], missing: null]
         result.variables == echo.last().body().variables
+    }
+
+    def "a parameter that is an InputValue is left out, sent as null or sent as a value, and a nested field of it as well"() {
+        when:
+        books.echoPresence(identifier, filter, 3, missing)
+
+        then:
+        echo.last().body().variables.keySet() as List == keys
+        echo.last().body().variables == variables
+
+        where:
+        identifier               | filter                                                                      | missing                  | keys                                      | variables
+        InputValue.omitted()     | InputValue.omitted()                                                        | InputValue.omitted()     | ['count']                                 | [count: 3]
+        InputValue.nullValue()   | InputValue.nullValue()                                                      | InputValue.nullValue()   | ['id', 'filter', 'count', 'missing']      | [id: null, filter: null, count: 3, missing: null]
+        InputValue.of(7L)        | InputValue.of(patch(InputValue.of('n'), InputValue.nullValue(), InputValue.omitted()))  | InputValue.of('m')       | ['id', 'filter', 'count', 'missing']      | [id: 7, filter: [name: 'n', pages: null], count: 3, missing: 'm']
+        InputValue.omitted()     | InputValue.of(patch(InputValue.omitted(), InputValue.omitted(), InputValue.of(patch(InputValue.omitted(), InputValue.of(2), InputValue.omitted())))) | InputValue.omitted() | ['filter', 'count'] | [filter: [nested: [pages: 2]], count: 3]
+    }
+
+    def "GET variables that are InputValues leave out an omitted one and write a null one"() {
+        when:
+        def result = books.echoPresenceGet(InputValue.omitted(), InputValue.of(patch(InputValue.nullValue(), InputValue.omitted(), InputValue.omitted())), InputValue.nullValue())
+
+        then:
+        echo.last().method() == 'GET'
+        echo.last().body().variables == [filter: [name: null], missing: null]
+        result.variables == echo.last().body().variables
+    }
+
+    private static Types.Patch patch(InputValue<String> name, InputValue<Integer> pages, InputValue<Types.Patch> nested) {
+        new Types.Patch(name, pages, InputValue.omitted(), nested)
     }
 
     def "headers and cookies bind from parameters, and static headers come from the annotations"() {

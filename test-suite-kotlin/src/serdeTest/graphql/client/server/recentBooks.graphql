@@ -1,0 +1,6 @@
+query recentBooks($limit: Int) {
+  recentBooks(limit: $limit) {
+    id
+    title
+  }
+}

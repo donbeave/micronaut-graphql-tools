@@ -17,6 +17,8 @@ type Query {
 
   allBooks: [Book!]!
 
+  recentBooks(limit: Int = 3): [Book!]!
+
   currentUser: User
 
   introduced: String!

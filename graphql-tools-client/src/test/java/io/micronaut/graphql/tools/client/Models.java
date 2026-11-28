@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.client;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.micronaut.serde.annotation.Serdeable;
@@ -32,6 +33,17 @@ final class Models {
 
     @Serdeable
     record BookQuery(Book book) {
+    }
+
+    @Serdeable
+    @JsonInclude(JsonInclude.Include.NON_ABSENT)
+    record Patch(InputValue<String> title, InputValue<Integer> pages, InputValue<List<String>> tags, InputValue<Patch> nested,
+                 InputValue<List<Patch>> children) {
+    }
+
+    @Serdeable
+    @JsonInclude(JsonInclude.Include.NON_ABSENT)
+    record Required(List<String> ids, InputValue<String> note, InputValue<String> cleared) {
     }
 
     @Serdeable
