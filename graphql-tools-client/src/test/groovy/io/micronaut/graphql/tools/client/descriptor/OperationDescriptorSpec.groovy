@@ -83,6 +83,7 @@ class OperationDescriptorSpec extends Specification {
         find('1').decodeData(mapper, '{"book":{"id":"1","title":"Dune","genre":"NOVEL","tags":["a",null]}}') ==
                 new Book('1', 'Dune', Genre.NOVEL, ['a', null])
         find('1').decodeData(mapper, '{"book":null}') == null
+        find('1').decodeData(mapper, '{}') == null
         find('1').decodeData(mapper, 'null') == null
         new ShelfSummary().decodeData(mapper, '{"books":3,"latest":{"id":"2","title":"T","genre":"POETRY"}}'.getBytes(StandardCharsets.UTF_8)) ==
                 new Summary(3, new Book('2', 'T', Genre.POETRY, null))
@@ -152,7 +153,7 @@ class OperationDescriptorSpec extends Specification {
 
         where:
         body << ['{"data":null}', '{"errors":[{"message":"m","locations":[{"line":2,"column":3}],"path":["book",1,"title"],"extensions":{"k":[1,"a"]}}]}',
-                 '{"data":{"book":null},"errors":[{"message":"m"}],"extensions":{"a":{"b":2}}}', '{"extensions":{"only":true}}', '{}']
+                 '{"data":{"book":null},"errors":[{"message":"m"}],"extensions":{"a":{"b":2}}}', '{"extensions":{"only":true}}', '{}', '{"data":{}}']
     }
 
     void "the request body that the descriptor writes has the document, the name and the variables that are set"() {

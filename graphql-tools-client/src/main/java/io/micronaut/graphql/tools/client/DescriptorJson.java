@@ -126,6 +126,9 @@ final class DescriptorJson {
         }
         JsonNode value = data;
         if (operation.getRootField() != null) {
+            if (data.isObject() && data.size() == 0) {
+                return null;
+            }
             if (!data.isObject() || data.size() != 1) {
                 throw new GraphQLClientException(GraphQLClientException.DECODE_ERROR,
                         "The response cannot be decoded: the data must be an object with the one root field " + operation.getRootField());
