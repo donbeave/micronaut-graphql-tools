@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The Java sample compiles the enum and the name constants that the generator writes for its schema. */
+/** The Java sample compiles the enum, the records, the sealed interfaces and the name constants that the generator writes for its schema. */
 class JavaMavenPluginSampleTest extends MavenPluginSampleContract {
 
     private static final String MODEL = "target/generated-sources/graphql-tools/java/example/api/model/";
@@ -41,6 +41,47 @@ class JavaMavenPluginSampleTest extends MavenPluginSampleContract {
         assertTrue(java.nio.file.Files.isRegularFile(sample.file("target/classes/example/api/model/Color.class")),
                 "the generated enum was compiled with the project:\n" + built.output());
         assertTrue(java.nio.file.Files.isRegularFile(sample.file("target/classes/example/api/names/QueryNames.class")), built.output());
+    }
+
+    @Test
+    void recordsAndSealedInterfacesAreGeneratedAndCompiledWithTheProject() {
+        MavenSample sample = MavenSample.copyOf(sample(), "records-interfaces");
+
+        MavenSample.Result built = sample.run("compile");
+
+        assertEquals(0, built.exitCode(), built.output());
+        for (String type : new String[] {"Product", "Folder"}) {
+            assertTrue(Files.read(sample.file(MODEL + type + ".java")).contains("public record " + type + "("), type + " is a record:\n" + built.output());
+        }
+        assertTrue(Files.read(sample.file(MODEL + "Product.java")).contains(") implements Node, SearchResult {"), built.output());
+        assertTrue(Files.read(sample.file(MODEL + "Node.java")).contains("public sealed interface Node permits Product, Folder {"), built.output());
+        assertTrue(Files.read(sample.file(MODEL + "SearchResult.java")).contains("public sealed interface SearchResult permits Product, Folder {"),
+                built.output());
+        for (String type : new String[] {"Product", "Folder", "Node", "SearchResult"}) {
+            assertTrue(java.nio.file.Files.isRegularFile(sample.file("target/classes/example/api/model/" + type + ".class")),
+                    type + " was compiled with the project:\n" + built.output());
+        }
+        assertTrue(java.nio.file.Files.isRegularFile(sample.file("target/classes/example/api/names/ProductNames.class")), built.output());
+        // Main switches over the sealed interface without a default branch, so the compiler checked that the permitted types are exhaustive
+        assertTrue(java.nio.file.Files.isRegularFile(sample.file("target/classes/example/Main.class")), built.output());
+    }
+
+    @Test
+    void aTypeThatIsRemovedFromTheSchemaLeavesNoStaleRecord() {
+        MavenSample sample = MavenSample.copyOf(sample(), "stale-record");
+        Files.write(sample.file("src/main/resources/graphql/extra.graphqls"), "type Extra {\n  id: ID!\n}\n");
+
+        MavenSample.Result added = sample.run("compile");
+        assertEquals(0, added.exitCode(), added.output());
+        assertTrue(java.nio.file.Files.isRegularFile(sample.file(MODEL + "Extra.java")), added.output());
+        assertTrue(java.nio.file.Files.isRegularFile(sample.file(NAMES + "ExtraNames.java")), added.output());
+
+        Files.deleteTree(sample.file("src/main/resources/graphql/extra.graphqls"));
+        MavenSample.Result removed = sample.run("compile");
+        assertEquals(0, removed.exitCode(), removed.output());
+        assertFalse(java.nio.file.Files.exists(sample.file(MODEL + "Extra.java")), removed.output());
+        assertFalse(java.nio.file.Files.exists(sample.file(NAMES + "ExtraNames.java")), removed.output());
+        assertTrue(java.nio.file.Files.isRegularFile(sample.file(MODEL + "Product.java")), removed.output());
     }
 
     @Test

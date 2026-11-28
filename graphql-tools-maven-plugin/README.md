@@ -7,8 +7,8 @@ Gradle project `:micronaut-graphql-tools-maven-plugin`, folder `graphql-tools-ma
 
 The Maven plugin of the code generator: the goal `graphql-tools:generate` maps a `<configuration>` one to one onto the options of
 `graphql-tools-codegen`, writes the generated sources, and adds the source directory of the language to the project. The generator
-emits the enums and the name constants of the Java language and no other source file yet, so the plugin writes what the generator
-returns and the build wiring is already final.
+emits the enums, the object models as records, the unions and interfaces as sealed interfaces and the name constants of the Java language
+and no other source file yet, so the plugin writes what the generator returns and the build wiring is already final.
 
 ## Responsibility
 
@@ -80,4 +80,6 @@ root of each language; `IncrementalRunSpec` and `GeneratedSourcesSpec` cover the
 deletion of a stale file, and `SchemaFileSelectorSpec` of the code generator covers the file selection; `PluginDescriptorSpec` is the parity of the descriptor. `GenerateMojoSpec` also covers the dependency mappings (a jar of the compile class path, the option off, the project's own classes left out) and the
 resource root. The second command needs `mvn` and the network: it
 builds the samples `maven-plugin-java`, `maven-plugin-kotlin` and `maven-plugin-groovy` of `test-suite-build` with the published plugin;
-the Java sample compiles the sources that the goal generated, the other two a placed source file until their emitters exist.
+the Java sample compiles the enum, the records, the sealed interfaces and the name constants that the goal generated from a small schema of two files
+(`JavaMavenPluginSampleTest` asserts the generated sources and classes, and that a type that leaves the schema leaves no stale record); the other two compile a
+placed source file until their emitters exist.
