@@ -34,6 +34,7 @@ Query.echoJson(data: JSON): JSON -> root ; example.graphql.query.ScalarsQuery#ec
 Query.echoLocale(tag: Locale!): Locale! -> root ; example.graphql.query.ScalarsQuery#echoLocale(java.util.Locale) ; java.util.Locale ; java.util.Locale
 Query.echoLong(value: Long!): Long! -> root ; example.graphql.query.ScalarsQuery#echoLong(long) ; long ; long
 Query.introduced: String! -> root ; example.graphql.query.IntroducedQuery#introduced() ; java.lang.String ; java.lang.String
+Query.recentBooks(limit: Int): [Book!]! -> root ; example.graphql.query.RecentBooksQuery#recentBooks(java.lang.Integer) ; java.util.List<example.data.Book> ; java.util.List<example.data.Book>
 Query.searchProfile(contains: String!, limit: Int): [Profile!]! -> root ; example.graphql.query.SearchProfileQuery#searchProfile(java.lang.String, java.lang.Integer) ; java.util.List<example.graphql.type.Profile> ; java.util.List<example.graphql.type.Profile>
 Query.shout: String! -> root ; example.graphql.query.DirectivesQuery#shout() ; java.lang.String ; java.lang.String
 Query.tagged: String! -> root ; example.graphql.query.DirectivesQuery#tagged() ; java.lang.String ; java.lang.String

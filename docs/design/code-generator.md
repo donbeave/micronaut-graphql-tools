@@ -405,8 +405,11 @@ record Variable(String name, TypeRef type, String defaultValue, Presence presenc
   and a sealed interface for an abstract selection with one record per type condition and an `Other` record. The emitter
   sees them as ordinary `ModelType` and `AbstractType` nodes plus the operation request class.
 - A nullable variable and a nullable field of an input object tell an omitted key from an explicit `null`, so `Variable` and
-  `InputField` carry a `Presence` (`REQUIRED`, `OMITTABLE`, `TRI_STATE`), and the generated request models show `TRI_STATE` with
-  the representation that the server inputs use (`ArgumentValue`), with matching Serde behaviour.
+  `InputField` carry a `Presence` (`REQUIRED`, `OMITTABLE`, `TRI_STATE`). The generated request models show every position that may be
+  left out (`TRI_STATE`, and `OMITTABLE`, a non-null type with a default) as an `InputValue<T>` of the client module: it has the same three
+  states as the server's `ArgumentValue`, and it is a type of its own because the client depends on no server module. The encoder leaves
+  out the key of an omitted value, writes `null` for an explicit one, and the generated records carry `@JsonInclude(NON_ABSENT)` so that
+  this holds under every Serde inclusion. A `REQUIRED` position keeps its own type, so a caller cannot leave it out.
 - A field selected with `@skip` or `@include` can be absent from the response although its schema type is non-null. The selection IR
   carries the directives of fields, inline fragments and spreads, and the result model types such a field as nullable, so a
   primitive component never turns an absent value into `0` or `false`.

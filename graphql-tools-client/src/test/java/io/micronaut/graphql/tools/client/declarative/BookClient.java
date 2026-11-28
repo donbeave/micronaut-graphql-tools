@@ -21,8 +21,10 @@ import io.micronaut.graphql.tools.client.annotation.GraphQLVariable;
 import io.micronaut.graphql.tools.client.declarative.Types.Book;
 import io.micronaut.graphql.tools.client.declarative.Types.Filter;
 import io.micronaut.graphql.tools.client.declarative.Types.Pair;
+import io.micronaut.graphql.tools.client.declarative.Types.Patch;
 import io.micronaut.graphql.tools.client.declarative.Types.Sort;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
+import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.graphql.tools.client.internal.GraphQLOperationMetadata;
 import io.micronaut.http.annotation.Get;
 import io.micronaut.http.annotation.Header;
@@ -155,6 +157,14 @@ public interface BookClient {
     @GraphQLOperation(value = ECHO, method = GraphQLOperation.Method.GET)
     @GraphQLOperationMetadata(document = ECHO, operationName = "Echo", variables = {"filter", "sorts", "missing"}, payload = "field")
     Map<String, Object> echoGetObjects(Filter filter, List<Sort> sorts, @Nullable String missing);
+
+    @GraphQLOperation(ECHO)
+    @GraphQLOperationMetadata(document = ECHO, operationName = "Echo", variables = {"id", "filter", "count", "missing"}, payload = "field")
+    Map<String, Object> echoPresence(@GraphQLVariable("id") InputValue<Long> identifier, InputValue<Patch> filter, int count, InputValue<String> missing);
+
+    @GraphQLOperation(value = ECHO, method = GraphQLOperation.Method.GET)
+    @GraphQLOperationMetadata(document = ECHO, operationName = "Echo", variables = {"id", "filter", "missing"}, payload = "field")
+    Map<String, Object> echoPresenceGet(@GraphQLVariable("id") InputValue<Long> identifier, InputValue<Patch> filter, InputValue<String> missing);
 
     @GraphQLOperation(ECHO)
     @GraphQLOperationMetadata(document = ECHO, operationName = "Echo", variables = {"count"}, payload = "field")

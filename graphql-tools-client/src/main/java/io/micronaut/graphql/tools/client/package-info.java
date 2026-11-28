@@ -21,7 +21,8 @@
  * {@link io.micronaut.graphql.tools.client.GraphQLResponse} is its result, with
  * {@link io.micronaut.graphql.tools.client.GraphQLError} entries. {@link io.micronaut.graphql.tools.client.OperationType},
  * {@link io.micronaut.graphql.tools.client.GraphQLMediaTypes} and {@link io.micronaut.graphql.tools.client.GraphQLClientAttributes}
- * name the kinds, the media types and the request attributes.</p>
+ * name the kinds, the media types and the request attributes. {@link io.micronaut.graphql.tools.client.InputValue} is the value of a
+ * nullable variable or input field that tells a left-out value from an explicit {@code null}.</p>
  *
  * <p><b>Audience.</b> Public. An application imports from here.</p>
  */

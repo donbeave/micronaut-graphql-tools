@@ -70,6 +70,9 @@ final class ClientEmitter implements Emitter {
     private static final ClassName DESERIALIZABLE = ClassName.get("io.micronaut.serde.annotation", "Serdeable", "Deserializable");
     private static final ClassName JSON_TYPE_INFO = ClassName.get(JACKSON, "JsonTypeInfo");
     private static final ClassName JSON_TYPE_INFO_ID = ClassName.get(JACKSON, "JsonTypeInfo", "Id");
+    private static final ClassName JSON_INCLUDE = ClassName.get(JACKSON, "JsonInclude");
+    private static final ClassName JSON_INCLUDE_VALUE = ClassName.get(JACKSON, "JsonInclude", "Include");
+    private static final ClassName INPUT_VALUE = ClassName.get("io.micronaut.graphql.tools.client", "InputValue");
     private static final ClassName JSON_SUB_TYPES = ClassName.get(JACKSON, "JsonSubTypes");
     private static final ClassName JSON_SUB_TYPE = ClassName.get(JACKSON, "JsonSubTypes", "Type");
     private static final ClassName SINGLETON = ClassName.get("jakarta.inject", "Singleton");
@@ -186,7 +189,7 @@ final class ClientEmitter implements Emitter {
         }
 
         private void input(InputType type) {
-            TypeSpec.Builder spec = recordSpec(type.names());
+            TypeSpec.Builder spec = sentRecordSpec(type.names());
             List<Field> documented = new ArrayList<>();
             for (InputField field : type.fields()) {
                 documented.add(new Field(field.sdlName(), field.name(), field.type(), false, List.of(), field.docs(), field.directives(),
@@ -203,9 +206,11 @@ final class ClientEmitter implements Emitter {
             add(type.names(), spec);
         }
 
-        // a value that the caller may leave out is a reference that can be null, whatever its GraphQL type says
+        // a position that the caller may leave out is an InputValue, which tells a left-out value from an explicit null and from a value,
+        // whatever its GraphQL type says; a required position has its own type, so it cannot be left out
         private TypeName valueType(TypeRef type, Presence presence) {
-            return presence == Presence.REQUIRED ? types.component(type, false) : types.omittable(type);
+            return presence == Presence.REQUIRED ? types.component(type, false)
+                    : ParameterizedTypeName.get(INPUT_VALUE, types.wrapped(type));
         }
 
         private TypeSpec.Builder recordSpec(Names names) {
@@ -213,6 +218,13 @@ final class ClientEmitter implements Emitter {
             JavaEmitter.generated(spec, options);
             spec.addAnnotation(SERDEABLE);
             return spec;
+        }
+
+        // a record that is sent leaves out an InputValue that is omitted and nothing else: the default inclusion of Micronaut Serialization
+        // would also leave out an empty list that a required position holds, and the inclusion ALWAYS would write the omitted value as null
+        private TypeSpec.Builder sentRecordSpec(Names names) {
+            return recordSpec(names).addAnnotation(AnnotationSpec.builder(JSON_INCLUDE)
+                    .addMember("value", "$T.$L", JSON_INCLUDE_VALUE, "NON_ABSENT").build());
         }
 
         // ----- result models
@@ -301,7 +313,7 @@ final class ClientEmitter implements Emitter {
 
         private void operation(OperationDocument operation) {
             Names variablesNames = operation.variablesType();
-            TypeSpec.Builder variables = recordSpec(variablesNames);
+            TypeSpec.Builder variables = operation.variables().isEmpty() ? recordSpec(variablesNames) : sentRecordSpec(variablesNames);
             variables.addJavadoc("The variables of the operation {@code $L}.\n", operation.names().sdlName());
             for (Variable variable : operation.variables()) {
                 variables.addRecordComponent(ParameterSpec.builder(valueType(variable.type(), variable.presence()), variable.name()).build());

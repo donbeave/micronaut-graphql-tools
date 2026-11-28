@@ -18,6 +18,7 @@ package example.client
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import io.micronaut.graphql.tools.client.GraphQLResponse
+import io.micronaut.graphql.tools.client.InputValue
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient
 import io.micronaut.graphql.tools.client.annotation.GraphQLOperation
 import io.micronaut.http.annotation.Header
@@ -81,6 +82,9 @@ interface ExampleClient {
     data class User(val username: String, val firstName: String, val lastName: String, val books: List<UserBook>)
 
     @Serdeable
+    data class RecentBook(val id: String, val title: String)
+
+    @Serdeable
     data class Profile(val username: String, val fullName: String)
 
     @Serdeable
@@ -105,6 +109,11 @@ interface ExampleClient {
     @GraphQLOperation("allBooks")
     suspend fun allBooks(): GraphQLResponse<List<Book>>
     // end::envelope[]
+
+    // tag::presence[]
+    @GraphQLOperation("recentBooks")
+    suspend fun recentBooks(limit: InputValue<Int>): List<RecentBook>
+    // end::presence[]
 
     @GraphQLOperation("currentUser")
     suspend fun currentUser(@Header("X-User") user: String?): GraphQLResponse<User?>

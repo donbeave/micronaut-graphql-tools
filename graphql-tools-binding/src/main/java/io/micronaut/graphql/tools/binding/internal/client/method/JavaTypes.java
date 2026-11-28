@@ -30,6 +30,7 @@ final class JavaTypes {
     static final String MAP = "java.util.Map";
     static final String ITERABLE = "java.lang.Iterable";
     static final String OPTIONAL = "java.util.Optional";
+    static final String INPUT_VALUE = "io.micronaut.graphql.tools.client.InputValue";
 
     private static final Map<String, String> BOXES = Map.of("boolean", "java.lang.Boolean", "byte", "java.lang.Byte",
             "char", "java.lang.Character", "double", "java.lang.Double", "float", "java.lang.Float", "int", "java.lang.Integer",
@@ -66,7 +67,15 @@ final class JavaTypes {
     }
 
     /**
-     * @param optional an optional type
+     * @param type a type
+     * @return whether it is the {@code InputValue} of the client, which tells a left-out value from an explicit {@code null}
+     */
+    static boolean isInputValue(TypeRef type) {
+        return !type.array() && type.rawName().equals(INPUT_VALUE);
+    }
+
+    /**
+     * @param optional an optional type, or an {@code InputValue}
      * @return the type that it holds, null when it is raw
      */
     static TypeRef held(TypeRef optional) {
