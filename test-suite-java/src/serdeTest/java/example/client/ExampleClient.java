@@ -19,6 +19,7 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
+import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient;
 import io.micronaut.graphql.tools.client.annotation.GraphQLOperation;
 import io.micronaut.http.annotation.Header;
@@ -88,6 +89,10 @@ public interface ExampleClient {
     }
 
     @Serdeable
+    record RecentBook(String id, String title) {
+    }
+
+    @Serdeable
     record UserBook(String id, String title, int year) {
     }
 
@@ -127,6 +132,11 @@ public interface ExampleClient {
     @GraphQLOperation("allBooks")
     GraphQLResponse<List<Book>> allBooks();
     // end::envelope[]
+
+    // tag::presence[]
+    @GraphQLOperation("recentBooks")
+    List<RecentBook> recentBooks(InputValue<Integer> limit);
+    // end::presence[]
 
     @GraphQLOperation("currentUser")
     GraphQLResponse<User> currentUser(@Nullable @Header(USER_HEADER) String user);

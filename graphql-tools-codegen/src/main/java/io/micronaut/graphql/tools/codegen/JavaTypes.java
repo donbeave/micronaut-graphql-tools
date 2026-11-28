@@ -64,13 +64,17 @@ final class JavaTypes {
     }
 
     /**
-     * The type of a value that may be left out although its GraphQL type is non-null: a reference type annotated as nullable.
+     * The type that an {@code InputValue} wraps for a position that may be left out: the type of the value without a nullable annotation
+     * on the outermost level, because the wrapper tells the states apart, and with the annotation on every list element that is nullable.
      *
-     * @param type the type of the value
-     * @return the Java type
+     * @param type the type of the position
+     * @return the type argument of the wrapper
      */
-    TypeName omittable(TypeRef type) {
-        return reference(type, true);
+    TypeName wrapped(TypeRef type) {
+        if (type instanceof TypeRef.ListOf list) {
+            return ParameterizedTypeName.get(ClassName.get(java.util.List.class), reference(list.element(), false));
+        }
+        return erased(type);
     }
 
     /**

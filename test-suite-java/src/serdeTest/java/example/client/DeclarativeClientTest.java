@@ -22,12 +22,14 @@ import example.client.ExampleClient.OperationError;
 import example.client.ExampleClient.OtherError;
 import example.client.ExampleClient.Partial;
 import example.client.ExampleClient.Profile;
+import example.client.ExampleClient.RecentBook;
 import example.client.ExampleClient.ProfileName;
 import example.client.ExampleClient.SecurityError;
 import example.client.ExampleClient.SignUpInput;
 import example.client.ExampleClient.ValidationError;
 import example.client.ExampleClient.ValidationErrorCode;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
+import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import org.junit.jupiter.api.Test;
@@ -51,6 +53,19 @@ class DeclarativeClientTest extends AbstractTest {
 
         assertEquals(List.of(new Profile("bob", "Bob Di")), profiles);
         // end::payload[]
+    }
+
+    @Test
+    void anOmittedVariableAppliesTheDefaultAndAnExplicitNullDoesNot() {
+        // tag::presence[]
+        List<RecentBook> byDefault = client.recentBooks(InputValue.omitted());
+        List<RecentBook> unlimited = client.recentBooks(InputValue.nullValue());
+        List<RecentBook> two = client.recentBooks(InputValue.of(2));
+
+        assertEquals(3, byDefault.size());
+        assertEquals(5, unlimited.size());
+        assertEquals(2, two.size());
+        // end::presence[]
     }
 
     @Test

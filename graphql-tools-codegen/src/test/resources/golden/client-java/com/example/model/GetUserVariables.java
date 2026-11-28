@@ -1,17 +1,19 @@
 package com.example.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.serde.annotation.Serdeable;
 import javax.annotation.processing.Generated;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The variables of the operation {@code GetUser}.
  */
 @Generated("io.micronaut.graphql.tools.codegen")
 @Serdeable
+@JsonInclude(JsonInclude.Include.NON_ABSENT)
 public record GetUserVariables(
         String id,
-        @Nullable Boolean withPosts,
-        @Nullable Integer first
+        InputValue<Boolean> withPosts,
+        InputValue<Integer> first
 ) {
 }
