@@ -41,6 +41,15 @@
     </pluginRepository>
   </pluginRepositories>
 
+  <dependencies>
+    <!-- tag::dependency[] -->
+    <dependency>
+      <groupId>io.micronaut</groupId>
+      <artifactId>micronaut-inject</artifactId>
+    </dependency>
+    <!-- end::dependency[] -->
+  </dependencies>
+
   <build>
     <plugins>
       <!-- tag::plugin[] -->
