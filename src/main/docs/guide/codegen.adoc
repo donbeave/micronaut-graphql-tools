@@ -13,3 +13,43 @@ The generator writes each union and each interface type as a Java interface in t
 An interface is a plain interface, and the generator reports why, when a member is an existing class that `typeMappings` names (the warning `mapped-member`) or when a union has a member that `interfaceTypes` generates as an interface (the warning `selected-member`). `NEVER` writes plain interfaces without a diagnostic. A plain interface is open: a hand-written class implements it directly and registers itself as a member. A sealed interface is closed, and a class that is not generated cannot join it. Resolver contracts are never sealed, because Micronaut AOP subclasses their implementations.
 
 An interface type has one abstract accessor for each of its fields that has no arguments, and the interface is `@Introspected` with `@AccessorsStyle(readPrefixes = "")`, which is what the library needs to read the fluent accessors of an interface (see the models page).
+
+== Object types as open interfaces
+
+Some object types are not records. A class of your own wraps an entity or a remote message and has to be the model of the type, and a record cannot be that class. The option `interfaceTypes` selects such types: an entry is the SDL name of an object type (`Entity`), or a directive name with a leading `@` (`@open`), which selects every object type that applies the directive. The generator writes a selected type as an interface and not as a record. The interface is `@Introspected`, has the accessors of the previous section and extends the interfaces that the type implements. A sealed interface permits it, so the generator writes it `non-sealed`, which is the one form of an interface that a class outside the generated sources can implement.
+
+The marker directive is part of the schema, and nothing at runtime wires it:
+
+[source,graphql]
+----
+directive @open on OBJECT
+
+type Entity @open {
+  id: ID!
+  name: String!
+  nickname: String
+  tags: [String!]!
+}
+----
+
+The server rejects an applied directive that has no wiring, so list the marker in `micronaut.graphql.tools.allow.inert-directives` (see <<directives,Directives>>), or the startup fails with `[unwired-directive]`. With `interfaceTypes` set to `@open`, the generator writes this interface for the type above:
+
+snippet::example.models.OpenModelFixtures[project-base="test-suite", source="test", tags="interface", indent="0"]
+
+A hand-written class implements the interface like any other, and so does a record or a data class. The class keeps whatever else it needs, and the library reads the properties of the type through the introspection of the interface:
+
+snippet::example.models.OpenModelFixtures[project-base="test-suite", source="test", tags="hand-written-class", indent="0"]
+
+snippet::example.models.OpenModelFixtures[project-base="test-suite", source="test", tags="record", indent="0"]
+
+A resolver returns the interface, and each element binds through it, whichever class it is:
+
+snippet::example.models.OpenModelFixtures[project-base="test-suite", source="test", tags="resolver", indent="0"]
+
+An open interface differs from a sealed one in who may implement it. A sealed interface lists its members, and only the types that the generator writes can join it. A class of your own cannot implement it, and a `switch` over it is exhaustive for that reason. An open interface has no such list: any number of classes implement it, and the compiler cannot check a `switch` over it for completeness. A union that has a selected object type as a member is a plain interface, because an interface cannot implement the union (the warning `selected-member`).
+
+A getter that only an implementation declares is not a property of the GraphQL type. The properties of the type are the accessors that the interface declares, so `source()` of the class above is not part of the schema, and a query that selects `source` fails validation. To make the value a field of the type, declare the field in the schema and give it one of two homes: a type resolver, which reads the value from the instance, or the interface itself, where every implementation then has to declare the accessor, and the generator writes it when the field has no arguments. Keep the field out of the schema when only your own code needs the value. A type resolver for the interface looks like this:
+
+snippet::example.models.OpenModelFixtures[project-base="test-suite", source="test", tags="type-resolver", indent="0"]
+
+The accessors are fluent (`name()`, not `getName()`), which is what the `RECORD` model style writes, and the interface carries `@AccessorsStyle(readPrefixes = "")` for that reason. The `BEAN` model style writes no model yet.

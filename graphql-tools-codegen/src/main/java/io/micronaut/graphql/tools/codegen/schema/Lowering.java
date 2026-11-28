@@ -120,7 +120,25 @@ final class Lowering {
         this.schema = schema;
         this.diagnostics = diagnostics;
         this.text = new NodeText(options.commentsAsDescriptions());
-        this.selectedObjects = new HashSet<>(options.interfaceTypes());
+        this.selectedObjects = selectedObjects(options, schema);
+    }
+
+    // an interfaceTypes entry is the SDL name of an object type, or @name for every object type that applies the directive
+    private static Set<String> selectedObjects(Options options, MergedSchema schema) {
+        Set<String> selected = new HashSet<>();
+        for (String entry : options.interfaceTypes()) {
+            if (!entry.startsWith("@")) {
+                selected.add(entry);
+                continue;
+            }
+            String directive = entry.substring(1);
+            for (MergedType type : schema.types.values()) {
+                if (applies(type, directive)) {
+                    selected.add(type.name);
+                }
+            }
+        }
+        return selected;
     }
 
     static Ir lower(Options options, MergedSchema schema, Map<String, String> inherited, OperationDocuments.Parsed operations,
@@ -251,6 +269,14 @@ final class Lowering {
         }
         for (int i = 0; i < options.interfaceTypes().size(); i++) {
             String name = options.interfaceTypes().get(i);
+            if (name.startsWith("@")) {
+                if (schema.types.values().stream().noneMatch(it -> applies(it, name.substring(1)))) {
+                    diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_INTERFACE_TYPE,
+                            "The option interfaceTypes." + i + " names the directive '" + name + "', which no object type of the schema applies.",
+                            "interfaceTypes." + i, null));
+                }
+                continue;
+            }
             MergedType type = schema.types.get(name);
             if (type == null || type.kind != Kind.OBJECT) {
                 diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_INTERFACE_TYPE,
@@ -258,6 +284,10 @@ final class Lowering {
                         "interfaceTypes." + i, null));
             }
         }
+    }
+
+    private static boolean applies(MergedType type, String directive) {
+        return type.kind == Kind.OBJECT && type.directives.stream().anyMatch(applied -> applied.getName().equals(directive));
     }
 
     private void checkFieldMapping(String key, MergedType owner, String field) {

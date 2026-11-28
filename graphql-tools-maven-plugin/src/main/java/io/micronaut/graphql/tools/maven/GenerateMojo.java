@@ -115,7 +115,7 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "model.style", defaultValue = "RECORD")
     private String modelStyle;
 
-    /** The SDL names of the object types that are generated as interfaces. */
+    /** The selectors of the object types that are generated as non-sealed interfaces: an SDL type name, or a directive name with a leading @ for every object type that applies it. */
     @Parameter
     private List<String> interfaceTypes;
 

@@ -64,8 +64,8 @@ final class OptionsValidator {
         affix("typeNameSuffix", options.typeNameSuffix(), false);
         for (int i = 0; i < options.interfaceTypes().size(); i++) {
             String name = options.interfaceTypes().get(i);
-            if (!GRAPHQL_NAME.matcher(name).matches()) {
-                invalid("interfaceTypes." + i, "The option interfaceTypes." + i + " must be an SDL type name, not '" + name + "'.");
+            if (!GRAPHQL_NAME.matcher(name.startsWith("@") ? name.substring(1) : name).matches()) {
+                invalid("interfaceTypes." + i, "The option interfaceTypes." + i + " must be an SDL type name or a directive name with a leading @, not '" + name + "'.");
             }
         }
         contractNameTemplate();
