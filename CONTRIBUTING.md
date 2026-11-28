@@ -317,7 +317,7 @@ This is the layout of the code now. `graphql-tools` is the library, `graphql-too
 | `io.micronaut.graphql.tools.security.internal` | graphql-tools-security | Internal | The context contributor, the decorator and fetcher of the secured fields and the instrumentation of the hook |
 | `io.micronaut.graphql.tools.testing` | graphql-tools-testing | Public API | `GraphQLTester`, `GraphQLTestRequest` and `GraphQLTestResponse`, the in-process tester and its fluent assertions |
 | `io.micronaut.graphql.tools.testing.internal` | graphql-tools-testing | Internal | The context contributor that copies the values of a test request into the GraphQL context |
-| `io.micronaut.graphql.tools.client` | graphql-tools-client | Public API | `GraphQLRequest`, `GraphQLResponse`, `GraphQLError`, `OperationType`, `GraphQLMediaTypes` and `GraphQLClientAttributes`, the types of a call |
+| `io.micronaut.graphql.tools.client` | graphql-tools-client | Public API | `GraphQLRequest`, `GraphQLResponse`, `GraphQLError`, `OperationDescriptor`, `OperationType`, `GraphQLMediaTypes` and `GraphQLClientAttributes`, the types of a call |
 | `io.micronaut.graphql.tools.client.annotation` | graphql-tools-client | Public API | The annotations of a client: `GraphQLClient`, `GraphQLOperation` and `GraphQLVariable` |
 | `io.micronaut.graphql.tools.client.exceptions` | graphql-tools-client | Public API | `GraphQLClientException` and its subclasses `GraphQLErrorsException` and `GraphQLTransportException` |
 | `io.micronaut.graphql.tools.client.internal` | graphql-tools-client | Internal | The call path, the wiring of the client beans and the metadata annotation of an operation method |

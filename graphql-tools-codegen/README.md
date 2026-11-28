@@ -359,21 +359,21 @@ transport code. The names are the ones that the IR gives, so `typeNamePrefix` an
 
 A `@skip` or `@include` field, and a nullable schema field, is a nullable component, so a primitive never reads an absent value as `0` or `false`. A non-null `Int`, `Float` or `Boolean` that no directive can remove is a primitive.
 
-**The request class.** It is a final class that describes an operation and sends nothing:
+**The request class.** It is a final class that describes an operation and sends nothing. It implements `io.micronaut.graphql.tools.client.OperationDescriptor<Variables, Result>` (#908), so `GraphQLHttpClient` executes it and a transport of your own decodes its replies with the decoders of the interface, which are default methods of the client module:
 
 | Member | Holds |
 | --- | --- |
-| `NAME`, `name()` | The operation name |
-| `DOCUMENT`, `document()` | The assembled document, a compile-time constant, so that `@GraphQLOperation(GetUser.DOCUMENT)` works |
-| `HASH`, `hash()` | The SHA-256 of the document, 64 lower-case hexadecimal digits |
-| `TYPE`, `kind()` | `io.micronaut.graphql.tools.client.OperationType`: `QUERY`, `MUTATION` or `SUBSCRIPTION` |
-| `FIELD` | The response key of the one root field, for an operation whose payload is that field; absent when the payload is the `data` object |
-| `RESULT` | The `Argument` of the payload: the value of the root field, or the `data` object |
+| `NAME`, `getName()` | The operation name |
+| `DOCUMENT`, `getDocument()` | The assembled document, a compile-time constant, so that `@GraphQLOperation(GetUser.DOCUMENT)` works |
+| `HASH`, `getHash()` | The SHA-256 of the document, 64 lower-case hexadecimal digits |
+| `TYPE`, `getKind()` | `io.micronaut.graphql.tools.client.OperationType`: `QUERY`, `MUTATION` or `SUBSCRIPTION` |
+| `FIELD`, `getRootField()` | The response key of the one root field, for an operation whose payload is that field; absent when the payload is the `data` object, and `getRootField()` returns `null` then |
+| `RESULT`, `getResultType()` | The `Argument` of the payload: the value of the root field, or the `data` object |
 | `DATA` | The `Argument` that the `data` object of the response is read as: `RESULT` for a `data` payload, and a `Map` from `FIELD` to the value for a field payload, so `GraphQLRequest.builder(GetUser.DATA)` works with the low-level client |
-| `variables()` | The variables record; the constructor takes it, and an operation without variables also has a constructor without arguments |
+| `getVariables()` | The variables record; the constructor takes it, and an operation without variables also has a constructor without arguments |
 
 A subscription operation is the same class with `TYPE` `SUBSCRIPTION` and its result record; the transport is not part of the generated code. The request class has `equals`, `hashCode` and `toString` over the variables. The members above are the ones that
-later work builds on: the scalar wire mappings and the executable descriptor change the types of the components or add members, and do not rename these.
+later work builds on: the scalar wire mappings change the types of the components or add members, and do not rename these.
 
 **What the generated sources compile against.** The client module and the JSON implementation of Micronaut Serialization (`io.micronaut.serde:micronaut-serde-jackson`, which the client needs anyway) are enough: the client module exposes JSpecify (`org.jspecify:jspecify`, an annotation-only jar) as an API dependency, Micronaut Serialization
 brings the Jackson annotations that the compile-time checks read for the polymorphic types and the enum default constant, and `Argument` and `Singleton` come with the Micronaut APIs. `ClientEmitterSpec` compiles the output against exactly that class path, with the processors of the compile-time checks over declarative client methods that use the result types, so
