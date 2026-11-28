@@ -50,6 +50,8 @@ final class OptionsForm {
         put(map, "modelStyle", o.modelStyle(), defaults.modelStyle());
         putList(map, "interfaceTypes", o.interfaceTypes(), defaults.interfaceTypes());
         put(map, "sealedAbstractTypes", o.sealedAbstractTypes(), defaults.sealedAbstractTypes());
+        put(map, "inputOmission", o.inputOmission(), defaults.inputOmission());
+        putList(map, "omissionFields", o.omissionFields(), defaults.omissionFields());
         put(map, "typeNamePrefix", o.typeNamePrefix(), defaults.typeNamePrefix());
         put(map, "typeNameSuffix", o.typeNameSuffix(), defaults.typeNameSuffix());
         put(map, "nullableAnnotation", o.nullableAnnotation(), Options.defaultNullableAnnotation(o.mode()));
@@ -97,6 +99,8 @@ final class OptionsForm {
         reader.enumValue("modelStyle", ModelStyle.values(), b::modelStyle);
         reader.list("interfaceTypes", b::interfaceTypes);
         reader.enumValue("sealedAbstractTypes", SealedAbstractTypes.values(), b::sealedAbstractTypes);
+        reader.enumValue("inputOmission", InputOmission.values(), b::inputOmission);
+        reader.list("omissionFields", b::omissionFields);
         reader.string("typeNamePrefix", b::typeNamePrefix);
         reader.string("typeNameSuffix", b::typeNameSuffix);
         reader.string("nullableAnnotation", b::nullableAnnotation);

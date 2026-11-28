@@ -1,10 +1,52 @@
 The code generator turns a GraphQL schema into Java, Kotlin or Groovy sources in the application's own source set. It is one library, `micronaut-graphql-tools-codegen`, and the build plugins map their configuration onto its options one to one and add only wiring. The generator runs on the build's class path, never on the application's, and it uses no Jackson.
 
-NOTE: This version of the generator checks the options, parses the schema files and reports what is wrong. It emits the enums, the unions and interfaces as sealed interfaces, the object models as records and the name constants of Java and no other source file yet: the other emitters arrive in later changes, and the plugin already writes whatever the generator returns, reconciles the output directory and registers the source roots, so the build wiring below is final.
+NOTE: This version of the generator checks the options, parses the schema files and reports what is wrong. It emits the enums, the unions and interfaces as sealed interfaces, the object models and the input types as records and the name constants of Java and no other source file yet: the other emitters arrive in later changes, and the plugin already writes whatever the generator returns, reconciles the output directory and registers the source roots, so the build wiring below is final.
 
 The section has one page so far:
 
 * <<codegenMavenPlugin,Maven Plugin>> shows the `generate` goal, its parameters, the source directories of the three languages and the incremental behaviour.
+
+== Enums
+
+In server mode the generator annotates each enum with `@Introspected`, because the library binds an enum through its introspection (see <<models,Models>>).
+
+== Input types
+
+The generator writes each input type as a Java record in the model package, whatever the model style: an input is a record in every case. The record is `@Introspected`, which is all the library needs to build it through its canonical constructor, with one component for each input field in schema order (the fields of an `extend input` after those of the base definition). A non-null field is its own type, a primitive for `Int`, `Float` and `Boolean`; a non-null field with a default value is the same, because the server applies the default. A nullable field is a reference type annotated with the `nullableAnnotation` (`@Nullable String`), and a list is a `java.util.List` of its element. A record has value equality, so an input is usable as the key of a data loader.
+
+[source,java]
+----
+@Introspected
+public record Contact(
+        String name,
+        @Nullable String nickname,
+        @Nullable Integer age,
+        @Nullable Priority priority,
+        int count,
+        @Nullable List<String> tags,
+        @Nullable Address address
+) {
+}
+----
+
+A left-out field and an explicit `null` are both `null` in such a record. To tell them apart, set `inputOmission` to `ARGUMENT_VALUE`: every nullable field becomes an api:io.micronaut.graphql.tools.input.ArgumentValue[] of its reference type, and the record receives `ArgumentValue.omitted()` for a field that the request leaves out. `omissionFields` narrows the choice to the fields that need it, as `Type.field` selectors where either part may be `*`: `ContactPatch.*` is every field of one input type, `*.city` the field `city` of every input type. The default, an empty list, selects every nullable field. A non-null field is never an `ArgumentValue`, because it cannot be left out without a default, and a selector that matches no nullable field is reported as the warning `unused-omission-field`.
+
+[source,java]
+----
+@Introspected
+public record ContactPatch(
+        ArgumentValue<String> name,
+        ArgumentValue<String> nickname,
+        ArgumentValue<List<String>> tags,
+        ArgumentValue<Address> address,
+        int rank
+) {
+}
+----
+
+Omission needs no setting at runtime. The option `micronaut.graphql.tools.input.detect-omission` is removed: declaring an `ArgumentValue` component is all it takes, and a record without one pays nothing for omission (see <<inputs,Inputs>>). Setting the removed key fails the startup.
+
+A record constructor takes at most 254 parameter slots, a non-null `Float` counting for two, so an input type with more fields fails the generation with the error `input-too-wide`, which names the type. Split the input type, or map it to a hand-written class with `typeMappings`, which generates nothing for it.
 
 == Unions and interfaces
 

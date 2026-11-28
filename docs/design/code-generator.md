@@ -165,6 +165,8 @@ under the same rules):
 | Models | `modelStyle` | enum `RECORD`, `BEAN` | `RECORD` |
 | Models | `interfaceTypes` | list of SDL object type names | empty |
 | Models | `sealedAbstractTypes` | enum `AUTO`, `NEVER` | `AUTO` |
+| Models | `inputOmission` | enum `NONE`, `ARGUMENT_VALUE` | `NONE` |
+| Models | `omissionFields` | list of `Type.field` selectors, `*` for either part | empty (every nullable input field) |
 | Models | `typeNamePrefix`, `typeNameSuffix` | string | empty |
 | Models | `nullableAnnotation` | class name, empty for none | `io.micronaut.core.annotation.Nullable`; `org.jspecify.annotations.Nullable` in client mode |
 | Contracts | `rootContracts` | boolean | `true` |
