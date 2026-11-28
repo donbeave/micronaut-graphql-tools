@@ -6,9 +6,9 @@ The client adds no configuration key of its own. It is configured with the keys 
 
 The service id of `@GraphQLClient` is the Micronaut one, so the server comes from `micronaut.http.services.<id>.url` or `micronaut.http.services.<id>.urls` (several URLs are load balanced), and the timeouts, TLS, proxy and HTTP version settings of `micronaut.http.services.<id>.*` apply. A client filter with `@ClientFilter(serviceId = "<id>")` runs on each call.
 
-The test of the example points the service id `example` at the embedded server:
+The test of the example points the service id `example` at the embedded server, which listens on a random port, with a listener of the server start event:
 
-snippet::example.client.ServiceClientTest[project-base="test-suite", source="serdeTest", tags="discovery", indent="0"]
+snippet::example.client.ServiceAddress[project-base="test-suite", source="serdeTest", tags="address", indent="0"]
 
 The id can also be a URL: `@GraphQLClient("https://books.example.com")` calls that server without configuration, and `@GraphQLClient("/")`, as in the example suites, calls the application itself.
 
