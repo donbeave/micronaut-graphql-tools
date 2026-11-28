@@ -245,6 +245,9 @@ public class GenerateMojo extends AbstractMojo {
             schemaFiles = SchemaFileSelector.select(schemaRoot, options.includes(), options.excludes());
             Map<String, String> fingerprinted = new TreeMap<>(options.toMap());
             fingerprinted.put("publishTypeMappings", Boolean.toString(publishTypeMappings));
+            // a directory that does not exist is an error of the generator, so it must change the fingerprint and never pass as up to date
+            fingerprinted.put("missingOperationDirectories", operationRoots.entrySet().stream()
+                    .filter(root -> !root.getValue().toFile().isDirectory()).map(Map.Entry::getKey).toList().toString());
             fingerprint = GeneratedSources.fingerprint(generatorVersion(), fingerprinted, schemaRoot, schemaFiles, dependencies,
                     operationDocuments(operationRoots, options));
         } catch (UncheckedIOException e) {

@@ -274,6 +274,20 @@ class ClientModeMojoSpec extends Specification {
         !Files.exists(mappings)
     }
 
+    def "a root that does not exist fails the goal even when the other roots are unchanged since a successful run"() {
+        given:
+        write('src/main/graphql/GetBook.graphql', GET_BOOK)
+        project().mojo.execute()
+
+        when:
+        project('', "<operationDirectory>src/main/graphql</operationDirectory><operationDirectory>${workspace.resolve('gone')}</operationDirectory>")
+                .mojo.execute()
+
+        then:
+        thrown(MojoFailureException)
+        errors.any { it.contains('operation-file-unreadable') && it.contains('gone') }
+    }
+
     def "server mode does not read the operation directories"() {
         given:
         write('src/main/graphql/Broken.graphql', 'query Broken { nope }\n')
