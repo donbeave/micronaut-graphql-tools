@@ -41,11 +41,13 @@ class OpenModelTest {
             val result = execute(context, "{ entities { id name nickname tags } }")
             assertTrue(result.errors.isEmpty(), result.errors.toString())
             assertEquals(
-                listOf(
-                    mapOf("id" to "w-1", "name" to "wrapped w-1", "nickname" to null, "tags" to listOf("wrapped")),
-                    mapOf("id" to "s-1", "name" to "snap", "nickname" to "sn", "tags" to listOf("a", "b"))
+                mapOf(
+                    "entities" to listOf(
+                        mapOf("id" to "w-1", "name" to "wrapped w-1", "nickname" to null, "tags" to listOf("wrapped")),
+                        mapOf("id" to "s-1", "name" to "snap", "nickname" to "sn", "tags" to listOf("a", "b"))
+                    )
                 ),
-                result.getData<Map<String, Any?>>()["entities"]
+                result.getData<Any>()
             )
         }
     }
@@ -65,8 +67,8 @@ class OpenModelTest {
             val result = execute(context, "{ entities { id source } }")
             assertTrue(result.errors.isEmpty(), result.errors.toString())
             assertEquals(
-                listOf(mapOf("id" to "w-1", "source" to "remote"), mapOf("id" to "s-1", "source" to "local")),
-                result.getData<Map<String, Any?>>()["entities"]
+                mapOf("entities" to listOf(mapOf("id" to "w-1", "source" to "remote"), mapOf("id" to "s-1", "source" to "local"))),
+                result.getData<Any>()
             )
         }
     }
