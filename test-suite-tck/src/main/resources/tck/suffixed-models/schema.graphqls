@@ -1,0 +1,30 @@
+# The classes carry the suffix Model and name their type with @GraphQLType(name), as the code generator emits them when
+# its names differ from the schema names; no dictionary entry and no naming convention is configured.
+extend type Query {
+  suffixedResults: [SuffixedResult!]!
+  suffixedPets: [SuffixedPet!]!
+}
+
+union SuffixedResult = SuffixedBook | SuffixedMagazine
+
+type SuffixedBook {
+  title: String!
+}
+
+type SuffixedMagazine {
+  issue: Int!
+}
+
+interface SuffixedPet {
+  name: String!
+}
+
+type SuffixedDog implements SuffixedPet {
+  name: String!
+  barks: Boolean!
+}
+
+type SuffixedCat implements SuffixedPet {
+  name: String!
+  lives: Int!
+}

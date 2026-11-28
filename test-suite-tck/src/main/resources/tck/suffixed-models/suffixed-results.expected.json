@@ -1,0 +1,8 @@
+{
+  "data": {
+    "suffixedResults": [
+      { "__typename": "SuffixedBook", "title": "suffixed" },
+      { "__typename": "SuffixedMagazine", "issue": 9 }
+    ]
+  }
+}
