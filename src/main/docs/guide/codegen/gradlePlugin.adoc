@@ -106,4 +106,4 @@ dependencies {
 
 Declare the lines of your build only: a Kotlin project that adds `annotationProcessor` next to `ksp` or `kapt` writes every introspection twice, and its `jar` task fails on the duplicate entry.
 
-The `GeneratedSourceSetsFunctionalSpec` scenarios build a Java, a Kotlin plus KSP, a Kotlin plus kapt and a Groovy project this way and check that Micronaut writes the introspection of a generated `@Introspected` class in each.
+The `GeneratedSourceSetsFunctionalSpec` scenarios build a Java, a Kotlin plus KSP, a Kotlin plus kapt and a Groovy project this way. Each project compiles a source file of its own against the enum, the records and the sealed interfaces that the generator wrote for a schema with an interface and a union, and the scenarios check that Micronaut writes the introspection of the generated records and of the generated interface in each.
