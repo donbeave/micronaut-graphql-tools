@@ -18,10 +18,17 @@ import com.example.model.SearchSearchOther
 import com.example.model.SearchSearchUser
 import com.example.model.Status
 import io.micronaut.graphql.tools.client.GraphQLRequest
+import io.micronaut.graphql.tools.client.InputValue
 
 object KotlinCaller {
 
-    fun request(id: String): GetUser = GetUser(GetUserVariables(id, true, null))
+    fun request(id: String): GetUser = GetUser(GetUserVariables(id, InputValue.of(true), InputValue.omitted()))
+
+    // a required position takes its own type, and a position that may be left out takes an InputValue of three states
+    fun request(id: String, withPosts: InputValue<Boolean>, first: InputValue<Int>): GetUser =
+        GetUser(GetUserVariables(id, withPosts, first))
+
+    fun states(): List<InputValue<String>> = listOf(InputValue.omitted(), InputValue.nullValue(), InputValue.of("x"))
 
     fun lowLevel(request: GetUser): GraphQLRequest<Map<String, com.example.model.GetUserUser>> =
         GraphQLRequest.builder(GetUser.DATA)

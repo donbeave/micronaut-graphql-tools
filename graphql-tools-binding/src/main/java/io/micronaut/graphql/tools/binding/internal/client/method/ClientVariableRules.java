@@ -93,7 +93,7 @@ public final class ClientVariableRules {
             }
             GraphQLType type = resolve(schema, variable.getType());
             if (type != null) {
-                types.match(parameter.type(), type, parameter.name(), at);
+                types.match(parameter.type(), type, parameter.name(), variable.getDefaultValue() != null, at);
             }
         }
         return findings;
