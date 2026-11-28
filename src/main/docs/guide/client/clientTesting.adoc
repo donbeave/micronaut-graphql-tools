@@ -3,9 +3,13 @@ A client is tested like any Micronaut bean: with `@MicronautTest`, against a ser
 
 == Against the embedded server
 
-A test starts the application with `@MicronautTest` and points the service id at its embedded server. A property provider chooses a free port, and the same port goes into the server and the service URL:
+A test starts the application with `@MicronautTest` and points the service id at its embedded server. The server binds a random port (`micronaut.server.port` set to `-1`), because a port that a test picks before the server starts can be taken by another process in between. A property provider sets the port and, for a test on a loaded machine, a generous read timeout of the service:
 
 snippet::example.client.ServiceClientTest[project-base="test-suite", source="serdeTest", tags="discovery", indent="0"]
+
+A listener of the server start event then points the service id at the address the server really listens on:
+
+snippet::example.client.ServiceAddress[project-base="test-suite", source="serdeTest", tags="address", indent="0"]
 
 The declarative client, or the low-level `GraphQLHttpClient`, is injected in the test and called as in the application:
 
