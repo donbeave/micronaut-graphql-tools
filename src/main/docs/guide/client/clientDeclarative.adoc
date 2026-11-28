@@ -97,6 +97,24 @@ snippet::example.client.ExampleClient[project-base="test-suite", source="serdeTe
 
 snippet::example.client.DeclarativeClientTest[project-base="test-suite", source="serdeTest", tags="mutation", indent="0"]
 
+== Omitted, null and a value
+
+A nullable variable, or a nullable field of an input type, has three states for the server: the key is left out, so the default value that the schema declares applies, the key is `null`, which no default replaces, and the key holds a value. A plain parameter cannot tell the first two apart, because a Java `null` is sent as JSON `null`. A parameter of the type api:io.micronaut.graphql.tools.client.InputValue[] chooses per call:
+
+* `InputValue.omitted()` sends no key.
+* `InputValue.nullValue()` sends `null`, and `InputValue.ofNullable(value)` sends `null` for a `null` value.
+* `InputValue.of(value)` sends the encoded value.
+
+In this schema the argument `limit` of `recentBooks` has the default `3`, and the operation passes its variable `$limit` to it:
+
+snippet::example.client.ExampleClient[project-base="test-suite", source="serdeTest", tags="presence", indent="0"]
+
+An omitted variable gets three books, an explicit `null` gets all of them, and a value gets that many:
+
+snippet::example.client.DeclarativeClientTest[project-base="test-suite", source="serdeTest", tags="presence", indent="0"]
+
+The same type is a property or a component of an input class, a record or a data class, at any depth and inside a list of input objects, and the encoder leaves out the key of an omitted one. A class of your own needs `@JsonInclude(JsonInclude.Include.NON_ABSENT)`, the annotation that the generated records carry, when the application sets the Micronaut Serialization inclusion to `ALWAYS`, and for a required list that can be empty. A required position, a non-null type without a default value, is declared with its own type and has no omitted state; the compile-time checks reject an `InputValue` there (`[client-variable-type]`). An `InputValue` is the counterpart of the server's api:io.micronaut.graphql.tools.input.ArgumentValue[], a separate type because the client does not depend on the server runtime. With the low-level client, `GraphQLRequest.Builder#variable` takes an `InputValue` as well, and an omitted one removes the variable.
+
 == Scalars
 
 A scalar maps to the Java type that its position declares, and Micronaut Serialization encodes it. A `java.time` value and a `Long` with more digits than a JavaScript number holds round-trip exactly:

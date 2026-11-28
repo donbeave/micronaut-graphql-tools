@@ -1,0 +1,27 @@
+enum Priority {
+  LOW
+  HIGH
+}
+
+input Address {
+  street: String!
+  city: String
+}
+
+input Contact {
+  name: String!
+  nickname: String
+  age: Int
+  priority: Priority = LOW
+  count: Int! = 1
+  tags: [String!]
+  address: Address
+}
+
+input ContactPatch {
+  name: String
+  nickname: String
+  tags: [String!]
+  address: Address
+  rank: Int!
+}

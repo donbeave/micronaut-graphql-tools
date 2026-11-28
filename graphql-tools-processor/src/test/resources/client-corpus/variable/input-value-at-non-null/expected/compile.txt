@@ -1,0 +1,1 @@
+client-variable-type example.BookClient#book(io.micronaut.graphql.tools.client.InputValue) inline:1:12

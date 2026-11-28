@@ -8,9 +8,8 @@ Gradle project `:micronaut-graphql-tools-codegen`, folder `graphql-tools-codegen
 The code generator of the library, as a plain Java library: the Gradle plugin and the Maven plugin map their configuration one
 to one onto it and add only wiring. This module holds the entry point, the options model, the diagnostics, the schema loader and
 the intermediate representation (IR), including the operation IR of client mode. The Java emitter (`JavaEmitter`, behind the package-private `Emitter` interface) writes the
-enums, the object models (records) and the name constants of the IR; the other languages and the bean model style, the inputs,
-interfaces, unions and contracts produce no source file yet. A record that implements an interface or belongs to a union names it, so
-the output compiles only once the interface emission exists. The type mappings file is written for every run that has no errors: it checks the options, loads the schema files,
+enums, the unions and interfaces (sealed interfaces), the object models and the input types (records) and the name constants of the IR; in client mode `ClientEmitter` writes the client models (see "Client models"). The other languages and the bean model style
+and contracts produce no source file yet. The type mappings file is written for every run that has no errors: it checks the options, loads the schema files,
 builds the IR and reports what is wrong.
 Each package that holds a generated type gets a `package-info.java`.
 
@@ -59,6 +58,8 @@ reference; this is the summary.
 | `modelStyle` | `RECORD` or `BEAN` | `RECORD` |
 | `interfaceTypes` | list of selectors: an SDL object type name, or `@directive` for every object type that applies the directive | empty |
 | `sealedAbstractTypes` | `AUTO` or `NEVER` | `AUTO`; `NEVER` writes plain interfaces |
+| `inputOmission` | `NONE` or `ARGUMENT_VALUE` | `NONE`; `ARGUMENT_VALUE` writes an `ArgumentValue` component for each selected nullable input field; server mode only |
+| `omissionFields` | list of `Type.field` selectors, `*` for either part | empty: every nullable field of every input type; needs `inputOmission` `ARGUMENT_VALUE` |
 | `typeNamePrefix`, `typeNameSuffix` | string | empty |
 | `nullableAnnotation` | class name, empty for none | `io.micronaut.core.annotation.Nullable`; `org.jspecify.annotations.Nullable` in client mode |
 | `rootContracts` | `true` or `false` | `true` |
@@ -178,11 +179,11 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `extension-kind-mismatch` | error | An `extend` is of another kind than its base, such as `extend type` of an enum |
 | `unknown-type` | error | A field, argument, union, interface or root operation names a type that is defined nowhere and not in `typeMappings` |
 | `unmapped-scalar` | error | A custom scalar has no `typeMappings` entry; there is no silent `String` |
-| `reserved-name` | error | A type, field, argument or enum value name is a Java keyword (and a Kotlin or Groovy keyword for that language); a generated type or contract name is `record`, `var`, `sealed`, `permits` or `yield`, which Java restricts as type names in every output language |
+| `reserved-name` | error | A type, field, argument, enum value or (client mode) variable name is a Java keyword (and a Kotlin or Groovy keyword for that language); a generated type or contract name is `record`, `var`, `sealed`, `permits` or `yield`, which Java restricts as type names in every output language |
 | `invalid-implements` | error | A type implements a type that is not an interface, such as an object type or an enum |
 | `invalid-union-member` | error | A union has a member that is not an object type |
 | `reserved-contract-name` | error | `contractNameTemplate` resolves a contract to `Query`, `Mutation` or `Subscription`, the name of a root type |
-| `object-method-name` | error | A field is named like a method of `java.lang.Object` (`clone`, `finalize`, `getClass`, `hashCode`, `notify`, `notifyAll`, `toString`, `wait`) |
+| `object-method-name` | error | A field or (client mode) variable is named like a method of `java.lang.Object` (`clone`, `finalize`, `getClass`, `hashCode`, `notify`, `notifyAll`, `toString`, `wait`) |
 | `name-collision` | error | Two schema elements, or an element and a generated helper class (`GraphQLTypeNames`, `<Type>Names`), generate the same class, or two name constants of one class have the same identifier; the class comparison folds the case of the path, because two names such as `Foo` and `foo` overwrite each other on a case-insensitive file system |
 | `root-type-reference` | error | A field or argument has a root operation type as its type (map it with `typeMappings`) |
 | `field-mapping-not-scalar` | error | A `Type.field` entry of `typeMappings` names a field whose type is an object, interface, union, enum or input type |
@@ -193,6 +194,8 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `dependency-type-mappings` | warning | The mappings of a dependency conflict with another's, are unreadable or are not class names |
 | `unused-type-mapping` | warning | A `typeMappings` entry names no type or field of the schema |
 | `unused-interface-type` | warning | An `interfaceTypes` entry names no object type of the schema, or names a directive that no object type applies |
+| `unused-omission-field` | warning | An `omissionFields` entry selects no nullable field of an input type |
+| `input-too-wide` | error | An input type has more fields than a constructor takes: 254 parameter slots, where a primitive `double` (a non-null `Float`, except in client mode when it has a default value) takes two |
 
 The option diagnostics (`unknown-option`, `invalid-option-value`, `missing-option`, `invalid-option-combination`) are described under the
 options above. A keyword or `Object` method name is an error until a renaming rule exists; there is no renaming option yet.
@@ -201,6 +204,8 @@ options above. A keyword or `Object` method name is an error until a renaming ru
 that `interfaceTypes` does not select, in `modelPackage`. The record has `@Generated` (no date), `@Introspected`, the description as Javadoc
 and `@Deprecated` for a deprecated type or field, and `@GraphQLType(name = "<SDL name>")` when a prefix or suffix makes the generated name
 differ from the SDL name. It carries no serialization annotation: the library reads a server model through its introspection.
+
+The generator writes no type dictionary and no index of the generated contracts. The annotation is what binds a union member or an interface implementation whose name was changed, and the compile-time checks see the generated sources as ordinary sources.
 
 | Rule | Result |
 | --- | --- |
@@ -216,6 +221,26 @@ differ from the SDL name. It carries no serialization annotation: the library re
 | JSpecify | When `nullableAnnotation` is in `org.jspecify.annotations`, the `package-info.java` of the model package is `@NullMarked` |
 
 `modelStyle` `BEAN` writes no model yet.
+
+**Inputs.** The Java emitter writes one record for each input type in `modelPackage`, whatever the `modelStyle`: an input is a record in every
+case. The record has `@Generated` (no date) and `@Introspected`, which is all the library needs to build it through its canonical constructor. A
+`@GraphQLInput` annotation is not needed and is not written. The documentation rules and the type rules of the object model records apply, with these differences.
+
+| Rule | Result |
+| --- | --- |
+| Components | The input fields in schema order, the fields of an extension after those of the base definition |
+| A non-null field | Its type, a primitive for `Int`, `Float` and `Boolean`; a non-null field with a default value is the same, because the server applies the default |
+| A nullable field | The `nullableAnnotation` on the type (`@Nullable String`), and a reference type; a left-out field and an explicit `null` are both `null` |
+| `inputOmission` `ARGUMENT_VALUE` | A nullable field that `omissionFields` selects is `ArgumentValue<T>` of its reference type, which tells a left-out field from an explicit `null`; a list keeps the nullability of its elements (`ArgumentValue<List<@Nullable String>>`). A non-null field is never an `ArgumentValue`. Server mode only |
+| `omissionFields` | `Type.field` selects one field, `Type.*` every field of a type, `*.field` a field of that name in every input type, and `*.*` everything; empty selects every nullable field. An entry that selects no nullable field is the warning `unused-omission-field` |
+| Equality | A record has value equality (`equals`, `hashCode`, `toString`), and so does `ArgumentValue`, so an input is usable as a key of a data loader |
+| Width | A constructor takes at most 254 parameter slots, so an input type of more fields is the error `input-too-wide`; split it, or map it to a hand-written class with `typeMappings` |
+
+The runtime needs no option for omission: an `ArgumentValue` component is detected on its own (the option `micronaut.graphql.tools.input.detect-omission` is removed, see the
+guide), and a record without one pays nothing for it.
+
+**Enums.** In server mode an enum is `@Introspected`, because the library binds an enum through its introspection and fails the startup with
+`[class-not-introspected]` for one without it; a client mode enum carries no annotation.
 
 **Unions and interfaces.** The Java emitter writes one interface in `modelPackage` for each union, each interface type and each object type
 that `interfaceTypes` selects. A sealed one is `public sealed interface X permits A, B`, listing its `members` in schema order; every
@@ -260,8 +285,7 @@ With `mode` `CLIENT` the generator reads operation documents as well as the sche
 `io.micronaut.graphql.tools.codegen.ir.client`: `OperationDocument`, `Variable`, `SelectionSet` (with `SelectedField`,
 `SelectedArgument`, `InlineFragment` and `FragmentSpread`) and `FragmentDefinition`. Client mode lists only the enums, inputs and
 custom scalars that an operation reaches (through its variables and the fields it selects), so a custom scalar that no operation uses
-needs no mapping; it has no resolver contract and no name constants. The Java emitter for client models writes these nodes in a later
-change; until then client mode emits the enums.
+needs no mapping; it has no resolver contract and no name constants. The Java emitter writes these nodes as the client models, described under "Client models" below.
 
 **Operation documents.** The documents come from a directory (`withOperationDirectory`, or, without any operation input, the schema
 directory, where the compile-time checks look for them), from files (`withOperationFiles`) or from text (`withOperationSources`, or the
@@ -285,8 +309,13 @@ its response key (through fragments), and `DATA` otherwise.
 holds for `InputField` too, in every mode: `REQUIRED` for a non-null type without a default, `OMITTABLE` for a non-null type with a
 default (the key may be left out and is never `null`), and `TRI_STATE` for a nullable type, with or without a default, where a left-out key, an explicit `null`
 and a value mean three things (an argument that a variable fills is left out when the variable is not provided, and the default of the
-argument or of the variable then applies). A generated request type shows `TRI_STATE` with the presence representation that the server
-inputs use (`ArgumentValue`) and serializes it so that a left-out key is not written.
+argument or of the variable then applies). The Java emitter of client mode writes a component of `TRI_STATE` or `OMITTABLE` as an
+`InputValue<T>` (`io.micronaut.graphql.tools.client`, the client's counterpart of the server's `ArgumentValue`, which the client cannot
+use because it does not depend on the server runtime): `InputValue.omitted()` writes no key, `InputValue.nullValue()` writes `null` and
+`InputValue.of(value)` writes the value, in the variables record and in every input record, at any depth and in lists. `T` is the type
+of the position without the outer nullable annotation, with the annotation kept on the nullable elements of a list. A `REQUIRED` component
+keeps its own type, so it cannot be left out, and a variables or input record with a component carries `@JsonInclude(NON_ABSENT)`,
+which leaves out an omitted `InputValue` whatever inclusion Micronaut Serialization is configured with and keeps a required empty list.
 
 **Selections.** `SelectionSet` keeps the fields, the inline fragments and the fragment spreads of the assembled document, each with its
 directives. A `SelectedField` has its alias, the schema type and its arguments as the document writes them; a field with a selection
@@ -320,6 +349,44 @@ the `sdlName` of a field is the name in the schema. The `sdlName` of a result mo
   `SelectedField`.
 - A leaf field is a `Builtin`, a `Mapped` class (`typeMappings`, also `Type.field`, the same as the server) or a reference to an enum that the
   generator emits.
+
+## Client models
+
+With `mode` `CLIENT` the Java emitter (`ClientEmitter`) turns the client IR into sources for Java, Kotlin and Groovy callers, in the package that the IR names
+(`modelPackage`, which is one package for a client schema), with one `package-info.java` that is `@NullMarked` when `nullableAnnotation` is a JSpecify annotation. Every
+type has `@Generated` (no date, or none when `generatedAnnotation` is empty) and is `@Serdeable`; the output has no Jackson databind type and no
+transport code. The names are the ones that the IR gives, so `typeNamePrefix` and `typeNameSuffix` apply. `modelStyle` has no effect: client models are records.
+
+| IR node | Emitted |
+| --- | --- |
+| Operation | The request class `<Operation>` and the record `<Operation>Variables` |
+| Selection set on an object type | A record with a component for each response key (an alias is the component name), in the order of the selection; `__typename` is a component of the records of an abstract selection |
+| Selection on an interface or union | A `sealed interface` that `permits` the records, with `@JsonTypeInfo(use = NAME, property = "__typename", visible = true, defaultImpl = <Other record>)` and `@JsonSubTypes` naming each object type, and a record `<path>Other` for the types that the selection does not name; a response with a type that the client does not know is read as that record, which keeps `__typename` |
+| Fragment | An interface with the accessors of its fields, implemented by every record that spreads it (and the warning `fragment-interface-skipped` when a record cannot) |
+| Input object | A record with a component for each field; a nullable field, and a non-null field with a default, is a reference type annotated as nullable, left out of the request when it is `null` |
+| Enum | An enum with the constants of the schema and one more, `UNKNOWN__`, marked `@JsonEnumDefaultValue`; a nested `Fallback` deserializer reads a name that no constant has as `UNKNOWN__`, because Micronaut Serialization has no default constant of its own. The name is `UNKNOWN__` followed by underscores until it is not a value of the schema |
+
+A `@skip` or `@include` field, and a nullable schema field, is a nullable component, so a primitive never reads an absent value as `0` or `false`. A non-null `Int`, `Float` or `Boolean` that no directive can remove is a primitive.
+
+**The request class.** It is a final class that describes an operation and sends nothing. It implements `io.micronaut.graphql.tools.client.OperationDescriptor<Variables, Result>` (#908), so `GraphQLHttpClient` executes it and a transport of your own decodes its replies with the decoders of the interface, which are default methods of the client module:
+
+| Member | Holds |
+| --- | --- |
+| `NAME`, `getName()` | The operation name |
+| `DOCUMENT`, `getDocument()` | The assembled document, a compile-time constant, so that `@GraphQLOperation(GetUser.DOCUMENT)` works |
+| `HASH`, `getHash()` | The SHA-256 of the document, 64 lower-case hexadecimal digits |
+| `TYPE`, `getKind()` | `io.micronaut.graphql.tools.client.OperationType`: `QUERY`, `MUTATION` or `SUBSCRIPTION` |
+| `FIELD`, `getRootField()` | The response key of the one root field, for an operation whose payload is that field; absent when the payload is the `data` object, and `getRootField()` returns `null` then |
+| `RESULT`, `getResultType()` | The `Argument` of the payload: the value of the root field, or the `data` object |
+| `DATA` | The `Argument` that the `data` object of the response is read as: `RESULT` for a `data` payload, and a `Map` from `FIELD` to the value for a field payload, so `GraphQLRequest.builder(GetUser.DATA)` works with the low-level client |
+| `getVariables()` | The variables record; the constructor takes it, and an operation without variables also has a constructor without arguments |
+
+A subscription operation is the same class with `TYPE` `SUBSCRIPTION` and its result record; the transport is not part of the generated code. The request class has `equals`, `hashCode` and `toString` over the variables. The members above are the ones that
+later work builds on: the scalar wire mappings change the types of the components or add members, and do not rename these.
+
+**What the generated sources compile against.** The client module and the JSON implementation of Micronaut Serialization (`io.micronaut.serde:micronaut-serde-jackson`, which the client needs anyway) are enough: the client module exposes JSpecify (`org.jspecify:jspecify`, an annotation-only jar) as an API dependency, Micronaut Serialization
+brings the Jackson annotations that the compile-time checks read for the polymorphic types and the enum default constant, and `Argument` and `Singleton` come with the Micronaut APIs. `ClientEmitterSpec` compiles the output against exactly that class path, with the processors of the compile-time checks over declarative client methods that use the result types, so
+the result types pass the checks of the processor (`client-result-shape`, `client-variable-type`), and calls the types from Java and Kotlin. A Kotlin caller reads the nullability, matches the sealed interfaces without an `else`, and uses the components of a record as properties; the accessors of an interface are methods in Kotlin.
 
 ## Packages
 
@@ -373,4 +440,5 @@ skipped files and the merge errors; `IrStructureSpec` the nodes; `IrDiagnosticsS
 presence, the skip and include rules, the abstract selections and the fragments; `ClientDocumentsSpec` the discovery of the documents and
 their diagnostics; `ClientIrGoldenSpec` the IR text snapshot of the schema `src/test/resources/schema/client` (`ir-client-default`); and
 `ClientProcessorEqualitySpec` the equality of the document and the hash with the assembled document of the compile-time checks.
+`ClientEmitterSpec` covers the Java emitter of client mode over the fixture `src/test/resources/schema/client-models` (golden files `golden/client-java`, determinism, the compilation against the documented class path, the compile-time checks over a declarative client, Java and Kotlin callers in `src/test/resources/client-callers`, the Kotlin compiler in a process of its own, and the decoding and encoding with Micronaut Serialization on that class path alone).
 `checkNoBuildToolOrRuntimeDependency` runs as part of `check`.

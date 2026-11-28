@@ -1,10 +1,52 @@
 The code generator turns a GraphQL schema into Java, Kotlin or Groovy sources in the application's own source set. It is one library, `micronaut-graphql-tools-codegen`, and the build plugins map their configuration onto its options one to one and add only wiring. The generator runs on the build's class path, never on the application's, and it uses no Jackson.
 
-NOTE: This version of the generator checks the options, parses the schema files and reports what is wrong. It emits the enums, the unions and interfaces as sealed interfaces, the object models as records and the name constants of Java and no other source file yet: the other emitters arrive in later changes, and the plugin already writes whatever the generator returns, reconciles the output directory and registers the source roots, so the build wiring below is final.
+NOTE: This version of the generator checks the options, parses the schema files and reports what is wrong. It emits the enums, the unions and interfaces as sealed interfaces, the object models and the input types as records and the name constants of Java, and in client mode the client models (below), and no other source file yet: the other emitters arrive in later changes, and the plugin already writes whatever the generator returns, reconciles the output directory and registers the source roots, so the build wiring below is final.
 
 The section has one page so far:
 
 * <<codegenMavenPlugin,Maven Plugin>> shows the `generate` goal, its parameters, the source directories of the three languages and the incremental behaviour.
+
+== Enums
+
+In server mode the generator annotates each enum with `@Introspected`, because the library binds an enum through its introspection (see <<models,Models>>).
+
+== Input types
+
+The generator writes each input type as a Java record in the model package, whatever the model style: an input is a record in every case. The record is `@Introspected`, which is all the library needs to build it through its canonical constructor, with one component for each input field in schema order (the fields of an `extend input` after those of the base definition). A non-null field is its own type, a primitive for `Int`, `Float` and `Boolean`; a non-null field with a default value is the same, because the server applies the default. A nullable field is a reference type annotated with the `nullableAnnotation` (`@Nullable String`), and a list is a `java.util.List` of its element. A record has value equality, so an input is usable as the key of a data loader.
+
+[source,java]
+----
+@Introspected
+public record Contact(
+        String name,
+        @Nullable String nickname,
+        @Nullable Integer age,
+        @Nullable Priority priority,
+        int count,
+        @Nullable List<String> tags,
+        @Nullable Address address
+) {
+}
+----
+
+A left-out field and an explicit `null` are both `null` in such a record. To tell them apart, set `inputOmission` to `ARGUMENT_VALUE`: every nullable field becomes an api:io.micronaut.graphql.tools.input.ArgumentValue[] of its reference type, and the record receives `ArgumentValue.omitted()` for a field that the request leaves out. `omissionFields` narrows the choice to the fields that need it, as `Type.field` selectors where either part may be `*`: `ContactPatch.*` is every field of one input type, `*.city` the field `city` of every input type. The default, an empty list, selects every nullable field. A non-null field is never an `ArgumentValue`, because it cannot be left out without a default, and a selector that matches no nullable field is reported as the warning `unused-omission-field`.
+
+[source,java]
+----
+@Introspected
+public record ContactPatch(
+        ArgumentValue<String> name,
+        ArgumentValue<String> nickname,
+        ArgumentValue<List<String>> tags,
+        ArgumentValue<Address> address,
+        int rank
+) {
+}
+----
+
+Omission needs no setting at runtime. The option `micronaut.graphql.tools.input.detect-omission` is removed: declaring an `ArgumentValue` component is all it takes, and a record without one pays nothing for omission (see <<inputs,Inputs>>). Setting the removed key fails the startup.
+
+A record constructor takes at most 254 parameter slots, a non-null `Float` counting for two, so an input type with more fields fails the generation with the error `input-too-wide`, which names the type. Split the input type, or map it to a hand-written class with `typeMappings`, which generates nothing for it.
 
 == Unions and interfaces
 
@@ -13,6 +55,19 @@ The generator writes each union and each interface type as a Java interface in t
 An interface is a plain interface, and the generator reports why, when a member is an existing class that `typeMappings` names (the warning `mapped-member`) or when a union has a member that `interfaceTypes` generates as an interface (the warning `selected-member`). `NEVER` writes plain interfaces without a diagnostic. A plain interface is open: a hand-written class implements it directly and registers itself as a member. A sealed interface is closed, and a class that is not generated cannot join it. Resolver contracts are never sealed, because Micronaut AOP subclasses their implementations.
 
 An interface type has one abstract accessor for each of its fields that has no arguments, and the interface is `@Introspected` with `@AccessorsStyle(readPrefixes = "")`, which is what the library needs to read the fluent accessors of an interface (see the models page).
+
+== Client models
+
+With `mode` set to `CLIENT` the generator reads the operation documents of the client as well as its schema, and writes Java sources that Java, Kotlin and Groovy callers use: for each operation a request class, a record of its variables and the records of its result, and the enums and input records that the operations reach. They are in one package, `modelPackage`, with a `package-info.java` that is null-marked when the nullable annotation is JSpecify, which is the default in this mode.
+
+* The request class, such as `GetUser`, describes the operation and sends nothing. It holds the document as a constant, so that `@GraphQLOperation(GetUser.DOCUMENT)` uses it, the hash of the document, the name, the kind (`OperationType.QUERY`, `MUTATION` or `SUBSCRIPTION`) and the `Argument` types of the result, and it is constructed from the variables record. It implements `OperationDescriptor`, so `GraphQLHttpClient` executes it without a generated interface and a transport of your own decodes its replies (see the <<clientLowLevel,low-level client>>), and `GraphQLRequest.builder(GetUser.DATA)` builds a low-level request for it. A subscription operation gets the same class and its result records; the transport of subscriptions is not part of the generated code, and the decoder of the descriptor reads the payloads that a transport delivers.
+* A selection on an object type is a record with a component for each response key, so an alias names the component. A field that `@skip` or `@include` can remove, or that the schema makes nullable, is a nullable component.
+* A selection on an interface or a union is a sealed interface with one record for each object type that the selection names and a record `Other` for every other type, read through the field `__typename`, so a response with a type that the client does not know still decodes, and the record keeps the type name. A named fragment is an interface that every record that spreads it implements.
+* An enum has the values of the schema and one more, `UNKNOWN__`, which a value that the client does not know is read as.
+* A variable or an input field that the caller may leave out is a component of type api:io.micronaut.graphql.tools.client.InputValue[]: a nullable position, and a non-null position with a default value, which the server applies when the key is left out. `InputValue.omitted()` sends no key, `InputValue.nullValue()` sends `null` and `InputValue.of(value)` sends the value, so a caller chooses per request. A required position, a non-null type without a default value, keeps its own type, so a caller cannot leave it out. The record carries `@JsonInclude(JsonInclude.Include.NON_ABSENT)`, so the encoder leaves out an omitted component under every Micronaut Serialization inclusion and still writes a required empty list.
+* All the types are `@Serdeable`, and a nullable position carries the `nullableAnnotation` option. The generated records pass the compile-time checks of the declarative client.
+
+The sources compile with the dependencies that a client needs anyway: `micronaut-graphql-tools-client`, which exposes the JSpecify annotations as an API dependency, and `micronaut-serde-jackson`, which brings the Jackson annotations that the polymorphic types and the default constant of an enum use (annotations only, no Jackson databind). Kotlin callers read the JSpecify nullability and match the sealed interfaces exhaustively; a record component is a property in Kotlin, and an accessor of a fragment interface is a method.
 
 == Object types as open interfaces
 

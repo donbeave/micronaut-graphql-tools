@@ -182,7 +182,17 @@ class GraphQLCodecSpec extends Specification {
         both.extensions() == [a: 1]
     }
 
-    void "unwrap rejects data with no field or several fields"() {
+    void "unwrap reads data with no field, which a skipped root field leaves, as null"() {
+        when:
+        def response = codec.decodeUnwrapped(json('{"data":{}}'), Argument.of(Models.Book))
+
+        then:
+        response.hasData()
+        response.data() == null
+        response.errors().empty
+    }
+
+    void "unwrap rejects data with several fields"() {
         when:
         codec.decodeUnwrapped(json(body), Argument.of(Models.Book))
 
@@ -193,7 +203,6 @@ class GraphQLCodecSpec extends Specification {
 
         where:
         body                                                                                | reason
-        '{"data":{}}'                                                                        | 'no root field'
         '{"data":{"a":{"title":"x","pages":1,"id":1},"b":{"title":"y","pages":1,"id":1}}}'  | 'more than one root field'
     }
 

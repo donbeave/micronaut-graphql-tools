@@ -24,32 +24,44 @@ import java.util.stream.Collectors
 
 /**
  * The generated sources reach the compilers of a Java, a Kotlin (KSP and kapt) and a Groovy project: the language compile task
- * alone runs the generation first, the compilers see the generated enum, Micronaut's processors introspect a generated
- * {@code @Introspected} class, and {@code sourcesJar} carries the generated files. The generator emits no model class yet, so the
- * scenarios add one to the output of the generation task, as the emitter will.
+ * alone runs the generation first, the sources of the project compile against the generated enum, records and sealed interfaces
+ * of a real schema, Micronaut's processors introspect the generated records and interfaces, and {@code sourcesJar} carries the
+ * generated files.
  */
 class GeneratedSourceSetsFunctionalSpec extends PluginFunctionalSpec {
 
     private static final String PLATFORM = System.getProperty('plugin.micronaut-platform')
-    private static final String SCHEMA_WITH_ENUM = SCHEMA + '\nenum Genre {\n  FANTASY\n}\n'
-    private static final String SEED = '''
-        tasks.named("generateGraphQL") {
-            val output = layout.buildDirectory.dir("generated/sources/graphqlTools/main")
-            doLast {
-                val file = output.get().file("example/Seeded.java").asFile
-                file.parentFile.mkdirs()
-                file.writeText(
-                    "package example;\\n" +
-                    "@io.micronaut.core.annotation.Introspected\\n" +
-                    "public class Seeded {\\n" +
-                    "    private String name;\\n" +
-                    "    public String getName() { return name; }\\n" +
-                    "    public void setName(String name) { this.name = name; }\\n" +
-                    "}\\n")
-            }
-        }
-        java { withSourcesJar() }
-    '''.stripIndent()
+    private static final String MODEL_SCHEMA = '''type Query {
+  book(id: ID!): Book
+  search(text: String!): [SearchResult!]!
+}
+
+interface Node {
+  id: ID!
+}
+
+type Book implements Node {
+  id: ID!
+  title: String!
+  genre: Genre
+}
+
+type Author implements Node {
+  id: ID!
+  name: String!
+}
+
+union SearchResult = Book | Author
+
+enum Genre {
+  FANTASY
+}
+'''
+    private static final List<String> GENERATED_FILES = [
+            'example/model/Genre.java', 'example/model/Node.java', 'example/model/Book.java', 'example/model/Author.java',
+            'example/model/SearchResult.java']
+    private static final List<String> INTROSPECTIONS = ['$Book$Introspection.class', '$Author$Introspection.class', '$Node$Introspection.class']
+    private static final String SOURCES_JAR = 'java { withSourcesJar() }\n'
 
     private String platform(String configuration) {
         "$configuration(platform(\"io.micronaut.platform:micronaut-platform:$PLATFORM\"))"
@@ -57,8 +69,8 @@ class GeneratedSourceSetsFunctionalSpec extends PluginFunctionalSpec {
 
     private void javaProject() {
         settings()
-        schema(SCHEMA_WITH_ENUM)
-        write('build.gradle.kts', kotlinBuild() + SEED + """
+        schema(MODEL_SCHEMA)
+        write('build.gradle.kts', kotlinBuild() + SOURCES_JAR + """
             dependencies {
                 ${platform('implementation')}
                 ${platform('annotationProcessor')}
@@ -68,9 +80,26 @@ class GeneratedSourceSetsFunctionalSpec extends PluginFunctionalSpec {
         """.stripIndent())
         write('src/main/java/example/App.java', '''package example;
 
+import example.model.Author;
+import example.model.Book;
+import example.model.Genre;
+import example.model.Node;
+import example.model.SearchResult;
+
 public class App {
-    public static Object[] values() {
-        return new Object[] {example.model.Genre.FANTASY, new Seeded()};
+    public static SearchResult first() {
+        return new Book("1", "Title", Genre.FANTASY);
+    }
+
+    public static Node author() {
+        return new Author("2", "Name");
+    }
+
+    public static String describe(SearchResult result) {
+        if (result instanceof Book book) {
+            return book.title();
+        }
+        return ((Author) result).name();
     }
 }
 ''')
@@ -78,7 +107,7 @@ public class App {
 
     private void kotlinProject(String processorPlugin, String processorDependencies) {
         settings()
-        schema(SCHEMA_WITH_ENUM)
+        schema(MODEL_SCHEMA)
         write('build.gradle.kts', """
             plugins {
                 id("org.jetbrains.kotlin.jvm") version "${System.getProperty('plugin.kotlin')}"
@@ -105,19 +134,32 @@ public class App {
                 implementation("io.micronaut:micronaut-inject")
                 $processorDependencies
             }
-        """.stripIndent() + SEED)
+        """.stripIndent() + SOURCES_JAR)
         write('src/main/kotlin/example/App.kt', '''package example
 
+import example.model.Author
+import example.model.Book
+import example.model.Genre
+import example.model.Node
+import example.model.SearchResult
+
 object App {
-    fun values(): List<Any> = listOf(example.model.Genre.FANTASY, Seeded())
+    fun first(): SearchResult = Book("1", "Title", Genre.FANTASY)
+
+    fun author(): Node = Author("2", "Name")
+
+    fun describe(result: SearchResult): String = when (result) {
+        is Book -> result.title
+        is Author -> result.name
+    }
 }
 ''')
     }
 
     private void groovyProject() {
         settings()
-        schema(SCHEMA_WITH_ENUM)
-        write('build.gradle.kts', kotlinBuild('codegen { packageName = "example" }', 'groovy') + SEED + """
+        schema(MODEL_SCHEMA)
+        write('build.gradle.kts', kotlinBuild('codegen { packageName = "example" }', 'groovy') + SOURCES_JAR + """
             dependencies {
                 ${platform('implementation')}
                 ${platform('annotationProcessor')}
@@ -130,16 +172,27 @@ object App {
         """.stripIndent())
         write('src/main/groovy/example/App.groovy', '''package example
 
+import example.model.Author
+import example.model.Book
+import example.model.Genre
+import example.model.Node
+import example.model.SearchResult
+
 class App {
-    static List values() { [example.model.Genre.FANTASY, new Seeded()] }
+    static SearchResult first() { new Book('1', 'Title', Genre.FANTASY) }
+
+    static Node author() { new Author('2', 'Name') }
+
+    static String describe(SearchResult result) { result instanceof Book ? result.title() : ((Author) result).name() }
 }
 ''')
     }
 
     private boolean introspected() {
-        Files.walk(project.resolve('build')).withCloseable { paths ->
-            paths.map { it.fileName.toString() }.collect(Collectors.toList())
-        }.contains('$Seeded$Introspection.class')
+        def names = Files.walk(project.resolve('build')).withCloseable { paths ->
+            paths.map { it.fileName.toString() }.collect(Collectors.toSet())
+        }
+        names.containsAll(INTROSPECTIONS)
     }
 
     private static boolean ranBefore(BuildResult result, String first, String second) {
@@ -182,7 +235,7 @@ class App {
         then:
         result.task(':generateGraphQL').outcome == TaskOutcome.SUCCESS
         ranBefore(result, ':generateGraphQL', ':sourcesJar')
-        sourcesJarEntries().containsAll(['example/model/Genre.java', 'example/Seeded.java'])
+        sourcesJarEntries().containsAll(GENERATED_FILES)
 
         where:
         gradle << GRADLE_VERSIONS

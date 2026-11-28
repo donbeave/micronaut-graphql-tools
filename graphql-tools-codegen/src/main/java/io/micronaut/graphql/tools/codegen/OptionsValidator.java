@@ -28,6 +28,7 @@ import java.util.regex.Pattern;
 final class OptionsValidator {
 
     private static final Pattern GRAPHQL_NAME = Pattern.compile("[_A-Za-z][_0-9A-Za-z]*");
+    private static final Pattern OMISSION_SELECTOR = Pattern.compile("([_A-Za-z][_0-9A-Za-z]*|\\*)\\.([_A-Za-z][_0-9A-Za-z]*|\\*)");
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([^{}]*)}");
     private static final List<String> PLACEHOLDERS = List.of("Field", "Operation");
 
@@ -68,6 +69,16 @@ final class OptionsValidator {
                 invalid("interfaceTypes." + i, "The option interfaceTypes." + i + " must be an SDL type name or a directive name with a leading @, not '" + name + "'.");
             }
         }
+        for (int i = 0; i < options.omissionFields().size(); i++) {
+            String selector = options.omissionFields().get(i);
+            if (!OMISSION_SELECTOR.matcher(selector).matches()) {
+                invalid("omissionFields." + i, "The option omissionFields." + i + " must be Type.field, where either part may be '*', not '" + selector + "'.");
+            }
+        }
+        if (options.inputOmission() == InputOmission.NONE && !options.omissionFields().isEmpty()) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "omissionFields",
+                    "The option omissionFields selects input fields for inputOmission ARGUMENT_VALUE, so it needs inputOmission ARGUMENT_VALUE, not NONE."));
+        }
         contractNameTemplate();
         for (Map.Entry<String, String> mapping : options.typeMappings().entrySet()) {
             typeMapping(mapping.getKey(), mapping.getValue());
@@ -85,6 +96,10 @@ final class OptionsValidator {
         if (options.kotlinSuspend() && options.language() != Language.KOTLIN) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "kotlinSuspend",
                     "The option kotlinSuspend needs language KOTLIN, not " + options.language() + "."));
+        }
+        if (options.mode() == Mode.CLIENT && options.inputOmission() != InputOmission.NONE) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "inputOmission",
+                    "The option inputOmission " + options.inputOmission() + " applies to the inputs of a server, not to mode CLIENT."));
         }
         if (options.mode() == Mode.CLIENT && options.language() != Language.JAVA) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "mode",

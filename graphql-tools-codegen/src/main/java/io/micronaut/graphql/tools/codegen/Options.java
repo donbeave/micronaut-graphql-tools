@@ -55,6 +55,13 @@ import java.util.Objects;
  * @param sealedAbstractTypes    whether a union and an interface are generated as {@code sealed} interfaces that permit their
  *                               members. Default {@code AUTO}: sealed when every member is a generated model type, and a plain
  *                               interface, with a diagnostic that says why, otherwise. {@code NEVER} generates plain interfaces.
+ * @param inputOmission          how an input type shows that a nullable field was left out: {@code NONE} (the default) writes a
+ *                               nullable component, {@code ARGUMENT_VALUE} writes an {@code ArgumentValue} component for each
+ *                               nullable field that {@code omissionFields} selects.
+ * @param omissionFields         the selectors of the input fields that {@code inputOmission} {@code ARGUMENT_VALUE} applies to:
+ *                               {@code Type.field}, where either part may be {@code *}. Default empty, which selects every nullable
+ *                               field of every input type. A non-null field is never an {@code ArgumentValue}. Setting it needs
+ *                               {@code inputOmission} {@code ARGUMENT_VALUE}.
  * @param typeNamePrefix         a prefix for the name of every generated type. Default is the empty string.
  * @param typeNameSuffix         a suffix for the name of every generated type. Default is the empty string.
  * @param nullableAnnotation     the class name of the annotation on a nullable type, or the empty string for none. Default
@@ -99,6 +106,8 @@ public record Options(
         ModelStyle modelStyle,
         List<String> interfaceTypes,
         SealedAbstractTypes sealedAbstractTypes,
+        InputOmission inputOmission,
+        List<String> omissionFields,
         String typeNamePrefix,
         String typeNameSuffix,
         String nullableAnnotation,
@@ -149,6 +158,7 @@ public record Options(
         Objects.requireNonNull(generatedAnnotation, "generatedAnnotation");
         Objects.requireNonNull(modelStyle, "modelStyle");
         Objects.requireNonNull(sealedAbstractTypes, "sealedAbstractTypes");
+        Objects.requireNonNull(inputOmission, "inputOmission");
         Objects.requireNonNull(typeNamePrefix, "typeNamePrefix");
         Objects.requireNonNull(typeNameSuffix, "typeNameSuffix");
         Objects.requireNonNull(nullableAnnotation, "nullableAnnotation");
@@ -156,6 +166,7 @@ public record Options(
         Objects.requireNonNull(subscriptionReturnType, "subscriptionReturnType");
         Objects.requireNonNull(nameConstants, "nameConstants");
         interfaceTypes = List.copyOf(interfaceTypes);
+        omissionFields = List.copyOf(omissionFields);
         includes = List.copyOf(includes);
         excludes = List.copyOf(excludes);
         operationIncludes = List.copyOf(operationIncludes);
@@ -196,7 +207,7 @@ public record Options(
                 .language(language).mode(mode).packageName(packageName).modelPackage(modelPackage)
                 .resolverPackage(resolverPackage).namesPackage(namesPackage).generatedAnnotation(generatedAnnotation)
                 .modelStyle(modelStyle).interfaceTypes(interfaceTypes).sealedAbstractTypes(sealedAbstractTypes)
-                .typeNamePrefix(typeNamePrefix)
+                .inputOmission(inputOmission).omissionFields(omissionFields).typeNamePrefix(typeNamePrefix)
                 .typeNameSuffix(typeNameSuffix).nullableAnnotation(nullableAnnotation).rootContracts(rootContracts)
                 .contractNameTemplate(contractNameTemplate).kotlinSuspend(kotlinSuspend)
                 .subscriptionReturnType(subscriptionReturnType).typeMappings(typeMappings)
@@ -278,6 +289,8 @@ public record Options(
         private ModelStyle modelStyle = ModelStyle.RECORD;
         private List<String> interfaceTypes = List.of();
         private SealedAbstractTypes sealedAbstractTypes = SealedAbstractTypes.AUTO;
+        private InputOmission inputOmission = InputOmission.NONE;
+        private List<String> omissionFields = List.of();
         private String typeNamePrefix = "";
         private String typeNameSuffix = "";
         private String nullableAnnotation;
@@ -404,6 +417,28 @@ public record Options(
          */
         public Builder sealedAbstractTypes(SealedAbstractTypes value) {
             this.sealedAbstractTypes = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code inputOmission}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder inputOmission(InputOmission value) {
+            this.inputOmission = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code omissionFields}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder omissionFields(List<String> value) {
+            this.omissionFields = List.copyOf(value);
             return this;
         }
 
@@ -580,7 +615,7 @@ public record Options(
         public Options build() {
             String nullable = nullableAnnotation != null ? nullableAnnotation : defaultNullableAnnotation(mode);
             return new Options(language, mode, packageName, modelPackage, resolverPackage, namesPackage, generatedAnnotation,
-                    modelStyle, interfaceTypes, sealedAbstractTypes, typeNamePrefix, typeNameSuffix, nullable, rootContracts,
+                    modelStyle, interfaceTypes, sealedAbstractTypes, inputOmission, omissionFields, typeNamePrefix, typeNameSuffix, nullable, rootContracts,
                     contractNameTemplate, kotlinSuspend, subscriptionReturnType, typeMappings,
                     typeMappingsFromDependencies, nameConstants,
                     includes, excludes, commentsAsDescriptions, operationIncludes, operationExcludes);

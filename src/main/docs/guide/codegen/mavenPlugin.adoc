@@ -16,6 +16,25 @@ include::{samples}/maven-plugin-java/pom.xml[tags=plugin]
 
 The plugin needs Maven 3.9 or later and a JDK 17 or later. The plugin has the version of the library and is published to the same repository.
 
+[[codegenMavenPluginGenerated]]
+== What the goal generates
+
+The generated types carry the annotations of `micronaut-core` (`@Introspected`, `@Nullable` and, on a sealed interface, `@AccessorsStyle`) and are introspected by the Micronaut annotation processor of the project, so the project declares `io.micronaut:micronaut-inject` (which brings `micronaut-core`) as a dependency, as the sample does. An application that already depends on `micronaut-runtime` has it:
+
+[source,xml]
+----
+include::{samples}/maven-plugin-java/pom.xml[tags=dependency]
+----
+
+The sample has two schema files, one with the `Query` type and an enum, one with an interface, two object types, a union and an extension of `Query`. The goal writes the enum, a record for each object type, a sealed interface for the interface and for the union, and the name constants. The sample code uses them: a `switch` over the sealed union has no `default` branch, so the build fails when a new member of the union appears in the schema.
+
+[source,java]
+----
+include::{samples}/maven-plugin-java/src/main/java/example/Main.java[tags=use]
+----
+
+The test {tests}/JavaMavenPluginSampleTest.java[JavaMavenPluginSampleTest] asserts the generated sources and the compiled classes, and that a type that is removed from the schema leaves no stale record.
+
 == Parameters
 
 A parameter is a component of `Options` of the generator, with the same name and default (the Javadoc of `Options` is the reference for the meaning), and its value is the string form of the option: an enum is its constant name, a list is a list of child elements, a map is child elements named by key. Three parameters belong to the plugin: `skip`, `schemaDirectory` and `outputDirectory`.
@@ -37,6 +56,8 @@ A parameter is a component of `Options` of the generator, with the same name and
 | `modelStyle` | `micronaut.graphql.tools.codegen.model.style` | `RECORD`
 | `interfaceTypes` | none (a list) | empty
 | `sealedAbstractTypes` | `micronaut.graphql.tools.codegen.sealed.abstract.types` | `AUTO`
+| `inputOmission` | `micronaut.graphql.tools.codegen.input.omission` | `NONE`
+| `omissionFields` | none (a list) | empty
 | `typeNamePrefix` | `micronaut.graphql.tools.codegen.type.name.prefix` | empty
 | `typeNameSuffix` | `micronaut.graphql.tools.codegen.type.name.suffix` | empty
 | `nullableAnnotation` | `micronaut.graphql.tools.codegen.nullable.annotation` | `io.micronaut.core.annotation.Nullable` (client mode: `org.jspecify.annotations.Nullable`)

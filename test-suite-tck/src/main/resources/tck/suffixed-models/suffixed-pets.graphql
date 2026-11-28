@@ -1,0 +1,8 @@
+{
+  suffixedPets {
+    __typename
+    name
+    ... on SuffixedDog { barks }
+    ... on SuffixedCat { lives }
+  }
+}

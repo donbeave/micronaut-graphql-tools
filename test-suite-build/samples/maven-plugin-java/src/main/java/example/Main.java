@@ -16,7 +16,12 @@
 package example;
 
 import example.api.model.Color;
+import example.api.model.Folder;
+import example.api.model.Product;
+import example.api.model.SearchResult;
 import example.api.names.QueryNames;
+
+import java.util.List;
 
 public final class Main {
 
@@ -26,4 +31,17 @@ public final class Main {
     public static String greeting() {
         return QueryNames.HELLO + ":" + Color.RED;
     }
+
+    // tag::use[]
+    public static String describe(SearchResult result) {
+        return switch (result) {
+            case Product product -> "product " + product.name() + " " + product.tags();
+            case Folder folder -> "folder " + folder.title();
+        };
+    }
+
+    public static List<String> describeAll() {
+        return List.of(describe(new Product("1", "pen", null, List.of("office"))), describe(new Folder("2", "stationery")));
+    }
+    // end::use[]
 }
