@@ -1,15 +1,17 @@
 package com.example.model;
 
 import io.micronaut.core.type.Argument;
+import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.OperationType;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The request of the query {@code Viewer}: its document, its variables and the types of its result. It sends nothing.
  */
 @Generated("io.micronaut.graphql.tools.codegen")
-public final class Viewer {
+public final class Viewer implements OperationDescriptor<ViewerVariables, ViewerData> {
     /**
      * The name of the operation.
      */
@@ -53,36 +55,57 @@ public final class Viewer {
     /**
      * The variables of this request.
      */
-    public ViewerVariables variables() {
+    @Override
+    public ViewerVariables getVariables() {
         return variables;
     }
 
     /**
      * The name of the operation.
      */
-    public String name() {
+    @Override
+    public String getName() {
         return NAME;
     }
 
     /**
      * The document of the operation.
      */
-    public String document() {
+    @Override
+    public String getDocument() {
         return DOCUMENT;
     }
 
     /**
      * The hash of the document.
      */
-    public String hash() {
+    @Override
+    public String getHash() {
         return HASH;
     }
 
     /**
      * The kind of the operation.
      */
-    public OperationType kind() {
+    @Override
+    public OperationType getKind() {
         return TYPE;
+    }
+
+    /**
+     * The type of the result.
+     */
+    @Override
+    public Argument<ViewerData> getResultType() {
+        return RESULT;
+    }
+
+    /**
+     * The response key of the one root field that the operation selects, or null when it selects more than one.
+     */
+    @Override
+    public @Nullable String getRootField() {
+        return null;
     }
 
     @Override
