@@ -21,6 +21,7 @@ import io.micronaut.core.async.publisher.Publishers;
 import io.micronaut.graphql.tools.client.GraphQLRequest;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
 import io.micronaut.graphql.tools.client.GraphQLSession;
+import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.MutableHttpRequest;
 import org.reactivestreams.Publisher;
@@ -108,6 +109,38 @@ public final class DefaultGraphQLSession implements GraphQLSession {
     public <D> GraphQLResponse<D> executeBlocking(GraphQLRequest<D> request, @Nullable Consumer<MutableHttpRequest<?>> customizer) {
         DefaultGraphQLHttpClient.requireBlockingAllowed();
         return DefaultGraphQLHttpClient.await(executeAsync(request, customizer));
+    }
+
+    @Override
+    public <V, R> Publisher<GraphQLResponse<R>> execute(OperationDescriptor<V, R> operation) {
+        return execute(operation, null);
+    }
+
+    @Override
+    public <V, R> Publisher<GraphQLResponse<R>> execute(OperationDescriptor<V, R> operation, @Nullable Consumer<MutableHttpRequest<?>> customizer) {
+        return Publishers.fromCompletableFuture(() -> executeAsync(operation, customizer));
+    }
+
+    @Override
+    public <V, R> CompletableFuture<GraphQLResponse<R>> executeAsync(OperationDescriptor<V, R> operation) {
+        return executeAsync(operation, null);
+    }
+
+    @Override
+    public <V, R> CompletableFuture<GraphQLResponse<R>> executeAsync(OperationDescriptor<V, R> operation,
+                                                                     @Nullable Consumer<MutableHttpRequest<?>> customizer) {
+        return client.call(operation, session(customizer), this::store);
+    }
+
+    @Override
+    public <V, R> GraphQLResponse<R> executeBlocking(OperationDescriptor<V, R> operation) {
+        return executeBlocking(operation, null);
+    }
+
+    @Override
+    public <V, R> GraphQLResponse<R> executeBlocking(OperationDescriptor<V, R> operation, @Nullable Consumer<MutableHttpRequest<?>> customizer) {
+        DefaultGraphQLHttpClient.requireBlockingAllowed();
+        return DefaultGraphQLHttpClient.await(executeAsync(operation, customizer));
     }
 
     private Consumer<MutableHttpRequest<?>> session(@Nullable Consumer<MutableHttpRequest<?>> customizer) {

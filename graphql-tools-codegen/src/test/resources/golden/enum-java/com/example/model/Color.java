@@ -1,5 +1,6 @@
 package com.example.model;
 
+import io.micronaut.core.annotation.Introspected;
 import javax.annotation.processing.Generated;
 
 /**
@@ -7,6 +8,7 @@ import javax.annotation.processing.Generated;
  * Ends a comment with *&#47; and names a tag &#64;see here.
  */
 @Generated("io.micronaut.graphql.tools.codegen")
+@Introspected
 public enum Color {
 
     /**

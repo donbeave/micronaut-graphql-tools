@@ -165,6 +165,8 @@ under the same rules):
 | Models | `modelStyle` | enum `RECORD`, `BEAN` | `RECORD` |
 | Models | `interfaceTypes` | list of SDL object type names | empty |
 | Models | `sealedAbstractTypes` | enum `AUTO`, `NEVER` | `AUTO` |
+| Models | `inputOmission` | enum `NONE`, `ARGUMENT_VALUE` | `NONE` |
+| Models | `omissionFields` | list of `Type.field` selectors, `*` for either part | empty (every nullable input field) |
 | Models | `typeNamePrefix`, `typeNameSuffix` | string | empty |
 | Models | `nullableAnnotation` | class name, empty for none | `io.micronaut.core.annotation.Nullable`; `org.jspecify.annotations.Nullable` in client mode |
 | Contracts | `rootContracts` | boolean | `true` |
@@ -403,8 +405,11 @@ record Variable(String name, TypeRef type, String defaultValue, Presence presenc
   and a sealed interface for an abstract selection with one record per type condition and an `Other` record. The emitter
   sees them as ordinary `ModelType` and `AbstractType` nodes plus the operation request class.
 - A nullable variable and a nullable field of an input object tell an omitted key from an explicit `null`, so `Variable` and
-  `InputField` carry a `Presence` (`REQUIRED`, `OMITTABLE`, `TRI_STATE`), and the generated request models show `TRI_STATE` with
-  the representation that the server inputs use (`ArgumentValue`), with matching Serde behaviour.
+  `InputField` carry a `Presence` (`REQUIRED`, `OMITTABLE`, `TRI_STATE`). The generated request models show every position that may be
+  left out (`TRI_STATE`, and `OMITTABLE`, a non-null type with a default) as an `InputValue<T>` of the client module: it has the same three
+  states as the server's `ArgumentValue`, and it is a type of its own because the client depends on no server module. The encoder leaves
+  out the key of an omitted value, writes `null` for an explicit one, and the generated records carry `@JsonInclude(NON_ABSENT)` so that
+  this holds under every Serde inclusion. A `REQUIRED` position keeps its own type, so a caller cannot leave it out.
 - A field selected with `@skip` or `@include` can be absent from the response although its schema type is non-null. The selection IR
   carries the directives of fields, inline fragments and spreads, and the result model types such a field as nullable, so a
   primitive component never turns an absent value into `0` or `false`.
@@ -423,6 +428,15 @@ record Variable(String name, TypeRef type, String defaultValue, Presence presenc
 - Variables, selection sets, fragments and abstract types need no new emitter capability: they are records, interfaces and
   sealed interfaces, which the Java emitter already writes. Nullability uses the JSpecify annotation by default in client
   mode (a type-use only annotation works on record components), and the client models are serdeable.
+- The emitter (#671) writes per operation a final request class (the document as a constant, its hash, the name, the kind, the `Argument`
+  types of the payload and of the `data` object, and the variables), a variables record, the result records, the sealed interfaces, the fragment
+  interfaces, and the enums and input records that operations reach. The request class sends nothing, so a subscription is the same class. It implements the public descriptor contract of the client module (`OperationDescriptor`, #908): its accessors (`getName`, `getKind`, `getDocument`, `getHash`, `getVariables`), the type of the result and the response key of the root field; the decoders of the contract are default methods in the client module, so the generated class holds no decoding code.
+  The polymorphic types carry the Jackson annotations that the compile-time checks of the client read (`@JsonTypeInfo`, `@JsonSubTypes`), and
+  an enum has one more constant, marked `@JsonEnumDefaultValue`, with a nested deserializer that reads an unknown value as it, because
+  Micronaut Serialization has no default constant of its own.
+- The JSpecify decision (#671): the client module exposes `org.jspecify:jspecify` as an API dependency, so the default `nullableAnnotation` of
+  client mode compiles with the client module and `micronaut-serde-jackson` only (which brings the Jackson annotations); a test compiles the
+  output against exactly that class path.
 - Client models are emitted as Java only in 1.0. Kotlin callers read the JSpecify nullability and Groovy compiles jointly.
   The emitter interface leaves room for Kotlin and Groovy client emitters later without an IR change.
 

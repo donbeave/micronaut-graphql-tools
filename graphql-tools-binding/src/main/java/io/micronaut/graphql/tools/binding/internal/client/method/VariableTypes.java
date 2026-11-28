@@ -73,17 +73,23 @@ final class VariableTypes {
      * @param declared the declared type of the parameter, or of a property of the class that it declares
      * @param type     the type of the variable, or of the input field that the property is serialized as
      * @param path     what the position is called in a message, such as {@code title} or {@code filter.tags}
+     * @param defaulted whether the variable, or the input field, has a default value
      * @param location where the document declares the variable
      */
-    void match(TypeRef declared, GraphQLType type, String path, @Nullable DocumentLocation location) {
+    void match(TypeRef declared, GraphQLType type, String path, boolean defaulted, @Nullable DocumentLocation location) {
         boolean nonNull = type instanceof GraphQLNonNull;
         GraphQLType inner = nonNull ? ((GraphQLNonNull) type).getWrappedType() : type;
         TypeRef value = declared;
+        boolean inputValue = JavaTypes.isInputValue(declared);
         boolean optional = JavaTypes.isOptional(declared);
-        if (optional) {
+        if (optional || inputValue) {
             value = JavaTypes.held(declared);
         }
-        if (nonNull && (optional || JavaTypes.mayBeNull(declared))) {
+        if (nonNull && inputValue && !defaulted) {
+            add(location, "the " + describe(path) + " is declared an InputValue, which can be left out, and the variable type "
+                    + GraphQLTypeUtil.simplePrint(type) + " is non-null and has no default value, so the server would reject the request",
+                    "declare the type itself instead of an InputValue, give the variable a default value, or make it nullable (remove the '!')");
+        } else if (nonNull && !inputValue && (optional || JavaTypes.mayBeNull(declared))) {
             add(location, "the " + describe(path) + " is declared " + (optional ? "an Optional" : "nullable") + ", and the variable "
                     + "type " + GraphQLTypeUtil.simplePrint(type) + " is non-null, so a null could be sent",
                     optional ? "declare the type itself instead of an Optional, or make the variable nullable (remove the '!')"
@@ -117,7 +123,7 @@ final class VariableTypes {
             element = value.typeArguments().isEmpty() ? null : value.typeArguments().get(0);
         }
         if (element != null) {
-            match(element, list.getWrappedType(), path + "[]", location);
+            match(element, list.getWrappedType(), path + "[]", false, location);
         }
     }
 
@@ -157,6 +163,10 @@ final class VariableTypes {
         }
         List<String> unknown = new ArrayList<>();
         for (JEnumConstant constant : declared.enumConstants()) {
+            // the constant that reads the values this client does not know is never sent: the generated enums have one
+            if (constant.annotations().has(ResultTypes.JSON_ENUM_DEFAULT)) {
+                continue;
+            }
             String name = constant.annotations().stringValue(JSON_PROPERTY, "value").filter(it -> !it.isEmpty()).orElse(constant.name());
             if (!values.contains(name)) {
                 unknown.add(constant.name());
@@ -202,7 +212,7 @@ final class VariableTypes {
                                 "add a property " + field.getName() + " to the class, or make the field nullable");
                     }
                 } else {
-                    match(property.type(), field.getType(), path + "." + field.getName(), location);
+                    match(property.type(), field.getType(), path + "." + field.getName(), field.hasSetDefaultValue(), location);
                 }
             }
             for (String extra : properties.keySet()) {

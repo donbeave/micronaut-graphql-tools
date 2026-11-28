@@ -110,28 +110,50 @@ class CompileTimeBudgetTest {
                 "scenario,a-clean-on,a-clean-off,a-body-on,a-body-off,a-schema-on,a-schema-off",
                 "measured build #1,2000,1000,400,300,400,300"));
         var budget = CompileTimeBudget.parse("a.clean=5000\na.incremental=5000\n");
-        assertEquals(List.of("a-clean-on: 2000 ms is more than 1.25 times the 1000 ms of the checks-off build and more than 250 ms above it"),
+        assertEquals(List.of("a-clean-on: 2000 ms is more than 1.25 times the 1000 ms of the checks-off build and more than 500 ms above it"),
                 CompileTimeBudget.check(output, budget, 3).violations());
     }
 
     @Test
-    void toleratesTimerNoiseOfASubSecondCleanBuild(@org.junit.jupiter.api.io.TempDir Path output) throws IOException {
-        Path sample = java.nio.file.Files.createDirectories(output.resolve("a"));
-        java.nio.file.Files.write(sample.resolve("benchmark.csv"), List.of(
-                "scenario,a-clean-on,a-clean-off,a-body-on,a-body-off,a-schema-on,a-schema-off",
-                "measured build #1,922,737,400,300,400,300"));
-        var budget = CompileTimeBudget.parse("a.clean=5000\na.incremental=5000\n");
+    void toleratesTheNoiseOfCleanBuildsMeasuredOnTheRunner(@org.junit.jupiter.api.io.TempDir Path output) throws IOException {
+        // the failed runs: 922 against 737 ms (+185), 1279 against 952 ms (+327), and the largest difference of all runs (+393)
+        StringBuilder limits = new StringBuilder();
+        for (String[] pair : new String[][] {{"x922", "922", "737"}, {"x1279", "1279", "952"}, {"x1663", "1663", "1270"}}) {
+            String name = pair[0];
+            Path sample = java.nio.file.Files.createDirectories(output.resolve(name));
+            java.nio.file.Files.write(sample.resolve("benchmark.csv"), List.of(
+                    "scenario," + name + "-clean-on," + name + "-clean-off," + name + "-body-on," + name + "-body-off," + name
+                            + "-schema-on," + name + "-schema-off",
+                    "measured build #1," + pair[1] + "," + pair[2] + ",400,300,400,300"));
+            limits.append(name).append(".clean=5000\n").append(name).append(".incremental=5000\n");
+        }
+        var budget = CompileTimeBudget.parse(limits.toString());
         assertEquals(List.of(), CompileTimeBudget.check(output, budget, 3).violations());
     }
 
     @Test
-    void failsARealRegressionJustOverTheSlack(@org.junit.jupiter.api.io.TempDir Path output) throws IOException {
+    void failsARealRegression(@org.junit.jupiter.api.io.TempDir Path output) throws IOException {
         Path sample = java.nio.file.Files.createDirectories(output.resolve("a"));
         java.nio.file.Files.write(sample.resolve("benchmark.csv"), List.of(
                 "scenario,a-clean-on,a-clean-off,a-body-on,a-body-off,a-schema-on,a-schema-off",
-                "measured build #1,1000,700,400,300,400,300"));
+                "measured build #1,3000,1000,400,300,400,300"));
         var budget = CompileTimeBudget.parse("a.clean=5000\na.incremental=5000\n");
         assertEquals(1, CompileTimeBudget.check(output, budget, 3).violations().size());
+    }
+
+    @Test
+    void theSlackIsTheLimitOfTheDifference(@org.junit.jupiter.api.io.TempDir Path output) throws IOException {
+        Path within = java.nio.file.Files.createDirectories(output.resolve("within"));
+        java.nio.file.Files.write(within.resolve("benchmark.csv"), List.of(
+                "scenario,within-clean-on,within-clean-off,within-body-on,within-body-off,within-schema-on,within-schema-off",
+                "measured build #1,1300,800,400,300,400,300"));
+        Path over = java.nio.file.Files.createDirectories(output.resolve("over"));
+        java.nio.file.Files.write(over.resolve("benchmark.csv"), List.of(
+                "scenario,over-clean-on,over-clean-off,over-body-on,over-body-off,over-schema-on,over-schema-off",
+                "measured build #1,1301,800,400,300,400,300"));
+        var budget = CompileTimeBudget.parse("within.clean=5000\nwithin.incremental=5000\nover.clean=5000\nover.incremental=5000\n");
+        assertEquals(List.of("over-clean-on: 1301 ms is more than 1.25 times the 800 ms of the checks-off build and more than 500 ms above it"),
+                CompileTimeBudget.check(output, budget, 3).violations());
     }
 
     @Test

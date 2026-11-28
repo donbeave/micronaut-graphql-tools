@@ -21,6 +21,7 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.GraphQLRequest;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
+import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLClientException;
 import io.micronaut.serde.ObjectMapper;
 import jakarta.inject.Singleton;
@@ -62,6 +63,16 @@ public final class GraphQLCodec {
         } catch (IOException e) {
             throw new GraphQLClientException(GraphQLClientException.DECODE_ERROR, "The request cannot be encoded: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Encodes an operation descriptor as the JSON body of an HTTP request.
+     *
+     * @param operation the operation
+     * @return the body
+     */
+    public byte[] encode(OperationDescriptor<?, ?> operation) {
+        return operation.encodeRequest(mapper);
     }
 
     /**
