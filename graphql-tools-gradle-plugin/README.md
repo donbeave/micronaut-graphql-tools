@@ -93,7 +93,11 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 a
   none), and the compile-time wiring for javac,
   Groovy, KSP and kapt, and the source set wiring (`GeneratedSourceSetsFunctionalSpec`: Java, Kotlin plus KSP, Kotlin plus kapt and
   Groovy projects build with the language compile task alone, each compiles its own source against the generated enum, records and sealed interfaces, Micronaut introspects them, and `sourcesJar` carries the
-  generated files). Gradle 8.14 does not run on JDK 25 or newer, so on those JDKs its scenarios use a JDK 21 for the
+  generated files), and the incrementality matrix (`GenerateMatrixFunctionalSpec`: for Java, Kotlin plus KSP, Kotlin plus kapt and Groovy projects, an unchanged build is
+  `UP-TO-DATE`, a clean build is `FROM-CACHE`, `--configuration-cache` is stored and then reused with no violation (also across a schema project and a consuming project), and an
+  edit of an unrelated source does not run the generator; for Java, a one-line edit of an unrelated file rewrites exactly one class file, a removed schema file, a removed type
+  and a renamed type leave no stale source or class, and a changed option regenerates and comes back from the cache when it is reverted). The scenarios run one at a time
+  (`maxParallelForks = 1`), each with a project and a build cache of its own. Gradle 8.14 does not run on JDK 25 or newer, so on those JDKs its scenarios use a JDK 21 for the
   daemon (`JAVA_HOME_21_X64` or a toolchain) and are skipped when there is none.
 
 ## Who uses it

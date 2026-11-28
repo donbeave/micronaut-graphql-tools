@@ -99,6 +99,10 @@ tasks.register<Test>("functionalTest") {
     testClassesDirs = functionalTest.output.classesDirs
     classpath = functionalTest.runtimeClasspath
     useJUnitPlatform()
+    // One test JVM and no parallel classes: the scenarios share the TestKit user home (the daemons and the dependency cache) and the
+    // generator repository, so they run one after the other.
+    maxParallelForks = 1
+    systemProperty("junit.jupiter.execution.parallel.enabled", "false")
     dependsOn(":micronaut-graphql-tools-codegen:publishAllPublicationsToBuildRepository", "publishAllPublicationsToBuildRepository")
     inputs.dir(functionalTestRepository).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("repository")
     systemProperty("plugin.repository", functionalTestRepository.get().asFile.absolutePath)
