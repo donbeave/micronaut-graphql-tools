@@ -334,14 +334,14 @@ A `@skip` or `@include` field, and a nullable schema field, is a nullable compon
 
 | Member | Holds |
 | --- | --- |
-| `NAME`, `name()` | The operation name |
-| `DOCUMENT`, `document()` | The assembled document, a compile-time constant, so that `@GraphQLOperation(GetUser.DOCUMENT)` works |
-| `HASH`, `hash()` | The SHA-256 of the document, 64 lower-case hexadecimal digits |
-| `TYPE`, `kind()` | `io.micronaut.graphql.tools.client.OperationType`: `QUERY`, `MUTATION` or `SUBSCRIPTION` |
-| `FIELD`, `rootField()` | The response key of the one root field, for an operation whose payload is that field; absent when the payload is the `data` object, and `rootField()` returns `null` then |
-| `RESULT`, `resultType()` | The `Argument` of the payload: the value of the root field, or the `data` object |
+| `NAME`, `getName()` | The operation name |
+| `DOCUMENT`, `getDocument()` | The assembled document, a compile-time constant, so that `@GraphQLOperation(GetUser.DOCUMENT)` works |
+| `HASH`, `getHash()` | The SHA-256 of the document, 64 lower-case hexadecimal digits |
+| `TYPE`, `getKind()` | `io.micronaut.graphql.tools.client.OperationType`: `QUERY`, `MUTATION` or `SUBSCRIPTION` |
+| `FIELD`, `getRootField()` | The response key of the one root field, for an operation whose payload is that field; absent when the payload is the `data` object, and `getRootField()` returns `null` then |
+| `RESULT`, `getResultType()` | The `Argument` of the payload: the value of the root field, or the `data` object |
 | `DATA` | The `Argument` that the `data` object of the response is read as: `RESULT` for a `data` payload, and a `Map` from `FIELD` to the value for a field payload, so `GraphQLRequest.builder(GetUser.DATA)` works with the low-level client |
-| `variables()` | The variables record; the constructor takes it, and an operation without variables also has a constructor without arguments |
+| `getVariables()` | The variables record; the constructor takes it, and an operation without variables also has a constructor without arguments |
 
 A subscription operation is the same class with `TYPE` `SUBSCRIPTION` and its result record; the transport is not part of the generated code. The request class has `equals`, `hashCode` and `toString` over the variables. The members above are the ones that
 later work builds on: the presence of variables and inputs and the scalar wire mappings change the types of the components or add members, and do not rename these.

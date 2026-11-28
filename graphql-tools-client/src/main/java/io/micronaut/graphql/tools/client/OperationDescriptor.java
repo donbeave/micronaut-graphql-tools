@@ -17,7 +17,6 @@ package io.micronaut.graphql.tools.client;
 
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.core.type.Argument;
-import io.micronaut.graphql.tools.client.internal.serde.DescriptorJson;
 import io.micronaut.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
@@ -28,12 +27,12 @@ import java.nio.charset.StandardCharsets;
  * you write.
  *
  * <p>A descriptor sends nothing. {@link GraphQLHttpClient#executeBlocking(OperationDescriptor)} and its variants send it over
- * HTTP, and a transport of your own can send {@link #document()} and {@link #variables()} itself and read the reply with the
+ * HTTP, and a transport of your own can send {@link #getDocument()} and {@link #getVariables()} itself and read the reply with the
  * decoders of this interface, which need no client: each takes a Micronaut Serialization {@link JsonMapper}, for example the
  * {@code ObjectMapper} bean of the application. A subscription is described by the same interface; the client does not send it,
  * and {@link #decodePayload(JsonMapper, byte[])} reads each payload that a streaming transport delivers.</p>
  *
- * <p>The result is the value of the root field when the operation selects exactly one ({@link #rootField()} is not
+ * <p>The result is the value of the root field when the operation selects exactly one ({@link #getRootField()} is not
  * {@code null}), and the {@code data} object otherwise.</p>
  *
  * @param <V> the type of the variables, a type that Micronaut Serialization can write
@@ -47,42 +46,42 @@ public interface OperationDescriptor<V, R> {
      *
      * @return the name, the {@code operationName} of the request
      */
-    String name();
+    String getName();
 
     /**
      * Returns the kind of the operation.
      *
      * @return the kind
      */
-    OperationType kind();
+    OperationType getKind();
 
     /**
      * Returns the document to send: the operation and the fragments it uses.
      *
      * @return the document, never blank
      */
-    String document();
+    String getDocument();
 
     /**
      * Returns the hash of the document.
      *
      * @return the SHA-256 of the UTF-8 bytes of the document, as 64 hexadecimal digits
      */
-    String hash();
+    String getHash();
 
     /**
      * Returns the variables of this operation.
      *
      * @return the variables; an object with no component when the operation has no variable
      */
-    V variables();
+    V getVariables();
 
     /**
      * Returns the type of the result.
      *
      * @return the type that the value of the root field, or the {@code data} object, is read as
      */
-    Argument<R> resultType();
+    Argument<R> getResultType();
 
     /**
      * Returns the response key of the one root field that the operation selects.
@@ -91,7 +90,7 @@ public interface OperationDescriptor<V, R> {
      * {@code data} object
      */
     @Nullable
-    String rootField();
+    String getRootField();
 
     /**
      * Reads the {@code data} of a response, the JSON object that the transport received, as the result.

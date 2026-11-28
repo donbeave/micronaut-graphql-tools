@@ -103,13 +103,13 @@ public static final class io.micronaut.graphql.tools.client.GraphQLSession$Cooki
 }
 
 public interface io.micronaut.graphql.tools.client.OperationDescriptor<V, R> {
-  public abstract V variables();
-  public abstract io.micronaut.core.type.Argument<R> resultType();
-  public abstract io.micronaut.graphql.tools.client.OperationType kind();
-  public abstract java.lang.String document();
-  public abstract java.lang.String hash();
-  public abstract java.lang.String name();
-  public abstract java.lang.String rootField();
+  public abstract V getVariables();
+  public abstract io.micronaut.core.type.Argument<R> getResultType();
+  public abstract io.micronaut.graphql.tools.client.OperationType getKind();
+  public abstract java.lang.String getDocument();
+  public abstract java.lang.String getHash();
+  public abstract java.lang.String getName();
+  public abstract java.lang.String getRootField();
   public default R decodeData(io.micronaut.json.JsonMapper, byte[]);
   public default R decodeData(io.micronaut.json.JsonMapper, java.lang.String);
   public default byte[] encodeRequest(io.micronaut.json.JsonMapper);

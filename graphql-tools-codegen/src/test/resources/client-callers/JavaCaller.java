@@ -34,10 +34,10 @@ public final class JavaCaller {
 
     public static GraphQLRequest<Map<String, GetUserUser>> lowLevel(GetUser request) {
         return GraphQLRequest.builder(GetUser.DATA)
-                .document(request.document())
-                .operationName(request.name())
-                .operationType(request.kind())
-                .variable("id", request.variables().id())
+                .document(request.getDocument())
+                .operationName(request.getName())
+                .operationType(request.getKind())
+                .variable("id", request.getVariables().id())
                 .build();
     }
 
@@ -74,10 +74,10 @@ public final class JavaCaller {
     }
 
     public static Object subscription() {
-        return new PostAdded().kind();
+        return new PostAdded().getKind();
     }
 
     public static Object viewer(ViewerData data) {
-        return new Viewer().variables() + " " + data.viewer().tags() + " " + data.mine().name();
+        return new Viewer().getVariables() + " " + data.viewer().tags() + " " + data.mine().name();
     }
 }

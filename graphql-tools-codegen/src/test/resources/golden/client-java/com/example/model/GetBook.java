@@ -58,7 +58,7 @@ public final class GetBook implements OperationDescriptor<GetBookVariables, GetB
      * The variables of this request.
      */
     @Override
-    public GetBookVariables variables() {
+    public GetBookVariables getVariables() {
         return variables;
     }
 
@@ -66,7 +66,7 @@ public final class GetBook implements OperationDescriptor<GetBookVariables, GetB
      * The name of the operation.
      */
     @Override
-    public String name() {
+    public String getName() {
         return NAME;
     }
 
@@ -74,7 +74,7 @@ public final class GetBook implements OperationDescriptor<GetBookVariables, GetB
      * The document of the operation.
      */
     @Override
-    public String document() {
+    public String getDocument() {
         return DOCUMENT;
     }
 
@@ -82,7 +82,7 @@ public final class GetBook implements OperationDescriptor<GetBookVariables, GetB
      * The hash of the document.
      */
     @Override
-    public String hash() {
+    public String getHash() {
         return HASH;
     }
 
@@ -90,7 +90,7 @@ public final class GetBook implements OperationDescriptor<GetBookVariables, GetB
      * The kind of the operation.
      */
     @Override
-    public OperationType kind() {
+    public OperationType getKind() {
         return TYPE;
     }
 
@@ -98,7 +98,7 @@ public final class GetBook implements OperationDescriptor<GetBookVariables, GetB
      * The type of the result.
      */
     @Override
-    public Argument<GetBookBook> resultType() {
+    public Argument<GetBookBook> getResultType() {
         return RESULT;
     }
 
@@ -106,7 +106,7 @@ public final class GetBook implements OperationDescriptor<GetBookVariables, GetB
      * The response key of the one root field that the operation selects, or null when it selects more than one.
      */
     @Override
-    public @Nullable String rootField() {
+    public @Nullable String getRootField() {
         return FIELD;
     }
 

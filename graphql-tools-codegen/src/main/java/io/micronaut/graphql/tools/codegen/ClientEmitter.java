@@ -350,12 +350,12 @@ final class ClientEmitter implements Emitter {
             if (operation.variables().isEmpty()) {
                 spec.addMethod(MethodSpec.constructorBuilder().addModifiers(Modifier.PUBLIC).addStatement("this(new $T())", variablesType).build());
             }
-            spec.addMethod(accessor("variables", variablesType, "variables", "The variables of this request."));
-            spec.addMethod(accessor("name", ClassName.get(String.class), "NAME", "The name of the operation."));
-            spec.addMethod(accessor("document", ClassName.get(String.class), "DOCUMENT", "The document of the operation."));
-            spec.addMethod(accessor("hash", ClassName.get(String.class), "HASH", "The hash of the document."));
-            spec.addMethod(accessor("kind", OPERATION_TYPE, "TYPE", "The kind of the operation."));
-            spec.addMethod(accessor("resultType", ParameterizedTypeName.get(ARGUMENT, payloadType), "RESULT", "The type of the result."));
+            spec.addMethod(accessor("getVariables", variablesType, "variables", "The variables of this request."));
+            spec.addMethod(accessor("getName", ClassName.get(String.class), "NAME", "The name of the operation."));
+            spec.addMethod(accessor("getDocument", ClassName.get(String.class), "DOCUMENT", "The document of the operation."));
+            spec.addMethod(accessor("getHash", ClassName.get(String.class), "HASH", "The hash of the document."));
+            spec.addMethod(accessor("getKind", OPERATION_TYPE, "TYPE", "The kind of the operation."));
+            spec.addMethod(accessor("getResultType", ParameterizedTypeName.get(ARGUMENT, payloadType), "RESULT", "The type of the result."));
             spec.addMethod(rootField(field != null));
             spec.addMethod(MethodSpec.methodBuilder("equals").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC).returns(TypeName.BOOLEAN)
                     .addParameter(Object.class, "other")
@@ -385,7 +385,7 @@ final class ClientEmitter implements Emitter {
         private MethodSpec rootField(boolean present) {
             String nullable = options.nullableAnnotation();
             TypeName string = ClassName.get(String.class);
-            MethodSpec.Builder method = MethodSpec.methodBuilder("rootField").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
+            MethodSpec.Builder method = MethodSpec.methodBuilder("getRootField").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
                     .addJavadoc("The response key of the one root field that the operation selects, or null when it selects more than one.\n");
             if (!nullable.isEmpty()) {
                 string = string.annotated(AnnotationSpec.builder(ClassName.bestGuess(nullable)).build());

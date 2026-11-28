@@ -72,7 +72,7 @@ public final class GraphQLCodec {
      * @return the body
      */
     public byte[] encode(OperationDescriptor<?, ?> operation) {
-        return DescriptorJson.encodeRequest(mapper, operation);
+        return operation.encodeRequest(mapper);
     }
 
     /**

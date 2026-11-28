@@ -13,14 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.client.internal.serde;
+package io.micronaut.graphql.tools.client;
 
-import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.core.type.Argument;
-import io.micronaut.graphql.tools.client.GraphQLError;
-import io.micronaut.graphql.tools.client.GraphQLResponse;
-import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLClientException;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
@@ -37,8 +33,7 @@ import java.util.Map;
  * mapper and no bean of the client. A response is read as a tree, because a mapper that the application builds does not know the
  * deserializers of the client.
  */
-@Internal
-public final class DescriptorJson {
+final class DescriptorJson {
 
     private static final Argument<Map<String, Object>> MAP = Argument.mapOf(String.class, Object.class);
     private static final Argument<JsonNode> TREE = Argument.of(JsonNode.class);
@@ -53,11 +48,11 @@ public final class DescriptorJson {
      * @param operation the operation
      * @return the JSON body
      */
-    public static byte[] encodeRequest(JsonMapper mapper, OperationDescriptor<?, ?> operation) {
+    static byte[] encodeRequest(JsonMapper mapper, OperationDescriptor<?, ?> operation) {
         Map<String, Object> body = new LinkedHashMap<>(4);
-        body.put("query", operation.document());
-        body.put("operationName", operation.name());
-        body.put("variables", operation.variables());
+        body.put("query", operation.getDocument());
+        body.put("operationName", operation.getName());
+        body.put("variables", operation.getVariables());
         try {
             return mapper.writeValueAsBytes(MAP, body);
         } catch (IOException e) {
@@ -75,7 +70,7 @@ public final class DescriptorJson {
      * @return the result, or {@code null} for a JSON null
      */
     @Nullable
-    public static <R> R decodeData(JsonMapper mapper, OperationDescriptor<?, R> operation, byte[] data) {
+    static <R> R decodeData(JsonMapper mapper, OperationDescriptor<?, R> operation, byte[] data) {
         try {
             return readData(mapper, operation, mapper.readValue(data, TREE));
         } catch (IOException e) {
@@ -92,7 +87,7 @@ public final class DescriptorJson {
      * @param <R>       the type of the result
      * @return the response, without an HTTP response
      */
-    public static <R> GraphQLResponse<R> decodeResponse(JsonMapper mapper, OperationDescriptor<?, R> operation, byte[] body) {
+    static <R> GraphQLResponse<R> decodeResponse(JsonMapper mapper, OperationDescriptor<?, R> operation, byte[] body) {
         try {
             JsonNode root = mapper.readValue(body, TREE);
             if (root == null || !root.isObject()) {
@@ -130,10 +125,10 @@ public final class DescriptorJson {
             return null;
         }
         JsonNode value = data;
-        if (operation.rootField() != null) {
+        if (operation.getRootField() != null) {
             if (!data.isObject() || data.size() != 1) {
                 throw new GraphQLClientException(GraphQLClientException.DECODE_ERROR,
-                        "The response cannot be decoded: the data must be an object with the one root field " + operation.rootField());
+                        "The response cannot be decoded: the data must be an object with the one root field " + operation.getRootField());
             }
             Iterator<Map.Entry<String, JsonNode>> fields = data.entries().iterator();
             value = fields.next().getValue();
@@ -141,7 +136,7 @@ public final class DescriptorJson {
                 return null;
             }
         }
-        return mapper.readValueFromTree(value, operation.resultType());
+        return mapper.readValueFromTree(value, operation.getResultType());
     }
 
     private static List<GraphQLError> readErrors(JsonMapper mapper, JsonNode errors) throws IOException {

@@ -85,37 +85,37 @@ class DescriptorClientTest {
         }
 
         @Override
-        public SearchProfileVariables variables() {
+        public SearchProfileVariables getVariables() {
             return variables;
         }
 
         @Override
-        public String name() {
+        public String getName() {
             return "SearchProfile";
         }
 
         @Override
-        public String document() {
+        public String getDocument() {
             return DOCUMENT;
         }
 
         @Override
-        public String hash() {
+        public String getHash() {
             return "0".repeat(64);
         }
 
         @Override
-        public OperationType kind() {
+        public OperationType getKind() {
             return OperationType.QUERY;
         }
 
         @Override
-        public Argument<List<Profile>> resultType() {
+        public Argument<List<Profile>> getResultType() {
             return RESULT;
         }
 
         @Override
-        public @Nullable String rootField() {
+        public @Nullable String getRootField() {
             return "searchProfile";
         }
     }
@@ -132,37 +132,37 @@ class DescriptorClientTest {
         }
 
         @Override
-        public SignUpVariables variables() {
+        public SignUpVariables getVariables() {
             return variables;
         }
 
         @Override
-        public String name() {
+        public String getName() {
             return "SignUp";
         }
 
         @Override
-        public String document() {
+        public String getDocument() {
             return DOCUMENT;
         }
 
         @Override
-        public String hash() {
+        public String getHash() {
             return "1".repeat(64);
         }
 
         @Override
-        public OperationType kind() {
+        public OperationType getKind() {
             return OperationType.MUTATION;
         }
 
         @Override
-        public Argument<SignUpPayload> resultType() {
+        public Argument<SignUpPayload> getResultType() {
             return RESULT;
         }
 
         @Override
-        public @Nullable String rootField() {
+        public @Nullable String getRootField() {
             return "signUp";
         }
     }
@@ -172,37 +172,37 @@ class DescriptorClientTest {
         static final Argument<Profile> RESULT = Argument.of(Profile.class);
 
         @Override
-        public ProfileAddedVariables variables() {
+        public ProfileAddedVariables getVariables() {
             return new ProfileAddedVariables();
         }
 
         @Override
-        public String name() {
+        public String getName() {
             return "ProfileAdded";
         }
 
         @Override
-        public String document() {
+        public String getDocument() {
             return "subscription ProfileAdded{profileAdded{username fullName}}";
         }
 
         @Override
-        public String hash() {
+        public String getHash() {
             return "2".repeat(64);
         }
 
         @Override
-        public OperationType kind() {
+        public OperationType getKind() {
             return OperationType.SUBSCRIPTION;
         }
 
         @Override
-        public Argument<Profile> resultType() {
+        public Argument<Profile> getResultType() {
             return RESULT;
         }
 
         @Override
-        public @Nullable String rootField() {
+        public @Nullable String getRootField() {
             return "profileAdded";
         }
     }
@@ -244,7 +244,7 @@ class DescriptorClientTest {
     void aSubscriptionDescriptorIsDescribedAndItsPayloadsAreDecoded() {
         // tag::descriptor-subscription[]
         OperationDescriptor<ProfileAddedVariables, Profile> subscription = new ProfileAdded();
-        assertEquals(OperationType.SUBSCRIPTION, subscription.kind());
+        assertEquals(OperationType.SUBSCRIPTION, subscription.getKind());
 
         GraphQLResponse<Profile> payload = subscription.decodePayload(mapper,
                 "{\"data\":{\"profileAdded\":{\"username\":\"ann\",\"fullName\":\"Ann Lee\"}}}");

@@ -63,13 +63,13 @@ class DescriptorClientTest(
 
     /** The request class that the generator writes for the query, with the same members. */
     class SearchProfile(private val variables: SearchProfileVariables) : OperationDescriptor<SearchProfileVariables, List<Profile>> {
-        override fun variables() = variables
-        override fun name() = "SearchProfile"
-        override fun document() = DOCUMENT
-        override fun hash() = "0".repeat(64)
-        override fun kind() = OperationType.QUERY
-        override fun resultType(): Argument<List<Profile>> = RESULT
-        override fun rootField(): String? = "searchProfile"
+        override fun getVariables() = variables
+        override fun getName() = "SearchProfile"
+        override fun getDocument() = DOCUMENT
+        override fun getHash() = "0".repeat(64)
+        override fun getKind() = OperationType.QUERY
+        override fun getResultType(): Argument<List<Profile>> = RESULT
+        override fun getRootField(): String? = "searchProfile"
 
         companion object {
             const val DOCUMENT = "query SearchProfile(\$contains:String!){searchProfile(contains:\$contains){username fullName}}"
@@ -79,13 +79,13 @@ class DescriptorClientTest(
 
     /** The request class for the mutation. */
     class SignUp(private val variables: SignUpVariables) : OperationDescriptor<SignUpVariables, SignUpPayload> {
-        override fun variables() = variables
-        override fun name() = "SignUp"
-        override fun document() = DOCUMENT
-        override fun hash() = "1".repeat(64)
-        override fun kind() = OperationType.MUTATION
-        override fun resultType(): Argument<SignUpPayload> = RESULT
-        override fun rootField(): String? = "signUp"
+        override fun getVariables() = variables
+        override fun getName() = "SignUp"
+        override fun getDocument() = DOCUMENT
+        override fun getHash() = "1".repeat(64)
+        override fun getKind() = OperationType.MUTATION
+        override fun getResultType(): Argument<SignUpPayload> = RESULT
+        override fun getRootField(): String? = "signUp"
 
         companion object {
             const val DOCUMENT = "mutation SignUp(\$input:SignUpInput!){signUp(input:\$input){data{username firstName lastName}}}"
@@ -95,13 +95,13 @@ class DescriptorClientTest(
 
     /** The request class for a subscription: it is described and never sent by the client. */
     class ProfileAdded : OperationDescriptor<ProfileAddedVariables, Profile> {
-        override fun variables() = ProfileAddedVariables()
-        override fun name() = "ProfileAdded"
-        override fun document() = "subscription ProfileAdded{profileAdded{username fullName}}"
-        override fun hash() = "2".repeat(64)
-        override fun kind() = OperationType.SUBSCRIPTION
-        override fun resultType(): Argument<Profile> = Argument.of(Profile::class.java)
-        override fun rootField(): String? = "profileAdded"
+        override fun getVariables() = ProfileAddedVariables()
+        override fun getName() = "ProfileAdded"
+        override fun getDocument() = "subscription ProfileAdded{profileAdded{username fullName}}"
+        override fun getHash() = "2".repeat(64)
+        override fun getKind() = OperationType.SUBSCRIPTION
+        override fun getResultType(): Argument<Profile> = Argument.of(Profile::class.java)
+        override fun getRootField(): String? = "profileAdded"
     }
 
     @Test
@@ -130,7 +130,7 @@ class DescriptorClientTest(
     fun aSubscriptionDescriptorIsDescribedAndItsPayloadsAreDecoded() {
         // tag::descriptor-subscription[]
         val subscription: OperationDescriptor<ProfileAddedVariables, Profile> = ProfileAdded()
-        assertEquals(OperationType.SUBSCRIPTION, subscription.kind())
+        assertEquals(OperationType.SUBSCRIPTION, subscription.kind)
 
         val payload = subscription.decodePayload(
             mapper,

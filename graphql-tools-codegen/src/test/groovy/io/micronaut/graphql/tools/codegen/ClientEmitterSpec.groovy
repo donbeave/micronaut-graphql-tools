@@ -104,14 +104,14 @@ class ClientEmitterSpec extends Specification {
         (getUser.RESULT as Argument).type.simpleName == 'GetUserUser'
         (getUser.DATA as Argument).type == Map
         (getUser.DATA as Argument).typeParameters*.type*.simpleName == ['String', 'GetUserUser']
-        request.name() == 'GetUser'
-        request.document() == document
-        request.hash() == getUser.HASH
-        request.kind() == OperationType.QUERY
-        request.variables().id() == '7'
-        request.toString() == 'GetUser' + request.variables().toString()
-        request == getUser.getConstructor(variables).newInstance(request.variables())
-        request.hashCode() == request.variables().hashCode()
+        request.getName() == 'GetUser'
+        request.getDocument() == document
+        request.getHash() == getUser.HASH
+        request.getKind() == OperationType.QUERY
+        request.getVariables().id() == '7'
+        request.toString() == 'GetUser' + request.getVariables().toString()
+        request == getUser.getConstructor(variables).newInstance(request.getVariables())
+        request.hashCode() == request.getVariables().hashCode()
     }
 
     def "an operation without variables has an empty variables record and a constructor without arguments, and one that selects several root fields is read as the data object"() {
@@ -120,7 +120,7 @@ class ClientEmitterSpec extends Specification {
         def viewer = loader.loadClass('com.example.model.Viewer')
 
         expect:
-        viewer.getConstructor().newInstance().variables().class.recordComponents.length == 0
+        viewer.getConstructor().newInstance().getVariables().class.recordComponents.length == 0
         !viewer.declaredFields*.name.contains('FIELD')
         (viewer.RESULT as Argument).type.simpleName == 'ViewerData'
         viewer.DATA.is(viewer.RESULT)
@@ -152,9 +152,9 @@ class ClientEmitterSpec extends Specification {
         def request = caller.request('1')
 
         expect:
-        request.variables().withPosts() == true
-        request.variables().first() == null
-        caller.lowLevel(request).document == request.document()
+        request.getVariables().withPosts() == true
+        request.getVariables().first() == null
+        caller.lowLevel(request).document == request.getDocument()
         caller.lowLevel(request).operationName == 'GetUser'
         caller.lowLevel(request).operationType == OperationType.QUERY
         caller.lowLevel(request).dataType.is(loader.loadClass('com.example.model.GetUser').DATA)
@@ -276,11 +276,11 @@ class ClientEmitterSpec extends Specification {
         expect: 'every request class implements the descriptor, with the root field when there is exactly one'
         files.findAll { it.content().contains('The request of the ') }.every { it.content().contains(' implements OperationDescriptor<') }
         descriptor.isInstance(request)
-        request.rootField() == 'user'
-        request.resultType().is(getUser.RESULT)
-        viewer.rootField() == null
-        viewer.resultType().is(viewer.class.RESULT)
-        added.kind().name() == 'SUBSCRIPTION'
+        request.getRootField() == 'user'
+        request.getResultType().is(getUser.RESULT)
+        viewer.getRootField() == null
+        viewer.getResultType().is(viewer.class.RESULT)
+        added.getKind().name() == 'SUBSCRIPTION'
 
         and: 'the request body holds the document, the name and the variables that are set'
         mapper.readValue(request.encodeRequest(mapper), Object) == [query: getUser.DOCUMENT, operationName: 'GetUser',

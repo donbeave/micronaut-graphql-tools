@@ -62,7 +62,7 @@ public final class BookCount implements OperationDescriptor<BookCountVariables, 
      * The variables of this request.
      */
     @Override
-    public BookCountVariables variables() {
+    public BookCountVariables getVariables() {
         return variables;
     }
 
@@ -70,7 +70,7 @@ public final class BookCount implements OperationDescriptor<BookCountVariables, 
      * The name of the operation.
      */
     @Override
-    public String name() {
+    public String getName() {
         return NAME;
     }
 
@@ -78,7 +78,7 @@ public final class BookCount implements OperationDescriptor<BookCountVariables, 
      * The document of the operation.
      */
     @Override
-    public String document() {
+    public String getDocument() {
         return DOCUMENT;
     }
 
@@ -86,7 +86,7 @@ public final class BookCount implements OperationDescriptor<BookCountVariables, 
      * The hash of the document.
      */
     @Override
-    public String hash() {
+    public String getHash() {
         return HASH;
     }
 
@@ -94,7 +94,7 @@ public final class BookCount implements OperationDescriptor<BookCountVariables, 
      * The kind of the operation.
      */
     @Override
-    public OperationType kind() {
+    public OperationType getKind() {
         return TYPE;
     }
 
@@ -102,7 +102,7 @@ public final class BookCount implements OperationDescriptor<BookCountVariables, 
      * The type of the result.
      */
     @Override
-    public Argument<Integer> resultType() {
+    public Argument<Integer> getResultType() {
         return RESULT;
     }
 
@@ -110,7 +110,7 @@ public final class BookCount implements OperationDescriptor<BookCountVariables, 
      * The response key of the one root field that the operation selects, or null when it selects more than one.
      */
     @Override
-    public @Nullable String rootField() {
+    public @Nullable String getRootField() {
         return FIELD;
     }
 

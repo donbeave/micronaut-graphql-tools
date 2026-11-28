@@ -425,7 +425,7 @@ record Variable(String name, TypeRef type, String defaultValue, Presence presenc
   mode (a type-use only annotation works on record components), and the client models are serdeable.
 - The emitter (#671) writes per operation a final request class (the document as a constant, its hash, the name, the kind, the `Argument`
   types of the payload and of the `data` object, and the variables), a variables record, the result records, the sealed interfaces, the fragment
-  interfaces, and the enums and input records that operations reach. The request class sends nothing, so a subscription is the same class. It implements the public descriptor contract of the client module (`OperationDescriptor`, #908): the accessors that it already had, the type of the result and the response key of the root field; the decoders of the contract are default methods in the client module, so the generated class holds no decoding code.
+  interfaces, and the enums and input records that operations reach. The request class sends nothing, so a subscription is the same class. It implements the public descriptor contract of the client module (`OperationDescriptor`, #908): its accessors (`getName`, `getKind`, `getDocument`, `getHash`, `getVariables`), the type of the result and the response key of the root field; the decoders of the contract are default methods in the client module, so the generated class holds no decoding code.
   The polymorphic types carry the Jackson annotations that the compile-time checks of the client read (`@JsonTypeInfo`, `@JsonSubTypes`), and
   an enum has one more constant, marked `@JsonEnumDefaultValue`, with a nested deserializer that reads an unknown value as it, because
   Micronaut Serialization has no default constant of its own.

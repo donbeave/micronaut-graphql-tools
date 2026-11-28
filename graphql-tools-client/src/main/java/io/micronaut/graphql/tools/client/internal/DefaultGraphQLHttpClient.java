@@ -230,8 +230,8 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
     <V, R> CompletableFuture<GraphQLResponse<R>> call(OperationDescriptor<V, R> operation, @Nullable Consumer<MutableHttpRequest<?>> customizer,
                                                       @Nullable Consumer<HttpHeaders> observer) {
         try {
-            boolean unwrap = operation.rootField() != null;
-            return send(build(operation), customizer, codec.responseType(operation.resultType(), unwrap), unwrap, Outcome.RESPONSE, observer);
+            boolean unwrap = operation.getRootField() != null;
+            return send(build(operation), customizer, codec.responseType(operation.getResultType(), unwrap), unwrap, Outcome.RESPONSE, observer);
         } catch (Exception e) {
             return CompletableFuture.failedFuture(e);
         }
@@ -273,9 +273,9 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
     }
 
     private MutableHttpRequest<?> build(OperationDescriptor<?, ?> operation) {
-        requireHttp(operation.kind());
+        requireHttp(operation.getKind());
         MutableHttpRequest<?> http = HttpRequest.POST(endpoint, codec.encode(operation)).contentType(MediaType.APPLICATION_JSON_TYPE);
-        return decorate(http, operation.name(), operation.kind());
+        return decorate(http, operation.getName(), operation.getKind());
     }
 
     private static void requireHttp(OperationType type) {

@@ -78,37 +78,37 @@ public final class Library {
         }
 
         @Override
-        public FindBookVariables variables() {
+        public FindBookVariables getVariables() {
             return variables;
         }
 
         @Override
-        public String name() {
+        public String getName() {
             return NAME;
         }
 
         @Override
-        public String document() {
+        public String getDocument() {
             return DOCUMENT;
         }
 
         @Override
-        public String hash() {
+        public String getHash() {
             return HASH;
         }
 
         @Override
-        public OperationType kind() {
+        public OperationType getKind() {
             return TYPE;
         }
 
         @Override
-        public Argument<Book> resultType() {
+        public Argument<Book> getResultType() {
             return RESULT;
         }
 
         @Override
-        public @Nullable String rootField() {
+        public @Nullable String getRootField() {
             return FIELD;
         }
     }
@@ -128,37 +128,37 @@ public final class Library {
         }
 
         @Override
-        public AddBookVariables variables() {
+        public AddBookVariables getVariables() {
             return variables;
         }
 
         @Override
-        public String name() {
+        public String getName() {
             return NAME;
         }
 
         @Override
-        public String document() {
+        public String getDocument() {
             return DOCUMENT;
         }
 
         @Override
-        public String hash() {
+        public String getHash() {
             return HASH;
         }
 
         @Override
-        public OperationType kind() {
+        public OperationType getKind() {
             return TYPE;
         }
 
         @Override
-        public Argument<Book> resultType() {
+        public Argument<Book> getResultType() {
             return RESULT;
         }
 
         @Override
-        public @Nullable String rootField() {
+        public @Nullable String getRootField() {
             return FIELD;
         }
     }
@@ -172,37 +172,37 @@ public final class Library {
         public static final Argument<Book> RESULT = Argument.of(Book.class);
 
         @Override
-        public SummaryVariables variables() {
+        public SummaryVariables getVariables() {
             return new SummaryVariables();
         }
 
         @Override
-        public String name() {
+        public String getName() {
             return NAME;
         }
 
         @Override
-        public String document() {
+        public String getDocument() {
             return DOCUMENT;
         }
 
         @Override
-        public String hash() {
+        public String getHash() {
             return HASH;
         }
 
         @Override
-        public OperationType kind() {
+        public OperationType getKind() {
             return TYPE;
         }
 
         @Override
-        public Argument<Book> resultType() {
+        public Argument<Book> getResultType() {
             return RESULT;
         }
 
         @Override
-        public @Nullable String rootField() {
+        public @Nullable String getRootField() {
             return FIELD;
         }
     }
@@ -215,37 +215,37 @@ public final class Library {
         public static final Argument<Summary> RESULT = Argument.of(Summary.class);
 
         @Override
-        public SummaryVariables variables() {
+        public SummaryVariables getVariables() {
             return new SummaryVariables();
         }
 
         @Override
-        public String name() {
+        public String getName() {
             return NAME;
         }
 
         @Override
-        public String document() {
+        public String getDocument() {
             return DOCUMENT;
         }
 
         @Override
-        public String hash() {
+        public String getHash() {
             return HASH;
         }
 
         @Override
-        public OperationType kind() {
+        public OperationType getKind() {
             return TYPE;
         }
 
         @Override
-        public Argument<Summary> resultType() {
+        public Argument<Summary> getResultType() {
             return RESULT;
         }
 
         @Override
-        public @Nullable String rootField() {
+        public @Nullable String getRootField() {
             return null;
         }
     }

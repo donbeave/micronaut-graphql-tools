@@ -56,7 +56,7 @@ public final class Viewer implements OperationDescriptor<ViewerVariables, Viewer
      * The variables of this request.
      */
     @Override
-    public ViewerVariables variables() {
+    public ViewerVariables getVariables() {
         return variables;
     }
 
@@ -64,7 +64,7 @@ public final class Viewer implements OperationDescriptor<ViewerVariables, Viewer
      * The name of the operation.
      */
     @Override
-    public String name() {
+    public String getName() {
         return NAME;
     }
 
@@ -72,7 +72,7 @@ public final class Viewer implements OperationDescriptor<ViewerVariables, Viewer
      * The document of the operation.
      */
     @Override
-    public String document() {
+    public String getDocument() {
         return DOCUMENT;
     }
 
@@ -80,7 +80,7 @@ public final class Viewer implements OperationDescriptor<ViewerVariables, Viewer
      * The hash of the document.
      */
     @Override
-    public String hash() {
+    public String getHash() {
         return HASH;
     }
 
@@ -88,7 +88,7 @@ public final class Viewer implements OperationDescriptor<ViewerVariables, Viewer
      * The kind of the operation.
      */
     @Override
-    public OperationType kind() {
+    public OperationType getKind() {
         return TYPE;
     }
 
@@ -96,7 +96,7 @@ public final class Viewer implements OperationDescriptor<ViewerVariables, Viewer
      * The type of the result.
      */
     @Override
-    public Argument<ViewerData> resultType() {
+    public Argument<ViewerData> getResultType() {
         return RESULT;
     }
 
@@ -104,7 +104,7 @@ public final class Viewer implements OperationDescriptor<ViewerVariables, Viewer
      * The response key of the one root field that the operation selects, or null when it selects more than one.
      */
     @Override
-    public @Nullable String rootField() {
+    public @Nullable String getRootField() {
         return null;
     }
 

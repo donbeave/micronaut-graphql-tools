@@ -66,10 +66,10 @@ class OperationDescriptorSpec extends Specification {
 
     void "a query, a mutation and a subscription descriptor expose the name, the kind, the document and the hash"() {
         expect:
-        descriptor.name() == name
-        descriptor.kind() == kind
-        descriptor.document().startsWith(prefix)
-        descriptor.hash().length() == 64
+        descriptor.name == name
+        descriptor.kind == kind
+        descriptor.document.startsWith(prefix)
+        descriptor.hash.length() == 64
 
         where:
         descriptor                                                  | name           | kind                       | prefix
@@ -272,7 +272,7 @@ class OperationDescriptorSpec extends Specification {
         def request = HttpRequest.newBuilder(URI.create("http://localhost:$port/library/graphql"))
                 .header('Content-Type', 'application/json')
                 .POST(HttpRequest.BodyPublishers.ofString(
-                        mapper.writeValueAsString([query: operation.document(), operationName: operation.name(), variables: operation.variables()])))
+                        mapper.writeValueAsString([query: operation.document, operationName: operation.name, variables: operation.variables])))
                 .build()
 
         when:
@@ -287,13 +287,13 @@ class OperationDescriptorSpec extends Specification {
     }
 
     static class Unknown implements OperationDescriptor<Map, Map> {
-        String name() { 'Unknown' }
-        OperationType kind() { OperationType.QUERY }
-        String document() { '{ nothing }' }
-        String hash() { '0' * 64 }
-        Map variables() { [:] }
-        io.micronaut.core.type.Argument<Map> resultType() { io.micronaut.core.type.Argument.of(Map) }
-        String rootField() { null }
+        String getName() { 'Unknown' }
+        OperationType getKind() { OperationType.QUERY }
+        String getDocument() { '{ nothing }' }
+        String getHash() { '0' * 64 }
+        Map getVariables() { [:] }
+        io.micronaut.core.type.Argument<Map> getResultType() { io.micronaut.core.type.Argument.of(Map) }
+        String getRootField() { null }
     }
 
     @jakarta.inject.Singleton

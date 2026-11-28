@@ -25,10 +25,10 @@ object KotlinCaller {
 
     fun lowLevel(request: GetUser): GraphQLRequest<Map<String, com.example.model.GetUserUser>> =
         GraphQLRequest.builder(GetUser.DATA)
-            .document(request.document())
-            .operationName(request.name())
-            .operationType(request.kind())
-            .variable("id", request.variables().id)
+            .document(request.document)
+            .operationName(request.name)
+            .operationType(request.kind)
+            .variable("id", request.variables.id)
             .build()
 
     // exhaustive without an else branch: the interface is sealed
@@ -65,5 +65,5 @@ object KotlinCaller {
 
     fun likes(post: PostAddedPostAdded): Int? = post.likes
 
-    fun kind() = PostAdded().kind()
+    fun kind() = PostAdded().kind
 }

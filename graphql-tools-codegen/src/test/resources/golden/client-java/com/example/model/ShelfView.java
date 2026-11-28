@@ -58,7 +58,7 @@ public final class ShelfView implements OperationDescriptor<ShelfViewVariables, 
      * The variables of this request.
      */
     @Override
-    public ShelfViewVariables variables() {
+    public ShelfViewVariables getVariables() {
         return variables;
     }
 
@@ -66,7 +66,7 @@ public final class ShelfView implements OperationDescriptor<ShelfViewVariables, 
      * The name of the operation.
      */
     @Override
-    public String name() {
+    public String getName() {
         return NAME;
     }
 
@@ -74,7 +74,7 @@ public final class ShelfView implements OperationDescriptor<ShelfViewVariables, 
      * The document of the operation.
      */
     @Override
-    public String document() {
+    public String getDocument() {
         return DOCUMENT;
     }
 
@@ -82,7 +82,7 @@ public final class ShelfView implements OperationDescriptor<ShelfViewVariables, 
      * The hash of the document.
      */
     @Override
-    public String hash() {
+    public String getHash() {
         return HASH;
     }
 
@@ -90,7 +90,7 @@ public final class ShelfView implements OperationDescriptor<ShelfViewVariables, 
      * The kind of the operation.
      */
     @Override
-    public OperationType kind() {
+    public OperationType getKind() {
         return TYPE;
     }
 
@@ -98,7 +98,7 @@ public final class ShelfView implements OperationDescriptor<ShelfViewVariables, 
      * The type of the result.
      */
     @Override
-    public Argument<ShelfViewShelf> resultType() {
+    public Argument<ShelfViewShelf> getResultType() {
         return RESULT;
     }
 
@@ -106,7 +106,7 @@ public final class ShelfView implements OperationDescriptor<ShelfViewVariables, 
      * The response key of the one root field that the operation selects, or null when it selects more than one.
      */
     @Override
-    public @Nullable String rootField() {
+    public @Nullable String getRootField() {
         return FIELD;
     }
 

@@ -63,7 +63,7 @@ public final class Titles implements OperationDescriptor<TitlesVariables, List<S
      * The variables of this request.
      */
     @Override
-    public TitlesVariables variables() {
+    public TitlesVariables getVariables() {
         return variables;
     }
 
@@ -71,7 +71,7 @@ public final class Titles implements OperationDescriptor<TitlesVariables, List<S
      * The name of the operation.
      */
     @Override
-    public String name() {
+    public String getName() {
         return NAME;
     }
 
@@ -79,7 +79,7 @@ public final class Titles implements OperationDescriptor<TitlesVariables, List<S
      * The document of the operation.
      */
     @Override
-    public String document() {
+    public String getDocument() {
         return DOCUMENT;
     }
 
@@ -87,7 +87,7 @@ public final class Titles implements OperationDescriptor<TitlesVariables, List<S
      * The hash of the document.
      */
     @Override
-    public String hash() {
+    public String getHash() {
         return HASH;
     }
 
@@ -95,7 +95,7 @@ public final class Titles implements OperationDescriptor<TitlesVariables, List<S
      * The kind of the operation.
      */
     @Override
-    public OperationType kind() {
+    public OperationType getKind() {
         return TYPE;
     }
 
@@ -103,7 +103,7 @@ public final class Titles implements OperationDescriptor<TitlesVariables, List<S
      * The type of the result.
      */
     @Override
-    public Argument<List<String>> resultType() {
+    public Argument<List<String>> getResultType() {
         return RESULT;
     }
 
@@ -111,7 +111,7 @@ public final class Titles implements OperationDescriptor<TitlesVariables, List<S
      * The response key of the one root field that the operation selects, or null when it selects more than one.
      */
     @Override
-    public @Nullable String rootField() {
+    public @Nullable String getRootField() {
         return FIELD;
     }
 

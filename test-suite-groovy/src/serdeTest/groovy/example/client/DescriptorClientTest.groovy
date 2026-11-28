@@ -95,13 +95,13 @@ class DescriptorClientTest extends Specification {
             this.variables = variables
         }
 
-        SearchProfileVariables variables() { variables }
-        String name() { 'SearchProfile' }
-        String document() { DOCUMENT }
-        String hash() { '0' * 64 }
-        OperationType kind() { OperationType.QUERY }
-        Argument<List<Profile>> resultType() { RESULT }
-        @Nullable String rootField() { 'searchProfile' }
+        SearchProfileVariables getVariables() { variables }
+        String getName() { 'SearchProfile' }
+        String getDocument() { DOCUMENT }
+        String getHash() { '0' * 64 }
+        OperationType getKind() { OperationType.QUERY }
+        Argument<List<Profile>> getResultType() { RESULT }
+        @Nullable String getRootField() { 'searchProfile' }
     }
 
     /** The request class for the mutation. */
@@ -115,24 +115,24 @@ class DescriptorClientTest extends Specification {
             this.variables = variables
         }
 
-        SignUpVariables variables() { variables }
-        String name() { 'SignUp' }
-        String document() { DOCUMENT }
-        String hash() { '1' * 64 }
-        OperationType kind() { OperationType.MUTATION }
-        Argument<SignUpPayload> resultType() { RESULT }
-        @Nullable String rootField() { 'signUp' }
+        SignUpVariables getVariables() { variables }
+        String getName() { 'SignUp' }
+        String getDocument() { DOCUMENT }
+        String getHash() { '1' * 64 }
+        OperationType getKind() { OperationType.MUTATION }
+        Argument<SignUpPayload> getResultType() { RESULT }
+        @Nullable String getRootField() { 'signUp' }
     }
 
     /** The request class for a subscription: it is described and never sent by the client. */
     static final class ProfileAdded implements OperationDescriptor<ProfileAddedVariables, Profile> {
-        ProfileAddedVariables variables() { new ProfileAddedVariables() }
-        String name() { 'ProfileAdded' }
-        String document() { 'subscription ProfileAdded{profileAdded{username fullName}}' }
-        String hash() { '2' * 64 }
-        OperationType kind() { OperationType.SUBSCRIPTION }
-        Argument<Profile> resultType() { Argument.of(Profile) }
-        @Nullable String rootField() { 'profileAdded' }
+        ProfileAddedVariables getVariables() { new ProfileAddedVariables() }
+        String getName() { 'ProfileAdded' }
+        String getDocument() { 'subscription ProfileAdded{profileAdded{username fullName}}' }
+        String getHash() { '2' * 64 }
+        OperationType getKind() { OperationType.SUBSCRIPTION }
+        Argument<Profile> getResultType() { Argument.of(Profile) }
+        @Nullable String getRootField() { 'profileAdded' }
     }
 
     @Inject
@@ -175,7 +175,7 @@ class DescriptorClientTest extends Specification {
         GraphQLResponse<Profile> payload = subscription.decodePayload(mapper,
                 '{"data":{"profileAdded":{"username":"ann","fullName":"Ann Lee"}}}')
 
-        subscription.kind() == OperationType.SUBSCRIPTION
+        subscription.kind == OperationType.SUBSCRIPTION
         payload.data() == new Profile('ann', 'Ann Lee')
         // end::descriptor-subscription[]
     }

@@ -112,7 +112,7 @@ public interface GraphQLHttpClient {
 
     /**
      * Sends an operation that a descriptor describes, with POST, and returns the response. The {@code data} of the response is the
-     * result of the operation, that is the value of its root field when it selects one, as {@link OperationDescriptor#resultType()} says.
+     * result of the operation, that is the value of its root field when it selects one, as {@link OperationDescriptor#getResultType()} says.
      * A subscription is not sent over HTTP: the call fails with an {@link IllegalArgumentException}.
      *
      * @param operation the operation
