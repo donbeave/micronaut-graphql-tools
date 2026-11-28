@@ -1,0 +1,7 @@
+{
+  suffixedResults {
+    __typename
+    ... on SuffixedBook { title }
+    ... on SuffixedMagazine { issue }
+  }
+}

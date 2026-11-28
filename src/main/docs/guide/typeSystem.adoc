@@ -39,6 +39,12 @@ snippet::example.tck.TypeClassDerivationScenario[project-base="test-suite", sour
 
 With `type-class-convention: "{Type}Graph"`, `DerivedBook` and `DerivedPoster` match `DerivedBookGraph` and `DerivedPosterGraph`, `DerivedMagazine` is declared by its annotation, and the dictionary maps `DerivedPoster` to `PosterPrint`, which wins over `DerivedPosterGraph`. The union needs no other entry.
 
+A class that carries a prefix or a suffix names its type the same way. The code generator writes `@GraphQLType(name = "<SDL name>")` on each model whose Java name differs from its SDL name, so a union and an interface over such models bind with no dictionary entry and no hand-written mapping:
+
+snippet::example.tck.SuffixedModelsScenario[project-base="test-suite", source="test", tags="suffixed-models", indent="0"]
+
+The generator emits no type dictionary and no index of the generated contracts: the models are sealed members or annotated classes that the library finds itself, and the compile-time checks read the generated sources as ordinary sources.
+
 Two classes that match one object type, by the annotation, by the convention or one by each, fail the startup with `[ambiguous-type-class]` naming the type and both classes. A dictionary entry for that type ends the ambiguity, because an explicit entry always wins. A convention without `{Type}`, or with it twice, fails the startup with `[invalid-type-class-convention]`.
 
 The same three sources name the class of an interface that no field returns, so that a @api:io.micronaut.graphql.tools.annotation.GraphQLTypeResolver[] of that interface binds its fields on every implementation. Register the interface in the dictionary (`registerType("Node", Node.class)`), annotate it with `@GraphQLType(name)`, or let the convention find it. An implementation that binds the same field itself, with a member or a resolver of its own, is still reported: `[multiple-methods-found]` for two resolvers, and the `precedence` rules for a member. The dictionary entry of such an interface counts as used, so `strict` reports no `[unused-dictionary-entry]` for it.
