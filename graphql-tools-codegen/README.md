@@ -201,6 +201,8 @@ that `interfaceTypes` does not select, in `modelPackage`. The record has `@Gener
 and `@Deprecated` for a deprecated type or field, and `@GraphQLType(name = "<SDL name>")` when a prefix or suffix makes the generated name
 differ from the SDL name. It carries no serialization annotation: the library reads a server model through its introspection.
 
+The generator writes no type dictionary and no index of the generated contracts. The annotation is what binds a union member or an interface implementation whose name was changed, and the compile-time checks see the generated sources as ordinary sources.
+
 | Rule | Result |
 | --- | --- |
 | Components | The fields in schema order, the fields of an extension after those of the base definition. A field with arguments is not a component: a type contract resolves it |
