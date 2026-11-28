@@ -30,6 +30,30 @@ Without a type, the data is a `Map` of the response:
 
 snippet::example.client.LowLevelClientTest[project-base="test-suite", source="serdeTest", tags="dynamic-query", indent="0"]
 
+== An operation descriptor
+
+An api:io.micronaut.graphql.tools.client.OperationDescriptor[] describes one operation: its name, its kind (`OperationType.QUERY`, `MUTATION` or `SUBSCRIPTION`), its document, the SHA-256 hash of the document, its variables as a typed object, the type of its result and the response key of its one root field (`rootField()`, `null` when the operation selects more than one). The request classes that the <<codegen,code generator>> writes in client mode implement it, so a generated operation runs without a generated interface, and you can write a descriptor by hand for a document of your own. A descriptor sends nothing by itself.
+
+`GraphQLHttpClient` sends a descriptor with `execute`, `executeAsync` and `executeBlocking`, the variants above, each with the customizer form. The call is a POST that carries the document, the operation name and the variables, which Micronaut Serialization writes from the typed object, and the data of the response is decoded to the type of the result: the value of the root field when the operation selects exactly one, and the `data` object otherwise. The response is the same `GraphQLResponse` as for a request that you build, so it holds the data, the errors, the extensions and, in `httpResponse()`, the status and the headers.
+
+snippet::example.client.DescriptorClientTest[project-base="test-suite", source="serdeTest", tags="descriptor-query", indent="0"]
+
+A mutation is sent the same way, and its variables are the typed object:
+
+snippet::example.client.DescriptorClientTest[project-base="test-suite", source="serdeTest", tags="descriptor-mutation", indent="0"]
+
+A subscription is described by the same interface, and the client does not send it: `execute` of a subscription descriptor fails with an `IllegalArgumentException`, because a subscription needs a streaming transport. The decoder reads each payload that such a transport delivers, for example the `payload` of a `next` message, which has the shape of a response:
+
+snippet::example.client.DescriptorClientTest[project-base="test-suite", source="serdeTest", tags="descriptor-subscription", indent="0"]
+
+=== A transport of your own
+
+The decoders of a descriptor do not need the client. Each takes a Micronaut Serialization `JsonMapper`, for example the `ObjectMapper` bean of the application, and nothing else: `encodeRequest(mapper)` writes the JSON body of the request, `decodeData(mapper, json)` reads the JSON of the `data` value as the result, `decodeResponse(mapper, json)` reads a whole response body into a `GraphQLResponse` that carries no HTTP response, and `decodePayload(mapper, json)` reads a streamed payload the same way. A body that cannot be read fails with a `GraphQLClientException` with the code `decode-error`.
+
+snippet::example.client.DescriptorClientTest[project-base="test-suite", source="serdeTest", tags="own-transport", indent="0"]
+
+Nothing in this path uses the declarative client, the filters or the sessions of the client: the transport, its headers, its retries and its authentication are yours.
+
 == Variants
 
 * `execute` returns a reactive `Publisher` of one response. It is cold: each subscription sends the request.

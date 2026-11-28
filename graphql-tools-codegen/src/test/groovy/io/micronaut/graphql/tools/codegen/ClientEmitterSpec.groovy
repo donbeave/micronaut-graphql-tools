@@ -139,8 +139,9 @@ class ClientEmitterSpec extends Specification {
         loader.loadClass('com.example.model.PostAddedPostAdded').recordComponents*.name == ['id', 'likes']
         source.contains('SUBSCRIPTION')
         source.readLines().findAll { it.startsWith('import ') } as Set == [
-                'import io.micronaut.core.type.Argument;', 'import io.micronaut.graphql.tools.client.OperationType;',
-                'import java.util.Map;', 'import java.util.Objects;', 'import javax.annotation.processing.Generated;'] as Set
+                'import io.micronaut.core.type.Argument;', 'import io.micronaut.graphql.tools.client.OperationDescriptor;',
+                'import io.micronaut.graphql.tools.client.OperationType;', 'import java.util.Map;', 'import java.util.Objects;',
+                'import javax.annotation.processing.Generated;', 'import org.jspecify.annotations.Nullable;'] as Set
         !source.contains('Publisher') && !source.contains('WebSocket') && !source.contains('GraphQLHttpClient')
     }
 
@@ -252,6 +253,55 @@ class ClientEmitterSpec extends Specification {
         book.tags() == ['x', null]
         book.editions()[0].isbns() == [['a'], ['b', 'c']]
         book.editions()[0].label() == null
+
+        cleanup:
+        context?.close()
+        Thread.currentThread().contextClassLoader = contextLoader
+    }
+
+    def "a request class is an operation descriptor that encodes its request and decodes the data, a response and a streamed payload"() {
+        given:
+        def loader = checkedCompilation().isolated()
+        def contextLoader = Thread.currentThread().contextClassLoader
+        Thread.currentThread().contextClassLoader = loader
+        def context = loader.loadClass('io.micronaut.context.ApplicationContext').builder().classLoader(loader).start()
+        def mapper = context.getBean(loader.loadClass('io.micronaut.serde.ObjectMapper'))
+        def descriptor = loader.loadClass('io.micronaut.graphql.tools.client.OperationDescriptor')
+        def getUser = loader.loadClass('com.example.model.GetUser')
+        def variables = loader.loadClass('com.example.model.GetUserVariables')
+        def request = getUser.getConstructor(variables).newInstance(variables.getConstructors()[0].newInstance('7', true, null))
+        def viewer = loader.loadClass('com.example.model.Viewer').getConstructor().newInstance()
+        def added = loader.loadClass('com.example.model.PostAdded').getConstructor().newInstance()
+
+        expect: 'every request class implements the descriptor, with the root field when there is exactly one'
+        files.findAll { it.content().contains('The request of the ') }.every { it.content().contains(' implements OperationDescriptor<') }
+        descriptor.isInstance(request)
+        request.rootField() == 'user'
+        request.resultType().is(getUser.RESULT)
+        viewer.rootField() == null
+        viewer.resultType().is(viewer.class.RESULT)
+        added.kind().name() == 'SUBSCRIPTION'
+
+        and: 'the request body holds the document, the name and the variables that are set'
+        mapper.readValue(request.encodeRequest(mapper), Object) == [query: getUser.DOCUMENT, operationName: 'GetUser',
+                                                                    variables: [id: '7', withPosts: true]]
+
+        when:
+        def user = request.decodeData(mapper, '{"user": {"id": "1", "name": "n", "role": "ADMIN"}}')
+        def response = request.decodeResponse(mapper, '{"data": {"user": null}, "errors": [{"message": "m", "path": ["user", 0]}], "extensions": {"cost": 1}}')
+        def several = viewer.decodeData(mapper, '{"viewer": {"id": "1", "tags": ["a"]}, "mine": {"id": "2"}}')
+        def payload = added.decodePayload(mapper, '{"data": {"postAdded": {"id": "9", "likes": 3}}}')
+
+        then:
+        user.name() == 'n'
+        response.hasData() && response.data() == null
+        response.errors()*.message() == ['m']
+        response.errors()[0].path() == ['user', 0]
+        response.extensions() == [cost: 1]
+        several.viewer().tags() == ['a']
+        several.mine().id() == '2'
+        payload.data().id() == '9'
+        payload.data().likes() == 3
 
         cleanup:
         context?.close()

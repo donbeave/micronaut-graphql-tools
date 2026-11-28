@@ -35,6 +35,10 @@ import java.util.function.Consumer;
  * {@link GraphQLResponse}; any other response, and every 404, is a {@link io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException}, as are a timeout and a
  * connection error.</p>
  *
+ * <p>An {@link OperationDescriptor}, such as a request class that the code generator writes, is sent with the same variants: its
+ * document and variables are the request, and the {@code data} of the response is decoded as its result. The response carries the
+ * HTTP status and headers in {@link GraphQLResponse#httpResponse()}.</p>
+ *
  * <p>The reactive and the {@link CompletableFuture} variants complete on the event loop of the HTTP client, so a continuation must
  * not block. The blocking variant fails with {@link io.micronaut.graphql.tools.client.exceptions.GraphQLClientException#BLOCKING_ON_EVENT_LOOP} on an event loop thread.</p>
  *
@@ -105,6 +109,77 @@ public interface GraphQLHttpClient {
      * @throws io.micronaut.graphql.tools.client.exceptions.GraphQLClientException when the response cannot be decoded, or the call is made on an event loop thread
      */
     <D> GraphQLResponse<D> executeBlocking(GraphQLRequest<D> request, @Nullable Consumer<MutableHttpRequest<?>> customizer);
+
+    /**
+     * Sends an operation that a descriptor describes, with POST, and returns the response. The {@code data} of the response is the
+     * result of the operation, that is the value of its root field when it selects one, as {@link OperationDescriptor#resultType()} says.
+     * A subscription is not sent over HTTP: the call fails with an {@link IllegalArgumentException}.
+     *
+     * @param operation the operation
+     * @param <V>       the type of the variables
+     * @param <R>       the type of the result
+     * @return a publisher of the response
+     */
+    <V, R> Publisher<GraphQLResponse<R>> execute(OperationDescriptor<V, R> operation);
+
+    /**
+     * Sends an operation that the customizer changes before it is sent, for example to add a header.
+     *
+     * @param operation  the operation
+     * @param customizer changes the HTTP request, or {@code null} for none
+     * @param <V>        the type of the variables
+     * @param <R>        the type of the result
+     * @return a publisher of the response
+     */
+    <V, R> Publisher<GraphQLResponse<R>> execute(OperationDescriptor<V, R> operation, @Nullable Consumer<MutableHttpRequest<?>> customizer);
+
+    /**
+     * Sends an operation that a descriptor describes.
+     *
+     * @param operation the operation
+     * @param <V>       the type of the variables
+     * @param <R>       the type of the result
+     * @return a future of the response
+     */
+    <V, R> CompletableFuture<GraphQLResponse<R>> executeAsync(OperationDescriptor<V, R> operation);
+
+    /**
+     * Sends an operation that the customizer changes before it is sent.
+     *
+     * @param operation  the operation
+     * @param customizer changes the HTTP request, or {@code null} for none
+     * @param <V>        the type of the variables
+     * @param <R>        the type of the result
+     * @return a future of the response; cancelling it cancels the call
+     */
+    <V, R> CompletableFuture<GraphQLResponse<R>> executeAsync(OperationDescriptor<V, R> operation, @Nullable Consumer<MutableHttpRequest<?>> customizer);
+
+    /**
+     * Sends an operation that a descriptor describes and waits for the response.
+     *
+     * @param operation the operation
+     * @param <V>       the type of the variables
+     * @param <R>       the type of the result
+     * @return the response
+     * @throws io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException when the call fails below GraphQL
+     * @throws io.micronaut.graphql.tools.client.exceptions.GraphQLClientException when the response cannot be decoded, or the call is made on an event loop thread
+     * @throws IllegalArgumentException when the operation is a subscription
+     */
+    <V, R> GraphQLResponse<R> executeBlocking(OperationDescriptor<V, R> operation);
+
+    /**
+     * Sends an operation that the customizer changes before it is sent, and waits for the response.
+     *
+     * @param operation  the operation
+     * @param customizer changes the HTTP request, or {@code null} for none
+     * @param <V>        the type of the variables
+     * @param <R>        the type of the result
+     * @return the response
+     * @throws io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException when the call fails below GraphQL
+     * @throws io.micronaut.graphql.tools.client.exceptions.GraphQLClientException when the response cannot be decoded, or the call is made on an event loop thread
+     * @throws IllegalArgumentException when the operation is a subscription
+     */
+    <V, R> GraphQLResponse<R> executeBlocking(OperationDescriptor<V, R> operation, @Nullable Consumer<MutableHttpRequest<?>> customizer);
 
     /**
      * Starts a session: a {@link GraphQLSession} that keeps the cookies that the responses set and replays them on its next calls. This

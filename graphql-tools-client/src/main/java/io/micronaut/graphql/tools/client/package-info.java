@@ -19,7 +19,8 @@
  *
  * <p>{@link io.micronaut.graphql.tools.client.GraphQLRequest} describes a call and
  * {@link io.micronaut.graphql.tools.client.GraphQLResponse} is its result, with
- * {@link io.micronaut.graphql.tools.client.GraphQLError} entries. {@link io.micronaut.graphql.tools.client.OperationType},
+ * {@link io.micronaut.graphql.tools.client.GraphQLError} entries. {@link io.micronaut.graphql.tools.client.OperationDescriptor}
+ * describes an operation that the generated request classes implement, to execute with the client or to decode with a transport of your own. {@link io.micronaut.graphql.tools.client.OperationType},
  * {@link io.micronaut.graphql.tools.client.GraphQLMediaTypes} and {@link io.micronaut.graphql.tools.client.GraphQLClientAttributes}
  * name the kinds, the media types and the request attributes.</p>
  *

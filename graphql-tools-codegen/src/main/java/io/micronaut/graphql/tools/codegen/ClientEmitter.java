@@ -79,6 +79,7 @@ final class ClientEmitter implements Emitter {
     private static final ClassName JSON_ENUM_DEFAULT = ClassName.get(JACKSON, "JsonEnumDefaultValue");
     private static final ClassName ARGUMENT = ClassName.get("io.micronaut.core.type", "Argument");
     private static final ClassName OPERATION_TYPE = ClassName.get("io.micronaut.graphql.tools.client", "OperationType");
+    private static final ClassName OPERATION_DESCRIPTOR = ClassName.get("io.micronaut.graphql.tools.client", "OperationDescriptor");
     private static final ClassName OBJECTS = ClassName.get(java.util.Objects.class);
     private static final String TYPENAME = "__typename";
     private static final String UNKNOWN = "UNKNOWN__";
@@ -328,6 +329,7 @@ final class ClientEmitter implements Emitter {
                 spec.addField(constant(String.class, "FIELD", "$S", field, "The response key of the one root field that the operation selects."));
             }
             TypeName payloadType = types.plain(payload);
+            spec.addSuperinterface(ParameterizedTypeName.get(OPERATION_DESCRIPTOR, variablesType, payloadType));
             spec.addField(FieldSpec.builder(ParameterizedTypeName.get(ARGUMENT, payloadType), "RESULT", Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)
                     .addJavadoc("The type of the payload: the value of the root field when the operation selects one, and the {@code data} object otherwise.\n")
                     .initializer(argument(payload)).build());
@@ -353,6 +355,8 @@ final class ClientEmitter implements Emitter {
             spec.addMethod(accessor("document", ClassName.get(String.class), "DOCUMENT", "The document of the operation."));
             spec.addMethod(accessor("hash", ClassName.get(String.class), "HASH", "The hash of the document."));
             spec.addMethod(accessor("kind", OPERATION_TYPE, "TYPE", "The kind of the operation."));
+            spec.addMethod(accessor("resultType", ParameterizedTypeName.get(ARGUMENT, payloadType), "RESULT", "The type of the result."));
+            spec.addMethod(rootField(field != null));
             spec.addMethod(MethodSpec.methodBuilder("equals").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC).returns(TypeName.BOOLEAN)
                     .addParameter(Object.class, "other")
                     .addStatement("return this == other || other instanceof $T that && variables.equals(that.variables)", self).build());
@@ -374,8 +378,19 @@ final class ClientEmitter implements Emitter {
         }
 
         private static MethodSpec accessor(String name, TypeName type, String field, String doc) {
-            return MethodSpec.methodBuilder(name).addModifiers(Modifier.PUBLIC).returns(type).addJavadoc("$L\n", doc)
+            return MethodSpec.methodBuilder(name).addAnnotation(Override.class).addModifiers(Modifier.PUBLIC).returns(type).addJavadoc("$L\n", doc)
                     .addStatement("return $L", field).build();
+        }
+
+        private MethodSpec rootField(boolean present) {
+            String nullable = options.nullableAnnotation();
+            TypeName string = ClassName.get(String.class);
+            MethodSpec.Builder method = MethodSpec.methodBuilder("rootField").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
+                    .addJavadoc("The response key of the one root field that the operation selects, or null when it selects more than one.\n");
+            if (!nullable.isEmpty()) {
+                string = string.annotated(AnnotationSpec.builder(ClassName.bestGuess(nullable)).build());
+            }
+            return method.returns(string).addStatement(present ? "return FIELD" : "return null").build();
         }
 
         // the Micronaut argument of a type: of a class, or a list of an argument

@@ -1,17 +1,19 @@
 package com.example.model;
 
 import io.micronaut.core.type.Argument;
+import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.OperationType;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The request of the query {@code Books}: its document, its variables and the types of its result. It sends nothing.
  */
 @Generated("io.micronaut.graphql.tools.codegen")
-public final class Books {
+public final class Books implements OperationDescriptor<BooksVariables, List<BooksBooks>> {
     /**
      * The name of the operation.
      */
@@ -56,6 +58,7 @@ public final class Books {
     /**
      * The variables of this request.
      */
+    @Override
     public BooksVariables variables() {
         return variables;
     }
@@ -63,6 +66,7 @@ public final class Books {
     /**
      * The name of the operation.
      */
+    @Override
     public String name() {
         return NAME;
     }
@@ -70,6 +74,7 @@ public final class Books {
     /**
      * The document of the operation.
      */
+    @Override
     public String document() {
         return DOCUMENT;
     }
@@ -77,6 +82,7 @@ public final class Books {
     /**
      * The hash of the document.
      */
+    @Override
     public String hash() {
         return HASH;
     }
@@ -84,8 +90,25 @@ public final class Books {
     /**
      * The kind of the operation.
      */
+    @Override
     public OperationType kind() {
         return TYPE;
+    }
+
+    /**
+     * The type of the result.
+     */
+    @Override
+    public Argument<List<BooksBooks>> resultType() {
+        return RESULT;
+    }
+
+    /**
+     * The response key of the one root field that the operation selects, or null when it selects more than one.
+     */
+    @Override
+    public @Nullable String rootField() {
+        return FIELD;
     }
 
     @Override
