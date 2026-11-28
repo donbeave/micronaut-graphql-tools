@@ -92,7 +92,7 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 a
   `UP-TO-DATE`, edit reruns, clean build `FROM-CACHE`), the stale output, the diagnostics, the type mappings of a dependency jar and of a project dependency (and that the option off reads
   none), and the compile-time wiring for javac,
   Groovy, KSP and kapt, and the source set wiring (`GeneratedSourceSetsFunctionalSpec`: Java, Kotlin plus KSP, Kotlin plus kapt and
-  Groovy projects build with the language compile task alone, Micronaut introspects a generated class in each, and `sourcesJar` carries the
+  Groovy projects build with the language compile task alone, each compiles its own source against the generated enum, records and sealed interfaces, Micronaut introspects them, and `sourcesJar` carries the
   generated files). Gradle 8.14 does not run on JDK 25 or newer, so on those JDKs its scenarios use a JDK 21 for the
   daemon (`JAVA_HOME_21_X64` or a toolchain) and are skipped when there is none.
 
