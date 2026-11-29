@@ -237,7 +237,7 @@ final class Lowering {
 
     // the name of a generated type of a client operation: a result model, a request class or the variables of an operation
     void unit(String packageName, String simpleName, String description, Origin origin) {
-        String problem = ReservedNames.typeNameProblem(options.language(), simpleName);
+        String problem = ReservedNames.typeNameProblem(options.language(), simpleName.substring(simpleName.lastIndexOf('.') + 1));
         if (problem != null) {
             error(Diagnostic.RESERVED_NAME, "The " + description + " cannot be generated as the class " + simpleName + ": it is a "
                     + problem + ". Rename the operation or the field, or set typeNamePrefix or typeNameSuffix.", origin);

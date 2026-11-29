@@ -99,6 +99,37 @@ class MavenPluginClientSampleTest {
     }
 
     @Test
+    void anExecutionWithTheLegacyClientStyleGeneratesThatStyleIntoItsOwnPackage() {
+        MavenSample sample = copyOf("legacy-style");
+        String pom = Files.read(sample.file("pom.xml"));
+        String legacy = """
+                  <execution>
+                    <id>legacy</id>
+                    <goals>
+                      <goal>generate</goal>
+                    </goals>
+                    <configuration>
+                      <mode>CLIENT</mode>
+                      <clientStyle>APOLLO_LEGACY</clientStyle>
+                      <packageName>example.legacy</packageName>
+                      <schemaDirectory>${project.basedir}/src/main/graphql/inventory</schemaDirectory>
+                      <outputDirectory>${project.build.directory}/generated-sources/legacy</outputDirectory>
+                      <publishTypeMappings>false</publishTypeMappings>
+                    </configuration>
+                  </execution>
+                </executions>""";
+        Files.write(sample.file("pom.xml"), pom.replace("</executions>", legacy));
+
+        MavenSample.Result built = sample.run("compile");
+
+        assertEquals(0, built.exitCode(), built.output());
+        assertTrue(exists(sample, "target/classes/example/legacy/model/StockOfQuery.class"), "the request class of the legacy style:\n" + built.output());
+        assertTrue(exists(sample, "target/classes/example/legacy/model/StockOfQuery$Data.class"), "its nested data record:\n" + built.output());
+        assertTrue(exists(sample, "target/classes/example/inventory/model/StockOf.class"), "the default style of the other execution:\n" + built.output());
+        assertFalse(exists(sample, "target/classes/example/legacy/model/StockOf.class"));
+    }
+
+    @Test
     void onlyOneExecutionPublishesTheTypeMappingsFileOfTheModule() {
         MavenSample sample = copyOf("mappings");
 

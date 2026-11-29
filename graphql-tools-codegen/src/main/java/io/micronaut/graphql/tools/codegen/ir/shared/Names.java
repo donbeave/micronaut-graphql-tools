@@ -22,7 +22,8 @@ import java.util.Objects;
  *
  * @param sdlName     the name in the schema; for a resolver contract the coordinate {@code Type.field} of its root field
  * @param packageName the package of the generated type, empty for the default package
- * @param simpleName  the simple name of the generated type
+ * @param simpleName  the simple name of the generated type; in client mode a nested type has the names of its enclosing types and its own,
+ *                    separated by dots
  */
 public record Names(String sdlName, String packageName, String simpleName) {
 

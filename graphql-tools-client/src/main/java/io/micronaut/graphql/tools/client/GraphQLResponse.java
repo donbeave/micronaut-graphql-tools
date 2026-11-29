@@ -55,6 +55,27 @@ public record GraphQLResponse<D>(
     }
 
     /**
+     * The {@code data}, as a JavaBean property, so that {@code response.data} reads it in Kotlin and Groovy. Same as {@link #data()}.
+     *
+     * @return the {@code data}, or {@code null} when it is absent or {@code null}
+     */
+    @Nullable
+    public D getData() {
+        return data;
+    }
+
+    /**
+     * The {@code errors}, as a JavaBean property, so that {@code response.errors} reads it in Kotlin and Groovy.
+     * {@link #errors()} keeps returning a list that is never {@code null}.
+     *
+     * @return the errors, or {@code null} when the response has none
+     */
+    @Nullable
+    public List<GraphQLError> getErrors() {
+        return errors.isEmpty() ? null : errors;
+    }
+
+    /**
      * Returns the response with an HTTP response attached.
      *
      * @param httpResponse the HTTP response

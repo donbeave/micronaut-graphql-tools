@@ -450,6 +450,13 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<Boolean> getGenerateInterface();
 
     /**
+     * The shapes of the generated client: {@code DEFAULT} (the default) or {@code APOLLO_LEGACY}. Client mode only.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getClientStyle();
+
+    /**
      * The simple name of the generated interface.
      *
      * @return the property
@@ -547,6 +554,7 @@ public abstract class CodegenSpec implements Named {
         putList(map, "operationIncludes", getOperationIncludes());
         putList(map, "operationExcludes", getOperationExcludes());
         put(map, "generateInterface", getGenerateInterface());
+        put(map, "clientStyle", getClientStyle());
         put(map, "clientInterface", getClientInterface());
         put(map, "clientId", getClientId());
         put(map, "clientSchema", getClientSchema());

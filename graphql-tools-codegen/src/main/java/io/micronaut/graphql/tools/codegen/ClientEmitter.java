@@ -51,6 +51,7 @@ import javax.lang.model.element.Modifier;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -102,11 +103,19 @@ final class ClientEmitter implements Emitter {
         return emission.run();
     }
 
+    private record Declared(Names names, TypeSpec.Builder spec) {
+
+        boolean nested() {
+            return names.simpleName().indexOf('.') >= 0;
+        }
+    }
+
     private static final class Emission {
 
         private final Ir ir;
         private final Options options;
         private final JavaTypes types;
+        private final Map<String, Declared> specs = new LinkedHashMap<>();
         private final List<GeneratedFile> files = new ArrayList<>();
         private final Set<String> packages = new TreeSet<>();
         private final Set<String> permitted = new HashSet<>();
@@ -148,6 +157,7 @@ final class ClientEmitter implements Emitter {
             if (options.generateInterface()) {
                 clientInterface();
             }
+            write();
             for (String packageName : packages) {
                 files.add(new GeneratedFile(JavaEmitter.path(packageName, "package-info"), JavaEmitter.packageInfo(packageName, true, options)));
             }
@@ -155,10 +165,28 @@ final class ClientEmitter implements Emitter {
             return files;
         }
 
+        // a type is written after the nested types are attached: the name of a nested type is the names of its enclosing types and its own,
+        // separated by dots
         private void add(Names names, TypeSpec.Builder spec) {
-            files.add(new GeneratedFile(JavaEmitter.path(names.packageName(), names.simpleName()),
-                    JavaEmitter.write(names.packageName(), spec)));
-            packages.add(names.packageName());
+            specs.put(names.qualifiedName(), new Declared(names, spec));
+        }
+
+        private void write() {
+            List<Declared> nestedTypes = specs.values().stream().filter(Declared::nested)
+                    .sorted(Comparator.comparingInt((Declared declared) -> declared.names().simpleName().split("\\.").length).reversed()).toList();
+            for (Declared nested : nestedTypes) {
+                String simple = nested.names().simpleName();
+                Declared parent = specs.get(JavaTypes.qualify(nested.names().packageName(), simple.substring(0, simple.lastIndexOf('.'))));
+                parent.spec().addType(nested.spec().build());
+            }
+            for (Declared declared : specs.values()) {
+                if (!declared.nested()) {
+                    Names names = declared.names();
+                    files.add(new GeneratedFile(JavaEmitter.path(names.packageName(), names.simpleName()),
+                            JavaEmitter.write(names.packageName(), declared.spec())));
+                    packages.add(names.packageName());
+                }
+            }
         }
 
         // ----- enums, inputs
@@ -166,7 +194,7 @@ final class ClientEmitter implements Emitter {
         // Micronaut Serialization reads a name that no constant has as an error and has no default constant of its own, so the enum
         // names its deserializer, which reads such a name as the constant for the values that the client does not know
         private void enumeration(EnumType type) {
-            ClassName self = ClassName.get(type.names().packageName(), type.names().simpleName());
+            ClassName self = JavaTypes.className(type.names());
             TypeSpec.Builder spec = TypeSpec.enumBuilder(type.names().simpleName()).addModifiers(Modifier.PUBLIC);
             JavaEmitter.documentation(spec, type.docs());
             JavaEmitter.generated(spec, options);
@@ -256,7 +284,7 @@ final class ClientEmitter implements Emitter {
         }
 
         private TypeSpec.Builder recordSpec(Names names) {
-            TypeSpec.Builder spec = TypeSpec.recordBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
+            TypeSpec.Builder spec = TypeSpec.recordBuilder(JavaTypes.className(names).simpleName()).addModifiers(Modifier.PUBLIC);
             JavaEmitter.generated(spec, options);
             spec.addAnnotation(SERDEABLE);
             return spec;
@@ -281,10 +309,10 @@ final class ClientEmitter implements Emitter {
                 spec.addJavadoc("$L\n", "The object types that the selection does not name; the field {@code __typename} holds the name of the type.");
             }
             for (Names implemented : type.implemented()) {
-                spec.addSuperinterface(ClassName.get(implemented.packageName(), implemented.simpleName()));
+                spec.addSuperinterface(JavaTypes.className(implemented));
             }
             for (Names member : type.memberOf()) {
-                spec.addSuperinterface(ClassName.get(member.packageName(), member.simpleName()));
+                spec.addSuperinterface(JavaTypes.className(member));
             }
             for (Field field : components) {
                 ParameterSpec.Builder component = ParameterSpec.builder(types.component(field), ClientIdentifiers.of(field.name()));
@@ -300,11 +328,11 @@ final class ClientEmitter implements Emitter {
 
         private void abstractType(AbstractType type) {
             Names names = type.names();
-            TypeSpec.Builder spec = TypeSpec.interfaceBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
+            TypeSpec.Builder spec = TypeSpec.interfaceBuilder(JavaTypes.className(names).simpleName()).addModifiers(Modifier.PUBLIC);
             if (type.sealed()) {
                 spec.addModifiers(Modifier.SEALED);
                 for (Names member : type.members()) {
-                    spec.addPermittedSubclass(ClassName.get(member.packageName(), member.simpleName()));
+                    spec.addPermittedSubclass(JavaTypes.className(member));
                 }
             } else if (permitted.contains(names.qualifiedName())) {
                 spec.addModifiers(Modifier.NON_SEALED);
@@ -315,7 +343,7 @@ final class ClientEmitter implements Emitter {
                 polymorphic(spec, type);
             }
             for (Names implemented : type.implemented()) {
-                spec.addSuperinterface(ClassName.get(implemented.packageName(), implemented.simpleName()));
+                spec.addSuperinterface(JavaTypes.className(implemented));
             }
             for (Field field : type.fields()) {
                 if (field.arguments().isEmpty()) {
@@ -336,7 +364,7 @@ final class ClientEmitter implements Emitter {
                     .addMember("visible", "$L", true);
             Names other = type.members().stream().filter(member -> member.sdlName().equals(type.names().sdlName())).findFirst().orElse(null);
             if (other != null) {
-                info.addMember("defaultImpl", "$T.class", ClassName.get(other.packageName(), other.simpleName()));
+                info.addMember("defaultImpl", "$T.class", JavaTypes.className(other));
             }
             spec.addAnnotation(info.build());
             AnnotationSpec.Builder subtypes = AnnotationSpec.builder(JSON_SUB_TYPES);
@@ -344,7 +372,7 @@ final class ClientEmitter implements Emitter {
             for (Names member : type.members()) {
                 if (!member.equals(other)) {
                     subtypes.addMember("value", "$L", AnnotationSpec.builder(JSON_SUB_TYPE)
-                            .addMember("value", "$T.class", ClassName.get(member.packageName(), member.simpleName()))
+                            .addMember("value", "$T.class", JavaTypes.className(member))
                             .addMember("name", "$S", member.sdlName()).build());
                     any = true;
                 }
@@ -367,7 +395,7 @@ final class ClientEmitter implements Emitter {
                 variables.addRecordComponent(component.build());
             }
             add(variablesNames, variables);
-            add(operation.names(), request(operation, ClassName.get(variablesNames.packageName(), variablesNames.simpleName())));
+            add(operation.names(), request(operation, JavaTypes.className(variablesNames)));
         }
 
         // one method for each operation, named like the operation with a lower-case first letter, whose parameters are the variables as the
@@ -386,14 +414,14 @@ final class ClientEmitter implements Emitter {
             }
             spec.addAnnotation(client.build());
             for (OperationDocument operation : ir.operations()) {
-                ClassName request = ClassName.get(operation.names().packageName(), operation.names().simpleName());
+                ClassName request = JavaTypes.className(operation.names());
                 TypeName result = operation.kind() == Operation.SUBSCRIPTION
                         ? ParameterizedTypeName.get(PUBLISHER, types.plain(operation.result()))
                         : types.component(operation.result(), false);
                 String method = Character.toLowerCase(operation.names().sdlName().charAt(0)) + operation.names().sdlName().substring(1);
                 MethodSpec.Builder builder = MethodSpec.methodBuilder(method).addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
                         .addJavadoc("Runs the $L {@code $L}.\n", operation.kind().name().toLowerCase(java.util.Locale.ROOT), operation.names().sdlName())
-                        .addAnnotation(AnnotationSpec.builder(GRAPHQL_OPERATION).addMember("value", "$T.DOCUMENT", request).build())
+                        .addAnnotation(operationAnnotation(request))
                         .returns(result);
                 for (Variable variable : operation.variables()) {
                     ParameterSpec.Builder parameter = ParameterSpec.builder(valueType(variable.type(), variable.presence()),
@@ -408,9 +436,18 @@ final class ClientEmitter implements Emitter {
             add(names, spec);
         }
 
+        // a style that reads the whole data object says so, because the compile-time check reads the value of the only root field otherwise
+        private AnnotationSpec operationAnnotation(ClassName request) {
+            AnnotationSpec.Builder annotation = AnnotationSpec.builder(GRAPHQL_OPERATION).addMember("value", "$T.DOCUMENT", request);
+            if (options.clientStyle() != ClientStyle.DEFAULT) {
+                annotation.addMember("payload", "$T.$L", GRAPHQL_OPERATION.nestedClass("Payload"), "DATA");
+            }
+            return annotation.build();
+        }
+
         private TypeSpec.Builder request(OperationDocument operation, ClassName variablesType) {
             Names names = operation.names();
-            ClassName self = ClassName.get(names.packageName(), names.simpleName());
+            ClassName self = JavaTypes.className(names);
             TypeSpec.Builder spec = TypeSpec.classBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
             spec.addJavadoc("The request of the $L {@code $L}: its document, its variables and the types of its result. It sends nothing.\n",
                     operation.kind().name().toLowerCase(java.util.Locale.ROOT), names.sdlName());

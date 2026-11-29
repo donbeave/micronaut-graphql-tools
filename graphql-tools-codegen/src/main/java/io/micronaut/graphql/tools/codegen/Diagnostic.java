@@ -83,7 +83,11 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of two schema elements, or an element and a generated helper class, that generate the same class name. */
     public static final String NAME_COLLISION = "name-collision";
 
-    /** The code of two names of a client input type, variables type or result model that generate the same Java name. */
+    /**
+     * The code of two names of a client input type, variables type or result model that generate the same Java name, and, in the style
+     * {@code APOLLO_LEGACY}, of a request class that has the name of another generated type or of a schema type, or a selection that
+     * needs a nested name that its request class reserves. An error.
+     */
     public static final String CLIENT_NAME_COLLISION = "client-name-collision";
 
     /** The code of a field or argument whose type is a root operation type, which has no model. */

@@ -53,6 +53,15 @@ val generatedClientRuntimeClasspath by configurations.creating {
         attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
     }
 }
+// The same with an embedded HTTP server, for the specs that run a generated client against a server of their own.
+val generatedClientServerClasspath by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+    }
+}
 // The Kotlin compiler that compiles the Kotlin callers of the generated Java (CodegenKotlinCallerSpec). Its version is the Kotlin of the
 // test suites, which the Micronaut BOM does not manage (it manages 1.9.x); the compiler runs in a process of its own with this class path.
 val kotlinCompiler by configurations.creating {
@@ -67,6 +76,12 @@ dependencies {
     generatedClientRuntimeClasspath(projects.micronautGraphqlToolsClient)
     generatedClientRuntimeClasspath(mnSerde.micronaut.serde.jackson)
     generatedClientRuntimeClasspath(mnLogging.logback.classic)
+    generatedClientServerClasspath(platform(libs.micronaut.platform))
+    generatedClientServerClasspath(projects.micronautGraphqlToolsClient)
+    generatedClientServerClasspath(mnSerde.micronaut.serde.jackson)
+    generatedClientServerClasspath(mn.micronaut.http.server.netty)
+    generatedClientServerClasspath(mn.micronaut.http.client)
+    generatedClientServerClasspath(mnLogging.logback.classic)
     kotlinCompiler(libs.kotlin.compiler.embeddable)
 }
 
@@ -137,6 +152,7 @@ tasks.named<Test>("test") {
     doFirst {
         systemProperty("codegen.client.classpath", generatedClientClasspath.asPath)
         systemProperty("codegen.client.runtime.classpath", generatedClientRuntimeClasspath.asPath)
+        systemProperty("codegen.client.server.classpath", generatedClientServerClasspath.asPath)
         systemProperty("codegen.kotlin.compiler", kotlinCompiler.asPath)
     }
     // OptionsDocumentationSpec reads the Javadoc of Options behind Gradle's back.

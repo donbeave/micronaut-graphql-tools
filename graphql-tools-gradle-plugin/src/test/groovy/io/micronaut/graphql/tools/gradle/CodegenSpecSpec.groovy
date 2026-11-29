@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.gradle
 
+import io.micronaut.graphql.tools.codegen.ClientStyle
 import io.micronaut.graphql.tools.codegen.Compatibility
 import io.micronaut.graphql.tools.codegen.DeprecatedRequiredInputs
 import io.micronaut.graphql.tools.codegen.DuplicateOperations
@@ -135,6 +136,7 @@ class CodegenSpecSpec extends Specification {
         spec.operationIncludes.set(['ops/**/*.graphql'])
         spec.operationExcludes.set(['**/draft/**'])
         spec.generateInterface.set(true)
+        spec.clientStyle.set('APOLLO_LEGACY')
         spec.clientInterface.set('BookClient')
         spec.clientId.set('books')
         spec.clientSchema.set('books-schema')
@@ -165,7 +167,7 @@ class CodegenSpecSpec extends Specification {
                 .typeMappings([DateTime: 'java.time.Instant', Url: 'java.net.URI']).nameConstants(NameConstants.TYPES)
                 .includes(['**/*.graphqls']).excludes(['**/internal/**']).commentsAsDescriptions(true)
                 .operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
-                .generateInterface(true).clientInterface('BookClient').clientId('books').clientSchema('books-schema')
+                .generateInterface(true).clientStyle(ClientStyle.APOLLO_LEGACY).clientInterface('BookClient').clientId('books').clientSchema('books-schema')
                 .duplicateTypes(DuplicateTypes.MERGE).duplicateOperations(DuplicateOperations.DEDUPLICATE)
                 .deprecatedRequiredInputs(DeprecatedRequiredInputs.ALLOW).build()
     }
