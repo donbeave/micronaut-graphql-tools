@@ -136,6 +136,11 @@ them. The order of precedence is the `typeMappings` option, then the dependencie
 their paths and the first mapping of a name wins; two jars that map a name to different classes, an unreadable jar and a value that is
 no class name are the warning `dependency-type-mappings`.
 
+**Version stamp.** Every successful `generate()` also returns `META-INF/micronaut-graphql-tools/codegen.properties` (`CodegenVersionFile`),
+a resource with the line `version=<version of the generator>`; the generator takes the version from a resource that its build writes. The
+client reads it at startup and compares it with its own version (`micronaut.graphql.tools.client.version-check`). `GeneratedFile.isResource()`
+tells a build plugin to write a file under its resource root; both plugins use it, so neither has a writer of its own.
+
 The string form of a list is `name.size` followed by `name.0`, `name.1` and so on (an empty list is `name.size=0`); the
 string form of a map is `name.<key>`, for example `typeMappings.Date=java.time.LocalDate`. An absent key has its default.
 `fromMap` reports an unknown key, an invalid enum constant (the message lists the valid ones), a number or a boolean that does

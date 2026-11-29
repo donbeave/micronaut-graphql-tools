@@ -23,7 +23,6 @@ import io.micronaut.graphql.tools.codegen.Mode;
 import io.micronaut.graphql.tools.codegen.Options;
 import io.micronaut.graphql.tools.codegen.OptionsResult;
 import io.micronaut.graphql.tools.codegen.schema.SchemaFileSelector;
-import io.micronaut.graphql.tools.codegen.schema.TypeMappingsFile;
 import org.gradle.api.GradleException;
 import org.gradle.workers.WorkAction;
 import org.slf4j.Logger;
@@ -80,7 +79,7 @@ public abstract class GenerateAction implements WorkAction<GenerateParameters> {
         Path sources = parameters.getOutputDirectory().get().getAsFile().toPath().toAbsolutePath().normalize();
         Path resources = parameters.getResourcesDirectory().get().getAsFile().toPath().toAbsolutePath().normalize();
         for (GeneratedFile file : result.files()) {
-            write(TypeMappingsFile.PATH.equals(file.path()) ? resources : sources, file);
+            write(file.isResource() ? resources : sources, file);
         }
     }
 

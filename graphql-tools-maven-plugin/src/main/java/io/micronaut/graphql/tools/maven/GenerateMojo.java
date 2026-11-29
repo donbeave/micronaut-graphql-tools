@@ -23,7 +23,6 @@ import io.micronaut.graphql.tools.codegen.Mode;
 import io.micronaut.graphql.tools.codegen.Options;
 import io.micronaut.graphql.tools.codegen.OptionsResult;
 import io.micronaut.graphql.tools.codegen.schema.SchemaFileSelector;
-import io.micronaut.graphql.tools.codegen.schema.TypeMappingsFile;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
@@ -91,9 +90,9 @@ public class GenerateMojo extends AbstractMojo {
     private List<File> operationDirectories;
 
     /**
-     * Whether the type mappings file is a resource of the project, so that it is in the jar and the modules that depend on this one read
-     * it. An execution that generates one of several clients of a module sets it to {@code false} on all but one execution: a module has
-     * one mappings file, and the resource roots of the executions would copy it over each other.
+     * Whether the resources of the module, the type mappings file and the version stamp {@code codegen.properties}, are resources of the
+     * project, so that they are in the jar and the modules that depend on this one read the mappings. An execution that generates one of
+     * several clients of a module sets it to {@code false} on all but one execution: a module has one of each file, and the resource roots of the executions would copy it over each other.
      */
     @Parameter(property = PROPERTY + "publish.type.mappings", defaultValue = "true")
     private boolean publishTypeMappings;
@@ -312,11 +311,10 @@ public class GenerateMojo extends AbstractMojo {
         }
         Map<String, String> files = new LinkedHashMap<>();
         for (GeneratedFile file : result.files()) {
-            boolean mappings = TypeMappingsFile.PATH.equals(file.path());
-            if (mappings && !publishTypeMappings) {
+            if (file.isResource() && !publishTypeMappings) {
                 continue;
             }
-            files.put((mappings ? RESOURCES : languageDirectory) + "/" + file.path(), file.content());
+            files.put((file.isResource() ? RESOURCES : languageDirectory) + "/" + file.path(), file.content());
         }
         reconcile(outputRoot, fingerprint, files);
     }
