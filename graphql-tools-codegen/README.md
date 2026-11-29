@@ -56,7 +56,7 @@ reference; this is the summary.
 | `modelPackage`, `resolverPackage`, `namesPackage` | string | empty: `<packageName>.model`, `.resolver` and `.names` |
 | `generatedAnnotation` | class name, empty for none | `javax.annotation.processing.Generated` |
 | `modelStyle` | `RECORD` or `BEAN` | `RECORD` |
-| `interfaceTypes` | list of SDL object type names | empty |
+| `interfaceTypes` | list of selectors: an SDL object type name, or `@directive` for every object type that applies the directive | empty |
 | `sealedAbstractTypes` | `AUTO` or `NEVER` | `AUTO`; `NEVER` writes plain interfaces |
 | `inputOmission` | `NONE` or `ARGUMENT_VALUE` | `NONE`; `ARGUMENT_VALUE` writes an `ArgumentValue` component for each selected nullable input field; server mode only |
 | `omissionFields` | list of `Type.field` selectors, `*` for either part | empty: every nullable field of every input type; needs `inputOmission` `ARGUMENT_VALUE` |
@@ -218,7 +218,7 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `unused-type-mapping` | warning | A `typeMappings` entry names no type or field of the schema |
 | `client-scalar-conflict` | error | Client mode: the class of a custom scalar does not support the wire form that `scalarWireForms` names for it |
 | `unused-scalar-wire-form` | warning | Client mode: a `scalarWireForms` entry names no custom scalar that an operation reaches |
-| `unused-interface-type` | warning | An `interfaceTypes` entry names no object type of the schema |
+| `unused-interface-type` | warning | An `interfaceTypes` entry names no object type of the schema, or names a directive that no object type applies |
 | `unused-omission-field` | warning | An `omissionFields` entry selects no nullable field of an input type |
 | `input-too-wide` | error | An input type has more fields than a constructor takes: 254 parameter slots, where a primitive `double` (a non-null `Float`, except in client mode when it has a default value) takes two |
 
@@ -286,6 +286,15 @@ sealed interfaces are in one package, as Java needs without a named module.
 
 Hand-written classes cannot join a sealed interface; with `NEVER`, or with a member mapped to an external class, the interface is open
 and a class implements it directly.
+
+**Object types as open interfaces.** An `interfaceTypes` entry is the SDL name of an object type (`Entity`) or a directive name with a
+leading `@` (`@open`), which selects every object type that applies the directive; an entry that selects nothing is the warning
+`unused-interface-type`, and a type that two entries select is written once. A selected type is not a record: it is an interface with the
+annotations and the accessors above, and it extends the interfaces that it implements. It is `non-sealed` when a sealed interface permits
+it, so a hand-written class or a record implements it. The accessors follow the model style: the fluent accessors of the `RECORD` style
+(`name()`, with `@AccessorsStyle(readPrefixes = "")`) are what the generator writes today, and the `BEAN` style, which writes no model yet,
+is to write `getName()`. A getter that only an implementation declares is not a property of the GraphQL type. The marker directive is
+declared in the schema, and the runtime lists it in `micronaut.graphql.tools.allow.inert-directives`, because nothing wires it.
 
 **Name constants.** With `nameConstants` other than `NONE`, the rules emit name classes in `namesPackage`. Each object, interface and input
 type gets one class `<Type>Names` (or `<generated name>Names` with a prefix or suffix), with the constant `TYPE` holding the SDL type name and

@@ -48,7 +48,10 @@ import java.util.Objects;
  * @param generatedAnnotation    the class name of the annotation that marks generated types, or the empty string for none. Default
  *                               {@code javax.annotation.processing.Generated}, written without a date.
  * @param modelStyle             the shape of a model type. Default {@code RECORD}.
- * @param interfaceTypes         the SDL names of the object types that are generated as interfaces. Default empty.
+ * @param interfaceTypes         the selectors of the object types that are generated as non-sealed interfaces, so that a hand-written
+ *                               class can implement them. An entry is the SDL name of an object type ({@code Entity}) or a directive
+ *                               name with a leading {@code @} ({@code @open}), which selects every object type that applies it.
+ *                               Default empty.
  * @param sealedAbstractTypes    whether a union and an interface are generated as {@code sealed} interfaces that permit their
  *                               members. Default {@code AUTO}: sealed when every member is a generated model type, and a plain
  *                               interface, with a diagnostic that says why, otherwise. {@code NEVER} generates plain interfaces.
