@@ -527,7 +527,17 @@ with one of these keys gets the next counter. An abstract selection that has typ
 type of the condition for each condition in the order of the document and one named `As` and the abstract type for the rest; each of them has the types of its
 own fields, so the fields with a selection set are not on the sealed interface, and the type below such a field is made for the interface too, as the legacy
 generator does. An abstract selection without a type condition is one type. The names do not depend on other operations or on the order of the documents.
-The shapes of these types and the fragments are separate (the names of fragment types are not nested types of a request class).
+The fragments are separate (the names of fragment types are not nested types of a request class).
+
+**Result types of the legacy style.** A result type is a record, as in the default style: each field is a component, so the accessor is named after the response
+key (`createBook()`, `data()`, `error()`), and the records are `@Serdeable` with the nullability annotation of the generation. Every result record has a
+`__typename` component (accessor `__typename()`), and the document always selects it: the generator puts `__typename` into the root of a query or a mutation and
+into every selection set of a field (the root of a subscription cannot select it, so there the `Data` record has the component as a nullable value that stays
+`null`). A caller tests the member of a union or an interface with `instanceof` or a pattern `switch` over the sealed interface, which needs no `default`; a type
+that the selection does not name, and a `__typename` that the client does not know, are read as the `As` record of the abstract type. An enum has `rawValue()`
+(the value as the schema spells it), a static `safeValueOf(String)` and the constant `$UNKNOWN`, which a value that the client does not know reads as; the
+default style keeps `UNKNOWN__` and has none of the three. `LegacyResultTypesSpec` generates a library schema with a payload, a union and an interface, compiles
+it and decodes the replies of an embedded server.
 
 ## Packages
 
