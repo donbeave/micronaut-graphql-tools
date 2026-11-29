@@ -170,6 +170,10 @@ under the same rules):
 | Models | `typeNamePrefix`, `typeNameSuffix` | string | empty |
 | Models | `nullableAnnotation` | class name, empty for none | `io.micronaut.core.annotation.Nullable`; `org.jspecify.annotations.Nullable` in client mode |
 | Contracts | `rootContracts` | enum `PER_FIELD`, `PER_TYPE`, `NONE` | `PER_FIELD` |
+| Contracts | `typeContracts` | enum `PER_TYPE`, `PER_FIELD`, `NONE` | `PER_TYPE` |
+| Contracts | `resolverFields` | list of selectors: an SDL type name, `Type.field`, or `@directive` | empty |
+| Contracts | `parameterizedFieldResolvers` | boolean | `true` |
+| Contracts | `interfaceContracts` | boolean | `false` |
 | Contracts | `contractNameTemplate` | string | `{Field}{Operation}Resolver` |
 | Contracts | `kotlinSuspend` | boolean | `false` |
 | Contracts | `subscriptionReturnType` | class name | `org.reactivestreams.Publisher` |

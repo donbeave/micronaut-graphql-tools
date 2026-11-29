@@ -214,6 +214,34 @@
           <description>The class name of the type that a subscription method returns.</description>
         </parameter>
         <parameter>
+          <name>typeContracts</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>How the resolver contracts of the object types are grouped: PER_TYPE, PER_FIELD or NONE.</description>
+        </parameter>
+        <parameter>
+          <name>resolverFields</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The fields that a type contract resolves although they have no arguments: an SDL type name, Type.field or @directive.</description>
+        </parameter>
+        <parameter>
+          <name>parameterizedFieldResolvers</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether a field with arguments is a method of a type contract.</description>
+        </parameter>
+        <parameter>
+          <name>interfaceContracts</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether the resolver fields of an interface type are one contract of the interface.</description>
+        </parameter>
+        <parameter>
           <name>typeMappings</name>
           <type>java.util.Map</type>
           <required>false</required>
@@ -332,6 +360,10 @@
         <contractNameTemplate implementation="java.lang.String" default-value="{Field}{Operation}Resolver">${micronaut.graphql.tools.codegen.contract.name.template}</contractNameTemplate>
         <kotlinSuspend implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.kotlin.suspend}</kotlinSuspend>
         <subscriptionReturnType implementation="java.lang.String" default-value="org.reactivestreams.Publisher">${micronaut.graphql.tools.codegen.subscription.return.type}</subscriptionReturnType>
+        <typeContracts implementation="java.lang.String" default-value="PER_TYPE">${micronaut.graphql.tools.codegen.type.contracts}</typeContracts>
+        <resolverFields implementation="java.util.List"/>
+        <parameterizedFieldResolvers implementation="boolean" default-value="true">${micronaut.graphql.tools.codegen.parameterized.field.resolvers}</parameterizedFieldResolvers>
+        <interfaceContracts implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.interface.contracts}</interfaceContracts>
         <typeMappings implementation="java.util.Map"/>
         <typeMappingsFromDependencies implementation="boolean" default-value="true">${micronaut.graphql.tools.codegen.type.mappings.from.dependencies}</typeMappingsFromDependencies>
         <scalarWireForms implementation="java.util.Map"/>

@@ -23,6 +23,7 @@ import io.micronaut.graphql.tools.codegen.NameConstants
 import io.micronaut.graphql.tools.codegen.SealedAbstractTypes
 import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.codegen.RootContracts
+import io.micronaut.graphql.tools.codegen.TypeContracts
 import org.apache.maven.plugin.MojoFailureException
 import org.apache.maven.plugin.testing.MojoRule
 import org.junit.Rule
@@ -81,6 +82,10 @@ class GenerateMojoSpec extends Specification {
             <contractNameTemplate>{Operation}{Field}</contractNameTemplate>
             <kotlinSuspend>true</kotlinSuspend>
             <subscriptionReturnType>kotlinx.coroutines.flow.Flow</subscriptionReturnType>
+            <typeContracts>PER_FIELD</typeContracts>
+            <resolverFields><resolverField>Book.author</resolverField><resolverField>@lazy</resolverField></resolverFields>
+            <parameterizedFieldResolvers>false</parameterizedFieldResolvers>
+            <interfaceContracts>true</interfaceContracts>
             <typeMappings><Date>java.time.LocalDate</Date><Book.title>example.Title</Book.title></typeMappings>
             <nameConstants>TYPES</nameConstants>
             <includes><include>**/*.gql</include></includes>
@@ -102,6 +107,8 @@ class GenerateMojoSpec extends Specification {
                 .omissionFields(['BookInput.*', '*.note']).typeNamePrefix('Gql').typeNameSuffix('Dto')
                 .nullableAnnotation('example.Nullable').rootContracts(RootContracts.NONE).contractNameTemplate('{Operation}{Field}')
                 .kotlinSuspend(true).subscriptionReturnType('kotlinx.coroutines.flow.Flow')
+                .typeContracts(TypeContracts.PER_FIELD).resolverFields(['Book.author', '@lazy']).parameterizedFieldResolvers(false)
+                .interfaceContracts(true)
                 .typeMappings([Date: 'java.time.LocalDate', 'Book.title': 'example.Title'])
                 .nameConstants(NameConstants.TYPES).includes(['**/*.gql']).excludes(['**/draft/**'])
                 .commentsAsDescriptions(true).operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])

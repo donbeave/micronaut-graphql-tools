@@ -86,6 +86,10 @@ A parameter is a component of `Options` of the generator, with the same name and
 | `contractNameTemplate` | `micronaut.graphql.tools.codegen.contract.name.template` | `{Field}{Operation}Resolver`
 | `kotlinSuspend` | `micronaut.graphql.tools.codegen.kotlin.suspend` | `false`
 | `subscriptionReturnType` | `micronaut.graphql.tools.codegen.subscription.return.type` | `org.reactivestreams.Publisher`
+| `typeContracts` | `micronaut.graphql.tools.codegen.type.contracts` | `PER_TYPE`
+| `resolverFields` | none (a list) | empty
+| `parameterizedFieldResolvers` | `micronaut.graphql.tools.codegen.parameterized.field.resolvers` | `true`
+| `interfaceContracts` | `micronaut.graphql.tools.codegen.interface.contracts` | `false`
 | `typeMappings` | none (a map) | empty
 | `typeMappingsFromDependencies` | `micronaut.graphql.tools.codegen.type.mappings.from.dependencies` | `true`
 | `scalarWireForms` | none (a map) | empty, plus the presets of client mode

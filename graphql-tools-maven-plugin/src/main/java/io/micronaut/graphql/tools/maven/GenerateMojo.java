@@ -178,6 +178,22 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "subscription.return.type", defaultValue = Options.DEFAULT_SUBSCRIPTION_RETURN_TYPE)
     private String subscriptionReturnType;
 
+    /** How the resolver contracts of the object types are grouped: {@code PER_TYPE}, {@code PER_FIELD} or {@code NONE}. */
+    @Parameter(property = PROPERTY + "type.contracts", defaultValue = "PER_TYPE")
+    private String typeContracts;
+
+    /** The fields that a type contract resolves although they have no arguments: an SDL type name, {@code Type.field} or {@code @directive}. */
+    @Parameter
+    private List<String> resolverFields;
+
+    /** Whether a field with arguments is a method of a type contract. */
+    @Parameter(property = PROPERTY + "parameterized.field.resolvers", defaultValue = "true")
+    private boolean parameterizedFieldResolvers;
+
+    /** Whether the resolver fields of an interface type are one contract of the interface. */
+    @Parameter(property = PROPERTY + "interface.contracts", defaultValue = "false")
+    private boolean interfaceContracts;
+
     /** The classes of custom scalars and of single fields, keyed by the SDL name or by {@code Type.field}. */
     @Parameter
     private Map<String, String> typeMappings;
@@ -422,6 +438,10 @@ public class GenerateMojo extends AbstractMojo {
         put(map, "contractNameTemplate", contractNameTemplate);
         map.put("kotlinSuspend", Boolean.toString(kotlinSuspend));
         put(map, "subscriptionReturnType", subscriptionReturnType);
+        put(map, "typeContracts", typeContracts);
+        putList(map, "resolverFields", resolverFields);
+        map.put("parameterizedFieldResolvers", Boolean.toString(parameterizedFieldResolvers));
+        map.put("interfaceContracts", Boolean.toString(interfaceContracts));
         if (typeMappings != null) {
             typeMappings.forEach((key, value) -> map.put("typeMappings." + key, value));
         }

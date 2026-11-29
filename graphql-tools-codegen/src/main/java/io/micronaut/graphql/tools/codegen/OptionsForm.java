@@ -60,6 +60,10 @@ final class OptionsForm {
         put(map, "contractNameTemplate", o.contractNameTemplate(), defaults.contractNameTemplate());
         put(map, "kotlinSuspend", o.kotlinSuspend(), defaults.kotlinSuspend());
         put(map, "subscriptionReturnType", o.subscriptionReturnType(), defaults.subscriptionReturnType());
+        put(map, "typeContracts", o.typeContracts(), defaults.typeContracts());
+        putList(map, "resolverFields", o.resolverFields(), defaults.resolverFields());
+        put(map, "parameterizedFieldResolvers", o.parameterizedFieldResolvers(), defaults.parameterizedFieldResolvers());
+        put(map, "interfaceContracts", o.interfaceContracts(), defaults.interfaceContracts());
         o.typeMappings().forEach((key, value) -> map.put(TYPE_MAPPINGS + key, value));
         put(map, "typeMappingsFromDependencies", o.typeMappingsFromDependencies(), defaults.typeMappingsFromDependencies());
         o.scalarWireForms().forEach((key, value) -> map.put(SCALAR_WIRE_FORMS + key, value));
@@ -114,6 +118,10 @@ final class OptionsForm {
         reader.string("contractNameTemplate", b::contractNameTemplate);
         reader.bool("kotlinSuspend", b::kotlinSuspend);
         reader.string("subscriptionReturnType", b::subscriptionReturnType);
+        reader.enumValue("typeContracts", TypeContracts.values(), b::typeContracts);
+        reader.list("resolverFields", b::resolverFields);
+        reader.bool("parameterizedFieldResolvers", b::parameterizedFieldResolvers);
+        reader.bool("interfaceContracts", b::interfaceContracts);
         reader.keyed(TYPE_MAPPINGS, b::typeMappings);
         reader.bool("typeMappingsFromDependencies", b::typeMappingsFromDependencies);
         reader.keyed(SCALAR_WIRE_FORMS, b::scalarWireForms);
