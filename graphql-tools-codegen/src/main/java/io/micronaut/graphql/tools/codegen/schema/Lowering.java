@@ -583,6 +583,9 @@ final class Lowering {
             return;
         }
         List<InputField> fields = new ArrayList<>(type.inputFields.size());
+        if (options.mode() == Mode.CLIENT) {
+            checkClientNames("fields", type.name, type.inputFields.stream().map(InputValueDefinition::getName).toList(), type.origin);
+        }
         for (InputValueDefinition field : type.inputFields) {
             Origin origin = SchemaLoader.origin(field);
             checkField("field", type.name, field.getName(), origin);
@@ -1195,11 +1198,27 @@ final class Lowering {
     }
 
     void checkField(String what, String owner, String name, Origin origin) {
-        checkReserved(what, owner + "." + name, name, origin);
-        if (OBJECT_METHODS.contains(name)) {
+        boolean client = options.mode() == Mode.CLIENT;
+        if (!client) {
+            checkReserved(what, owner + "." + name, name, origin);
+        }
+        String component = client ? ClientIdentifiers.of(name) : name;
+        if (OBJECT_METHODS.contains(component)) {
             error(Diagnostic.OBJECT_METHOD_NAME, "The " + what + " '" + owner + "." + name + "' (" + origin + ") clashes with a method of"
-                    + " java.lang.Object: a record component cannot be named " + name + ". Rename it in the schema; the generator has no"
+                    + " java.lang.Object: a record component cannot be named " + component + ". Rename it in the schema; the generator has no"
                     + " renaming option yet.", origin);
+        }
+    }
+
+    void checkClientNames(String what, String owner, List<String> names, Origin origin) {
+        Map<String, String> seen = new HashMap<>();
+        for (String name : names) {
+            String identifier = ClientIdentifiers.of(name);
+            String first = seen.putIfAbsent(identifier, name);
+            if (first != null) {
+                error(Diagnostic.CLIENT_NAME_COLLISION, "The " + what + " names '" + first + "' and '" + name + "' of '" + owner + "' ("
+                        + origin + ") both generate the name " + identifier + ". Rename one of them in the schema or the document.", origin);
+            }
         }
     }
 

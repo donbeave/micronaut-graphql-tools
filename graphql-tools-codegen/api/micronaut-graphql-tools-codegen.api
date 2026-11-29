@@ -35,6 +35,7 @@ public final class io.micronaut.graphql.tools.codegen.Diagnostic extends java.la
   public java.lang.String message();
   public java.lang.String optionName();
   public static final java.lang.String ANONYMOUS_OPERATION = "anonymous-operation";
+  public static final java.lang.String CLIENT_NAME_COLLISION = "client-name-collision";
   public static final java.lang.String CLIENT_SCALAR_CONFLICT = "client-scalar-conflict";
   public static final java.lang.String CLIENT_SCHEMA_INVALID = "client-schema-invalid";
   public static final java.lang.String DEPENDENCY_TYPE_MAPPINGS = "dependency-type-mappings";
@@ -805,6 +806,11 @@ public static final class io.micronaut.graphql.tools.codegen.ir.shared.Wrapper$S
   public static final io.micronaut.graphql.tools.codegen.ir.shared.Wrapper$Shape GENERIC;
   public static io.micronaut.graphql.tools.codegen.ir.shared.Wrapper$Shape valueOf(java.lang.String);
   public static io.micronaut.graphql.tools.codegen.ir.shared.Wrapper$Shape[] values();
+}
+
+public final class io.micronaut.graphql.tools.codegen.schema.ClientIdentifiers {
+  public static boolean renamed(java.lang.String);
+  public static java.lang.String of(java.lang.String);
 }
 
 public final class io.micronaut.graphql.tools.codegen.schema.CodegenVersionFile {
