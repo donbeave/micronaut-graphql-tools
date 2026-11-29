@@ -98,6 +98,12 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of a {@code resolverFields} entry that selects no field that a type contract can resolve. A warning. */
     public static final String UNUSED_RESOLVER_FIELD = "unused-resolver-field";
 
+    /** The code of an {@code asyncResolverFields} entry that selects no field of a contract method. A warning. */
+    public static final String UNUSED_ASYNC_RESOLVER_FIELD = "unused-async-resolver-field";
+
+    /** The code of a {@code dataFetcherResultFields} entry that selects no field of a contract method. A warning. */
+    public static final String UNUSED_DATA_FETCHER_RESULT_FIELD = "unused-data-fetcher-result-field";
+
     /** The code of an input type with more fields than the constructor of a record, a Kotlin data class or a Groovy class can take. An error. */
     public static final String INPUT_TOO_WIDE = "input-too-wide";
 
