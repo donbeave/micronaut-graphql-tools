@@ -91,6 +91,39 @@ The defaults suit the hot path: a method returns the value itself, without a `Co
 * `dataFetcherResultFields` lists `Type.field` entries whose method returns `DataFetcherResult<T>`, and `Type.field[]` entries on list fields whose method returns `List<DataFetcherResult<E>>`, so each element carries its own local context. `Type.field[]` on a field that is not a list is the error `invalid-option-value`, and an entry that matches no method is the warning `unused-data-fetcher-result-field`.
 * The wrappers nest as the binding accepts them: `CompletionStage`, then `DataFetcherResult`, then `Optional`. `kotlinSuspend` cannot be combined with a `resolverReturnType` other than `PLAIN` or with `asyncResolverFields`.
 
+== Annotation options
+
+Generated code often needs annotations of other libraries (validation, security, documentation). Three options add them without a custom template, so the generated shape stays the same for everyone. An annotation text is a qualified class name with optional members in Java syntax, and the leading `@` is optional. The generator checks the syntax only, and does not look the class up, so the generated code compiles when the class is on the classpath of the project. A text that is not well formed is the error `invalid-option-value` on its entry.
+
+* `directiveAnnotations` maps a directive name (without `@`) to one annotation text. The annotation goes on what carries the directive in the schema: the method of a field in a resolver contract, the generated type of an object, interface, union, enum or input type, and the record component or accessor of a field of a model. In the text, `{{argument}}` is the value of the argument of that use of the directive. A string argument is its content, and any other value is written in GraphQL syntax (`3`, `RED`). Inside a string literal of the annotation the value is escaped for the literal, elsewhere it is written as it is.
+* `contractAnnotations` is a list of annotation texts that every generated resolver contract gets.
+* `modelAnnotations` is a list of annotation texts that every generated enum, interface, union, record and input type gets.
+* The two lists take no placeholders. The three options apply to mode `SERVER` only.
+* A placeholder that names no argument at a use of the directive, including an optional argument that the use leaves out, is the error `unknown-annotation-placeholder`, reported at the place of the schema that applies the directive. A `directiveAnnotations` entry whose directive no annotated element applies is the warning `unused-directive-annotation`.
+
+For the schema
+
+[source,graphql]
+----
+directive @auth(role: String!) on FIELD_DEFINITION
+
+type Query {
+  secret: String @auth(role: "ADMIN")
+}
+----
+
+the option `directiveAnnotations.auth` set to `com.example.Secured("{{role}}")` generates
+
+[source,java]
+----
+public interface SecretQueryResolver extends QueryResolver {
+    @Secured("ADMIN")
+    @Nullable String secret();
+}
+----
+
+In Maven a placeholder in `pom.xml` is written inside the `directiveAnnotations` element, named by the directive: `<auth>com.example.Secured("{{role}}")</auth>`.
+
 == Client models
 
 With `mode` set to `CLIENT` the generator reads the operation documents of the client as well as its schema, and writes Java sources that Java, Kotlin and Groovy callers use: for each operation a request class, a record of its variables and the records of its result, and the enums and input records that the operations reach. They are in one package, `modelPackage`, with a `package-info.java` that is null-marked when the nullable annotation is JSpecify, which is the default in this mode.

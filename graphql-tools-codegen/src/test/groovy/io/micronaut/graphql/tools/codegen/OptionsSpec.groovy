@@ -330,6 +330,8 @@ class OptionsSpec extends Specification {
                 .subscriptionReturnType('kotlinx.coroutines.flow.Flow')
                 .environmentParameter(true).throwsException(true).optionalForNullable(true)
                 .dataFetcherResultFields(['Query.book', 'Book.reviews[]'])
+                .directiveAnnotations([auth: 'com.example.Secured("{{role}}")']).contractAnnotations(['com.example.Audited'])
+                .modelAnnotations(['@com.example.Documented(since = "1")'])
                 .typeContracts(TypeContracts.PER_FIELD).resolverFields(['Book.author', '@lazy']).parameterizedFieldResolvers(false)
                 .interfaceContracts(true)
                 .typeMappings([Date: 'java.time.LocalDate', 'Query.now': 'java.time.Instant', 'DateTime': 'java.time.OffsetDateTime'])

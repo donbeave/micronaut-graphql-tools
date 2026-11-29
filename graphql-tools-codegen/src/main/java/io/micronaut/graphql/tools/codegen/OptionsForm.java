@@ -33,6 +33,7 @@ final class OptionsForm {
 
     private static final String SIZE = ".size";
     private static final String TYPE_MAPPINGS = "typeMappings.";
+    private static final String DIRECTIVE_ANNOTATIONS = "directiveAnnotations.";
     private static final String SCALAR_WIRE_FORMS = "scalarWireForms.";
 
     private OptionsForm() {
@@ -66,6 +67,9 @@ final class OptionsForm {
         put(map, "throwsException", o.throwsException(), defaults.throwsException());
         put(map, "optionalForNullable", o.optionalForNullable(), defaults.optionalForNullable());
         putList(map, "dataFetcherResultFields", o.dataFetcherResultFields(), defaults.dataFetcherResultFields());
+        o.directiveAnnotations().forEach((key, value) -> map.put(DIRECTIVE_ANNOTATIONS + key, value));
+        putList(map, "contractAnnotations", o.contractAnnotations(), defaults.contractAnnotations());
+        putList(map, "modelAnnotations", o.modelAnnotations(), defaults.modelAnnotations());
         put(map, "typeContracts", o.typeContracts(), defaults.typeContracts());
         putList(map, "resolverFields", o.resolverFields(), defaults.resolverFields());
         put(map, "parameterizedFieldResolvers", o.parameterizedFieldResolvers(), defaults.parameterizedFieldResolvers());
@@ -130,6 +134,9 @@ final class OptionsForm {
         reader.bool("throwsException", b::throwsException);
         reader.bool("optionalForNullable", b::optionalForNullable);
         reader.list("dataFetcherResultFields", b::dataFetcherResultFields);
+        reader.keyed(DIRECTIVE_ANNOTATIONS, b::directiveAnnotations);
+        reader.list("contractAnnotations", b::contractAnnotations);
+        reader.list("modelAnnotations", b::modelAnnotations);
         reader.enumValue("typeContracts", TypeContracts.values(), b::typeContracts);
         reader.list("resolverFields", b::resolverFields);
         reader.bool("parameterizedFieldResolvers", b::parameterizedFieldResolvers);

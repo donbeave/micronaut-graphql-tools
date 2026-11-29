@@ -88,6 +88,9 @@ class GenerateMojoSpec extends Specification {
             <throwsException>true</throwsException>
             <optionalForNullable>true</optionalForNullable>
             <dataFetcherResultFields><dataFetcherResultField>Query.book</dataFetcherResultField><dataFetcherResultField>Book.reviews[]</dataFetcherResultField></dataFetcherResultFields>
+            <directiveAnnotations><auth>example.Secured("{{role}}")</auth></directiveAnnotations>
+            <contractAnnotations><contractAnnotation>example.Audited</contractAnnotation></contractAnnotations>
+            <modelAnnotations><modelAnnotation>example.Documented</modelAnnotation></modelAnnotations>
             <typeContracts>PER_FIELD</typeContracts>
             <resolverFields><resolverField>Book.author</resolverField><resolverField>@lazy</resolverField></resolverFields>
             <parameterizedFieldResolvers>false</parameterizedFieldResolvers>
@@ -116,6 +119,8 @@ class GenerateMojoSpec extends Specification {
                 .resolverReturnType('java.util.concurrent.CompletableFuture').asyncResolverFields(['Query'])
                 .environmentParameter(true).throwsException(true).optionalForNullable(true)
                 .dataFetcherResultFields(['Query.book', 'Book.reviews[]'])
+                .directiveAnnotations([auth: 'example.Secured("{{role}}")']).contractAnnotations(['example.Audited'])
+                .modelAnnotations(['example.Documented'])
                 .typeContracts(TypeContracts.PER_FIELD).resolverFields(['Book.author', '@lazy']).parameterizedFieldResolvers(false)
                 .interfaceContracts(true)
                 .typeMappings([Date: 'java.time.LocalDate', 'Book.title': 'example.Title'])
