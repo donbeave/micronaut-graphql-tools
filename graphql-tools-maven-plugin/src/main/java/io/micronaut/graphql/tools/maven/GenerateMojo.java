@@ -286,7 +286,7 @@ public class GenerateMojo extends AbstractMojo {
             throw new MojoFailureException(message, e);
         }
         if (GeneratedSources.isUpToDate(outputRoot, fingerprint)) {
-            getLog().info("The generated GraphQL sources in " + outputRoot + " are up to date.");
+            getLog().info("The generated GraphQL sources in " + outputRoot + " are up to date, skipped.");
             return;
         }
         if (schemaFiles.isEmpty()) {

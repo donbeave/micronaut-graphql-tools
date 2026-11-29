@@ -101,4 +101,22 @@ class JavaMavenPluginSampleTest extends MavenPluginSampleContract {
         assertFalse(java.nio.file.Files.exists(sample.file(MODEL + "Extra.java")), "the stale source is deleted:\n" + removed.output());
         assertTrue(java.nio.file.Files.isRegularFile(sample.file(MODEL + "Color.java")), removed.output());
     }
+
+    @Test
+    void aSecondCompileWithNoChangeSkipsTheGenerationAndTouchesNoFile() throws java.io.IOException {
+        MavenSample sample = MavenSample.copyOf(sample(), "second-compile");
+        MavenSample.Result first = sample.run("compile");
+        assertEquals(0, first.exitCode(), first.output());
+        Path model = sample.file(MODEL + "Product.java");
+        Path compiled = sample.file("target/classes/example/api/model/Product.class");
+        java.nio.file.attribute.FileTime generatedAt = java.nio.file.Files.getLastModifiedTime(model);
+        java.nio.file.attribute.FileTime compiledAt = java.nio.file.Files.getLastModifiedTime(compiled);
+
+        MavenSample.Result second = sample.run("compile");
+
+        assertEquals(0, second.exitCode(), second.output());
+        assertTrue(second.output().contains("up to date, skipped"), second.output());
+        assertEquals(generatedAt, java.nio.file.Files.getLastModifiedTime(model), "the generated source was not rewritten");
+        assertEquals(compiledAt, java.nio.file.Files.getLastModifiedTime(compiled), "the compiler had nothing to recompile");
+    }
 }

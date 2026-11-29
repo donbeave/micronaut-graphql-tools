@@ -146,4 +146,52 @@ class IncrementalRunSpec extends Specification {
         then:
         !messages.any { it.contains('up to date') }
     }
+
+    private Map<String, Long> javaFileTimes(Path output) {
+        def times = [:]
+        Files.walk(output.resolve('java')).withCloseable { stream ->
+            stream.filter { Files.isRegularFile(it) }.each { times[output.relativize(it).toString()] = Files.getLastModifiedTime(it).toMillis() }
+        }
+        times
+    }
+
+    private void age(Path output) {
+        Files.walk(output).withCloseable { stream ->
+            stream.filter { Files.isRegularFile(it) }.each { Files.setLastModifiedTime(it, java.nio.file.attribute.FileTime.fromMillis(1_000_000_000L)) }
+        }
+    }
+
+    def "a second run with no change leaves the modification time of every generated file as it was"() {
+        given:
+        def output = dir.resolve('target/generated-sources/graphql-tools')
+        project('type Query { a: String } type Book { id: ID } type Author { name: String }').mojo.execute()
+        age(output)
+        def before = javaFileTimes(output)
+        messages.clear()
+
+        when:
+        project('type Query { a: String } type Book { id: ID } type Author { name: String }').mojo.execute()
+
+        then:
+        before.size() >= 2
+        messages.any { it.contains('up to date, skipped') }
+        javaFileTimes(output) == before
+    }
+
+    def "a one-field edit of a type rewrites only the files of that type"() {
+        given:
+        def output = dir.resolve('target/generated-sources/graphql-tools')
+        project('type Query { a: String } type Book { id: ID } type Author { name: String }').mojo.execute()
+        age(output)
+        def before = javaFileTimes(output)
+
+        when:
+        project('type Query { a: String } type Book { id: ID title: String } type Author { name: String }').mojo.execute()
+        def after = javaFileTimes(output)
+
+        then:
+        def rewritten = after.findAll { path, time -> before[path] != time }.keySet()
+        rewritten == ['java/example/api/model/Book.java', 'java/example/api/names/BookNames.java'] as Set
+        after.keySet() == before.keySet()
+    }
 }
