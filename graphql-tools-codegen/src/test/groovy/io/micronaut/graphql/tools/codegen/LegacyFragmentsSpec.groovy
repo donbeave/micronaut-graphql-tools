@@ -271,6 +271,7 @@ class LegacyFragmentsSpec extends Specification {
         def http = context.getBean(loader.loadClass('com.example.Holder')).http
         def request = "com.example.model.Fragment${name - 'Fragment'}Query".toString()
         def values = loader.loadClass(request + '$Variables').getConstructors()[0].newInstance(arguments as Object[])
-        http.executeBlocking(loader.loadClass(request).getConstructors()[0].newInstance(values)).data()
+        def constructor = loader.loadClass(request).getConstructors().find { it.parameterCount == 1 }
+        http.executeBlocking(constructor.newInstance(values)).data()
     }
 }
