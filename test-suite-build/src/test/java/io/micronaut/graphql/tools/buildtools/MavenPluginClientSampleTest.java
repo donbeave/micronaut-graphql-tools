@@ -101,25 +101,6 @@ class MavenPluginClientSampleTest {
     @Test
     void anExecutionWithTheLegacyClientStyleGeneratesThatStyleIntoItsOwnPackage() {
         MavenSample sample = copyOf("legacy-style");
-        String pom = Files.read(sample.file("pom.xml"));
-        String legacy = """
-                  <execution>
-                    <id>legacy</id>
-                    <goals>
-                      <goal>generate</goal>
-                    </goals>
-                    <configuration>
-                      <mode>CLIENT</mode>
-                      <clientStyle>APOLLO_LEGACY</clientStyle>
-                      <packageName>example.legacy</packageName>
-                      <schemaDirectory>${project.basedir}/src/main/graphql/inventory</schemaDirectory>
-                      <outputDirectory>${project.build.directory}/generated-sources/legacy</outputDirectory>
-                      <publishTypeMappings>false</publishTypeMappings>
-                    </configuration>
-                  </execution>
-                </executions>""";
-        Files.write(sample.file("pom.xml"), pom.replace("</executions>", legacy));
-
         MavenSample.Result built = sample.run("compile");
 
         assertEquals(0, built.exitCode(), built.output());
@@ -151,7 +132,7 @@ class MavenPluginClientSampleTest {
 
         MavenSample.Result unchanged = sample.run("compile");
         assertEquals(0, unchanged.exitCode(), unchanged.output());
-        assertEquals(2, count(unchanged.output(), UP_TO_DATE), unchanged.output());
+        assertEquals(3, count(unchanged.output(), UP_TO_DATE), unchanged.output());
         assertFalse(unchanged.output().contains(GENERATED_NOTE), unchanged.output());
 
         Map<String, String> catalog = snapshot(sample, CATALOG);
@@ -161,7 +142,7 @@ class MavenPluginClientSampleTest {
 
         assertEquals(0, changed.exitCode(), changed.output());
         assertEquals(1, count(changed.output(), GENERATED_NOTE), changed.output());
-        assertEquals(1, count(changed.output(), UP_TO_DATE), changed.output());
+        assertEquals(2, count(changed.output(), UP_TO_DATE), changed.output());
         assertEquals(inventory, snapshot(sample, INVENTORY));
         Map<String, String> after = snapshot(sample, CATALOG);
         assertNotEquals(catalog, after);
