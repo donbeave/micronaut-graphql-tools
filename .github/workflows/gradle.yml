@@ -70,7 +70,9 @@ jobs:
           name: test-reports-java${{ matrix.java }}-graphql-java-${{ matrix.graphql-java }}
           path: |
             **/build/test-results/test/TEST-*.xml
+            **/build/test-results/serdeTest/TEST-*.xml
             **/build/reports/tests/test/
+            **/build/reports/tests/serdeTest/
           if-no-files-found: ignore
           retention-days: 7
 
@@ -107,7 +109,9 @@ jobs:
           name: test-reports-java${{ matrix.java }}-graphql-java-${{ matrix.graphql-java }}
           path: |
             **/build/test-results/test/TEST-*.xml
+            **/build/test-results/serdeTest/TEST-*.xml
             **/build/reports/tests/test/
+            **/build/reports/tests/serdeTest/
           if-no-files-found: ignore
           retention-days: 7
 
@@ -143,7 +147,9 @@ jobs:
           name: test-reports-graphql-java-compat
           path: |
             **/build/test-results/test/TEST-*.xml
+            **/build/test-results/serdeTest/TEST-*.xml
             **/build/reports/tests/test/
+            **/build/reports/tests/serdeTest/
           if-no-files-found: ignore
           retention-days: 7
 
@@ -247,6 +253,7 @@ jobs:
           path: |
             test-suite-*/build/test-results/test-native/TEST-*.xml
             test-suite-*/build/test-results/test-native/
+            test-suite-*/build/test-results/*/TEST-*.xml
           if-no-files-found: ignore
           retention-days: 7
 
