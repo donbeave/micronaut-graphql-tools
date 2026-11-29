@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.maven
 
+import io.micronaut.graphql.tools.codegen.ClientStyle
 import io.micronaut.graphql.tools.codegen.Compatibility
 import io.micronaut.graphql.tools.codegen.InputOmission
 import io.micronaut.graphql.tools.codegen.Language
@@ -124,6 +125,7 @@ class GenerateMojoSpec extends Specification {
             <operationIncludes><operationInclude>ops/**/*.graphql</operationInclude></operationIncludes>
             <operationExcludes><operationExclude>**/draft/**</operationExclude></operationExcludes>
             <generateInterface>true</generateInterface>
+            <clientStyle>APOLLO_LEGACY</clientStyle>
             <clientInterface>BookClient</clientInterface>
             <clientId>books</clientId>
             <clientSchema>books-schema</clientSchema>
@@ -147,7 +149,7 @@ class GenerateMojoSpec extends Specification {
                 .typeMappings([Date: 'java.time.LocalDate', 'Book.title': 'example.Title'])
                 .nameConstants(NameConstants.TYPES).includes(['**/*.gql']).excludes(['**/draft/**'])
                 .commentsAsDescriptions(true).operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
-                .generateInterface(true).clientInterface('BookClient').clientId('books').clientSchema('books-schema').build()
+                .generateInterface(true).clientStyle(ClientStyle.APOLLO_LEGACY).clientInterface('BookClient').clientId('books').clientSchema('books-schema').build()
     }
 
     def "the string form of the parameters is the string form of the options"() {

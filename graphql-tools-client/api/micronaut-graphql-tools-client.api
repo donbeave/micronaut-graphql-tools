@@ -75,6 +75,7 @@ public static final class io.micronaut.graphql.tools.client.GraphQLRequest$Build
 public final class io.micronaut.graphql.tools.client.GraphQLResponse<D> extends java.lang.Record {
   public D data();
   public D dataOrThrow();
+  public D getData();
   public boolean hasData();
   public final boolean equals(java.lang.Object);
   public final int hashCode();
@@ -83,6 +84,7 @@ public final class io.micronaut.graphql.tools.client.GraphQLResponse<D> extends 
   public io.micronaut.graphql.tools.client.GraphQLResponse<D> withHttpResponse(io.micronaut.http.HttpResponse<?>);
   public io.micronaut.http.HttpResponse<?> httpResponse();
   public java.util.List<io.micronaut.graphql.tools.client.GraphQLError> errors();
+  public java.util.List<io.micronaut.graphql.tools.client.GraphQLError> getErrors();
   public java.util.Map<java.lang.String, java.lang.Object> extensions();
 }
 
@@ -163,6 +165,7 @@ public interface io.micronaut.graphql.tools.client.annotation.GraphQLClient exte
 
 public interface io.micronaut.graphql.tools.client.annotation.GraphQLOperation extends java.lang.annotation.Annotation {
   public abstract io.micronaut.graphql.tools.client.annotation.GraphQLOperation$Method method();
+  public abstract io.micronaut.graphql.tools.client.annotation.GraphQLOperation$Payload payload();
   public abstract java.lang.String name();
   public abstract java.lang.String value();
 }
@@ -172,6 +175,13 @@ public static final class io.micronaut.graphql.tools.client.annotation.GraphQLOp
   public static final io.micronaut.graphql.tools.client.annotation.GraphQLOperation$Method GET;
   public static io.micronaut.graphql.tools.client.annotation.GraphQLOperation$Method valueOf(java.lang.String);
   public static io.micronaut.graphql.tools.client.annotation.GraphQLOperation$Method[] values();
+}
+
+public static final class io.micronaut.graphql.tools.client.annotation.GraphQLOperation$Payload extends java.lang.Enum<io.micronaut.graphql.tools.client.annotation.GraphQLOperation$Payload> {
+  public static final io.micronaut.graphql.tools.client.annotation.GraphQLOperation$Payload AUTO;
+  public static final io.micronaut.graphql.tools.client.annotation.GraphQLOperation$Payload DATA;
+  public static io.micronaut.graphql.tools.client.annotation.GraphQLOperation$Payload valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.client.annotation.GraphQLOperation$Payload[] values();
 }
 
 public interface io.micronaut.graphql.tools.client.annotation.GraphQLVariable extends java.lang.annotation.Annotation {

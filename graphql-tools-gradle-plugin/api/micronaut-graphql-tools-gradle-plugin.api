@@ -31,6 +31,7 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.Property<java.lang.String> getClientId();
   public abstract org.gradle.api.provider.Property<java.lang.String> getClientInterface();
   public abstract org.gradle.api.provider.Property<java.lang.String> getClientSchema();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getClientStyle();
   public abstract org.gradle.api.provider.Property<java.lang.String> getCompatibility();
   public abstract org.gradle.api.provider.Property<java.lang.String> getContractNameTemplate();
   public abstract org.gradle.api.provider.Property<java.lang.String> getGeneratedAnnotation();
