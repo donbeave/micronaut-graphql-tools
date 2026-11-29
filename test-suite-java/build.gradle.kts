@@ -185,6 +185,8 @@ val serdeTestTask = tasks.register<Test>("serdeTest") {
     shouldRunAfter(tasks.named("test"))
 }
 tasks.named("check") { dependsOn(serdeTestTask) }
+// The generated client models (#673): Java sources of two clients, compiled into `serdeTest` with the Micronaut Serialization processor.
+apply(from = rootProject.file("config/generated-client-models.gradle.kts"))
 // The same tests on the JDK HTTP client: the Netty HTTP client is removed from the class path, because both registries are primary and
 // the Netty client wins whenever it is present. HttpClientImplementationTest asserts the implementation that the task selects.
 val serdeTestJdkRuntime = configurations.create("serdeTestJdkRuntimeClasspath") {

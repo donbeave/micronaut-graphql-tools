@@ -1,0 +1,3 @@
+query EchoLong($value: Long!) {
+  echoLong(value: $value)
+}
