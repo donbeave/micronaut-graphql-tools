@@ -897,6 +897,7 @@ final class Lowering {
             String entry = options.asyncResolverFields().get(i);
             boolean matches = entry.startsWith("@")
                     ? field.directives().stream().anyMatch(it -> it.name().equals(entry.substring(1)))
+                            || entry.equals("@deprecated") && field.docs().deprecation() != null
                     : entry.equals(owner) || entry.equals(owner + "." + field.sdlName());
             if (matches) {
                 usedAsyncFields.add(i);

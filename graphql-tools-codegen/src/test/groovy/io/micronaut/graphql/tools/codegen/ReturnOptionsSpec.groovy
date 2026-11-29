@@ -138,6 +138,18 @@ type Subscription {
         method.genericReturnType.typeName == 'reactor.core.publisher.Flux<java.lang.Integer>'
     }
 
+    def "asyncResolverFields selects a deprecated field with @deprecated"() {
+        given:
+        def schema = 'type Query { old: String @deprecated(reason: "x")  current: String }\n'
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(write('old.graphqls', schema)).withOutputDirectory(dir.resolve('out'))
+                .withOptions(base().asyncResolverFields(['@deprecated']).build()).build().generate()
+
+        expect:
+        result.diagnostics().empty
+        result.files().find { it.path().endsWith('OldQueryResolver.java') }.content().contains('CompletionStage<String> old()')
+        result.files().find { it.path().endsWith('CurrentQueryResolver.java') }.content().contains('String current()')
+    }
+
     def "the environment parameter gets another name when an argument takes it"() {
         given:
         def schema = 'type Query { find(environment: String, _environment: Int): String }\n'
