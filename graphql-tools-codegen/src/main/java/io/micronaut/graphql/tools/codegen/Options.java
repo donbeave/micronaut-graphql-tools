@@ -74,6 +74,18 @@ import java.util.Objects;
  *                               capital first letter) and {@code {Operation}} (the root type name). Default
  *                               {@code {Field}{Operation}Resolver}. A {@code PER_TYPE} contract is named by the root type name and
  *                               {@code Contract}.
+ * @param typeContracts          how the resolver contracts of the object types are grouped: {@code PER_TYPE} (the default) is one
+ *                               contract for each object type that has resolver fields, {@code PER_FIELD} one for each such field
+ *                               and {@code NONE} none. A contract is named {@code {Type}Resolver}, or {@code {Type}{Field}Resolver}
+ *                               for {@code PER_FIELD}, with the SDL name of the type.
+ * @param resolverFields         the selectors of the fields that a type contract resolves although they have no arguments: an entry is
+ *                               an SDL type name ({@code Book}, every field of the type), {@code Type.field} or a directive name with a
+ *                               leading {@code @}, which selects every field that applies it. Default empty.
+ * @param parameterizedFieldResolvers whether a field with arguments is a method of a type contract. Default {@code true}; with
+ *                               {@code false} the field is left out of the model and the contract, and the application declares its
+ *                               resolver by hand.
+ * @param interfaceContracts     whether the resolver fields of an interface type are one contract of the interface, and the
+ *                               implementing object types leave them to it. Default {@code false}.
  * @param kotlinSuspend          whether a Kotlin contract method is {@code suspend}. Default {@code false}; it needs the language
  *                               {@code KOTLIN}.
  * @param subscriptionReturnType the class name of the type that a subscription method returns. Default
@@ -130,6 +142,10 @@ public record Options(
         String contractNameTemplate,
         boolean kotlinSuspend,
         String subscriptionReturnType,
+        TypeContracts typeContracts,
+        List<String> resolverFields,
+        boolean parameterizedFieldResolvers,
+        boolean interfaceContracts,
         Map<String, String> typeMappings,
         boolean typeMappingsFromDependencies,
         Map<String, String> scalarWireForms,
@@ -182,6 +198,7 @@ public record Options(
         Objects.requireNonNull(modelStyle, "modelStyle");
         Objects.requireNonNull(sealedAbstractTypes, "sealedAbstractTypes");
         Objects.requireNonNull(rootContracts, "rootContracts");
+        Objects.requireNonNull(typeContracts, "typeContracts");
         Objects.requireNonNull(inputOmission, "inputOmission");
         Objects.requireNonNull(typeNamePrefix, "typeNamePrefix");
         Objects.requireNonNull(typeNameSuffix, "typeNameSuffix");
@@ -194,6 +211,7 @@ public record Options(
         Objects.requireNonNull(clientSchema, "clientSchema");
         interfaceTypes = List.copyOf(interfaceTypes);
         omissionFields = List.copyOf(omissionFields);
+        resolverFields = List.copyOf(resolverFields);
         includes = List.copyOf(includes);
         excludes = List.copyOf(excludes);
         operationIncludes = List.copyOf(operationIncludes);
@@ -242,7 +260,9 @@ public record Options(
                 .inputOmission(inputOmission).omissionFields(omissionFields).typeNamePrefix(typeNamePrefix)
                 .typeNameSuffix(typeNameSuffix).nullableAnnotation(nullableAnnotation).rootContracts(rootContracts)
                 .contractNameTemplate(contractNameTemplate).kotlinSuspend(kotlinSuspend)
-                .subscriptionReturnType(subscriptionReturnType).typeMappings(typeMappings)
+                .subscriptionReturnType(subscriptionReturnType).typeContracts(typeContracts)
+                .resolverFields(resolverFields).parameterizedFieldResolvers(parameterizedFieldResolvers)
+                .interfaceContracts(interfaceContracts).typeMappings(typeMappings)
                 .typeMappingsFromDependencies(typeMappingsFromDependencies).scalarWireForms(scalarWireForms)
                 .nameConstants(nameConstants)
                 .includes(includes).excludes(excludes).commentsAsDescriptions(commentsAsDescriptions)
@@ -333,6 +353,10 @@ public record Options(
         private String contractNameTemplate = DEFAULT_CONTRACT_NAME_TEMPLATE;
         private boolean kotlinSuspend;
         private String subscriptionReturnType = DEFAULT_SUBSCRIPTION_RETURN_TYPE;
+        private TypeContracts typeContracts = TypeContracts.PER_TYPE;
+        private List<String> resolverFields = List.of();
+        private boolean parameterizedFieldResolvers = true;
+        private boolean interfaceContracts;
         private Map<String, String> typeMappings = Map.of();
         private boolean typeMappingsFromDependencies = true;
         private Map<String, String> scalarWireForms = Map.of();
@@ -560,6 +584,50 @@ public record Options(
         }
 
         /**
+         * Sets {@code typeContracts}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder typeContracts(TypeContracts value) {
+            this.typeContracts = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code resolverFields}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder resolverFields(List<String> value) {
+            this.resolverFields = List.copyOf(value);
+            return this;
+        }
+
+        /**
+         * Sets {@code parameterizedFieldResolvers}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder parameterizedFieldResolvers(boolean value) {
+            this.parameterizedFieldResolvers = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code interfaceContracts}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder interfaceContracts(boolean value) {
+            this.interfaceContracts = value;
+            return this;
+        }
+
+        /**
          * Sets {@code typeMappings}.
          *
          * @param value the value
@@ -711,7 +779,8 @@ public record Options(
             String nullable = nullableAnnotation != null ? nullableAnnotation : defaultNullableAnnotation(mode);
             return new Options(language, mode, packageName, modelPackage, resolverPackage, namesPackage, generatedAnnotation,
                     modelStyle, interfaceTypes, sealedAbstractTypes, inputOmission, omissionFields, typeNamePrefix, typeNameSuffix, nullable, rootContracts,
-                    contractNameTemplate, kotlinSuspend, subscriptionReturnType, typeMappings,
+                    contractNameTemplate, kotlinSuspend, subscriptionReturnType,
+                    typeContracts, resolverFields, parameterizedFieldResolvers, interfaceContracts, typeMappings,
                     typeMappingsFromDependencies, scalarWireForms, nameConstants,
                     includes, excludes, commentsAsDescriptions, operationIncludes, operationExcludes,
                     generateInterface, clientInterface, clientId, clientSchema);

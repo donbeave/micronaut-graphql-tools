@@ -76,6 +76,10 @@ contract Mutation.addReview -> com.example.api.MutationAddReview : io.micronaut.
 contract Subscription.reviewAdded -> com.example.api.SubscriptionReviewAdded : io.micronaut.graphql.tools.resolver.SubscriptionResolver @ operations.graphqls:14:3
   method reviewAdded returns Review -> GqlReviewDto! wrapper kotlinx.coroutines.flow.Flow<T> @ operations.graphqls:14:3
     argument productId: ID! @ operations.graphqls:14:15
+contract Product -> com.example.api.ProductResolver : io.micronaut.graphql.tools.resolver.TypeResolver<com.example.model.GqlProductDto> @ model.graphqls:25:3
+  method reviews returns [Review -> GqlReviewDto!]! wrapper suspend @ model.graphqls:25:3
+    argument first: Int = 10 @ model.graphqls:25:11
+    argument after: String @ model.graphqls:25:28
 names com.example.names.GqlNodeDtoNames
   constant TYPE = Node @ model.graphqls:6:1
   constant ID = id @ model.graphqls:8:3

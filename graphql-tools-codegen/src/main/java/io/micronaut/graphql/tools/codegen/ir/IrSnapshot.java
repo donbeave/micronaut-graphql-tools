@@ -191,7 +191,8 @@ public final class IrSnapshot {
     }
 
     private static void contract(StringBuilder out, ResolverContract contract) {
-        out.append("contract ").append(names(contract.names())).append(" : ").append(contract.marker()).append(" @ ")
+        out.append("contract ").append(names(contract.names())).append(" : ").append(contract.marker())
+                .append(contract.source() == null ? "" : "<" + contract.source() + ">").append(" @ ")
                 .append(contract.origin()).append('\n');
         for (ContractMethod method : contract.methods()) {
             out.append("  method ").append(name(method.coordinate().fieldName(), method.name())).append(" returns ")

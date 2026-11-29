@@ -23,6 +23,7 @@ import io.micronaut.graphql.tools.codegen.NameConstants
 import io.micronaut.graphql.tools.codegen.SealedAbstractTypes
 import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.codegen.RootContracts
+import io.micronaut.graphql.tools.codegen.TypeContracts
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
@@ -87,6 +88,10 @@ class CodegenSpecSpec extends Specification {
         spec.contractNameTemplate.set('{Field}Contract')
         spec.kotlinSuspend.set(true)
         spec.subscriptionReturnType.set('kotlinx.coroutines.flow.Flow')
+        spec.typeContracts.set('PER_FIELD')
+        spec.resolverFields.set(['Book.author', '@lazy'])
+        spec.parameterizedFieldResolvers.set(false)
+        spec.interfaceContracts.set(true)
         spec.typeMappings.set([DateTime: 'java.time.Instant', Url: 'java.net.URI'])
         spec.nameConstants.set('TYPES')
         spec.includes.set(['**/*.graphqls'])
@@ -112,6 +117,8 @@ class CodegenSpecSpec extends Specification {
                 .typeNameSuffix('Suf').nullableAnnotation('com.example.Nullable').rootContracts(RootContracts.NONE)
                 .contractNameTemplate('{Field}Contract').kotlinSuspend(true)
                 .subscriptionReturnType('kotlinx.coroutines.flow.Flow')
+                .typeContracts(TypeContracts.PER_FIELD).resolverFields(['Book.author', '@lazy']).parameterizedFieldResolvers(false)
+                .interfaceContracts(true)
                 .typeMappings([DateTime: 'java.time.Instant', Url: 'java.net.URI']).nameConstants(NameConstants.TYPES)
                 .includes(['**/*.graphqls']).excludes(['**/internal/**']).commentsAsDescriptions(true)
                 .operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])

@@ -160,7 +160,7 @@ class PluginDescriptorSpec extends Specification {
         (mojoParameters().keySet() - INJECTED).each { name ->
             def mojo = mojoParameters()[name].property
             def descriptor = descriptorParameters()[name].property
-            if (name in ['interfaceTypes', 'omissionFields', 'typeMappings', 'scalarWireForms', 'operationDirectories']) {
+            if (name in ['interfaceTypes', 'omissionFields', 'resolverFields', 'typeMappings', 'scalarWireForms', 'operationDirectories']) {
                 assert mojo == null && descriptor == null, "${name} is a structure that a -D property cannot set"
             } else {
                 def expected = 'micronaut.graphql.tools.codegen.' + dotted(name)

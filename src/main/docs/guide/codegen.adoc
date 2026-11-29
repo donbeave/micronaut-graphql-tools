@@ -67,6 +67,18 @@ In server mode the generator writes the resolver contracts of the root types in 
 * A contract method has no injected parameter (`DataFetchingEnvironment`, the context, a data loader or the request): an implementation that adds a parameter would no longer override the method and would count as a helper. A field that needs one is resolved by a hand-written method, as <<resolverParameters,Resolver Parameters>> describes, with the same argument names.
 * A field or an argument whose name is a keyword of the output language fails the generation with the error `reserved-name`, because the generator has no renaming option yet.
 
+== Type resolver contracts
+
+A field that cannot be a record component goes into a type contract: a field with arguments, and a field that a type resolver computes. The generator writes one interface for each object type that has such fields, in `resolverPackage`, named by the SDL name of the type and `Resolver` (`BookResolver` for `Book`). It extends `TypeResolver<Book>` with the generated model class as the type argument, carries no `@GraphQLTypeResolver` and no bean stereotype, and is never sealed.
+
+* `typeContracts` is `PER_TYPE` by default. `PER_FIELD` writes one interface for each field, named by the type and the field (`BookReviewsResolver`), and `NONE` writes none.
+* `parameterizedFieldResolvers` is `true` by default, so a field with arguments is a contract method. With `false` the field is left out of the model and the contract, and you resolve it by hand.
+* `resolverFields` selects fields without arguments that a type resolver computes. An entry is an SDL type name (`Book`, every field of the type), `Type.field` (`Book.author`) or a directive name with a leading `@`, which selects every field that applies the directive. A field that an entry selects is not a record component, so the contract binds with strict precedence. An entry that matches no field is the warning `unused-resolver-field`.
+* A method has the name of the field, the source object as its first parameter, then the field arguments in schema order, named after the arguments. The source parameter is named `source`, or `_source` when an argument has that name. An argument with a default value is nullable (`first: Int = 10` is an `Integer`).
+* The contract of one type can be implemented by one bean together with the contracts of the root fields. A Java class cannot implement the contracts of two types, because `TypeResolver<T>` cannot be inherited with different arguments: use one bean for each type.
+* A type that `typeMappings` maps to a class of your own has no contract, and neither has a root type, which has its own contracts (see above).
+* `interfaceContracts` is `false` by default. With `true`, a resolver field of an interface is one contract of the interface (`TypeResolver<Node>`), and the object types that implement the interface leave that field to it, so a field that every implementation resolves the same way is written once.
+
 == Client models
 
 With `mode` set to `CLIENT` the generator reads the operation documents of the client as well as its schema, and writes Java sources that Java, Kotlin and Groovy callers use: for each operation a request class, a record of its variables and the records of its result, and the enums and input records that the operations reach. They are in one package, `modelPackage`, with a `package-info.java` that is null-marked when the nullable annotation is JSpecify, which is the default in this mode.
