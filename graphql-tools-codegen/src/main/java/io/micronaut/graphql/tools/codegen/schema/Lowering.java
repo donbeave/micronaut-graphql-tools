@@ -38,6 +38,7 @@ import io.micronaut.graphql.tools.codegen.NameConstants;
 import io.micronaut.graphql.tools.codegen.Options;
 import io.micronaut.graphql.tools.codegen.Origin;
 import io.micronaut.graphql.tools.codegen.RootContracts;
+import io.micronaut.graphql.tools.codegen.TypeContracts;
 import io.micronaut.graphql.tools.codegen.ScalarWireForm;
 import io.micronaut.graphql.tools.codegen.SealedAbstractTypes;
 import io.micronaut.graphql.tools.codegen.ir.AbstractType;
@@ -97,6 +98,8 @@ final class Lowering {
             Operation.SUBSCRIPTION, "io.micronaut.graphql.tools.resolver.SubscriptionResolver");
 
     private static final String CONTRACT_SUFFIX = "Contract";
+    private static final String TYPE_CONTRACT_SUFFIX = "Resolver";
+    private static final String TYPE_RESOLVER = "io.micronaut.graphql.tools.resolver.TypeResolver";
 
     private static final Set<String> ROOT_TYPE_NAMES = Set.of("Query", "Mutation", "Subscription");
 
@@ -119,6 +122,8 @@ final class Lowering {
     private final Set<String> usedMappings = new HashSet<>();
     private final Set<String> reachedScalars = new HashSet<>();
     private final Set<Integer> usedOmissionFields = new HashSet<>();
+    private final Set<Integer> usedResolverFields = new HashSet<>();
+    private final Map<String, List<Field>> contracted = new HashMap<>();
 
     private final OperationDocuments.Parsed operations;
 
@@ -180,6 +185,7 @@ final class Lowering {
             }
         }
         List<ResolverContract> contracts = contracts();
+        contracts.addAll(typeContracts());
         List<NameClass> nameClasses = nameClasses();
         collisions();
         checkOptionEntries();
@@ -299,6 +305,15 @@ final class Lowering {
                 diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_OMISSION_FIELD,
                         "The option omissionFields." + i + " selects '" + options.omissionFields().get(i)
                         + "', which matches no nullable field of an input type, so it changes nothing.", "omissionFields." + i, null));
+            }
+        }
+        if (options.mode() != Mode.CLIENT && options.typeContracts() != TypeContracts.NONE) {
+            for (int i = 0; i < options.resolverFields().size(); i++) {
+                if (!usedResolverFields.contains(i)) {
+                    diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_RESOLVER_FIELD,
+                            "The option resolverFields." + i + " selects '" + options.resolverFields().get(i)
+                            + "', which matches no field of a generated object type, so it changes nothing.", "resolverFields." + i, null));
+                }
             }
         }
         if (options.mode() == Mode.CLIENT) {
@@ -596,7 +611,7 @@ final class Lowering {
         if (generated == null) {
             return;
         }
-        List<Field> fields = fields(type);
+        List<Field> fields = components(type, fields(type));
         List<Names> implemented = generatedNames(type.implemented);
         Docs docs = text.docs(type.base, description(type), type.directives);
         List<AppliedDirective> directives = text.directives(type.directives);
@@ -621,7 +636,7 @@ final class Lowering {
         warnMappedMembers(type, implementing);
         register(type, "interface type");
         abstractTypes.add(new AbstractType(AbstractType.Kind.INTERFACE, generated,
-                text.docs(type.base, description(type), type.directives), fields(type), generatedNames(type.implemented), members,
+                text.docs(type.base, description(type), type.directives), components(type, fields(type)), generatedNames(type.implemented), members,
                 sealed(members, implementing.size()), text.directives(type.directives), type.origin));
     }
 
@@ -814,16 +829,17 @@ final class Lowering {
                 if (options.rootContracts() == RootContracts.PER_FIELD) {
                     String simple = options.contractNameTemplate().replace("{Field}", capitalize(field.name()))
                             .replace("{Operation}", type.name);
-                    contracts.add(contract(operation, type.name + "." + field.sdlName(), simple, List.of(method), field.origin(),
-                            "the resolver contract of the field '" + method.coordinate() + "'", true));
+                    contracts.add(contract(operation, null, type.name + "." + field.sdlName(), simple, List.of(method),
+                            field.origin(), "the resolver contract of the field '" + method.coordinate() + "'",
+                            "The option contractNameTemplate '" + options.contractNameTemplate() + "' names "));
                 } else {
                     methods.add(method);
                     first = first == null ? field.origin() : first;
                 }
             }
             if (options.rootContracts() == RootContracts.PER_TYPE && !methods.isEmpty()) {
-                contracts.add(contract(operation, type.name, type.name + CONTRACT_SUFFIX, methods, first,
-                        "the resolver contract of the root type '" + type.name + "'", false));
+                contracts.add(contract(operation, null, type.name, type.name + CONTRACT_SUFFIX, methods, first,
+                        "the resolver contract of the root type '" + type.name + "'", "The root type names "));
             }
         }
         return contracts;
@@ -836,12 +852,10 @@ final class Lowering {
                 field.arguments(), wrapper, field.docs(), field.directives(), field.origin());
     }
 
-    private ResolverContract contract(Operation operation, String sdlName, String simple, List<ContractMethod> methods, Origin origin,
-                                      String what, boolean templated) {
+    private ResolverContract contract(Operation operation, String sourceType, String sdlName, String simple, List<ContractMethod> methods,
+                                      Origin origin, String what, String source) {
         Names contractNames = new Names(sdlName, options.effectiveResolverPackage(), simple);
         String description = what + " (" + origin + ")";
-        String source = templated ? "The option contractNameTemplate '" + options.contractNameTemplate() + "' names "
-                : "The root type names ";
         if (ROOT_TYPE_NAMES.contains(simple)) {
             error(Diagnostic.RESERVED_CONTRACT_NAME, source + description + " '" + simple + "', which is the name of a root type. Add"
                     + " text around the placeholders, for example {Field}{Operation}Resolver.", origin);
@@ -851,7 +865,129 @@ final class Lowering {
             error(Diagnostic.RESERVED_NAME, source + description + " '" + simple + "', which is a " + problem + ".", origin);
         }
         units.add(new Unit(contractNames.packageName(), simple, description, origin));
-        return new ResolverContract(operation, contractNames, MARKERS.get(operation), methods, origin);
+        return new ResolverContract(operation, contractNames, operation == null ? TYPE_RESOLVER : MARKERS.get(operation), sourceType,
+                methods, origin);
+    }
+
+    // the fields of an object or interface type that stay record components or accessors; the others move into a type contract
+    private List<Field> components(MergedType owner, List<Field> fields) {
+        if (options.mode() == Mode.CLIENT) {
+            return fields;
+        }
+        List<Field> components = new ArrayList<>(fields.size());
+        List<Field> resolved = new ArrayList<>();
+        Map<String, FieldDefinition> definitions = new HashMap<>();
+        owner.fields.forEach(it -> definitions.put(it.getName(), it));
+        for (Field field : fields) {
+            FieldDefinition definition = definitions.get(field.sdlName());
+            boolean own = options.typeContracts() != TypeContracts.NONE && (owner.kind == Kind.OBJECT || options.interfaceContracts())
+                    && resolves(owner.name, definition);
+            boolean inherited = owner.kind == Kind.OBJECT && options.typeContracts() != TypeContracts.NONE
+                    && options.interfaceContracts() && inheritedResolver(owner, field.sdlName());
+            if (inherited) {
+                continue;
+            }
+            if (own) {
+                resolved.add(field);
+            }
+            if (!own || !field.arguments().isEmpty()) {
+                components.add(field);
+            }
+        }
+        if (!resolved.isEmpty()) {
+            contracted.put(owner.name, resolved);
+        }
+        return components;
+    }
+
+    // whether an interface that the type implements, directly or not, declares the field as a resolver field of its own contract
+    private boolean inheritedResolver(MergedType owner, String field) {
+        for (String name : owner.implemented) {
+            MergedType parent = schema.types.get(name);
+            if (parent == null || parent.kind != Kind.INTERFACE) {
+                continue;
+            }
+            for (FieldDefinition definition : parent.fields) {
+                if (definition.getName().equals(field) && names.containsKey(parent.name) && resolves(parent.name, definition)) {
+                    return true;
+                }
+            }
+            if (inheritedResolver(parent, field)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // a field is resolved by a type contract when it has arguments (parameterizedFieldResolvers) or resolverFields selects it
+    private boolean resolves(String type, FieldDefinition field) {
+        boolean selected = selectedByResolverFields(type, field);
+        return selected || options.parameterizedFieldResolvers() && !field.getInputValueDefinitions().isEmpty();
+    }
+
+    private boolean selectedByResolverFields(String type, FieldDefinition field) {
+        boolean found = false;
+        for (int i = 0; i < options.resolverFields().size(); i++) {
+            String entry = options.resolverFields().get(i);
+            boolean matches = entry.startsWith("@")
+                    ? field.getDirectives().stream().anyMatch(it -> it.getName().equals(entry.substring(1)))
+                    : entry.equals(type) || entry.equals(type + "." + field.getName());
+            if (matches) {
+                usedResolverFields.add(i);
+                found = true;
+            }
+        }
+        return found;
+    }
+
+    private List<ResolverContract> typeContracts() {
+        List<ResolverContract> result = new ArrayList<>();
+        for (MergedType type : schema.types.values()) {
+            List<Field> fields = contracted.get(type.name);
+            if (fields == null) {
+                continue;
+            }
+            Names source = names.get(type.name);
+            String sourceClass = source.packageName() + "." + source.simpleName();
+            List<ContractMethod> methods = new ArrayList<>(fields.size());
+            for (Field field : fields) {
+                methods.add(typeMethod(type, field));
+            }
+            String kind = type.kind == Kind.INTERFACE ? "interface type" : "object type";
+            if (options.typeContracts() == TypeContracts.PER_TYPE) {
+                result.add(contract(null, sourceClass, type.name, type.name + TYPE_CONTRACT_SUFFIX, methods, fields.get(0).origin(),
+                        "the resolver contract of the " + kind + " '" + type.name + "'", "The " + kind + " names "));
+            } else {
+                for (ContractMethod method : methods) {
+                    result.add(contract(null, sourceClass, type.name + "." + method.coordinate().fieldName(),
+                            type.name + capitalize(method.name()) + TYPE_CONTRACT_SUFFIX, List.of(method), method.origin(),
+                            "the resolver contract of the field '" + method.coordinate() + "'", "The field names "));
+                }
+            }
+        }
+        return result;
+    }
+
+    // an argument with a default value may be left out, so its parameter is nullable
+    private ContractMethod typeMethod(MergedType type, Field field) {
+        List<Argument> arguments = new ArrayList<>(field.arguments().size());
+        for (Argument argument : field.arguments()) {
+            arguments.add(argument.defaultValue() == null ? argument : new Argument(argument.sdlName(), argument.name(),
+                    nullable(argument.type()), argument.defaultValue(), argument.docs(), argument.directives(), argument.origin()));
+        }
+        return new ContractMethod(field.name(), new Coordinate(type.name, field.sdlName()), field.type(), arguments,
+                options.kotlinSuspend() ? Wrapper.SUSPEND : Wrapper.PLAIN, field.docs(), field.directives(), field.origin());
+    }
+
+    private static TypeRef nullable(TypeRef type) {
+        if (type instanceof TypeRef.Builtin builtin) {
+            return new TypeRef.Builtin(builtin.scalar(), true);
+        } else if (type instanceof TypeRef.Mapped mapped) {
+            return mapped.withNullable(true);
+        } else if (type instanceof TypeRef.Reference reference) {
+            return new TypeRef.Reference(reference.target(), true);
+        }
+        return new TypeRef.ListOf(((TypeRef.ListOf) type).element(), true);
     }
 
     private static String capitalize(String name) {

@@ -28,6 +28,7 @@ import java.util.regex.Pattern;
 final class OptionsValidator {
 
     private static final Pattern GRAPHQL_NAME = Pattern.compile("[_A-Za-z][_0-9A-Za-z]*");
+    private static final Pattern RESOLVER_SELECTOR = Pattern.compile("(@?[_A-Za-z][_0-9A-Za-z]*)|([_A-Za-z][_0-9A-Za-z]*\\.[_A-Za-z][_0-9A-Za-z]*)");
     private static final Pattern OMISSION_SELECTOR = Pattern.compile("([_A-Za-z][_0-9A-Za-z]*|\\*)\\.([_A-Za-z][_0-9A-Za-z]*|\\*)");
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([^{}]*)}");
     private static final List<String> PLACEHOLDERS = List.of("Field", "Operation");
@@ -74,6 +75,17 @@ final class OptionsValidator {
             if (!OMISSION_SELECTOR.matcher(selector).matches()) {
                 invalid("omissionFields." + i, "The option omissionFields." + i + " must be Type.field, where either part may be '*', not '" + selector + "'.");
             }
+        }
+        for (int i = 0; i < options.resolverFields().size(); i++) {
+            String selector = options.resolverFields().get(i);
+            if (!RESOLVER_SELECTOR.matcher(selector).matches()) {
+                invalid("resolverFields." + i, "The option resolverFields." + i
+                        + " must be an SDL type name, Type.field or a directive name with a leading @, not '" + selector + "'.");
+            }
+        }
+        if (options.typeContracts() == TypeContracts.NONE && !options.resolverFields().isEmpty()) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "resolverFields",
+                    "The option resolverFields selects fields for a type contract, so it needs typeContracts PER_TYPE or PER_FIELD, not NONE."));
         }
         if (options.inputOmission() == InputOmission.NONE && !options.omissionFields().isEmpty()) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "omissionFields",

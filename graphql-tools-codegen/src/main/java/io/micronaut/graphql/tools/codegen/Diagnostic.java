@@ -95,6 +95,9 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of an {@code omissionFields} entry that selects no nullable field of an input type. A warning. */
     public static final String UNUSED_OMISSION_FIELD = "unused-omission-field";
 
+    /** The code of a {@code resolverFields} entry that selects no field that a type contract can resolve. A warning. */
+    public static final String UNUSED_RESOLVER_FIELD = "unused-resolver-field";
+
     /** The code of an input type with more fields than the constructor of a record, a Kotlin data class or a Groovy class can take. An error. */
     public static final String INPUT_TOO_WIDE = "input-too-wide";
 

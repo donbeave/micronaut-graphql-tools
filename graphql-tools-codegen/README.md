@@ -66,6 +66,10 @@ reference; this is the summary.
 | `contractNameTemplate` | string with `{Field}` and `{Operation}` | `{Field}{Operation}Resolver` |
 | `kotlinSuspend` | `true` or `false` | `false`; needs `language` `KOTLIN` |
 | `subscriptionReturnType` | class name | `org.reactivestreams.Publisher` |
+| `typeContracts` | `PER_TYPE`, `PER_FIELD` or `NONE` | `PER_TYPE` |
+| `resolverFields` | list of selectors: an SDL type name, `Type.field`, or `@directive` for every field that applies the directive | empty; needs `typeContracts` other than `NONE` |
+| `parameterizedFieldResolvers` | `true` or `false` | `true`; `false` leaves a field with arguments to a hand-written resolver |
+| `interfaceContracts` | `true` or `false` | `false`; `true` writes the resolver fields of an interface as one contract of the interface |
 | `typeMappings` | map from an SDL name or `Type.field` to a class | empty, plus the scalar presets below |
 | `typeMappingsFromDependencies` | `true` or `false` | `true`; reads the mappings of the dependency jars the caller gives the generator |
 | `scalarWireForms` | map from an SDL scalar name to `STRING`, `NUMBER`, `NUMBER_OR_STRING`, `EPOCH_MILLIS` or `EPOCH_SECONDS` | empty, plus the wire form presets below; client mode only |
@@ -181,6 +185,18 @@ narrowed value (`Node` in the interface, `Folder` in the object) is left alone, 
 `QueryResolver`, `MutationResolver` or `SubscriptionResolver`. With `kotlinSuspend` a query or mutation method has the wrapper `SUSPEND`;
 a subscription method is wrapped in `subscriptionReturnType`. `rootContracts` `PER_TYPE` groups the fields of a root type into one contract named by the type and `Contract`, and `NONE` generates none; the fields of the root types are still validated. An `extend schema` block without a `schema` block adds its operations to the implicit roots (`Query`, `Mutation`, `Subscription`) that the files define. Every list is in schema order.
 
+**Type contracts.** A field that is not a record component because it has arguments (`parameterizedFieldResolvers`), or because `resolverFields`
+selects it, is a method of a type contract: a `ResolverContract` with no operation, extending `TypeResolver<T>` where `T` is the generated class of
+the type (the `source` of the contract). The method has the name of the field, the source object as its first parameter (named `source`, or
+`_source` and so on when an argument has that name), then the arguments in schema order. An argument with a default value is nullable.
+`typeContracts` `PER_TYPE` writes one contract for each type, named `{Type}Resolver` with the SDL name of the type in `resolverPackage`, and
+`PER_FIELD` one for each field, named `{Type}{Field}Resolver`; `NONE` writes none and leaves the fields with arguments out of the model. A
+resolver field without arguments is removed from the record, so the contract binds with strict `precedence`. Only generated object types and
+interface types have contracts; a type that `typeMappings` maps to a class of your own has none. With `interfaceContracts` an interface that
+declares a resolver field gets the contract, and the types that implement the interface leave the field to it; by default an interface has none.
+A bean can implement several contracts of one type, but a Java class cannot implement the contracts of two types, because `TypeResolver<T>`
+cannot be inherited with different arguments.
+
 **Documentation.** The description is the SDL description, or with `commentsAsDescriptions` the `#` comment lines before a definition
 (a line that holds only `#` ends them), as graphql-java reads them. Neither JavaPoet nor KotlinPoet escapes comment text, so the loader
 escapes it once for every emitter: `*/` and `/*` (Kotlin nests comments), a backslash (a `\u` sequence is read inside comments), `<`, `&` and `@`
@@ -227,6 +243,7 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `client-scalar-conflict` | error | Client mode: the class of a custom scalar does not support the wire form that `scalarWireForms` names for it |
 | `unused-scalar-wire-form` | warning | Client mode: a `scalarWireForms` entry names no custom scalar that an operation reaches |
 | `unused-interface-type` | warning | An `interfaceTypes` entry names no object type of the schema, or names a directive that no object type applies |
+| `unused-resolver-field` | warning | A `resolverFields` entry matches no field of a generated object or interface type |
 | `unused-omission-field` | warning | An `omissionFields` entry selects no nullable field of an input type |
 | `input-too-wide` | error | An input type has more fields than a constructor takes: 254 parameter slots, where a primitive `double` (a non-null `Float`, except in client mode when it has a default value) takes two |
 
@@ -242,7 +259,7 @@ The generator writes no type dictionary and no index of the generated contracts.
 
 | Rule | Result |
 | --- | --- |
-| Components | The fields in schema order, the fields of an extension after those of the base definition. A field with arguments is not a component: a type contract resolves it |
+| Components | The fields in schema order, the fields of an extension after those of the base definition. A field with arguments, or one that `resolverFields` selects, is not a component: a type contract resolves it |
 | `ID`, `String` | `String` |
 | `Int`, `Float`, `Boolean` | `int`, `double`, `boolean` for a non-null value in a component; `Integer`, `Double`, `Boolean` for a nullable one, and for a non-null field with `boxed` set (it implements a nullable interface field) |
 | A list | `java.util.List` of its element, with no wildcard; the elements are always reference types; no `Set` and no array |

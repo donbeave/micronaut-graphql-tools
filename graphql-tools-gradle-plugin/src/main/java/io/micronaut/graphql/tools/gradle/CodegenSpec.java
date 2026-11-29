@@ -248,6 +248,35 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getSubscriptionReturnType();
 
     /**
+     * {@code PER_TYPE} (the default), {@code PER_FIELD} or {@code NONE}: how the resolver contracts of the object types are grouped.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getTypeContracts();
+
+    /**
+     * The fields that a type contract resolves although they have no arguments: an SDL type name, {@code Type.field} or
+     * {@code @directive}.
+     *
+     * @return the property
+     */
+    public abstract ListProperty<String> getResolverFields();
+
+    /**
+     * Whether a field with arguments is a method of a type contract. {@code true} by default.
+     *
+     * @return the property
+     */
+    public abstract Property<Boolean> getParameterizedFieldResolvers();
+
+    /**
+     * Whether the resolver fields of an interface type are one contract of the interface. {@code false} by default.
+     *
+     * @return the property
+     */
+    public abstract Property<Boolean> getInterfaceContracts();
+
+    /**
      * The classes of custom scalars and of single fields, keyed by the SDL name or by a field coordinate.
      *
      * @return the property
@@ -368,6 +397,10 @@ public abstract class CodegenSpec implements Named {
         put(map, "contractNameTemplate", getContractNameTemplate());
         put(map, "kotlinSuspend", getKotlinSuspend());
         put(map, "subscriptionReturnType", getSubscriptionReturnType());
+        put(map, "typeContracts", getTypeContracts());
+        putList(map, "resolverFields", getResolverFields());
+        put(map, "parameterizedFieldResolvers", getParameterizedFieldResolvers());
+        put(map, "interfaceContracts", getInterfaceContracts());
         getTypeMappings().getOrElse(Map.of()).forEach((key, value) -> map.put("typeMappings." + key, value));
         put(map, "typeMappingsFromDependencies", getTypeMappingsFromDependencies());
         getScalarWireForms().getOrElse(Map.of()).forEach((key, value) -> map.put("scalarWireForms." + key, value));
