@@ -151,6 +151,13 @@ import java.util.Objects;
  *                               the URL of the server. Default is the empty string, which leaves the member out.
  * @param clientSchema           the {@code schema} of the {@code @GraphQLClient} annotation, the name of the client schema that the
  *                               operations are checked against. Default is the empty string, the schema without a name.
+ * @param duplicateTypes         what to do with a type defined in more than one schema file: {@code ERROR} (the default) reports
+ *                               it, {@code MERGE} merges identical definitions and still reports one that differs.
+ * @param duplicateOperations    what to do with an operation defined in more than one operation document: {@code ERROR} (the
+ *                               default) reports it, {@code DEDUPLICATE} drops identical definitions of one operation or fragment
+ *                               and still reports one that differs. It needs mode {@code CLIENT}.
+ * @param deprecatedRequiredInputs whether a deprecated required input field or argument is an error: {@code ERROR} (the default),
+ *                               or {@code ALLOW}, which passes it with a warning. It needs mode {@code CLIENT}.
  */
 public record Options(
         Language language,
@@ -199,7 +206,10 @@ public record Options(
         boolean generateInterface,
         String clientInterface,
         String clientId,
-        String clientSchema) {
+        String clientSchema,
+        DuplicateTypes duplicateTypes,
+        DuplicateOperations duplicateOperations,
+        DeprecatedRequiredInputs deprecatedRequiredInputs) {
 
     /** The default of {@code generatedAnnotation}. */
     public static final String DEFAULT_GENERATED_ANNOTATION = "javax.annotation.processing.Generated";
@@ -259,6 +269,9 @@ public record Options(
         Objects.requireNonNull(clientInterface, "clientInterface");
         Objects.requireNonNull(clientId, "clientId");
         Objects.requireNonNull(clientSchema, "clientSchema");
+        Objects.requireNonNull(duplicateTypes, "duplicateTypes");
+        Objects.requireNonNull(duplicateOperations, "duplicateOperations");
+        Objects.requireNonNull(deprecatedRequiredInputs, "deprecatedRequiredInputs");
         interfaceTypes = List.copyOf(interfaceTypes);
         omissionFields = List.copyOf(omissionFields);
         resolverFields = List.copyOf(resolverFields);
@@ -332,7 +345,8 @@ public record Options(
                 .includes(includes).excludes(excludes).commentsAsDescriptions(commentsAsDescriptions)
                 .operationIncludes(operationIncludes).operationExcludes(operationExcludes)
                 .generateInterface(generateInterface).clientInterface(clientInterface).clientId(clientId)
-                .clientSchema(clientSchema);
+                .clientSchema(clientSchema).duplicateTypes(duplicateTypes).duplicateOperations(duplicateOperations)
+                .deprecatedRequiredInputs(deprecatedRequiredInputs);
     }
 
     /**
@@ -444,6 +458,9 @@ public record Options(
         private boolean generateInterface;
         private String clientInterface = DEFAULT_CLIENT_INTERFACE;
         private String clientId = "";
+        private DuplicateTypes duplicateTypes = DuplicateTypes.ERROR;
+        private DuplicateOperations duplicateOperations = DuplicateOperations.ERROR;
+        private DeprecatedRequiredInputs deprecatedRequiredInputs = DeprecatedRequiredInputs.ERROR;
         private String clientSchema = "";
 
         Builder() {
@@ -968,6 +985,39 @@ public record Options(
         }
 
         /**
+         * Sets {@code duplicateTypes}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder duplicateTypes(DuplicateTypes value) {
+            this.duplicateTypes = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code duplicateOperations}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder duplicateOperations(DuplicateOperations value) {
+            this.duplicateOperations = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code deprecatedRequiredInputs}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder deprecatedRequiredInputs(DeprecatedRequiredInputs value) {
+            this.deprecatedRequiredInputs = value;
+            return this;
+        }
+
+        /**
          * Builds the options.
          *
          * @return the options
@@ -987,7 +1037,8 @@ public record Options(
                     dataFetcherResultFields, directiveAnnotations, contractAnnotations, modelAnnotations, typeContracts, resolverFields, parameterizedFieldResolvers, interfaceContracts, typeMappings,
                     typeMappingsFromDependencies, scalarWireForms, nameConstants,
                     includes, excludes, commentsAsDescriptions, operationIncludes, operationExcludes,
-                    generateInterface, clientInterface, clientId, clientSchema);
+                    generateInterface, clientInterface, clientId, clientSchema, duplicateTypes, duplicateOperations,
+                    deprecatedRequiredInputs);
         }
     }
 }

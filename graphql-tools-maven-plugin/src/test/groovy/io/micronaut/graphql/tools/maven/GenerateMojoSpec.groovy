@@ -16,6 +16,9 @@
 package io.micronaut.graphql.tools.maven
 
 import io.micronaut.graphql.tools.codegen.Compatibility
+import io.micronaut.graphql.tools.codegen.DeprecatedRequiredInputs
+import io.micronaut.graphql.tools.codegen.DuplicateOperations
+import io.micronaut.graphql.tools.codegen.DuplicateTypes
 import io.micronaut.graphql.tools.codegen.InputOmission
 import io.micronaut.graphql.tools.codegen.Language
 import io.micronaut.graphql.tools.codegen.Mode
@@ -127,6 +130,9 @@ class GenerateMojoSpec extends Specification {
             <clientInterface>BookClient</clientInterface>
             <clientId>books</clientId>
             <clientSchema>books-schema</clientSchema>
+            <duplicateTypes>MERGE</duplicateTypes>
+            <duplicateOperations>DEDUPLICATE</duplicateOperations>
+            <deprecatedRequiredInputs>ALLOW</deprecatedRequiredInputs>
         ''')
 
         then:
@@ -147,7 +153,9 @@ class GenerateMojoSpec extends Specification {
                 .typeMappings([Date: 'java.time.LocalDate', 'Book.title': 'example.Title'])
                 .nameConstants(NameConstants.TYPES).includes(['**/*.gql']).excludes(['**/draft/**'])
                 .commentsAsDescriptions(true).operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
-                .generateInterface(true).clientInterface('BookClient').clientId('books').clientSchema('books-schema').build()
+                .generateInterface(true).clientInterface('BookClient').clientId('books').clientSchema('books-schema')
+                .duplicateTypes(DuplicateTypes.MERGE).duplicateOperations(DuplicateOperations.DEDUPLICATE)
+                .deprecatedRequiredInputs(DeprecatedRequiredInputs.ALLOW).build()
     }
 
     def "the string form of the parameters is the string form of the options"() {

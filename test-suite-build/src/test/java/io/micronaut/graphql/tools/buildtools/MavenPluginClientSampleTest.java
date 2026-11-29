@@ -180,6 +180,27 @@ class MavenPluginClientSampleTest {
     }
 
     @Test
+    void duplicateOperationsDeduplicateLetsIdenticalDocumentsPassAndStillFailsOnADifferingOne() {
+        MavenSample sample = copyOf("deduplicate");
+        Files.write(sample.file(SHARED + "GetBook.graphql"), Files.read(sample.file("src/main/graphql/catalog/GetBook.graphql")));
+        Files.replace(sample.file("pom.xml"), "<packageName>example.catalog</packageName>",
+                "<packageName>example.catalog</packageName>\n              <duplicateOperations>DEDUPLICATE</duplicateOperations>");
+
+        MavenSample.Result identical = sample.run("compile");
+
+        assertEquals(0, identical.exitCode(), identical.output());
+        assertTrue(exists(sample, CATALOG_MODEL + "GetBook.java"), identical.output());
+
+        Files.write(sample.file(SHARED + "GetBook.graphql"), "query GetBook($id: ID!) { book(id: $id) { id } }\n");
+        MavenSample.Result differing = sample.run("compile");
+
+        assertNotEquals(0, differing.exitCode(), differing.output());
+        assertEquals(1, count(differing.output(), "[duplicate-operation]"), differing.output());
+        assertTrue(differing.output().contains("src/main/graphql/catalog/GetBook.graphql:"), differing.output());
+        assertTrue(differing.output().contains("../shared-operations/GetBook.graphql:"), differing.output());
+    }
+
+    @Test
     void theOutputIsTheSameForAnyOrderOfFilesAndDirectories() {
         MavenSample sample = copyOf("order");
         assertEquals(0, sample.run("compile").exitCode());

@@ -114,7 +114,7 @@ final class ClientLowering {
     }
 
     Result lower(OperationDocuments.Parsed parsed) {
-        ClientSchema.Built built = ClientSchema.build(schema);
+        ClientSchema.Built built = ClientSchema.build(schema, options.deprecatedRequiredInputs(), diagnostics);
         if (built.schema() == null) {
             diagnostics.add(built.diagnostic());
             return result();

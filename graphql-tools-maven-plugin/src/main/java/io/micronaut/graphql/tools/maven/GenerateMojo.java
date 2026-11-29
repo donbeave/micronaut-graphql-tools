@@ -296,6 +296,18 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "client.schema")
     private String clientSchema;
 
+    /** What to do with a type defined in more than one schema file: {@code ERROR} or {@code MERGE}. */
+    @Parameter(property = PROPERTY + "duplicate.types", defaultValue = "ERROR")
+    private String duplicateTypes;
+
+    /** What to do with an operation defined in more than one operation document: {@code ERROR} or {@code DEDUPLICATE}. */
+    @Parameter(property = PROPERTY + "duplicate.operations", defaultValue = "ERROR")
+    private String duplicateOperations;
+
+    /** What to do with a deprecated required input: {@code ERROR} or {@code ALLOW}. */
+    @Parameter(property = PROPERTY + "deprecated.required.inputs", defaultValue = "ERROR")
+    private String deprecatedRequiredInputs;
+
     /**
      * Creates the mojo. Maven instantiates it and sets the parameters.
      */
@@ -514,6 +526,9 @@ public class GenerateMojo extends AbstractMojo {
         put(map, "clientInterface", clientInterface);
         put(map, "clientId", clientId);
         put(map, "clientSchema", clientSchema);
+        put(map, "duplicateTypes", duplicateTypes);
+        put(map, "duplicateOperations", duplicateOperations);
+        put(map, "deprecatedRequiredInputs", deprecatedRequiredInputs);
         return map;
     }
 

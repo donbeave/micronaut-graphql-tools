@@ -33,6 +33,9 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.Property<java.lang.String> getClientSchema();
   public abstract org.gradle.api.provider.Property<java.lang.String> getCompatibility();
   public abstract org.gradle.api.provider.Property<java.lang.String> getContractNameTemplate();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getDeprecatedRequiredInputs();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getDuplicateOperations();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getDuplicateTypes();
   public abstract org.gradle.api.provider.Property<java.lang.String> getGeneratedAnnotation();
   public abstract org.gradle.api.provider.Property<java.lang.String> getInputOmission();
   public abstract org.gradle.api.provider.Property<java.lang.String> getLanguage();

@@ -195,6 +195,9 @@ under the same rules):
 | Client | `generateInterface` | boolean | `false` |
 | Client | `clientInterface` | string | `Client` |
 | Client | `clientId`, `clientSchema` | string | empty |
+| Tolerance | `duplicateTypes` | enum `ERROR`, `MERGE` | `ERROR` |
+| Tolerance | `duplicateOperations` | enum `ERROR`, `DEDUPLICATE` | `ERROR`; client mode only |
+| Tolerance | `deprecatedRequiredInputs` | enum `ERROR`, `ALLOW` | `ERROR`; client mode only |
 
 An unmapped custom scalar is always a diagnostic, never an option, because the third-party generators' silent fallback
 to `String` is the failure this generator exists to avoid.

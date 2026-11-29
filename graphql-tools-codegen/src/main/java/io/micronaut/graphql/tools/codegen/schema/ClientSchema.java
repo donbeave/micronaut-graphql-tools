@@ -16,7 +16,19 @@
 package io.micronaut.graphql.tools.codegen.schema;
 
 import graphql.GraphQLError;
+import graphql.language.AstTransformer;
+import graphql.language.InputValueDefinition;
+import graphql.language.NamedNode;
+import graphql.language.Node;
+import graphql.language.NodeVisitorStub;
+import graphql.language.NonNullType;
+import graphql.language.SDLDefinition;
 import graphql.schema.GraphQLSchema;
+import graphql.util.TraversalControl;
+import graphql.util.TraverserContext;
+import graphql.util.TreeTransformerUtil;
+import io.micronaut.graphql.tools.codegen.DeprecatedRequiredInputs;
+import io.micronaut.graphql.tools.codegen.Origin;
 import graphql.schema.idl.TypeDefinitionRegistry;
 import graphql.schema.idl.UnExecutableSchemaGenerator;
 import graphql.schema.idl.errors.SchemaProblem;
@@ -41,12 +53,12 @@ final class ClientSchema {
     private ClientSchema() {
     }
 
-    static Built build(MergedSchema merged) {
+    static Built build(MergedSchema merged, DeprecatedRequiredInputs deprecated, List<Diagnostic> diagnostics) {
         AtomicReference<GraphQLSchema> schema = new AtomicReference<>();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         Runnable task = () -> {
             try {
-                schema.set(read(merged));
+                schema.set(read(merged, deprecated, diagnostics));
             } catch (Throwable e) {
                 failure.set(e);
             }
@@ -83,12 +95,35 @@ final class ClientSchema {
         throw new IllegalStateException(thrown);
     }
 
-    private static GraphQLSchema read(MergedSchema merged) {
+    private static GraphQLSchema read(MergedSchema merged, DeprecatedRequiredInputs deprecated, List<Diagnostic> diagnostics) {
         TypeDefinitionRegistry registry = new TypeDefinitionRegistry();
-        merged.definitions.forEach(definition -> registry.add(definition).ifPresent(error -> {
+        merged.definitions.stream().map(definition -> deprecated == DeprecatedRequiredInputs.ALLOW
+                ? allowDeprecatedRequired(definition, diagnostics) : definition).forEach(definition -> registry.add(definition).ifPresent(error -> {
             throw new SchemaProblem(List.of(error));
         }));
         return UnExecutableSchemaGenerator.makeUnExecutableSchema(registry);
+    }
+
+    // the check of graphql-java rejects a required input that is deprecated: the copy that it checks has the directive removed, and
+    // the generated sources still read the deprecation from the merged definitions
+    private static SDLDefinition<?> allowDeprecatedRequired(SDLDefinition<?> definition, List<Diagnostic> diagnostics) {
+        return (SDLDefinition<?>) new AstTransformer().transform(definition, new NodeVisitorStub() {
+            @Override
+            public TraversalControl visitInputValueDefinition(InputValueDefinition input, TraverserContext<Node> context) {
+                boolean required = input.getType() instanceof NonNullType && input.getDefaultValue() == null;
+                if (!required || input.getDirectives("deprecated").isEmpty()) {
+                    return TraversalControl.CONTINUE;
+                }
+                Node<?> parent = context.getParentNode();
+                String owner = parent instanceof NamedNode<?> named ? named.getName() + "." : "";
+                Origin origin = SchemaLoader.origin(input);
+                diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.DEPRECATED_REQUIRED_INPUT,
+                        "The required input '" + owner + input.getName() + "' at " + origin + " is deprecated. The option"
+                                + " deprecatedRequiredInputs ALLOW lets it pass.", null, origin));
+                return TreeTransformerUtil.changeNode(context, input.transform(builder -> builder.directives(
+                        input.getDirectives().stream().filter(directive -> !"deprecated".equals(directive.getName())).toList())));
+            }
+        });
     }
 
     private static Diagnostic invalid(String reason) {

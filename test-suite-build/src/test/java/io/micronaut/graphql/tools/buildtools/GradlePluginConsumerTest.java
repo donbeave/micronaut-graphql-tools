@@ -72,6 +72,23 @@ class GradlePluginConsumerTest {
         Report.record("gradle-plugin-consumer resolves " + String.join(", ", resolved) + " at " + Environment.GRAPHQL_TOOLS_VERSION);
     }
 
+    @Test
+    void duplicateTypesMergeLetsIdenticalDefinitionsOfOneTypeAcrossFilesPass() {
+        GradleSample sample = GradleSample.copyOf(SAMPLE, "merge");
+        String schema = Files.read(sample.file("src/main/graphql/catalog/schema.graphqls"));
+        Files.write(sample.file("src/main/graphql/catalog/copy.graphqls"), schema.substring(schema.indexOf("type Book")));
+
+        BuildResult failed = sample.buildAndFail(":generateGraphQL");
+
+        assertTrue(failed.getOutput().contains("[duplicate-definition]"), failed.getOutput());
+
+        Files.replace(sample.file("build.gradle.kts"), "        mode = \"CLIENT\"", "        mode = \"CLIENT\"\n        duplicateTypes = \"MERGE\"");
+        BuildResult built = sample.build(":compileJava");
+
+        assertTrue(ranOrRestored(GradleSample.outcome(built, ":generateGraphQL")), built.getOutput());
+        assertTrue(java.nio.file.Files.exists(sample.file("build/classes/java/main/example/catalog/model/Books.class")), built.getOutput());
+    }
+
     private static boolean ranOrRestored(TaskOutcome outcome) {
         return outcome == TaskOutcome.SUCCESS || outcome == TaskOutcome.FROM_CACHE;
     }
