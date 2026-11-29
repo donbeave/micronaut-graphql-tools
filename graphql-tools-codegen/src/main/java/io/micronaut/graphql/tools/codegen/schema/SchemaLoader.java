@@ -45,7 +45,9 @@ import graphql.parser.MultiSourceReader;
 import graphql.parser.Parser;
 import graphql.parser.ParserEnvironment;
 import graphql.parser.ParserOptions;
+import graphql.language.AstPrinter;
 import io.micronaut.graphql.tools.codegen.Diagnostic;
+import io.micronaut.graphql.tools.codegen.DuplicateTypes;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType.Kind;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType;
 import io.micronaut.graphql.tools.codegen.Origin;
@@ -81,14 +83,16 @@ final class SchemaLoader {
     private final List<String> skipped = new ArrayList<>();
     private final List<TypeDefinition<?>> extensions = new ArrayList<>();
     private final List<SchemaDefinition> schemaDefinitions = new ArrayList<>();
+    private final DuplicateTypes duplicateTypes;
     private boolean explicitSchema;
 
-    private SchemaLoader(List<Diagnostic> diagnostics) {
+    private SchemaLoader(List<Diagnostic> diagnostics, DuplicateTypes duplicateTypes) {
         this.diagnostics = diagnostics;
+        this.duplicateTypes = duplicateTypes;
     }
 
-    static Loaded load(List<SchemaSource> sources, List<Diagnostic> diagnostics) {
-        SchemaLoader loader = new SchemaLoader(diagnostics);
+    static Loaded load(List<SchemaSource> sources, DuplicateTypes duplicateTypes, List<Diagnostic> diagnostics) {
+        SchemaLoader loader = new SchemaLoader(diagnostics, duplicateTypes);
         Map<String, SchemaSource> byPath = new LinkedHashMap<>();
         Set<String> conflicting = new HashSet<>();
         for (SchemaSource source : sources) {
@@ -129,6 +133,10 @@ final class SchemaLoader {
         List<Definition> definitions = document.getDefinitions();
         boolean schemaContent = false;
         for (Definition<?> definition : definitions) {
+            if (definition instanceof TypeDefinition<?> type && !isExtension(definition) && mergesIntoExisting(type)) {
+                schemaContent = true;
+                continue;
+            }
             if (definition instanceof SDLDefinition<?> sdl) {
                 schema.definitions.add(sdl);
             }
@@ -187,6 +195,12 @@ final class SchemaLoader {
 
     static Origin origin(Node<?> node, SourceLocation at) {
         return new Origin(at.getSourceName() == null ? origin(node).path() : at.getSourceName(), at.getLine(), at.getColumn());
+    }
+
+    private boolean mergesIntoExisting(TypeDefinition<?> type) {
+        MergedType existing = schema.types.get(type.getName());
+        return existing != null && duplicateTypes == DuplicateTypes.MERGE
+                && AstPrinter.printAst(existing.base).equals(AstPrinter.printAst(type));
     }
 
     private void addBase(TypeDefinition<?> type) {

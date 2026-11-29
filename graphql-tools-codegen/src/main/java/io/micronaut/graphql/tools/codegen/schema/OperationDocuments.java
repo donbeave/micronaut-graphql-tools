@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.codegen.schema;
 
+import graphql.language.AstPrinter;
 import graphql.language.Definition;
 import graphql.language.Document;
 import graphql.language.FragmentDefinition;
@@ -25,6 +26,7 @@ import graphql.parser.Parser;
 import graphql.parser.ParserEnvironment;
 import graphql.parser.ParserOptions;
 import io.micronaut.graphql.tools.codegen.Diagnostic;
+import io.micronaut.graphql.tools.codegen.DuplicateOperations;
 import io.micronaut.graphql.tools.codegen.Origin;
 
 import java.util.ArrayList;
@@ -49,7 +51,7 @@ final class OperationDocuments {
     private OperationDocuments() {
     }
 
-    static Parsed parse(List<SchemaSource> sources, List<Diagnostic> diagnostics) {
+    static Parsed parse(List<SchemaSource> sources, DuplicateOperations duplicates, List<Diagnostic> diagnostics) {
         List<OperationDefinition> operations = new ArrayList<>();
         Map<String, FragmentDefinition> fragments = new LinkedHashMap<>();
         Map<String, OperationDefinition> byName = new LinkedHashMap<>();
@@ -73,10 +75,10 @@ final class OperationDocuments {
             for (Definition<?> definition : document.getDefinitions()) {
                 if (definition instanceof OperationDefinition operation) {
                     defined++;
-                    addOperation(operation, operations, byName, diagnostics);
+                    addOperation(operation, operations, byName, duplicates, diagnostics);
                 } else if (definition instanceof FragmentDefinition fragment) {
                     FragmentDefinition first = fragments.putIfAbsent(fragment.getName(), fragment);
-                    if (first != null) {
+                    if (first != null && !deduplicates(duplicates, first, fragment)) {
                         diagnostics.add(duplicate(Diagnostic.DUPLICATE_FRAGMENT, "fragment", fragment.getName(), first, fragment));
                     }
                 }
@@ -92,7 +94,8 @@ final class OperationDocuments {
     }
 
     private static void addOperation(OperationDefinition operation, List<OperationDefinition> operations,
-                                     Map<String, OperationDefinition> byName, List<Diagnostic> diagnostics) {
+                                     Map<String, OperationDefinition> byName, DuplicateOperations duplicates,
+                                     List<Diagnostic> diagnostics) {
         if (operation.getName() == null) {
             diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.ANONYMOUS_OPERATION,
                     "The operation at " + SchemaLoader.origin(operation) + " has no name. Name it: the name is the name of its request class.",
@@ -101,10 +104,16 @@ final class OperationDocuments {
         }
         OperationDefinition first = byName.putIfAbsent(operation.getName(), operation);
         if (first != null) {
-            diagnostics.add(duplicate(Diagnostic.DUPLICATE_OPERATION, "operation", operation.getName(), first, operation));
+            if (!deduplicates(duplicates, first, operation)) {
+                diagnostics.add(duplicate(Diagnostic.DUPLICATE_OPERATION, "operation", operation.getName(), first, operation));
+            }
             return;
         }
         operations.add(operation);
+    }
+
+    private static boolean deduplicates(DuplicateOperations duplicates, graphql.language.Node<?> first, graphql.language.Node<?> second) {
+        return duplicates == DuplicateOperations.DEDUPLICATE && AstPrinter.printAst(first).equals(AstPrinter.printAst(second));
     }
 
     private static Diagnostic duplicate(String code, String what, String name, graphql.language.Node<?> first,

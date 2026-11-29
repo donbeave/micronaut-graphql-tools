@@ -478,6 +478,30 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getClientSchema();
 
     /**
+     * What to do with a type defined in more than one schema file: {@code ERROR} (the default), or {@code MERGE} to merge
+     * identical definitions.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getDuplicateTypes();
+
+    /**
+     * What to do with an operation defined in more than one operation document, in client mode: {@code ERROR} (the default), or
+     * {@code DEDUPLICATE} to drop identical definitions.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getDuplicateOperations();
+
+    /**
+     * What to do with a deprecated required input field or argument, in client mode: {@code ERROR} (the default), or
+     * {@code ALLOW} to pass it with a warning.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getDeprecatedRequiredInputs();
+
+    /**
      * The options in their string form: the keys of the generator's {@code Options.fromMap}, only for the options that are set.
      *
      * @return the options, in key order
@@ -534,6 +558,9 @@ public abstract class CodegenSpec implements Named {
         put(map, "clientInterface", getClientInterface());
         put(map, "clientId", getClientId());
         put(map, "clientSchema", getClientSchema());
+        put(map, "duplicateTypes", getDuplicateTypes());
+        put(map, "duplicateOperations", getDuplicateOperations());
+        put(map, "deprecatedRequiredInputs", getDeprecatedRequiredInputs());
         return map;
     }
 

@@ -93,6 +93,9 @@ final class OptionsForm {
         put(map, "clientInterface", o.clientInterface(), defaults.clientInterface());
         put(map, "clientId", o.clientId(), defaults.clientId());
         put(map, "clientSchema", o.clientSchema(), defaults.clientSchema());
+        put(map, "duplicateTypes", o.duplicateTypes(), defaults.duplicateTypes());
+        put(map, "duplicateOperations", o.duplicateOperations(), defaults.duplicateOperations());
+        put(map, "deprecatedRequiredInputs", o.deprecatedRequiredInputs(), defaults.deprecatedRequiredInputs());
         return Collections.unmodifiableMap(new LinkedHashMap<>(map));
     }
 
@@ -165,6 +168,9 @@ final class OptionsForm {
         reader.string("clientInterface", b::clientInterface);
         reader.string("clientId", b::clientId);
         reader.string("clientSchema", b::clientSchema);
+        reader.enumValue("duplicateTypes", DuplicateTypes.values(), b::duplicateTypes);
+        reader.enumValue("duplicateOperations", DuplicateOperations.values(), b::duplicateOperations);
+        reader.enumValue("deprecatedRequiredInputs", DeprecatedRequiredInputs.values(), b::deprecatedRequiredInputs);
         reader.rejectUnknown();
         return new OptionsResult(b.build(), reader.diagnostics);
     }
