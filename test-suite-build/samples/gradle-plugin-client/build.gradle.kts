@@ -34,6 +34,18 @@ graphqlTools {
         schemaDirs.setFrom("src/main/graphql/catalog")
     }
 }
+
+// tag::client-styles[]
+// A second client of the same schema in the legacy style: its own package, its own output directory.
+graphqlTools {
+    codegen("legacy") {
+        mode = "CLIENT"
+        clientStyle = "APOLLO_LEGACY"
+        packageName = "example.legacy"
+        schemaDirs.setFrom("src/main/graphql/catalog")
+    }
+}
+// end::client-styles[]
 // end::consumer[]
 
 // Prints the version of every GraphQL tools artifact that the build resolves, for the test to read.

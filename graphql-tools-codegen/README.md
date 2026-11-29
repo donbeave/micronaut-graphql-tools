@@ -90,6 +90,7 @@ reference; this is the summary.
 | `commentsAsDescriptions` | `true` or `false` | `false`; must match the runtime setting |
 | `operationIncludes`, `operationExcludes` | list of globs | `**/*.graphql`; none. Client mode only: the operation documents of a directory |
 | `generateInterface` | `true` or `false` | `false`; client mode only: also writes a `@GraphQLClient` interface with one method for each operation, in `packageName` |
+| `clientStyle` | `DEFAULT` or `APOLLO_LEGACY` | `DEFAULT`; client mode only: `APOLLO_LEGACY` names the request classes `<Operation>Query`, `<Operation>Mutation` or `<Operation>Subscription` and nests `Variables`, `Data` and the result types in them (see below); read in any case |
 | `clientInterface` | simple Java name | `Client` |
 | `clientId`, `clientSchema` | string | empty: the `id` and `schema` members of `@GraphQLClient` are left out |
 
@@ -293,7 +294,7 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `interface-field-conflict` | error | Two interfaces that a type implements declare one field with a different list element type, or one as a primitive-capable non-null scalar and the other as a nullable scalar, so no single Java type implements both |
 | `dependency-type-mappings` | warning | The mappings of a dependency conflict with another's, are unreadable or are not class names |
 | `unused-type-mapping` | warning | A `typeMappings` entry names no type or field of the schema |
-| `client-name-collision` | error | Client mode: two field names of a result model, input type or fragment interface, or two variables of an operation, become the same Java name after the identifier rules, such as `Class` and `class` or `OrderId` and `orderId` |
+| `client-name-collision` | error | Client mode: two field names of a result model, input type or fragment interface, or two variables of an operation, become the same Java name after the identifier rules, such as `Class` and `class` or `OrderId` and `orderId`; with `clientStyle` `APOLLO_LEGACY` also a request class that has the name of a schema type or of another request class, or a selection that needs a nested name that its request class reserves (`Data`, `Variables`, `Builder` and the name of the request class) |
 | `client-scalar-conflict` | error | Client mode: the class of a custom scalar does not support the wire form that `scalarWireForms` names for it |
 | `unused-scalar-wire-form` | warning | Client mode: a `scalarWireForms` entry names no custom scalar that an operation reaches |
 | `unmapped-scalar-object` | warning | Client mode with `unmappedScalars` `OBJECT`: a custom scalar has no class, so it is `Object` |
@@ -505,6 +506,17 @@ later work builds on: the scalar wire mappings change the types of the component
 **What the generated sources compile against.** The client module and the JSON implementation of Micronaut Serialization (`io.micronaut.serde:micronaut-serde-jackson`, which the client needs anyway) are enough: the client module exposes JSpecify (`org.jspecify:jspecify`, an annotation-only jar) as an API dependency, Micronaut Serialization
 brings the Jackson annotations that the compile-time checks read for the polymorphic types and the enum default constant, and `Argument` and `Singleton` come with the Micronaut APIs. `ClientEmitterSpec` compiles the output against exactly that class path, with the processors of the compile-time checks over declarative client methods that use the result types, so
 the result types pass the checks of the processor (`client-result-shape`, `client-variable-type`), and calls the types from Java and Kotlin. A Kotlin caller reads the nullability, matches the sealed interfaces without an `else`, and uses the components of a record as properties; the accessors of an interface are methods in Kotlin.
+
+**Client styles.** The option `clientStyle` picks the shapes of one generation, and a generation is one client with its own package, so two
+clients of one project use two specs (Gradle) or two executions (Maven) with two packages. `DEFAULT` is the record style above.
+`APOLLO_LEGACY` copies the shapes of the older generated-types client libraries, and imports no type of them. The request class is named
+`<Operation>Query`, `<Operation>Mutation` or `<Operation>Subscription`, in the model package, and the kind is appended only when the operation name does not
+end with it (`LibraryCreateBook` gives `LibraryCreateBookMutation`, `GetOrdersByQuery` stays). The variables record `Variables`, the data record `Data` and
+the result types of the operation are static nested types of the request class, and inputs and enums stay top-level types with the names of the schema. The
+descriptor has `Data` as its result type and no root field, so the response holds the `Data` record with one accessor for each root field. The option needs
+mode `CLIENT` (`invalid-option-combination` otherwise). The emitter keeps the lowering of the selections, the presence wrappers, the scalar codecs and the
+descriptor for every style; a style decides the names, the nesting and the payload, which the IR carries (a nested type has the names of its enclosing types
+joined with dots in its simple name).
 
 ## Packages
 

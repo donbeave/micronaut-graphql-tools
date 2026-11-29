@@ -1,0 +1,135 @@
+/*
+ * Copyright 2021-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.micronaut.graphql.tools.codegen
+
+import io.micronaut.graphql.tools.codegen.golden.GoldenFiles
+import spock.lang.Shared
+import spock.lang.Specification
+
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.Paths
+
+/**
+ * The option clientStyle: the legacy style names the request classes by the kind of the operation, nests the variables, the data and
+ * the result types in the request class, and reads the whole data object.
+ */
+class ClientStyleSpec extends Specification {
+
+    static final Path FIXTURE = Paths.get(ClientStyleSpec.getResource('/schema/client-legacy').toURI())
+
+    @Shared List<GeneratedFile> legacy
+
+    def setupSpec() {
+        legacy = generate(options(ClientStyle.APOLLO_LEGACY))
+    }
+
+    def "the legacy style matches the golden snapshot"() {
+        expect:
+        new GoldenFiles().assertMatches('client-style-legacy', legacy)
+    }
+
+    def "the request classes are named by the kind, and only an operation that does not end with it gets the suffix"() {
+        expect:
+        legacy*.path().findAll { it.endsWith('Query.java') || it.endsWith('Mutation.java') }.sort() ==
+                ['com/example/model/GetBooksByQuery.java', 'com/example/model/LibraryCreateBookMutation.java',
+                 'com/example/model/LibraryFindBookQuery.java']
+        !legacy*.path().any { it.contains('GetBooksByQueryQuery') }
+    }
+
+    def "the variables, the data and the result types are nested, and the inputs and enums are top-level types of the model package"() {
+        when:
+        def source = legacy.find { it.path() == 'com/example/model/LibraryFindBookQuery.java' }.content()
+
+        then:
+        source.contains('record Variables(')
+        source.contains('record Data(')
+        source.contains('OperationDescriptor<LibraryFindBookQuery.Variables, LibraryFindBookQuery.Data>')
+        !source.contains('String FIELD')
+        legacy*.path().findAll { it.endsWith('.java') && !it.endsWith('package-info.java') }.sort() == [
+                'com/example/model/BookInput.java', 'com/example/model/Genre.java', 'com/example/model/GetBooksByQuery.java',
+                'com/example/model/LibraryCreateBookMutation.java', 'com/example/model/LibraryFindBookQuery.java']
+    }
+
+    def "the default style is the style that is not set"() {
+        expect:
+        Options.builder().build().clientStyle() == ClientStyle.DEFAULT
+        generate(options(ClientStyle.DEFAULT))*.content() == generate(options(null))*.content()
+        generate(options(null))*.path().any { it.endsWith('LibraryFindBookVariables.java') }
+    }
+
+    def "the style is validated, read in any case, and written in the string form"() {
+        expect:
+        Options.builder().packageName('p').clientStyle(ClientStyle.APOLLO_LEGACY).build().validate()*.code() == ['invalid-option-combination']
+        Options.builder().packageName('p').mode(Mode.CLIENT).clientStyle(ClientStyle.APOLLO_LEGACY).build().validate().empty
+        Options.fromMap([clientStyle: 'apollo_legacy']).options().clientStyle() == ClientStyle.APOLLO_LEGACY
+        Options.fromMap([clientStyle: 'bad']).diagnostics()*.code() == ['invalid-option-value']
+        options(ClientStyle.APOLLO_LEGACY).toMap().clientStyle == 'APOLLO_LEGACY'
+        !options(null).toMap().containsKey('clientStyle')
+        Options.fromMap(options(ClientStyle.APOLLO_LEGACY).toMap()).options() == options(ClientStyle.APOLLO_LEGACY)
+    }
+
+    def "a request class that has the name of a schema type, or of another request class, fails with client-name-collision"() {
+        given:
+        def work = Files.createTempDirectory('client-style')
+        Files.writeString(work.resolve('schema.graphqls'), '''type Query { book: LibraryFindBookQuery, other: Int }
+            type LibraryFindBookQuery { id: ID! }''')
+        Files.writeString(work.resolve('a.graphql'), 'query LibraryFindBook { book { id } }\nquery LibraryFindBookQuery { other }')
+
+        when:
+        def found = run(work, ClientStyle.APOLLO_LEGACY).diagnostics().findAll { it.code() == 'client-name-collision' }
+
+        then:
+        found.size() >= 2
+        found*.message().every { it.contains('LibraryFindBookQuery') }
+        found*.message().any { it.contains('schema type') }
+        found*.message().any { it.contains('both generate the request class') }
+    }
+
+    def "a selection that needs a reserved nested name fails with client-name-collision and the field"() {
+        given:
+        def work = Files.createTempDirectory('client-style')
+        Files.writeString(work.resolve('schema.graphqls'), '''type Query { data: Box, variables: Box, builder: Box, ok: Box }
+            type Box { id: ID! }''')
+        Files.writeString(work.resolve('a.graphql'), 'query Reserved { data { id } variables { id } builder { id } ok { id } }\nquery Fine { ok { id } }')
+
+        when:
+        def messages = run(work, ClientStyle.APOLLO_LEGACY).diagnostics().findAll { it.code() == 'client-name-collision' }*.message()
+
+        then:
+        messages.size() == 3
+        messages.any { it.contains("'data'") && it.contains('already taken') }
+        messages.any { it.contains("'variables'") }
+        messages.any { it.contains("'builder'") && it.contains('reserved') }
+    }
+
+    private static Options options(ClientStyle style) {
+        def builder = Options.builder().mode(Mode.CLIENT).packageName('com.example')
+        style == null ? builder.build() : builder.clientStyle(style).build()
+    }
+
+    private static List<GeneratedFile> generate(Options options) {
+        def result = GraphQLCodeGenerator.builder().withOutputDirectory(Paths.get('build/unused')).withOptions(options)
+                .withSchemaDirectory(FIXTURE).build().generate()
+        assert result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.isEmpty()
+        result.files()
+    }
+
+    private static run(Path dir, ClientStyle style) {
+        GraphQLCodeGenerator.builder().withOutputDirectory(Paths.get('build/unused')).withOptions(options(style))
+                .withSchemaDirectory(dir).build().generate()
+    }
+}

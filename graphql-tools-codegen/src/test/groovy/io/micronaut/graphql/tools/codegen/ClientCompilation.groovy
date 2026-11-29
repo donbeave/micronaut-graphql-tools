@@ -135,9 +135,9 @@ class ClientCompilation {
          * A loader of the classes over the runtime class path of the documented dependencies only, with no other parent: the class path
          * of an application that calls a server, without the library of the server.
          */
-        URLClassLoader isolated() {
+        URLClassLoader isolated(String property = 'codegen.client.runtime.classpath') {
             List<URL> urls = [classes.toUri().toURL()]
-            System.getProperty('codegen.client.runtime.classpath').split(File.pathSeparator).each { urls << new File(it).toURI().toURL() }
+            System.getProperty(property).split(File.pathSeparator).each { urls << new File(it).toURI().toURL() }
             new URLClassLoader(urls as URL[], ClassLoader.platformClassLoader)
         }
 

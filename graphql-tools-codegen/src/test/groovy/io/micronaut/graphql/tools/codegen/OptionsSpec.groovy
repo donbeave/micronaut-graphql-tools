@@ -278,6 +278,7 @@ class OptionsSpec extends Specification {
         base().omissionFields(['*.1x']).inputOmission(InputOmission.ARGUMENT_VALUE).build() | 'omissionFields.0'
         base().omissionFields(['Pet.name']).build()                                        | 'omissionFields'
         base().inputOmission(InputOmission.ARGUMENT_VALUE).mode(Mode.CLIENT).build()       | 'inputOmission'
+        base().clientStyle(ClientStyle.APOLLO_LEGACY).build()                              | 'clientStyle'
         base().kotlinSuspend(true).build()                                                 | 'kotlinSuspend'
         base().kotlinSuspend(true).language(Language.GROOVY).build()                       | 'kotlinSuspend'
         base().mode(Mode.CLIENT).language(Language.KOTLIN).build()                         | 'mode'
@@ -285,7 +286,7 @@ class OptionsSpec extends Specification {
 
     def "valid options of every language and a full set validate cleanly"() {
         expect:
-        everything().toBuilder().generateInterface(false).build().validate().empty
+        everything().toBuilder().generateInterface(false).clientStyle(ClientStyle.DEFAULT).build().validate().empty
         base().language(Language.KOTLIN).kotlinSuspend(true).build().validate().empty
         base().typeMappings([Date: 'java.time.LocalDate', 'Query.now': 'a.b.Now']).contractNameTemplate('{Operation}{Field}').build().validate().empty
         base().nullableAnnotation('').generatedAnnotation('').build().validate().empty
@@ -339,6 +340,6 @@ class OptionsSpec extends Specification {
                 .typeMappingsFromDependencies(false)
                 .nameConstants(NameConstants.TYPES).includes(['schema/**/*.graphqls']).excludes(['**/draft/**', '**/old.graphqls'])
                 .commentsAsDescriptions(true).operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
-                .generateInterface(true).clientInterface('BookClient').clientId('books').clientSchema('books-schema').build()
+                .generateInterface(true).clientStyle(ClientStyle.APOLLO_LEGACY).clientInterface('BookClient').clientId('books').clientSchema('books-schema').build()
     }
 }

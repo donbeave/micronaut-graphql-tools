@@ -58,6 +58,11 @@ class GradlePluginConsumerTest {
         assertTrue(java.nio.file.Files.exists(sample.file("build/classes/java/main/example/catalog/model/Books.class")),
                 "the project compiled the generated client model");
 
+        assertTrue(java.nio.file.Files.exists(sample.file("build/classes/java/main/example/legacy/model/BooksQuery$Data.class")),
+                "the second spec generated the legacy style into its own package, and the project compiled it");
+        assertTrue(java.nio.file.Files.exists(sample.file("build/generated/sources/graphqlTools/legacy/example/legacy/model/BooksQuery.java")),
+                "the legacy spec has its own output directory");
+
         TreeSet<String> resolved = new TreeSet<>();
         Matcher matcher = TOOLS.matcher(built.getOutput());
         while (matcher.find()) {
