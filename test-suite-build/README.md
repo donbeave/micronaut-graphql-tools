@@ -48,6 +48,10 @@ snippets that the compile-time guide page (#12) includes, so a documented snippe
   unchanged execution skipped while the other runs again after an edit of a document beside the project, the include and exclude rules, one
   `[duplicate-operation]` error that names both files (identical documents, different selections, different arguments), and the same
   output for any order of files and directories.
+- `samples/gradle-plugin-client`: a consumer that applies `io.micronaut.graphql.tools` by its marker, with only `build/repo` and Maven Central as repositories. It imports
+  the Micronaut platform and the library BOM and declares the runtime, the processor and a CLIENT-mode spec. `GradlePluginConsumerTest` builds it: the generator,
+  the client library, the runtime, the processor and the BOM resolve at the version of the plugin (`toolsVersions` lists them), the generated client
+  model compiles, and an explicit client library of another version (a stub in a second repository) fails the generation task with the message of the plugin that names both versions.
 - `samples/<name>-maven` (`java-maven`, `kotlin-kapt-maven`, `groovy-maven`): Maven projects with a Micronaut 4 parent.
   Java passes the option as a `-A` compiler argument and puts the processor on `annotationProcessorPaths`; Kotlin passes
   `annotationProcessorArgs` to the `kapt` execution of `kotlin-maven-plugin`; Groovy puts the processor on the `provided`
