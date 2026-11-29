@@ -32,6 +32,7 @@ import io.micronaut.graphql.tools.codegen.ir.client.SelectedField;
 import io.micronaut.graphql.tools.codegen.ir.client.SelectionSet;
 import io.micronaut.graphql.tools.codegen.ir.client.Variable;
 import io.micronaut.graphql.tools.codegen.ir.shared.Names;
+import io.micronaut.graphql.tools.codegen.ir.shared.Operation;
 import io.micronaut.graphql.tools.codegen.ir.shared.Presence;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 import io.micronaut.sourcegen.javapoet.AnnotationSpec;
@@ -76,6 +77,9 @@ final class ClientEmitter implements Emitter {
     private static final ClassName INPUT_VALUE = ClassName.get("io.micronaut.graphql.tools.client", "InputValue");
     private static final ClassName JSON_SUB_TYPES = ClassName.get(JACKSON, "JsonSubTypes");
     private static final ClassName JSON_SUB_TYPE = ClassName.get(JACKSON, "JsonSubTypes", "Type");
+    private static final ClassName GRAPHQL_CLIENT = ClassName.get("io.micronaut.graphql.tools.client.annotation", "GraphQLClient");
+    private static final ClassName GRAPHQL_OPERATION = ClassName.get("io.micronaut.graphql.tools.client.annotation", "GraphQLOperation");
+    private static final ClassName PUBLISHER = ClassName.get("org.reactivestreams", "Publisher");
     private static final ClassName SINGLETON = ClassName.get("jakarta.inject", "Singleton");
     private static final ClassName DESERIALIZER = ClassName.get("io.micronaut.serde", "Deserializer");
     private static final ClassName DECODER = ClassName.get("io.micronaut.serde", "Decoder");
@@ -138,6 +142,9 @@ final class ClientEmitter implements Emitter {
             ir.abstractTypes().forEach(this::abstractType);
             ir.models().forEach(this::model);
             ir.operations().forEach(this::operation);
+            if (options.generateInterface()) {
+                clientInterface();
+            }
             for (String packageName : packages) {
                 files.add(new GeneratedFile(JavaEmitter.path(packageName, "package-info"), JavaEmitter.packageInfo(packageName, true, options)));
             }
@@ -347,6 +354,39 @@ final class ClientEmitter implements Emitter {
             }
             add(variablesNames, variables);
             add(operation.names(), request(operation, ClassName.get(variablesNames.packageName(), variablesNames.simpleName())));
+        }
+
+        // one method for each operation, named like the operation with a lower-case first letter, whose parameters are the variables as the
+        // variables record has them and whose result is the payload of the request class
+        private void clientInterface() {
+            Names names = new Names(options.clientInterface(), options.packageName(), options.clientInterface());
+            TypeSpec.Builder spec = TypeSpec.interfaceBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
+            spec.addJavadoc("The declarative client of the operations: one method for each operation, which the annotation processor of the client checks against the schema.\n");
+            JavaEmitter.generated(spec, options);
+            AnnotationSpec.Builder client = AnnotationSpec.builder(GRAPHQL_CLIENT);
+            if (!options.clientId().isEmpty()) {
+                client.addMember("id", "$S", options.clientId());
+            }
+            if (!options.clientSchema().isEmpty()) {
+                client.addMember("schema", "$S", options.clientSchema());
+            }
+            spec.addAnnotation(client.build());
+            for (OperationDocument operation : ir.operations()) {
+                ClassName request = ClassName.get(operation.names().packageName(), operation.names().simpleName());
+                TypeName result = operation.kind() == Operation.SUBSCRIPTION
+                        ? ParameterizedTypeName.get(PUBLISHER, types.plain(operation.result()))
+                        : types.component(operation.result(), false);
+                String method = Character.toLowerCase(operation.names().sdlName().charAt(0)) + operation.names().sdlName().substring(1);
+                MethodSpec.Builder builder = MethodSpec.methodBuilder(method).addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
+                        .addJavadoc("Runs the $L {@code $L}.\n", operation.kind().name().toLowerCase(java.util.Locale.ROOT), operation.names().sdlName())
+                        .addAnnotation(AnnotationSpec.builder(GRAPHQL_OPERATION).addMember("value", "$T.DOCUMENT", request).build())
+                        .returns(result);
+                for (Variable variable : operation.variables()) {
+                    builder.addParameter(ParameterSpec.builder(valueType(variable.type(), variable.presence()), variable.name()).build());
+                }
+                spec.addMethod(builder.build());
+            }
+            add(names, spec);
         }
 
         private TypeSpec.Builder request(OperationDocument operation, ClassName variablesType) {

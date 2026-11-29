@@ -100,6 +100,13 @@ final class OptionsValidator {
         if (options.includes().isEmpty()) {
             invalid("includes", "The option includes selects no schema file: it has no glob.");
         }
+        if (!JavaNames.isIdentifier(options.clientInterface())) {
+            invalid("clientInterface", "The option clientInterface must be a Java identifier, not '" + options.clientInterface() + "'.");
+        }
+        if (options.generateInterface() && options.mode() != Mode.CLIENT) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "generateInterface",
+                    "The option generateInterface generates a client, so it needs mode CLIENT, not " + options.mode() + "."));
+        }
         if (options.kotlinSuspend() && options.language() != Language.KOTLIN) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "kotlinSuspend",
                     "The option kotlinSuspend needs language KOTLIN, not " + options.language() + "."));

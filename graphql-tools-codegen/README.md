@@ -73,6 +73,9 @@ reference; this is the summary.
 | `includes`, `excludes` | list of globs | `**/*.graphqls` and `**/*.graphql`; none |
 | `commentsAsDescriptions` | `true` or `false` | `false`; must match the runtime setting |
 | `operationIncludes`, `operationExcludes` | list of globs | `**/*.graphql`; none. Client mode only: the operation documents of a directory |
+| `generateInterface` | `true` or `false` | `false`; client mode only: also writes a `@GraphQLClient` interface with one method for each operation, in `packageName` |
+| `clientInterface` | simple Java name | `Client` |
+| `clientId`, `clientSchema` | string | empty: the `id` and `schema` members of `@GraphQLClient` are left out |
 
 An unmapped custom scalar is always a diagnostic, never an option: there is no silent fallback to `String`.
 

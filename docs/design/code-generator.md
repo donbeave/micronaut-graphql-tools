@@ -180,6 +180,9 @@ under the same rules):
 | Schema | `includes`, `excludes` | list of globs | `**/*.graphqls`, `**/*.graphql`; none |
 | Schema | `commentsAsDescriptions` | boolean | `false` (must match the runtime setting) |
 | Client | `operationIncludes`, `operationExcludes` | list of globs | `**/*.graphql`; none |
+| Client | `generateInterface` | boolean | `false` |
+| Client | `clientInterface` | string | `Client` |
+| Client | `clientId`, `clientSchema` | string | empty |
 
 An unmapped custom scalar is always a diagnostic, never an option, because the third-party generators' silent fallback
 to `String` is the failure this generator exists to avoid.
