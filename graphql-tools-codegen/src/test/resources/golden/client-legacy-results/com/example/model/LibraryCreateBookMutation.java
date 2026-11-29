@@ -124,6 +124,44 @@ public final class LibraryCreateBookMutation implements OperationDescriptor<Libr
         return NAME + variables;
     }
 
+    /**
+     * Returns a new builder, which leaves every position that may be left out omitted.
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * The builder of {@link LibraryCreateBookMutation}: reusable and not thread-safe, and {@code build()} does not reset it.
+     */
+    public static final class Builder {
+        private BookInput input;
+
+        private Builder() {
+        }
+
+        /**
+         * Sets the value of the required position {@code input}.
+         */
+        public Builder input(BookInput input) {
+            this.input = input;
+            return this;
+        }
+
+        /**
+         * Builds the value.
+         *
+         * @return the value
+         * @throws IllegalStateException when a required position was not set, or was set to null
+         */
+        public LibraryCreateBookMutation build() {
+            if (input == null) {
+                throw new IllegalStateException("The required field LibraryCreateBookMutation.input is not set, or is null");
+            }
+            return new LibraryCreateBookMutation(new Variables(input));
+        }
+    }
+
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
     @JsonTypeInfo(

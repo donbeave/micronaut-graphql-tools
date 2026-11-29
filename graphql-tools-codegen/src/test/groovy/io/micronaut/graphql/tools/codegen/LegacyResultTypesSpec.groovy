@@ -151,9 +151,9 @@ class LegacyResultTypesSpec extends Specification {
 
     def "the nested type names of each operation are the names of the legacy generator"() {
         expect:
-        nested('LibraryCreateBookMutation') == ['AsBookError', 'AsBookNotFound', 'AsValidationError', 'CreateBook', 'Data', 'Data1', 'Error', 'Field', 'Variables']
-        nested('LibraryNodeQuery') == ['AsAuthor', 'AsBook', 'AsNode', 'Data', 'Node', 'Variables']
-        nested('LibraryBooksQuery') == ['Book', 'Data', 'Variables']
+        nested('LibraryCreateBookMutation') == ['AsBookError', 'AsBookNotFound', 'AsValidationError', 'Builder', 'CreateBook', 'Data', 'Data1', 'Error', 'Field', 'Variables']
+        nested('LibraryNodeQuery') == ['AsAuthor', 'AsBook', 'AsNode', 'Builder', 'Data', 'Node', 'Variables']
+        nested('LibraryBooksQuery') == ['Book', 'Builder', 'Data', 'Variables']
     }
 
     def "the instanceof test of a union member reads the record of the member, and its nested list of records"() {

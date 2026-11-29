@@ -22,12 +22,12 @@ public final class LibraryFindBookQuery implements OperationDescriptor<LibraryFi
     /**
      * The document that is sent: the operation and the fragments it uses, with the field {@code __typename} added where a result needs it.
      */
-    public static final String DOCUMENT = "query LibraryFindBook($input:LibraryFindBookInput!){findBook(input:$input){id title}}";
+    public static final String DOCUMENT = "query LibraryFindBook($input:LibraryFindBookInput!){__typename findBook(input:$input){__typename id title}}";
 
     /**
      * The SHA-256 of the UTF-8 bytes of the document, as 64 hexadecimal digits.
      */
-    public static final String HASH = "fd1e1dc240c0dbea9938854409fa50410d0db64bed994f5602839a4a81f8bd33";
+    public static final String HASH = "d920650fddf3d5f4ad5f5de942264819a9ac000685e1a2f9f0312686fdb7bc53";
 
     /**
      * The kind of the operation.
@@ -162,6 +162,7 @@ public final class LibraryFindBookQuery implements OperationDescriptor<LibraryFi
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
     public record Data(
+            String __typename,
             @Nullable FindBook findBook
     ) {
     }
@@ -169,6 +170,7 @@ public final class LibraryFindBookQuery implements OperationDescriptor<LibraryFi
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
     public record FindBook(
+            String __typename,
             String id,
             String title
     ) {

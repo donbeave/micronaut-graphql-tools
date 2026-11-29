@@ -23,12 +23,12 @@ public final class LibraryPageQuery implements OperationDescriptor<LibraryPageQu
     /**
      * The document that is sent: the operation and the fragments it uses, with the field {@code __typename} added where a result needs it.
      */
-    public static final String DOCUMENT = "query LibraryPage($size:Int,$after:String){page(size:$size,after:$after){size after}}";
+    public static final String DOCUMENT = "query LibraryPage($size:Int,$after:String){__typename page(size:$size,after:$after){__typename size after}}";
 
     /**
      * The SHA-256 of the UTF-8 bytes of the document, as 64 hexadecimal digits.
      */
-    public static final String HASH = "de665822e5e3a29d7090e8327e03288be45f6c52f86438f6abab37af59b1a043";
+    public static final String HASH = "991a6f359a1fb93a9f7a4edc16fbd4a50d3ae2a84a2147fa07a0ac2e0edf1f4e";
 
     /**
      * The kind of the operation.
@@ -186,6 +186,7 @@ public final class LibraryPageQuery implements OperationDescriptor<LibraryPageQu
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
     public record Data(
+            String __typename,
             Page page
     ) {
     }
@@ -193,6 +194,7 @@ public final class LibraryPageQuery implements OperationDescriptor<LibraryPageQu
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
     public record Page(
+            String __typename,
             @Nullable Integer size,
             @Nullable String after
     ) {
