@@ -163,7 +163,7 @@ under the same rules):
 | Output | `modelPackage`, `resolverPackage`, `namesPackage` | string | `<packageName>.model`, `.resolver`, `.names` |
 | Output | `generatedAnnotation` | class name, empty for none | `javax.annotation.processing.Generated`, no date |
 | Models | `modelStyle` | enum `RECORD`, `BEAN` | `RECORD` |
-| Models | `interfaceTypes` | list of SDL object type names | empty |
+| Models | `interfaceTypes` | list of selectors: an SDL object type name, or `@directive` | empty |
 | Models | `sealedAbstractTypes` | enum `AUTO`, `NEVER` | `AUTO` |
 | Models | `inputOmission` | enum `NONE`, `ARGUMENT_VALUE` | `NONE` |
 | Models | `omissionFields` | list of `Type.field` selectors, `*` for either part | empty (every nullable input field) |
@@ -179,6 +179,9 @@ under the same rules):
 | Schema | `includes`, `excludes` | list of globs | `**/*.graphqls`, `**/*.graphql`; none |
 | Schema | `commentsAsDescriptions` | boolean | `false` (must match the runtime setting) |
 | Client | `operationIncludes`, `operationExcludes` | list of globs | `**/*.graphql`; none |
+| Client | `generateInterface` | boolean | `false` |
+| Client | `clientInterface` | string | `Client` |
+| Client | `clientId`, `clientSchema` | string | empty |
 
 An unmapped custom scalar is always a diagnostic, never an option, because the third-party generators' silent fallback
 to `String` is the failure this generator exists to avoid.

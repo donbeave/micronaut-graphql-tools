@@ -134,7 +134,7 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "model.style", defaultValue = "RECORD")
     private String modelStyle;
 
-    /** The SDL names of the object types that are generated as interfaces. */
+    /** The selectors of the object types that are generated as non-sealed interfaces: an SDL type name, or a directive name with a leading @ for every object type that applies it. */
     @Parameter
     private List<String> interfaceTypes;
 
@@ -213,6 +213,22 @@ public class GenerateMojo extends AbstractMojo {
     /** The globs that remove operation documents from the selection. */
     @Parameter(property = PROPERTY + "operation.excludes")
     private List<String> operationExcludes;
+
+    /** Whether client mode also generates a {@code @GraphQLClient} interface with one method for each operation. */
+    @Parameter(property = PROPERTY + "generate.interface", defaultValue = "false")
+    private boolean generateInterface;
+
+    /** The simple name of the generated interface. */
+    @Parameter(property = PROPERTY + "client.interface", defaultValue = Options.DEFAULT_CLIENT_INTERFACE)
+    private String clientInterface;
+
+    /** The service id or the URL of the server, the {@code id} of the annotation of the generated interface. */
+    @Parameter(property = PROPERTY + "client.id")
+    private String clientId;
+
+    /** The name of the client schema, the {@code schema} of the annotation of the generated interface. */
+    @Parameter(property = PROPERTY + "client.schema")
+    private String clientSchema;
 
     /**
      * Creates the mojo. Maven instantiates it and sets the parameters.
@@ -409,6 +425,10 @@ public class GenerateMojo extends AbstractMojo {
         map.put("commentsAsDescriptions", Boolean.toString(commentsAsDescriptions));
         putList(map, "operationIncludes", operationIncludes);
         putList(map, "operationExcludes", operationExcludes);
+        map.put("generateInterface", Boolean.toString(generateInterface));
+        put(map, "clientInterface", clientInterface);
+        put(map, "clientId", clientId);
+        put(map, "clientSchema", clientSchema);
         return map;
     }
 

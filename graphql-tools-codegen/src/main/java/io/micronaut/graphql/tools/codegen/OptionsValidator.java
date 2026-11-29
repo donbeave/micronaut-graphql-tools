@@ -65,8 +65,8 @@ final class OptionsValidator {
         affix("typeNameSuffix", options.typeNameSuffix(), false);
         for (int i = 0; i < options.interfaceTypes().size(); i++) {
             String name = options.interfaceTypes().get(i);
-            if (!GRAPHQL_NAME.matcher(name).matches()) {
-                invalid("interfaceTypes." + i, "The option interfaceTypes." + i + " must be an SDL type name, not '" + name + "'.");
+            if (!GRAPHQL_NAME.matcher(name.startsWith("@") ? name.substring(1) : name).matches()) {
+                invalid("interfaceTypes." + i, "The option interfaceTypes." + i + " must be an SDL type name or a directive name with a leading @, not '" + name + "'.");
             }
         }
         for (int i = 0; i < options.omissionFields().size(); i++) {
@@ -92,6 +92,13 @@ final class OptionsValidator {
         }
         if (options.includes().isEmpty()) {
             invalid("includes", "The option includes selects no schema file: it has no glob.");
+        }
+        if (!JavaNames.isIdentifier(options.clientInterface())) {
+            invalid("clientInterface", "The option clientInterface must be a Java identifier, not '" + options.clientInterface() + "'.");
+        }
+        if (options.generateInterface() && options.mode() != Mode.CLIENT) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "generateInterface",
+                    "The option generateInterface generates a client, so it needs mode CLIENT, not " + options.mode() + "."));
         }
         if (options.kotlinSuspend() && options.language() != Language.KOTLIN) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "kotlinSuspend",

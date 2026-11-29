@@ -35,6 +35,10 @@ class OptionsSpec extends Specification {
         o.generatedAnnotation() == 'javax.annotation.processing.Generated'
         o.nullableAnnotation() == 'io.micronaut.core.annotation.Nullable'
         o.rootContracts()
+        !o.generateInterface()
+        o.clientInterface() == 'Client'
+        o.clientId() == ''
+        o.clientSchema() == ''
         o.contractNameTemplate() == '{Field}{Operation}Resolver'
         !o.kotlinSuspend()
         o.subscriptionReturnType() == 'org.reactivestreams.Publisher'
@@ -254,6 +258,8 @@ class OptionsSpec extends Specification {
         base().typeMappings(['': 'a.B']).build()                                           | 'typeMappings.'
         base().typeNameSuffix('x-').build()                                                | 'typeNameSuffix'
         base().interfaceTypes(['Ok', '1x']).build()                                        | 'interfaceTypes.1'
+        base().interfaceTypes(['@open', '@']).build()                                      | 'interfaceTypes.1'
+        base().interfaceTypes(['@@open']).build()                                          | 'interfaceTypes.0'
         base().contractNameTemplate('{Fieldd}Resolver').build()                            | 'contractNameTemplate'
         base().contractNameTemplate('1{Field}').build()                                    | 'contractNameTemplate'
         base().contractNameTemplate('').build()                                            | 'contractNameTemplate'
@@ -272,7 +278,7 @@ class OptionsSpec extends Specification {
 
     def "valid options of every language and a full set validate cleanly"() {
         expect:
-        everything().validate().empty
+        everything().toBuilder().generateInterface(false).build().validate().empty
         base().language(Language.KOTLIN).kotlinSuspend(true).build().validate().empty
         base().typeMappings([Date: 'java.time.LocalDate', 'Query.now': 'a.b.Now']).contractNameTemplate('{Operation}{Field}').build().validate().empty
         base().nullableAnnotation('').generatedAnnotation('').build().validate().empty
@@ -319,6 +325,7 @@ class OptionsSpec extends Specification {
                 .typeMappings([Date: 'java.time.LocalDate', 'Query.now': 'java.time.Instant', 'DateTime': 'java.time.OffsetDateTime'])
                 .typeMappingsFromDependencies(false)
                 .nameConstants(NameConstants.TYPES).includes(['schema/**/*.graphqls']).excludes(['**/draft/**', '**/old.graphqls'])
-                .commentsAsDescriptions(true).operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**']).build()
+                .commentsAsDescriptions(true).operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
+                .generateInterface(true).clientInterface('BookClient').clientId('books').clientSchema('books-schema').build()
     }
 }

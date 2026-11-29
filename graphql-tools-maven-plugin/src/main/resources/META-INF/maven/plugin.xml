@@ -141,7 +141,7 @@
           <type>java.util.List</type>
           <required>false</required>
           <editable>true</editable>
-          <description>The SDL names of the object types that are generated as interfaces.</description>
+          <description>The selectors of the object types that are generated as non-sealed interfaces: an SDL type name, or a directive name with a leading @ for every object type that applies it.</description>
         </parameter>
         <parameter>
           <name>sealedAbstractTypes</name>
@@ -269,6 +269,34 @@
           <editable>true</editable>
           <description>The globs that remove operation documents from the selection.</description>
         </parameter>
+        <parameter>
+          <name>generateInterface</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether client mode also generates a @GraphQLClient interface with one method for each operation.</description>
+        </parameter>
+        <parameter>
+          <name>clientInterface</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The simple name of the generated interface.</description>
+        </parameter>
+        <parameter>
+          <name>clientId</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The service id or the URL of the server, the id of the annotation of the generated interface.</description>
+        </parameter>
+        <parameter>
+          <name>clientSchema</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The name of the client schema, the schema of the annotation of the generated interface.</description>
+        </parameter>
       </parameters>
       <configuration>
         <project implementation="org.apache.maven.project.MavenProject" default-value="${project}"/>
@@ -305,6 +333,10 @@
         <commentsAsDescriptions implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.comments.as.descriptions}</commentsAsDescriptions>
         <operationIncludes implementation="java.util.List" default-value="**/*.graphql">${micronaut.graphql.tools.codegen.operation.includes}</operationIncludes>
         <operationExcludes implementation="java.util.List">${micronaut.graphql.tools.codegen.operation.excludes}</operationExcludes>
+        <generateInterface implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.generate.interface}</generateInterface>
+        <clientInterface implementation="java.lang.String" default-value="Client">${micronaut.graphql.tools.codegen.client.interface}</clientInterface>
+        <clientId implementation="java.lang.String">${micronaut.graphql.tools.codegen.client.id}</clientId>
+        <clientSchema implementation="java.lang.String">${micronaut.graphql.tools.codegen.client.schema}</clientSchema>
       </configuration>
     </mojo>
   </mojos>
