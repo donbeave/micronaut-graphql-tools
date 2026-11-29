@@ -306,4 +306,22 @@ class ClientModeFunctionalSpec extends ClientProjectsFunctionalSpec {
         where:
         gradle << GRADLE_VERSIONS
     }
+
+    @Unroll
+    def "an operation directory that does not exist fails the task even when the other inputs are unchanged on Gradle #gradle"() {
+        given:
+        canonicalProject()
+        assert outcome(build(gradle, 'generateGraphQL'), ':generateGraphQL') == TaskOutcome.SUCCESS
+
+        when:
+        write('build.gradle.kts', generationBuild(spec('operationDirs.from("src/main/graphql/gone")')))
+        def result = buildAndFail(gradle, 'generateGraphQL')
+
+        then:
+        result.output.contains('[operation-file-unreadable]')
+        result.output.contains('gone')
+
+        where:
+        gradle << GRADLE_VERSIONS
+    }
 }

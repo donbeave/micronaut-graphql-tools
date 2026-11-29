@@ -85,6 +85,18 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
     public abstract Property<Boolean> getOperationDirectoriesConfigured();
 
     /**
+     * The configured operation directories that do not exist. Gradle ignores a missing root when it fingerprints the directories, but
+     * the generator reports it as an error, so it must change the inputs and never pass as up to date.
+     *
+     * @return the paths of the missing directories, in a stable order
+     */
+    @Input
+    public List<String> getMissingOperationDirectories() {
+        return new TreeSet<>(getOperationDirectories().getFiles()).stream().filter(directory -> !directory.isDirectory())
+                .map(File::getAbsolutePath).toList();
+    }
+
+    /**
      * The options in their string form, the input of {@code Options.fromMap}.
      *
      * @return the options
