@@ -1,0 +1,46 @@
+fragment BookBasics on Book {
+  id
+  title
+  year
+}
+
+fragment BookSellers on Book {
+  sellers {
+    name
+    price
+  }
+}
+
+fragment SecurityBits on SecurityError {
+  message
+  securityCode: code
+}
+
+query FragmentOneBook {
+  recentBooks(limit: 1) {
+    ...BookBasics
+  }
+}
+
+query FragmentBooks {
+  allBooks {
+    ...BookBasics
+    ...BookSellers
+  }
+  recentBooks(limit: 2) {
+    ...BookBasics
+  }
+}
+
+mutation FragmentSignIn($username: String!, $password: String!) {
+  signIn(username: $username, password: $password) {
+    error {
+      ... on SecurityError {
+        ...SecurityBits
+      }
+      ... on ValidationError {
+        message
+      }
+    }
+  }
+}

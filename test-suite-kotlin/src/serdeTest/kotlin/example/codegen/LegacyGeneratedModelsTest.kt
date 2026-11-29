@@ -16,6 +16,9 @@
 package example.codegen
 
 import example.codegen.legacy.LegacyClient
+import example.codegen.legacy.model.FragmentBooksQuery
+import example.codegen.legacy.model.FragmentOneBookQuery
+import example.codegen.legacy.model.FragmentSignInMutation
 import example.codegen.legacy.model.PartialQuery
 import example.codegen.legacy.model.SecurityErrorCode
 import example.codegen.legacy.model.SignInMutation
@@ -90,6 +93,43 @@ class LegacyGeneratedModelsTest(
 
         val error = assertInstanceOf(example.codegen.legacyolder.model.SignInMutation.AsError::class.java, response.dataOrThrow().signIn.error)
         assertEquals("SecurityError", error.__typename)
+    }
+
+    @Test
+    fun aRecordWithOneFragmentReadsItFromTheSameObjectAndKeepsThePlainAccessors() {
+        val data = http.executeBlocking(FragmentOneBookQuery(FragmentOneBookQuery.Variables())).dataOrThrow()
+
+        val book = data.recentBooks[0]
+        assertEquals(book.title, book.fragments.bookBasics.title)
+        assertEquals(book.id, book.fragments.bookBasics.id)
+        assertEquals(book.year, book.fragments.bookBasics.year)
+        assertTrue(book.title.isNotEmpty())
+    }
+
+    @Test
+    fun aRecordWithTwoFragmentsHasOneAccessorForEachAndASharedFragmentIsOneType() {
+        val data = http.executeBlocking(FragmentBooksQuery(FragmentBooksQuery.Variables())).dataOrThrow()
+
+        val first = data.allBooks[0]
+        assertEquals(first.title, first.fragments.bookBasics.title)
+        assertEquals(first.sellers.size, first.fragments.bookSellers.sellers.size)
+        assertEquals(first.sellers[0].name, first.fragments.bookSellers.sellers[0].name)
+        assertEquals(2, data.recentBooks.size)
+        val shared: FragmentBooksQuery.BookBasics = data.recentBooks[0].fragments.bookBasics
+        assertEquals(first.fragments.bookBasics.javaClass, shared.javaClass)
+        assertEquals(data.recentBooks[0].title, shared.title)
+        val asInterface: example.codegen.legacy.model.BookBasics = first
+        assertEquals(first.id, asInterface.id())
+    }
+
+    @Test
+    fun aFragmentOnAUnionMemberIsHeldByTheRecordOfTheMember() {
+        val data = http.executeBlocking(FragmentSignInMutation(FragmentSignInMutation.Variables("test", "wrong"))).dataOrThrow()
+
+        val error = assertInstanceOf(FragmentSignInMutation.AsSecurityError::class.java, data.signIn.error)
+        assertEquals(error.message, error.fragments.securityBits.message)
+        assertEquals(error.securityCode, error.fragments.securityBits.securityCode)
+        assertEquals("INCORRECT_CREDENTIALS", error.fragments.securityBits.securityCode.rawValue())
     }
 
     @Test
