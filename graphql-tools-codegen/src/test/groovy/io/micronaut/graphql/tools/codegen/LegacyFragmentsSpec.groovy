@@ -209,6 +209,60 @@ class LegacyFragmentsSpec extends Specification {
         mapper.writeValueAsString(run('FragmentBook', ['b1']).book()) == '{"__typename":"Book","id":"b1","title":"Dune","genre":"FICTION"}'
     }
 
+    def "a record that cannot implement the interface of a fragment still has the holder, and the style gives no warning"() {
+        when:
+        def result = generate('''
+            fragment BookAuthor on Book { author { name } }
+            query Differs($id: ID!) { book(id: $id) { author { id } ...BookAuthor } }
+        ''')
+        def source = result.files().find { it.path() == 'com/example/model/DiffersQuery.java' }.content()
+
+        then:
+        result.diagnostics().isEmpty()
+        source.contains('Fragments fragments')
+        source.contains('record BookAuthor(')
+        !source.contains('implements com.example.model.BookAuthor, ')
+    }
+
+    def "a selection with the response key fragments, and a record named like a nested helper, are name collisions"() {
+        when:
+        def key = generate('''
+            fragment BookTitle on Book { title }
+            query Keyed($id: ID!) { book(id: $id) { fragments: id ...BookTitle } }
+        ''')
+        def helper = generate('''
+            fragment BookTitle on Book { title }
+            query Helper($id: ID!) { book(id: $id) { ...BookTitle } shelf { wire: featured { ...BookTitle } } }
+        ''')
+
+        then:
+        key.diagnostics().any { it.severity() == Diagnostic.Severity.ERROR && it.code() == Diagnostic.CLIENT_NAME_COLLISION }
+        helper.diagnostics().any { it.severity() == Diagnostic.Severity.ERROR && it.code() == Diagnostic.CLIENT_NAME_COLLISION }
+    }
+
+    def "a fragment that is spread under skip or include is not in the holder, and a selection without fragments has none"() {
+        when:
+        def result = generate('''
+            fragment BookTitle on Book { title }
+            query Conditional($id: ID!, $with: Boolean!) { book(id: $id) { id ...BookTitle @include(if: $with) } shelf { name } }
+        ''')
+        def source = result.files().find { it.path() == 'com/example/model/ConditionalQuery.java' }.content()
+
+        then:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.isEmpty()
+        !source.contains('Fragments')
+        !source.contains('Reader')
+    }
+
+    private static GenerationResult generate(String operations) {
+        Path work = Files.createTempDirectory('legacy-fragments-cases')
+        Files.writeString(work.resolve('schema.graphqls'), Files.readString(FIXTURE.resolve('schema.graphqls')))
+        Files.writeString(Files.createDirectories(work.resolve('ops')).resolve('case.graphql'), operations)
+        GraphQLCodeGenerator.builder().withOutputDirectory(Paths.get('build/unused'))
+                .withOptions(Options.builder().mode(Mode.CLIENT).packageName('com.example').clientStyle(ClientStyle.APOLLO_LEGACY).build())
+                .withSchemaDirectory(work).build().generate()
+    }
+
     private List<String> nested(String request) {
         loader.loadClass("com.example.model.$request").declaredClasses*.simpleName.sort()
     }
