@@ -88,6 +88,13 @@
           <description>The language of the generated sources: JAVA, KOTLIN or GROOVY.</description>
         </parameter>
         <parameter>
+          <name>compatibility</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>A preset that changes the defaults of modelStyle, resolverReturnType, environmentParameter and throwsException: NONE or THIRD_PARTY_CODEGEN. An option that is set wins.</description>
+        </parameter>
+        <parameter>
           <name>mode</name>
           <type>java.lang.String</type>
           <required>false</required>
@@ -229,14 +236,14 @@
         </parameter>
         <parameter>
           <name>environmentParameter</name>
-          <type>boolean</type>
+          <type>java.lang.Boolean</type>
           <required>false</required>
           <editable>true</editable>
           <description>Whether every contract method takes the DataFetchingEnvironment as its last parameter.</description>
         </parameter>
         <parameter>
           <name>throwsException</name>
-          <type>boolean</type>
+          <type>java.lang.Boolean</type>
           <required>false</required>
           <editable>true</editable>
           <description>Whether every contract method declares throws Exception.</description>
@@ -405,13 +412,15 @@
         <publishTypeMappings implementation="boolean" default-value="true">${micronaut.graphql.tools.codegen.publish.type.mappings}</publishTypeMappings>
         <outputDirectory implementation="java.io.File" default-value="${project.build.directory}/generated-sources/graphql-tools">${micronaut.graphql.tools.codegen.output.directory}</outputDirectory>
         <language implementation="java.lang.String" default-value="JAVA">${micronaut.graphql.tools.codegen.language}</language>
+        <compatibility implementation="java.lang.String" default-value="NONE">${micronaut.graphql.tools.codegen.compatibility}</compatibility>
+        <compatibility implementation="java.lang.String" default-value="NONE">${micronaut.graphql.tools.codegen.compatibility}</compatibility>
         <mode implementation="java.lang.String" default-value="SERVER">${micronaut.graphql.tools.codegen.mode}</mode>
         <packageName implementation="java.lang.String">${micronaut.graphql.tools.codegen.package.name}</packageName>
         <modelPackage implementation="java.lang.String">${micronaut.graphql.tools.codegen.model.package}</modelPackage>
         <resolverPackage implementation="java.lang.String">${micronaut.graphql.tools.codegen.resolver.package}</resolverPackage>
         <namesPackage implementation="java.lang.String">${micronaut.graphql.tools.codegen.names.package}</namesPackage>
         <generatedAnnotation implementation="java.lang.String" default-value="javax.annotation.processing.Generated">${micronaut.graphql.tools.codegen.generated.annotation}</generatedAnnotation>
-        <modelStyle implementation="java.lang.String" default-value="RECORD">${micronaut.graphql.tools.codegen.model.style}</modelStyle>
+        <modelStyle implementation="java.lang.String">${micronaut.graphql.tools.codegen.model.style}</modelStyle>
         <interfaceTypes implementation="java.util.List"/>
         <sealedAbstractTypes implementation="java.lang.String" default-value="AUTO">${micronaut.graphql.tools.codegen.sealed.abstract.types}</sealedAbstractTypes>
         <inputOmission implementation="java.lang.String" default-value="NONE">${micronaut.graphql.tools.codegen.input.omission}</inputOmission>
@@ -423,10 +432,10 @@
         <contractNameTemplate implementation="java.lang.String" default-value="{Field}{Operation}Resolver">${micronaut.graphql.tools.codegen.contract.name.template}</contractNameTemplate>
         <kotlinSuspend implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.kotlin.suspend}</kotlinSuspend>
         <subscriptionReturnType implementation="java.lang.String" default-value="org.reactivestreams.Publisher">${micronaut.graphql.tools.codegen.subscription.return.type}</subscriptionReturnType>
-        <resolverReturnType implementation="java.lang.String" default-value="PLAIN">${micronaut.graphql.tools.codegen.resolver.return.type}</resolverReturnType>
+        <resolverReturnType implementation="java.lang.String">${micronaut.graphql.tools.codegen.resolver.return.type}</resolverReturnType>
         <asyncResolverFields implementation="java.util.List"/>
-        <environmentParameter implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.environment.parameter}</environmentParameter>
-        <throwsException implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.throws.exception}</throwsException>
+        <environmentParameter implementation="java.lang.Boolean">${micronaut.graphql.tools.codegen.environment.parameter}</environmentParameter>
+        <throwsException implementation="java.lang.Boolean">${micronaut.graphql.tools.codegen.throws.exception}</throwsException>
         <optionalForNullable implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.optional.for.nullable}</optionalForNullable>
         <dataFetcherResultFields implementation="java.util.List"/>
         <directiveAnnotations implementation="java.util.Map"/>

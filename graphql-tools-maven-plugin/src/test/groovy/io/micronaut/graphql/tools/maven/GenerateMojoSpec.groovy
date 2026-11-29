@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.maven
 
+import io.micronaut.graphql.tools.codegen.Compatibility
 import io.micronaut.graphql.tools.codegen.InputOmission
 import io.micronaut.graphql.tools.codegen.Language
 import io.micronaut.graphql.tools.codegen.Mode
@@ -61,10 +62,29 @@ class GenerateMojoSpec extends Specification {
         !built.mojo.@skip
     }
 
+    def "the preset gives its defaults to the options that the configuration leaves out, and an explicit value wins"() {
+        when:
+        def built = MojoProject.create(rule, dir, '<packageName>example.api</packageName><compatibility>THIRD_PARTY_CODEGEN</compatibility>'
+                + extra)
+        def options = built.mojo.options()
+
+        then:
+        options.modelStyle() == ModelStyle.BEAN
+        options.resolverReturnType() == 'COMPLETION_STAGE'
+        options.environmentParameter()
+        options.throwsException() == throwing
+
+        where:
+        extra                                      | throwing
+        ''                                         | true
+        '<throwsException>false</throwsException>' | false
+    }
+
     def "every option of a configuration reaches the options record"() {
         when:
         def built = MojoProject.create(rule, dir, '''
             <language>KOTLIN</language>
+            <compatibility>THIRD_PARTY_CODEGEN</compatibility>
             <packageName>example.api</packageName>
             <modelPackage>example.m</modelPackage>
             <resolverPackage>example.r</resolverPackage>
@@ -110,7 +130,7 @@ class GenerateMojoSpec extends Specification {
 
         then:
         built.mojo.options() == Options.builder()
-                .language(Language.KOTLIN).mode(Mode.SERVER).packageName('example.api').modelPackage('example.m')
+                .language(Language.KOTLIN).compatibility(Compatibility.THIRD_PARTY_CODEGEN).mode(Mode.SERVER).packageName('example.api').modelPackage('example.m')
                 .resolverPackage('example.r').namesPackage('example.n').generatedAnnotation('jakarta.annotation.Generated')
                 .modelStyle(ModelStyle.BEAN).interfaceTypes(['Node', 'Entity']).sealedAbstractTypes(SealedAbstractTypes.NEVER).inputOmission(InputOmission.ARGUMENT_VALUE)
                 .omissionFields(['BookInput.*', '*.note']).typeNamePrefix('Gql').typeNameSuffix('Dto')

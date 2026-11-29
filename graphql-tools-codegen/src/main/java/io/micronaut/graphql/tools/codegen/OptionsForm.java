@@ -40,8 +40,9 @@ final class OptionsForm {
     }
 
     static Map<String, String> toMap(Options o) {
-        Options defaults = Options.builder().build();
+        Options defaults = Options.builder().compatibility(o.compatibility()).build();
         Map<String, String> map = new TreeMap<>();
+        put(map, "compatibility", o.compatibility(), Compatibility.NONE);
         put(map, "language", o.language(), defaults.language());
         put(map, "mode", o.mode(), defaults.mode());
         put(map, "packageName", o.packageName(), defaults.packageName());
@@ -110,6 +111,7 @@ final class OptionsForm {
         Reader reader = new Reader(map);
         Options.Builder b = Options.builder();
         reader.enumValue("mode", Mode.values(), b::mode);
+        reader.enumValue("compatibility", Compatibility.values(), b::compatibility);
         reader.enumValue("language", Language.values(), b::language);
         reader.string("packageName", b::packageName);
         reader.string("modelPackage", b::modelPackage);
