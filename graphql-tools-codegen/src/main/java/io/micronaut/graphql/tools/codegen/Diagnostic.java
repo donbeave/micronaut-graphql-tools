@@ -170,6 +170,9 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of an operation whose assembled document the schema does not accept, or whose fragment is defined nowhere. */
     public static final String OPERATION_INVALID = "operation-invalid";
 
+    /** The code of a deprecated required input: an error, or a warning when the option {@code deprecatedRequiredInputs} is {@code ALLOW}. */
+    public static final String DEPRECATED_REQUIRED_INPUT = "deprecated-required-input";
+
     /** The code of a schema that cannot be built for the validation of the operations. */
     public static final String CLIENT_SCHEMA_INVALID = "client-schema-invalid";
 
