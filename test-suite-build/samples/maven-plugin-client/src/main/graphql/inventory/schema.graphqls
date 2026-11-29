@@ -1,0 +1,14 @@
+type Query {
+  stock(warehouse: ID!): [Stock!]!
+}
+
+type Stock {
+  item: String!
+  count: Int!
+  unit: Unit!
+}
+
+enum Unit {
+  PIECE
+  BOX
+}

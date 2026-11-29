@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.gradle;
 
+import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.Configuration;
@@ -97,7 +98,7 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         project.getPluginManager().withPlugin("java", plugin -> {
             configureDependencyClasspath(project);
             extension.getCodegenSpecs().all(spec -> addRuntimeDependency(project, extension, spec));
-            extension.getCodegenSpecs().all(spec -> wireResources(project, spec));
+            extension.getCodegenSpecs().all(spec -> wireResources(project, extension, spec));
             wire(project, extension, JAVA, mainSourceSet(project).getJava());
         });
         project.getPluginManager().withPlugin("groovy", plugin -> wire(project, extension, GROOVY, extensionOf(project, "groovy")));
@@ -106,6 +107,8 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
 
     private static void configure(Project project, GraphQLToolsExtension extension, CodegenSpec spec) {
         // The generator emits Java only, so a Kotlin or Groovy project compiles the Java output (mixed compilation).
+        spec.getEnabled().convention(true);
+        spec.getPublishTypeMappings().convention(true);
         spec.getLanguage().convention(JAVA);
         spec.getSchemaDirs().convention(extension.getSchemaDirs());
         spec.getOutputDirectory().convention(project.getLayout().getBuildDirectory().dir("generated/sources/graphqlTools/" + spec.getName()));
@@ -113,7 +116,13 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         project.getTasks().register(taskName(spec.getName()), GenerateGraphQLTask.class, task -> {
             task.setDescription("Generates sources from the GraphQL schema files of the spec '" + spec.getName() + "'.");
             task.setGroup("build");
+            Provider<Boolean> enabled = spec.getEnabled();
+            task.onlyIf("the spec '" + spec.getName() + "' is enabled", t -> enabled.get());
             task.getSchemaDirectories().from(spec.getSchemaDirs());
+            task.getOperationDirectories().from(spec.getMode().orElse(SERVER).map(mode ->
+                    CLIENT.equals(mode) ? (FileCollection) spec.getOperationDirs() : project.files()));
+            task.getOperationDirectoriesConfigured().set(spec.getMode().orElse(SERVER).zip(spec.getOperationDirs().getElements(),
+                    (mode, directories) -> CLIENT.equals(mode) && !directories.isEmpty()));
             task.getOptions().set(project.provider(spec::toOptionMap));
             task.getGeneratorClasspath().from(project.getConfigurations().named(CODEGEN_CLASSPATH_CONFIGURATION));
             task.getDependencyClasspath().from(spec.getTypeMappingsFromDependencies().orElse(true).map(read ->
@@ -138,9 +147,25 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         });
     }
 
-    private static void wireResources(Project project, CodegenSpec spec) {
+    private static void wireResources(Project project, GraphQLToolsExtension extension, CodegenSpec spec) {
         TaskProvider<?> task = project.getTasks().named(taskName(spec.getName()));
-        mainSourceSet(project).getResources().srcDir(project.files(spec.getResourcesDirectory()).builtBy(task));
+        Provider<Object> selected = publishes(spec).map(publish -> {
+            if (!publish) {
+                return List.of();
+            }
+            List<String> clashing = extension.getCodegenSpecs().stream().filter(other -> other != spec && publishes(other).get())
+                    .map(CodegenSpec::getName).sorted().toList();
+            if (!clashing.isEmpty()) {
+                throw new GradleException("The specs " + clashing + " and '" + spec.getName() + "' all publish a type mappings file, and a module"
+                        + " has one: set publishTypeMappings = false on all but one of them.");
+            }
+            return spec.getResourcesDirectory().get().getAsFile();
+        });
+        mainSourceSet(project).getResources().srcDir(project.files(selected).builtBy(task));
+    }
+
+    private static Provider<Boolean> publishes(CodegenSpec spec) {
+        return spec.getEnabled().zip(spec.getPublishTypeMappings(), (enabled, publish) -> enabled && publish);
     }
 
     static String taskName(String specName) {
@@ -151,7 +176,7 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
     }
 
     private static void addRuntimeDependency(Project project, GraphQLToolsExtension extension, CodegenSpec spec) {
-        Provider<String> notation = extension.getAddRuntimeDependency().flatMap(add -> {
+        Provider<String> notation = extension.getAddRuntimeDependency().zip(spec.getEnabled(), (add, on) -> add && on).flatMap(add -> {
             if (!add) {
                 return project.getProviders().provider(() -> null);
             }
@@ -179,8 +204,8 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         }
         extension.getCodegenSpecs().all(spec -> {
             TaskProvider<?> task = project.getTasks().named(taskName(spec.getName()));
-            Provider<Object> selected = spec.getLanguage().map(value ->
-                    language.equals(value) ? (Object) spec.getOutputDirectory().get().getAsFile() : List.of());
+            Provider<Object> selected = spec.getEnabled().zip(spec.getLanguage(), (on, value) ->
+                    on && language.equals(value) ? (Object) spec.getOutputDirectory().get().getAsFile() : List.of());
             target.srcDir(project.files(selected).builtBy(task));
         });
     }

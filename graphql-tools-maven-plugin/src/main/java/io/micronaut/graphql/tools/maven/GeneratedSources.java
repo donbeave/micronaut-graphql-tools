@@ -66,6 +66,24 @@ final class GeneratedSources {
      */
     static String fingerprint(String generatorVersion, Map<String, String> options, Path schemaDirectory, List<Path> schemaFiles,
                               List<Path> dependencies) {
+        return fingerprint(generatorVersion, options, schemaDirectory, schemaFiles, dependencies, Map.of());
+    }
+
+    /**
+     * The fingerprint of the inputs of a run in client mode: as {@link #fingerprint(String, Map, Path, List, List)}, and the
+     * operation documents. The part of the documents is left out when there are none, so a server run has the fingerprint it had.
+     *
+     * @param generatorVersion the version of the generator
+     * @param options          the string form of the options
+     * @param schemaDirectory  the schema directory that the paths of the files are relative to
+     * @param schemaFiles      the schema files, in the order they are read
+     * @param dependencies     the jars and class directories whose type mappings file the generator reads
+     * @param operations       the operation documents by their path as the generator shows it (the label of the directory and the
+     *                         path relative to it), and the files; their order does not matter
+     * @return the SHA-256 of the inputs, in hexadecimal
+     */
+    static String fingerprint(String generatorVersion, Map<String, String> options, Path schemaDirectory, List<Path> schemaFiles,
+                              List<Path> dependencies, Map<String, Path> operations) {
         MessageDigest digest = sha256();
         update(digest, "generator");
         update(digest, generatorVersion);
@@ -84,6 +102,19 @@ final class GeneratedSources {
             } catch (IOException e) {
                 throw new java.io.UncheckedIOException(e);
             }
+        }
+        if (!operations.isEmpty()) {
+            update(digest, "operations");
+            new TreeMap<>(operations).forEach((path, file) -> {
+                update(digest, path);
+                try {
+                    byte[] content = Files.readAllBytes(file);
+                    update(digest, Integer.toString(content.length));
+                    digest.update(content);
+                } catch (IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            });
         }
         update(digest, "dependencies");
         for (Path dependency : new java.util.TreeSet<>(dependencies)) {
