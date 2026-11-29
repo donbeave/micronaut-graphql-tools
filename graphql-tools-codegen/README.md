@@ -72,6 +72,9 @@ reference; this is the summary.
 | `throwsException` | `true` or `false` | `false`; `true` adds `throws Exception` to every method |
 | `optionalForNullable` | `true` or `false` | `false`; `true` returns `Optional` of a nullable type |
 | `dataFetcherResultFields` | list of `Type.field` or `Type.field[]` | empty; wraps the value, or each element of a list field with `[]`, in `graphql.execution.DataFetcherResult` |
+| `directiveAnnotations` | map from a directive name (without `@`) to an annotation text, with `{{argument}}` placeholders | empty; mode `SERVER`; adds the annotation where the schema applies the directive |
+| `contractAnnotations` | list of annotation texts | empty; mode `SERVER`; every generated resolver contract gets them |
+| `modelAnnotations` | list of annotation texts | empty; mode `SERVER`; every generated enum, interface, union, record and input type gets them |
 | `typeContracts` | `PER_TYPE`, `PER_FIELD` or `NONE` | `PER_TYPE` |
 | `resolverFields` | list of selectors: an SDL type name, `Type.field`, or `@directive` for every field that applies the directive | empty; needs `typeContracts` other than `NONE` |
 | `parameterizedFieldResolvers` | `true` or `false` | `true`; `false` leaves a field with arguments to a hand-written resolver |
@@ -205,6 +208,19 @@ be combined with `kotlinSuspend`. An invalid `resolverReturnType` is `invalid-op
 `invalid-option-value` with a location. The classes are not looked up: whether a class is a `CompletionStage` subtype is checked by the
 binding when the application is compiled and started.
 
+**Annotation options.** An annotation text is a qualified class name with optional members in Java syntax: `com.example.Secured("{{role}}")`,
+`@com.example.Limit(max = 10, names = {"a", "b"})`. A member without a name is `value`; the leading `@` is optional. Only the syntax is checked
+(a qualified name, balanced brackets, a value for every member), so a text that is not well formed is `invalid-option-value` on the entry, and
+the class is not looked up: the generated code compiles when the class is on the classpath of the project. `directiveAnnotations` maps a
+directive to one annotation and puts it on what carries the directive in the schema: the contract method of a field, the generated type of a
+type definition (an object, interface, union, enum or input type), and the record component or accessor of a field of a model. In its text,
+`{{argument}}` is the value of the argument of that use of the directive: written as it is, except inside a string literal of the annotation
+where it is escaped for the literal. A string argument is its content, any other value is written in GraphQL syntax (`3`, `RED`, `[1, 2]`). A
+placeholder that names no argument at a use of the directive, including an optional argument that the use leaves out, is the error
+`unknown-annotation-placeholder` with the schema location, and a directive that no annotated element applies is the warning
+`unused-directive-annotation`. `contractAnnotations` and `modelAnnotations` take texts without placeholders. The three options need mode
+`SERVER`. No template can change the shape of the generated code.
+
 **Type contracts.** A field that is not a record component because it has arguments (`parameterizedFieldResolvers`), or because `resolverFields`
 selects it, is a method of a type contract: a `ResolverContract` with no operation, extending `TypeResolver<T>` where `T` is the generated class of
 the type (the `source` of the contract). The method has the name of the field, the source object as its first parameter (named `source`, or
@@ -266,6 +282,8 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `unused-resolver-field` | warning | A `resolverFields` entry matches no field of a generated object or interface type |
 | `unused-async-resolver-field` | warning | An `asyncResolverFields` entry matches no method of a resolver contract |
 | `unused-data-fetcher-result-field` | warning | A `dataFetcherResultFields` entry matches no method of a query, mutation or type resolver contract |
+| `unknown-annotation-placeholder` | error | A `directiveAnnotations` placeholder names no argument of the directive where the schema applies it |
+| `unused-directive-annotation` | warning | A `directiveAnnotations` entry names a directive that no annotated element of the schema applies |
 | `unused-omission-field` | warning | An `omissionFields` entry selects no nullable field of an input type |
 | `input-too-wide` | error | An input type has more fields than a constructor takes: 254 parameter slots, where a primitive `double` (a non-null `Float`, except in client mode when it has a default value) takes two |
 

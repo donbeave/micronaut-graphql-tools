@@ -192,6 +192,7 @@ final class Lowering {
         contracts.addAll(typeContracts());
         List<NameClass> nameClasses = nameClasses();
         collisions();
+        DirectiveAnnotationCheck.check(options, enums, inputs, models, abstractTypes, contracts, diagnostics);
         checkOptionEntries();
         return new Ir(enums, inputs, models, abstractTypes, scalars, contracts, nameClasses, List.of(), List.of());
     }

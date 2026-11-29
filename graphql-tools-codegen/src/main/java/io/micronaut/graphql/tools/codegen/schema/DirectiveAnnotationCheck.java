@@ -1,0 +1,121 @@
+/*
+ * Copyright 2021-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.micronaut.graphql.tools.codegen.schema;
+
+import io.micronaut.graphql.tools.codegen.AnnotationTemplate;
+import io.micronaut.graphql.tools.codegen.Diagnostic;
+import io.micronaut.graphql.tools.codegen.Options;
+import io.micronaut.graphql.tools.codegen.Origin;
+import io.micronaut.graphql.tools.codegen.ir.AbstractType;
+import io.micronaut.graphql.tools.codegen.ir.ContractMethod;
+import io.micronaut.graphql.tools.codegen.ir.EnumType;
+import io.micronaut.graphql.tools.codegen.ir.Field;
+import io.micronaut.graphql.tools.codegen.ir.InputField;
+import io.micronaut.graphql.tools.codegen.ir.InputType;
+import io.micronaut.graphql.tools.codegen.ir.ModelType;
+import io.micronaut.graphql.tools.codegen.ir.ResolverContract;
+import io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective;
+
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Checks the placeholders of {@code directiveAnnotations} against the directives that the schema applies to the elements that get an
+ * annotation, and warns about an entry whose directive reaches none of them.
+ */
+final class DirectiveAnnotationCheck {
+
+    private final Options options;
+    private final List<Diagnostic> diagnostics;
+    private final Set<String> used = new HashSet<>();
+    private final Set<String> reported = new HashSet<>();
+
+    private DirectiveAnnotationCheck(Options options, List<Diagnostic> diagnostics) {
+        this.options = options;
+        this.diagnostics = diagnostics;
+    }
+
+    static void check(Options options, List<EnumType> enums, List<InputType> inputs, List<ModelType> models,
+                      List<AbstractType> abstractTypes, List<ResolverContract> contracts, List<Diagnostic> diagnostics) {
+        if (options.directiveAnnotations().isEmpty()) {
+            return;
+        }
+        DirectiveAnnotationCheck check = new DirectiveAnnotationCheck(options, diagnostics);
+        for (EnumType type : enums) {
+            check.site(type.directives(), "the enum " + type.names().sdlName(), type.origin());
+        }
+        for (InputType type : inputs) {
+            check.site(type.directives(), "the input type " + type.names().sdlName(), type.origin());
+            for (InputField field : type.fields()) {
+                check.site(field.directives(), "the field " + type.names().sdlName() + "." + field.sdlName(), field.origin());
+            }
+        }
+        for (ModelType type : models) {
+            check.site(type.directives(), "the type " + type.names().sdlName(), type.origin());
+            check.fields(type.names().sdlName(), type.fields());
+        }
+        for (AbstractType type : abstractTypes) {
+            check.site(type.directives(), "the type " + type.names().sdlName(), type.origin());
+            check.fields(type.names().sdlName(), type.fields());
+        }
+        for (ResolverContract contract : contracts) {
+            for (ContractMethod method : contract.methods()) {
+                check.site(method.directives(), "the field " + method.coordinate(), method.origin());
+            }
+        }
+        for (String directive : options.directiveAnnotations().keySet()) {
+            if (!check.used.contains(directive)) {
+                diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_DIRECTIVE_ANNOTATION,
+                        "The option directiveAnnotations." + directive + " names the directive @" + directive
+                        + ", which no annotated element of the schema applies, so it changes nothing.",
+                        "directiveAnnotations." + directive, null));
+            }
+        }
+    }
+
+    private void fields(String owner, List<Field> fields) {
+        for (Field field : fields) {
+            if (field.arguments().isEmpty()) {
+                site(field.directives(), "the field " + owner + "." + field.sdlName(), field.origin());
+            }
+        }
+    }
+
+    private void site(List<AppliedDirective> directives, String where, Origin origin) {
+        for (AppliedDirective directive : directives) {
+            String text = options.directiveAnnotations().get(directive.name());
+            if (text == null) {
+                continue;
+            }
+            used.add(directive.name());
+            Map<String, String> arguments = new LinkedHashMap<>(directive.arguments());
+            for (String placeholder : AnnotationTemplate.parse(text).getPlaceholders()) {
+                if (!arguments.containsKey(placeholder)) {
+                    String message = "The option directiveAnnotations." + directive.name() + " uses the placeholder {{" + placeholder
+                            + "}}, but @" + directive.name() + " on " + where + " (" + origin + ") has no argument '" + placeholder
+                            + "'. Pass the argument in the schema or remove the placeholder.";
+                    if (reported.add(message)) {
+                        diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.UNKNOWN_ANNOTATION_PLACEHOLDER, message,
+                                "directiveAnnotations." + directive.name(), origin));
+                    }
+                }
+            }
+        }
+    }
+}

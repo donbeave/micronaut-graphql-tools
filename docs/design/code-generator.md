@@ -181,6 +181,8 @@ under the same rules):
 | Contracts | `asyncResolverFields` | list of selectors: an SDL type name, `Type.field`, or `@directive` | empty |
 | Contracts | `environmentParameter`, `throwsException`, `optionalForNullable` | boolean | `false` |
 | Contracts | `dataFetcherResultFields` | list of `Type.field` or `Type.field[]` | empty |
+| Annotations | `directiveAnnotations` | map from a directive name to an annotation text with `{{argument}}` placeholders | empty |
+| Annotations | `contractAnnotations`, `modelAnnotations` | list of annotation texts | empty |
 | Mapping | `typeMappings` | map from SDL name or `Type.field` to a class | empty, plus built-in presets |
 | Mapping | `typeMappingsFromDependencies` | boolean | `true` |
 | Mapping | `scalarWireForms` | map from an SDL scalar name to a wire form | empty, plus presets; client mode only |
