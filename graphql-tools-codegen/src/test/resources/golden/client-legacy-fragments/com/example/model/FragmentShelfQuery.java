@@ -133,6 +133,31 @@ public final class FragmentShelfQuery implements OperationDescriptor<FragmentShe
         return NAME + variables;
     }
 
+    /**
+     * Returns a new builder, which leaves every position that may be left out omitted.
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * The builder of {@link FragmentShelfQuery}: reusable and not thread-safe, and {@code build()} does not reset it.
+     */
+    public static final class Builder {
+        private Builder() {
+        }
+
+        /**
+         * Builds the value.
+         *
+         * @return the value
+         * @throws IllegalStateException when a required position was not set, or was set to null
+         */
+        public FragmentShelfQuery build() {
+            return new FragmentShelfQuery(new Variables());
+        }
+    }
+
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
     public record Data(

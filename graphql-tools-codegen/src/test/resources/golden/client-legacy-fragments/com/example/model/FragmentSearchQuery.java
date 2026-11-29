@@ -132,6 +132,44 @@ public final class FragmentSearchQuery implements OperationDescriptor<FragmentSe
         return NAME + variables;
     }
 
+    /**
+     * Returns a new builder, which leaves every position that may be left out omitted.
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * The builder of {@link FragmentSearchQuery}: reusable and not thread-safe, and {@code build()} does not reset it.
+     */
+    public static final class Builder {
+        private String text;
+
+        private Builder() {
+        }
+
+        /**
+         * Sets the value of the required position {@code text}.
+         */
+        public Builder text(String text) {
+            this.text = text;
+            return this;
+        }
+
+        /**
+         * Builds the value.
+         *
+         * @return the value
+         * @throws IllegalStateException when a required position was not set, or was set to null
+         */
+        public FragmentSearchQuery build() {
+            if (text == null) {
+                throw new IllegalStateException("The required field FragmentSearchQuery.text is not set, or is null");
+            }
+            return new FragmentSearchQuery(new Variables(text));
+        }
+    }
+
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable.Serializable
     @Serdeable.Deserializable(
