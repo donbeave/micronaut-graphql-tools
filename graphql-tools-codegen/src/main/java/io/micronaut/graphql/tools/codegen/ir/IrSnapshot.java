@@ -188,6 +188,9 @@ public final class IrSnapshot {
         details(out, "  ", type.docs(), type.directives());
         list(out, "  implements ", type.implemented());
         list(out, "  memberOf ", type.memberOf());
+        if (type.fragments() != null) {
+            out.append("  fragments ").append(names(type.fragments())).append('\n');
+        }
         fields(out, type.fields());
     }
 
