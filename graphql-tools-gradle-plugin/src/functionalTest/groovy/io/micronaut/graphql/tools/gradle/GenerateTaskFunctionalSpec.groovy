@@ -55,6 +55,7 @@ class GenerateTaskFunctionalSpec extends PluginFunctionalSpec {
             }
             graphqlTools {
                 addRuntimeDependency = false
+                codegenSpecs.configureEach { rootContracts.convention("NONE") }
                 codegen {
                     packageName = 'example'
                     typeMappings = [DateTime: 'java.time.Instant']

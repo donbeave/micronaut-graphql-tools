@@ -19,7 +19,7 @@ The plugin needs Maven 3.9 or later and a JDK 17 or later. The plugin has the ve
 [[codegenMavenPluginGenerated]]
 == What the goal generates
 
-The generated types carry the annotations of `micronaut-core` (`@Introspected`, `@Nullable` and, on a sealed interface, `@AccessorsStyle`) and are introspected by the Micronaut annotation processor of the project, so the project declares `io.micronaut:micronaut-inject` (which brings `micronaut-core`) as a dependency, as the sample does. An application that already depends on `micronaut-runtime` has it:
+The generated types carry the annotations of `micronaut-core` (`@Introspected`, `@Nullable` and, on a sealed interface, `@AccessorsStyle`) and are introspected by the Micronaut annotation processor of the project, so the project declares `io.micronaut:micronaut-inject` (which brings `micronaut-core`) as a dependency, as the sample does. The resolver contracts extend the marker interfaces of `micronaut-graphql-tools`, so the project declares that library too, unless `rootContracts` is `NONE`. An application that already depends on `micronaut-runtime` has the first:
 
 [source,xml]
 ----
