@@ -91,3 +91,10 @@ tasks.named<JavaCompile>("compileJava") {
         moduleDir.set(layout.projectDirectory)
     })
 }
+
+// -Pmanifest.update rewrites the golden binding manifest (GeneratedManifestTest)
+tasks.named<Test>("test") {
+    providers.gradleProperty("manifest.update").orNull?.let {
+        systemProperty("manifest.update", layout.projectDirectory.dir("src/test/resources/manifest").asFile.absolutePath)
+    }
+}
