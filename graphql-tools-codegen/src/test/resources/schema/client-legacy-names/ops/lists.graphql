@@ -1,0 +1,53 @@
+query Lists {
+  books {
+    title
+    author {
+      name
+      books {
+        title
+      }
+    }
+    editions {
+      year
+      statuses {
+        label
+      }
+    }
+  }
+  authors {
+    name
+    addresses {
+      city
+    }
+  }
+}
+
+query Nested($id: ID!) {
+  library(id: $id) {
+    name
+    books {
+      title
+      author {
+        name
+      }
+    }
+    featured {
+      title
+      author {
+        name
+      }
+    }
+    staff {
+      name
+    }
+    owner {
+      name
+    }
+  }
+}
+
+query Matrix {
+  shelves {
+    title
+  }
+}

@@ -120,6 +120,14 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getLanguage();
 
     /**
+     * A preset that changes the defaults of {@code modelStyle}, {@code resolverReturnType}, {@code environmentParameter} and
+     * {@code throwsException}: {@code NONE} (the default) or {@code THIRD_PARTY_CODEGEN}. An option that is set wins.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getCompatibility();
+
+    /**
      * {@code SERVER} (the default) or {@code CLIENT}.
      *
      * @return the property
@@ -162,7 +170,7 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getGeneratedAnnotation();
 
     /**
-     * {@code RECORD} (the default) or {@code BEAN}.
+     * {@code RECORD} (the default, {@code BEAN} with the preset {@code THIRD_PARTY_CODEGEN}) or {@code BEAN}.
      *
      * @return the property
      */
@@ -234,6 +242,13 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getContractNameTemplate();
 
     /**
+     * The name of a type resolver contract, with placeholders; see the generator's {@code Options}.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getTypeContractNameTemplate();
+
+    /**
      * Whether the Kotlin contracts use {@code suspend} functions.
      *
      * @return the property
@@ -271,7 +286,7 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<Boolean> getEnvironmentParameter();
 
     /**
-     * Whether every contract method declares {@code throws Exception}. {@code false} by default.
+     * Whether every contract method declares {@code throws Exception}. {@code false} by default, {@code true} with the preset {@code THIRD_PARTY_CODEGEN}.
      *
      * @return the property
      */
@@ -360,6 +375,22 @@ public abstract class CodegenSpec implements Named {
     public abstract MapProperty<String, String> getScalarWireForms();
 
     /**
+     * What client mode does with a custom scalar that has no Java class: {@code ERROR} (the default) or {@code OBJECT}, which makes it
+     * {@code Object} with a warning.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getUnmappedScalars();
+
+    /**
+     * The codec class of a custom scalar in client mode, keyed by the SDL name of the scalar: the qualified name of a
+     * {@code ScalarCodec} subclass with a public constructor without parameters. It replaces the generated wire codec. Empty by default.
+     *
+     * @return the property
+     */
+    public abstract MapProperty<String, String> getScalarCodecs();
+
+    /**
      * {@code NONE}, {@code TYPES} or {@code FIELDS} (the default).
      *
      * @return the property
@@ -419,6 +450,13 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<Boolean> getGenerateInterface();
 
     /**
+     * The shapes of the generated client: {@code DEFAULT} (the default) or {@code APOLLO_LEGACY}. Client mode only.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getClientStyle();
+
+    /**
      * The simple name of the generated interface.
      *
      * @return the property
@@ -440,6 +478,30 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getClientSchema();
 
     /**
+     * What to do with a type defined in more than one schema file: {@code ERROR} (the default), or {@code MERGE} to merge
+     * identical definitions.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getDuplicateTypes();
+
+    /**
+     * What to do with an operation defined in more than one operation document, in client mode: {@code ERROR} (the default), or
+     * {@code DEDUPLICATE} to drop identical definitions.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getDuplicateOperations();
+
+    /**
+     * What to do with a deprecated required input field or argument, in client mode: {@code ERROR} (the default), or
+     * {@code ALLOW} to pass it with a warning.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getDeprecatedRequiredInputs();
+
+    /**
      * The options in their string form: the keys of the generator's {@code Options.fromMap}, only for the options that are set.
      *
      * @return the options, in key order
@@ -447,6 +509,7 @@ public abstract class CodegenSpec implements Named {
     Map<String, String> toOptionMap() {
         Map<String, String> map = new TreeMap<>();
         put(map, "language", getLanguage());
+        put(map, "compatibility", getCompatibility());
         put(map, "mode", getMode());
         put(map, "packageName", getPackageName());
         put(map, "modelPackage", getModelPackage());
@@ -463,6 +526,7 @@ public abstract class CodegenSpec implements Named {
         put(map, "nullableAnnotation", getNullableAnnotation());
         put(map, "rootContracts", getRootContracts());
         put(map, "contractNameTemplate", getContractNameTemplate());
+        put(map, "typeContractNameTemplate", getTypeContractNameTemplate());
         put(map, "kotlinSuspend", getKotlinSuspend());
         put(map, "subscriptionReturnType", getSubscriptionReturnType());
         put(map, "resolverReturnType", getResolverReturnType());
@@ -481,6 +545,8 @@ public abstract class CodegenSpec implements Named {
         getTypeMappings().getOrElse(Map.of()).forEach((key, value) -> map.put("typeMappings." + key, value));
         put(map, "typeMappingsFromDependencies", getTypeMappingsFromDependencies());
         getScalarWireForms().getOrElse(Map.of()).forEach((key, value) -> map.put("scalarWireForms." + key, value));
+        put(map, "unmappedScalars", getUnmappedScalars());
+        getScalarCodecs().getOrElse(Map.of()).forEach((key, value) -> map.put("scalarCodecs." + key, value));
         put(map, "nameConstants", getNameConstants());
         putList(map, "includes", getIncludes());
         putList(map, "excludes", getExcludes());
@@ -488,9 +554,13 @@ public abstract class CodegenSpec implements Named {
         putList(map, "operationIncludes", getOperationIncludes());
         putList(map, "operationExcludes", getOperationExcludes());
         put(map, "generateInterface", getGenerateInterface());
+        put(map, "clientStyle", getClientStyle());
         put(map, "clientInterface", getClientInterface());
         put(map, "clientId", getClientId());
         put(map, "clientSchema", getClientSchema());
+        put(map, "duplicateTypes", getDuplicateTypes());
+        put(map, "duplicateOperations", getDuplicateOperations());
+        put(map, "deprecatedRequiredInputs", getDeprecatedRequiredInputs());
         return map;
     }
 

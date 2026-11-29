@@ -83,6 +83,12 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of two schema elements, or an element and a generated helper class, that generate the same class name. */
     public static final String NAME_COLLISION = "name-collision";
 
+    /**
+     * The code of two names of a client input type, variables type or result model that generate the same Java name, and, in the style
+     * {@code APOLLO_LEGACY}, of a request class that has the name of another generated type or of a schema type. An error.
+     */
+    public static final String CLIENT_NAME_COLLISION = "client-name-collision";
+
     /** The code of a field or argument whose type is a root operation type, which has no model. */
     public static final String ROOT_TYPE_REFERENCE = "root-type-reference";
 
@@ -122,6 +128,12 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of a {@code scalarWireForms} entry that names no custom scalar that the operations reach. A warning. */
     public static final String UNUSED_SCALAR_WIRE_FORM = "unused-scalar-wire-form";
 
+    /** The code of a custom scalar in mode {@code CLIENT} that {@code unmappedScalars} OBJECT gives the class {@code Object}. A warning. */
+    public static final String UNMAPPED_SCALAR_OBJECT = "unmapped-scalar-object";
+
+    /** The code of a {@code scalarCodecs} class that is not a {@code ScalarCodec} or has no public constructor without parameters. An error. */
+    public static final String INVALID_SCALAR_CODEC = "invalid-scalar-codec";
+
     /** The code of a union or interface that has a member that {@code typeMappings} maps to an external class. A warning. */
     public static final String MAPPED_MEMBER = "mapped-member";
 
@@ -157,6 +169,9 @@ public record Diagnostic(Severity severity, String code, String message, String 
 
     /** The code of an operation whose assembled document the schema does not accept, or whose fragment is defined nowhere. */
     public static final String OPERATION_INVALID = "operation-invalid";
+
+    /** The code of a deprecated required input: an error, or a warning when the option {@code deprecatedRequiredInputs} is {@code ALLOW}. */
+    public static final String DEPRECATED_REQUIRED_INPUT = "deprecated-required-input";
 
     /** The code of a schema that cannot be built for the validation of the operations. */
     public static final String CLIENT_SCHEMA_INVALID = "client-schema-invalid";

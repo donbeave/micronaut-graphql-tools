@@ -1,0 +1,43 @@
+fragment BookBits on Book {
+  title
+  author {
+    name
+  }
+}
+
+query Abstract($id: ID!) {
+  search(text: "x") {
+    __typename
+    ... on Book {
+      title
+      author {
+        name
+      }
+    }
+    ... on Author {
+      name
+      books {
+        title
+      }
+    }
+  }
+  node(id: $id) {
+    id
+    ... on Book {
+      title
+      editions {
+        year
+      }
+    }
+    ... on Author {
+      name
+    }
+  }
+}
+
+query Spread {
+  books {
+    ...BookBits
+    id
+  }
+}

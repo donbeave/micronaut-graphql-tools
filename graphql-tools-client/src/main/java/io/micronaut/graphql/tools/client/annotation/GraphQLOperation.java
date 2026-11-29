@@ -53,6 +53,12 @@ public @interface GraphQLOperation {
     Method method() default Method.POST;
 
     /**
+     * @return what the method returns: {@link Payload#AUTO} (the default) is the value of the only root field of the operation when it
+     * selects one and the {@code data} object otherwise, and {@link Payload#DATA} is always the {@code data} object
+     */
+    Payload payload() default Payload.AUTO;
+
+    /**
      * The HTTP methods of a GraphQL request.
      */
     enum Method {
@@ -62,6 +68,18 @@ public @interface GraphQLOperation {
 
         /** The operation is in the query string of the request; only a query can use it. */
         GET
+    }
+
+    /**
+     * What the return type of an operation method is read as.
+     */
+    enum Payload {
+
+        /** The value of the only root field when the operation selects one, the {@code data} object otherwise. */
+        AUTO,
+
+        /** The {@code data} object, whatever the operation selects. */
+        DATA
     }
 
 }

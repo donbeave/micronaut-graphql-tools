@@ -172,15 +172,16 @@ public final class IrBuilder {
         Objects.requireNonNull(operations, "operations");
         List<Diagnostic> diagnostics = new ArrayList<>(options.validate());
         List<SchemaSource> sources = discovery.apply(diagnostics);
-        SchemaLoader.Loaded loaded = SchemaLoader.load(sources, diagnostics);
+        SchemaLoader.Loaded loaded = SchemaLoader.load(sources, options.duplicateTypes(), diagnostics);
         Map<String, String> inherited = options.typeMappingsFromDependencies()
                 ? TypeMappingsFile.read(dependencies, diagnostics) : Map.of();
+        ScalarCodecClasses.check(options, dependencies, diagnostics);
         Ir ir = Ir.EMPTY;
         boolean schemaUsable = diagnostics.stream().noneMatch(Diagnostic::isError);
         OperationDocuments.Parsed documents = null;
         if (options.mode() == Mode.CLIENT && schemaUsable) {
             // a problem of one document does not stop the check of the others: the operations that are well formed are still lowered
-            documents = OperationDocuments.parse(operations.read(options, diagnostics), diagnostics);
+            documents = OperationDocuments.parse(operations.read(options, diagnostics), options.duplicateOperations(), diagnostics);
         }
         if (schemaUsable) {
             ir = Lowering.lower(options, loaded.schema(), inherited, documents, diagnostics);

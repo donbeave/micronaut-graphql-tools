@@ -53,13 +53,29 @@ val generatedClientRuntimeClasspath by configurations.creating {
         attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
     }
 }
+// The same with an embedded HTTP server and graphql-java, for the specs that run a generated client against a server of their own.
+val generatedClientServerClasspath by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+    }
+}
 // The Kotlin compiler that compiles the Kotlin callers of the generated Java (CodegenKotlinCallerSpec). Its version is the Kotlin of the
 // test suites, which the Micronaut BOM does not manage (it manages 1.9.x); the compiler runs in a process of its own with this class path.
 val kotlinCompiler by configurations.creating {
     isCanBeConsumed = false
     isCanBeResolved = true
 }
+// The oracle of the differential test of the legacy nested type names (#967): the compiler of the older generated-types client line, with its
+// own dependencies, which the test runs in a class loader of its own. It is optional: when it cannot be resolved (offline), the test skips itself.
+val legacyCompiler by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
 dependencies {
+    legacyCompiler(libs.apollo.legacy.compiler)
     generatedClientClasspath(platform(libs.micronaut.platform))
     generatedClientClasspath(projects.micronautGraphqlToolsClient)
     generatedClientClasspath(mnSerde.micronaut.serde.jackson)
@@ -67,6 +83,13 @@ dependencies {
     generatedClientRuntimeClasspath(projects.micronautGraphqlToolsClient)
     generatedClientRuntimeClasspath(mnSerde.micronaut.serde.jackson)
     generatedClientRuntimeClasspath(mnLogging.logback.classic)
+    generatedClientServerClasspath(platform(libs.micronaut.platform))
+    generatedClientServerClasspath(projects.micronautGraphqlToolsClient)
+    generatedClientServerClasspath(mnSerde.micronaut.serde.jackson)
+    generatedClientServerClasspath(mn.micronaut.http.server.netty)
+    generatedClientServerClasspath(mn.micronaut.http.client)
+    generatedClientServerClasspath(mnGraphql.graphql.java)
+    generatedClientServerClasspath(mnLogging.logback.classic)
     kotlinCompiler(libs.kotlin.compiler.embeddable)
 }
 
@@ -133,11 +156,14 @@ tasks.named<Test>("test") {
     inputs.files(generatedClientClasspath).withPropertyName("generatedClientClasspath")
     inputs.files(generatedClientRuntimeClasspath).withPropertyName("generatedClientRuntimeClasspath")
     inputs.files(kotlinCompiler).withPropertyName("kotlinCompiler")
+    inputs.property("legacyCompilerVersion", libs.versions.apollo.legacy.compiler)
     // resolved when the task runs, so that the jar of the client module is built first
     doFirst {
         systemProperty("codegen.client.classpath", generatedClientClasspath.asPath)
         systemProperty("codegen.client.runtime.classpath", generatedClientRuntimeClasspath.asPath)
+        systemProperty("codegen.client.server.classpath", generatedClientServerClasspath.asPath)
         systemProperty("codegen.kotlin.compiler", kotlinCompiler.asPath)
+        systemProperty("codegen.legacy.classpath", runCatching { legacyCompiler.resolve().joinToString(File.pathSeparator) }.getOrElse { "" })
     }
     // OptionsDocumentationSpec reads the Javadoc of Options behind Gradle's back.
     systemProperty("codegen.sources", layout.projectDirectory.dir("src/main/java/io/micronaut/graphql/tools/codegen").asFile.absolutePath)

@@ -33,6 +33,7 @@ final class OptionsValidator {
     private static final Pattern OMISSION_SELECTOR = Pattern.compile("([_A-Za-z][_0-9A-Za-z]*|\\*)\\.([_A-Za-z][_0-9A-Za-z]*|\\*)");
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([^{}]*)}");
     private static final List<String> PLACEHOLDERS = List.of("Field", "Operation");
+    private static final List<String> TYPE_PLACEHOLDERS = List.of("Type", "Field");
 
     private final Options options;
     private final List<Diagnostic> found = new ArrayList<>();
@@ -94,7 +95,11 @@ final class OptionsValidator {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "omissionFields",
                     "The option omissionFields selects input fields for inputOmission ARGUMENT_VALUE, so it needs inputOmission ARGUMENT_VALUE, not NONE."));
         }
-        contractNameTemplate();
+        template("contractNameTemplate", options.contractNameTemplate(), PLACEHOLDERS);
+        if (!options.typeContractNameTemplate().isEmpty()) {
+            template("typeContractNameTemplate", options.typeContractNameTemplate(),
+                    options.typeContracts() == TypeContracts.PER_FIELD ? TYPE_PLACEHOLDERS : List.of("Type"));
+        }
         for (Map.Entry<String, String> mapping : options.typeMappings().entrySet()) {
             typeMapping(mapping.getKey(), mapping.getValue());
         }
@@ -104,6 +109,17 @@ final class OptionsValidator {
         if (options.mode() != Mode.CLIENT && !options.scalarWireForms().isEmpty()) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "scalarWireForms",
                     "The option scalarWireForms is the wire form of a client, so it needs mode CLIENT, not " + options.mode() + "."));
+        }
+        for (Map.Entry<String, String> codec : options.scalarCodecs().entrySet()) {
+            scalarCodec(codec.getKey(), codec.getValue());
+        }
+        if (options.mode() != Mode.CLIENT && !options.scalarCodecs().isEmpty()) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "scalarCodecs",
+                    "The option scalarCodecs is the codec of a client, so it needs mode CLIENT, not " + options.mode() + "."));
+        }
+        if (options.mode() != Mode.CLIENT && options.unmappedScalars() != UnmappedScalars.ERROR) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "unmappedScalars",
+                    "The option unmappedScalars is the rule of a client, so it needs mode CLIENT, not " + options.mode() + "."));
         }
         patterns("includes", options.includes());
         patterns("excludes", options.excludes());
@@ -122,9 +138,25 @@ final class OptionsValidator {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "generateInterface",
                     "The option generateInterface generates a client, so it needs mode CLIENT, not " + options.mode() + "."));
         }
+        if (options.clientStyle() != ClientStyle.DEFAULT && options.mode() != Mode.CLIENT) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "clientStyle",
+                    "The option clientStyle " + options.clientStyle() + " shapes a client, so it needs mode CLIENT, not " + options.mode() + "."));
+        }
         if (options.kotlinSuspend() && options.language() != Language.KOTLIN) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "kotlinSuspend",
                     "The option kotlinSuspend needs language KOTLIN, not " + options.language() + "."));
+        }
+        if (options.mode() != Mode.CLIENT && options.duplicateOperations() != DuplicateOperations.ERROR) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "duplicateOperations",
+                    "The option duplicateOperations applies to the operation documents of a client, so it needs mode CLIENT, not " + options.mode() + "."));
+        }
+        if (options.mode() != Mode.CLIENT && options.deprecatedRequiredInputs() != DeprecatedRequiredInputs.ERROR) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "deprecatedRequiredInputs",
+                    "The option deprecatedRequiredInputs applies to the schema check of a client, so it needs mode CLIENT, not " + options.mode() + "."));
+        }
+        if (options.mode() == Mode.CLIENT && options.compatibility() != Compatibility.NONE) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "compatibility",
+                    "The option compatibility " + options.compatibility() + " is a preset of the code of a server, so it needs mode SERVER, not CLIENT."));
         }
         if (options.mode() == Mode.CLIENT && options.inputOmission() != InputOmission.NONE) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "inputOmission",
@@ -221,19 +253,18 @@ final class OptionsValidator {
         }
     }
 
-    private void contractNameTemplate() {
-        String template = options.contractNameTemplate();
+    private void template(String option, String template, List<String> placeholders) {
         Matcher matcher = PLACEHOLDER.matcher(template);
         boolean known = true;
         while (matcher.find()) {
-            if (!PLACEHOLDERS.contains(matcher.group(1))) {
+            if (!placeholders.contains(matcher.group(1))) {
                 known = false;
-                invalid("contractNameTemplate", "The option contractNameTemplate has the unknown placeholder {" + matcher.group(1)
-                        + "}; the placeholders are " + PLACEHOLDERS.stream().map(p -> "{" + p + "}").toList() + ".");
+                invalid(option, "The option " + option + " has the unknown placeholder {" + matcher.group(1)
+                        + "}; the placeholders are " + placeholders.stream().map(p -> "{" + p + "}").toList() + ".");
             }
         }
         if (known && !JavaNames.isIdentifier(PLACEHOLDER.matcher(template).replaceAll("X"))) {
-            invalid("contractNameTemplate", "The option contractNameTemplate must give a Java identifier, not '" + template + "'.");
+            invalid(option, "The option " + option + " must give a Java identifier, not '" + template + "'.");
         }
     }
 
@@ -256,6 +287,16 @@ final class OptionsValidator {
         }
         if (Arrays.stream(ScalarWireForm.values()).noneMatch(form -> form.name().equals(value))) {
             invalid(option, "The option " + option + " must be one of " + Arrays.toString(ScalarWireForm.values()) + ", not '" + value + "'.");
+        }
+    }
+
+    private void scalarCodec(String key, String value) {
+        String option = "scalarCodecs." + key;
+        if (!GRAPHQL_NAME.matcher(key).matches()) {
+            invalid(option, "The option " + option + " must have an SDL name as its key, not '" + key + "'.");
+        }
+        if (!JavaNames.isQualifiedName(value)) {
+            invalid(option, "The option " + option + " must be a qualified class name, not '" + value + "'.");
         }
     }
 

@@ -71,6 +71,9 @@ compare "jmh" "$(catalog jmh)" "$(newest $CENTRAL org.openjdk.jmh jmh-core '^[0-
 compare "jmh plugin" "$(plugin_pin me.champeau.jmh)" "$(newest $PORTAL me.champeau.jmh me.champeau.jmh.gradle.plugin '^[0-9.]+$')" "newest"
 compare "jetbrains-annotations" "$(catalog jetbrains-annotations)" "$(newest $CENTRAL org.jetbrains annotations '^[0-9.]+$')" "newest"
 compare "graphql-java-datetime" "$(catalog graphql-java-datetime)" "$(newest $CENTRAL com.tailrocks.graphql graphql-java-datetime '^[0-9.]+$')" "newest"
+# Exception: the oracle of the differential test of the legacy nested type names (graphql-tools-codegen, test scope). It is the 2.x line of an older client
+# generator, which stays on that line because it is what the legacy style reproduces; the newest 2.x release is the pin.
+compare "apollo-legacy-compiler" "$(catalog apollo-legacy-compiler)" "$(newest $CENTRAL com.apollographql.apollo apollo-compiler '^2\.[0-9.]+$')" "2.x (the line the legacy style reproduces)"
 compare "archunit" "$(catalog archunit)" "$(newest $CENTRAL com.tngtech.archunit archunit '^[0-9.]+$')" "newest"
 
 # graphql-java legs: each pin is the newest release of its line (floor 21.x, default 22.x, ceiling 25.x until GJ26).

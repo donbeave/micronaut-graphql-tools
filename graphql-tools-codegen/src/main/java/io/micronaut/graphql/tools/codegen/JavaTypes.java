@@ -17,6 +17,7 @@ package io.micronaut.graphql.tools.codegen;
 
 import io.micronaut.graphql.tools.codegen.ir.ContractMethod;
 import io.micronaut.graphql.tools.codegen.ir.Field;
+import io.micronaut.graphql.tools.codegen.ir.shared.Names;
 import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 import io.micronaut.sourcegen.javapoet.AnnotationSpec;
@@ -109,6 +110,17 @@ final class JavaTypes {
     }
 
     /**
+     * The type that a plain builder setter takes for a position that may be left out: the type that an {@code InputValue} wraps, marked
+     * nullable at the outermost level, because {@code null} sends an explicit null.
+     *
+     * @param type the type of the position
+     * @return the Java type
+     */
+    TypeName nullableValue(TypeRef type) {
+        return reference(type, true);
+    }
+
+    /**
      * The type of a type argument that is not a position of the model: a reference type without the nullable annotation, at every level.
      *
      * @param type the type
@@ -135,6 +147,21 @@ final class JavaTypes {
         return (forceNullable || type.isNullable()) && nullable != null ? name.annotated(nullable) : name;
     }
 
+    /**
+     * The class of a generated type. A simple name with dots is a nested type: the names of its enclosing types, then its own.
+     *
+     * @param names the names of the type
+     * @return the class
+     */
+    static ClassName className(Names names) {
+        String[] path = names.simpleName().split("\\.");
+        return ClassName.get(names.packageName(), path[0], java.util.Arrays.copyOfRange(path, 1, path.length));
+    }
+
+    static String qualify(String packageName, String simpleName) {
+        return packageName.isEmpty() ? simpleName : packageName + "." + simpleName;
+    }
+
     private static TypeName erased(TypeRef type) {
         if (type instanceof TypeRef.Builtin builtin) {
             return switch (builtin.scalar()) {
@@ -147,6 +174,6 @@ final class JavaTypes {
             return ClassName.bestGuess(mapped.className());
         }
         TypeRef.Reference reference = (TypeRef.Reference) type;
-        return ClassName.get(reference.target().packageName(), reference.target().simpleName());
+        return className(reference.target());
     }
 }

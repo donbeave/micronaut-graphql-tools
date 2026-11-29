@@ -40,6 +40,7 @@ import io.micronaut.graphql.tools.codegen.Origin;
 import io.micronaut.graphql.tools.codegen.RootContracts;
 import io.micronaut.graphql.tools.codegen.TypeContracts;
 import io.micronaut.graphql.tools.codegen.ScalarWireForm;
+import io.micronaut.graphql.tools.codegen.UnmappedScalars;
 import io.micronaut.graphql.tools.codegen.SealedAbstractTypes;
 import io.micronaut.graphql.tools.codegen.ir.AbstractType;
 import io.micronaut.graphql.tools.codegen.ir.Argument;
@@ -88,6 +89,7 @@ final class Lowering {
     static final String TYPE_CONSTANT = "TYPE";
 
     private static final int MAX_INPUT_SLOTS = 254;
+    private static final String OBJECT = "java.lang.Object";
 
     private static final Map<String, BuiltinScalar> BUILTIN = Map.of(
             "ID", BuiltinScalar.ID, "String", BuiltinScalar.STRING, "Int", BuiltinScalar.INT, "Float", BuiltinScalar.FLOAT,
@@ -235,7 +237,7 @@ final class Lowering {
 
     // the name of a generated type of a client operation: a result model, a request class or the variables of an operation
     void unit(String packageName, String simpleName, String description, Origin origin) {
-        String problem = ReservedNames.typeNameProblem(options.language(), simpleName);
+        String problem = ReservedNames.typeNameProblem(options.language(), simpleName.substring(simpleName.lastIndexOf('.') + 1));
         if (problem != null) {
             error(Diagnostic.RESERVED_NAME, "The " + description + " cannot be generated as the class " + simpleName + ": it is a "
                     + problem + ". Rename the operation or the field, or set typeNamePrefix or typeNameSuffix.", origin);
@@ -257,6 +259,9 @@ final class Lowering {
             if (type == null || type.kind == Kind.SCALAR) {
                 mapped = ScalarPresets.presets().get(name);
             }
+            if (mapped == null && type != null && type.kind == Kind.SCALAR && options.mode() == Mode.CLIENT && options.unmappedScalars() == UnmappedScalars.OBJECT) {
+                mapped = OBJECT;
+            }
         }
         return mapped;
     }
@@ -269,6 +274,9 @@ final class Lowering {
             return null;
         }
         String named = options.scalarWireForms().get(name);
+        if (options.scalarCodecs().containsKey(name)) {
+            return null;
+        }
         if (named == null) {
             return ScalarWireForm.presetOf(className);
         }
@@ -282,7 +290,7 @@ final class Lowering {
 
     private void checkWireForm(MergedType type, String className) {
         String named = options.scalarWireForms().get(type.name);
-        if (named == null || wireForm(type.name, className) != null) {
+        if (named == null || options.scalarCodecs().containsKey(type.name) || wireForm(type.name, className) != null) {
             return;
         }
         boolean known = Arrays.stream(ScalarWireForm.values()).anyMatch(form -> form.name().equals(named));
@@ -294,6 +302,11 @@ final class Lowering {
                     + ". Map the scalar to a class that supports " + named + " with typeMappings." + type.name + ", or change the wire form.",
                     type.origin);
         }
+    }
+
+    private boolean customScalar(String name) {
+        MergedType type = schema.types.get(name);
+        return options.mode() == Mode.CLIENT && type != null && type.kind == Kind.SCALAR;
     }
 
     private boolean external(String name) {
@@ -540,15 +553,21 @@ final class Lowering {
             return;
         }
         String className = mapping(type.name);
+        if (OBJECT.equals(className) && options.mode() == Mode.CLIENT && options.unmappedScalars() == UnmappedScalars.OBJECT
+                && options.typeMappings().get(type.name) == null && inherited.get(type.name) == null) {
+            diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNMAPPED_SCALAR_OBJECT, "The custom scalar '" + type.name
+                    + "' (" + type.origin + ") has no Java class, so it is java.lang.Object: its value is whatever Micronaut Serialization reads"
+                    + " for the JSON token. Map it with the option typeMappings." + type.name + " to read it as a class.", null, type.origin));
+        }
         reachedScalars.add(type.name);
         checkWireForm(type, className);
         ScalarWireForm wire = wireForm(type.name, className);
         Names scalarNames = names.get(type.name);
-        if (wire != null) {
+        if (wire != null || options.scalarCodecs().containsKey(type.name)) {
             unit(scalarNames.packageName(), scalarNames.simpleName() + ScalarType.CODEC_SUFFIX, "wire codec of the scalar " + type.name, type.origin);
         }
         scalars.add(new ScalarType(scalarNames, text.docs(type.base, description(type), type.directives), className, wire,
-                text.directives(type.directives), type.origin));
+                options.scalarCodecs().get(type.name), text.directives(type.directives), type.origin));
     }
 
     private static Description description(MergedType type) {
@@ -583,6 +602,9 @@ final class Lowering {
             return;
         }
         List<InputField> fields = new ArrayList<>(type.inputFields.size());
+        if (options.mode() == Mode.CLIENT) {
+            checkClientNames("fields", type.name, type.inputFields.stream().map(InputValueDefinition::getName).toList(), type.origin);
+        }
         for (InputValueDefinition field : type.inputFields) {
             Origin origin = SchemaLoader.origin(field);
             checkField("field", type.name, field.getName(), origin);
@@ -1032,17 +1054,25 @@ final class Lowering {
             }
             String kind = type.kind == Kind.INTERFACE ? "interface type" : "object type";
             if (options.typeContracts() == TypeContracts.PER_TYPE) {
-                result.add(contract(null, sourceClass, type.name, type.name + TYPE_CONTRACT_SUFFIX, methods, fields.get(0).origin(),
+                result.add(contract(null, sourceClass, type.name, typeContractName(type.name, null), methods, fields.get(0).origin(),
                         "the resolver contract of the " + kind + " '" + type.name + "'", "The " + kind + " names "));
             } else {
                 for (ContractMethod method : methods) {
                     result.add(contract(null, sourceClass, type.name + "." + method.coordinate().fieldName(),
-                            type.name + capitalize(method.name()) + TYPE_CONTRACT_SUFFIX, List.of(method), method.origin(),
+                            typeContractName(type.name, method.name()), List.of(method), method.origin(),
                             "the resolver contract of the field '" + method.coordinate() + "'", "The field names "));
                 }
             }
         }
         return result;
+    }
+
+    private String typeContractName(String type, String field) {
+        String template = options.typeContractNameTemplate();
+        if (template.isEmpty()) {
+            return field == null ? type + TYPE_CONTRACT_SUFFIX : type + capitalize(field) + TYPE_CONTRACT_SUFFIX;
+        }
+        return template.replace("{Type}", type).replace("{Field}", field == null ? "" : capitalize(field));
     }
 
     // an argument with a default value may be left out, so its parameter is nullable
@@ -1187,11 +1217,27 @@ final class Lowering {
     }
 
     void checkField(String what, String owner, String name, Origin origin) {
-        checkReserved(what, owner + "." + name, name, origin);
-        if (OBJECT_METHODS.contains(name)) {
+        boolean client = options.mode() == Mode.CLIENT;
+        if (!client) {
+            checkReserved(what, owner + "." + name, name, origin);
+        }
+        String component = client ? ClientIdentifiers.of(name) : name;
+        if (OBJECT_METHODS.contains(component)) {
             error(Diagnostic.OBJECT_METHOD_NAME, "The " + what + " '" + owner + "." + name + "' (" + origin + ") clashes with a method of"
-                    + " java.lang.Object: a record component cannot be named " + name + ". Rename it in the schema; the generator has no"
+                    + " java.lang.Object: a record component cannot be named " + component + ". Rename it in the schema; the generator has no"
                     + " renaming option yet.", origin);
+        }
+    }
+
+    void checkClientNames(String what, String owner, List<String> names, Origin origin) {
+        Map<String, String> seen = new HashMap<>();
+        for (String name : names) {
+            String identifier = ClientIdentifiers.of(name);
+            String first = seen.putIfAbsent(identifier, name);
+            if (first != null) {
+                error(Diagnostic.CLIENT_NAME_COLLISION, "The " + what + " names '" + first + "' and '" + name + "' of '" + owner + "' ("
+                        + origin + ") both generate the name " + identifier + ". Rename one of them in the schema or the document.", origin);
+            }
         }
     }
 
@@ -1227,7 +1273,11 @@ final class Lowering {
         }
         if (mapped != null) {
             ScalarWireForm wire = byName ? wireForm(name, mapped) : null;
-            return wire == null ? new TypeRef.Mapped(mapped, nullable) : new TypeRef.Mapped(mapped, nullable, name, wire);
+            if (wire != null) {
+                return new TypeRef.Mapped(mapped, nullable, name, wire);
+            }
+            return byName && customScalar(name) && options.scalarCodecs().containsKey(name) ? new TypeRef.Mapped(mapped, nullable, name, null)
+                    : new TypeRef.Mapped(mapped, nullable);
         }
         BuiltinScalar builtin = BUILTIN.get(name);
         if (builtin != null) {
