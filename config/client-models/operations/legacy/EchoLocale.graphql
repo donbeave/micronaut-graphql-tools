@@ -1,0 +1,3 @@
+query EchoLocale($tag: Locale!) {
+  echoLocale(tag: $tag)
+}

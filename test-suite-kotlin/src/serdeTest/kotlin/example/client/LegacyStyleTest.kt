@@ -1,0 +1,138 @@
+/*
+ * Copyright 2021-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package example.client
+
+import example.codegen.LocaleTagCodec
+import example.codegen.legacy.model.AllBooksQuery
+import example.codegen.legacy.model.EchoLocaleQuery
+import example.codegen.legacy.model.FragmentBooksQuery
+import example.codegen.legacy.model.LocaleWire
+import example.codegen.legacy.model.RecentBooksQuery
+import example.codegen.legacy.model.SignInMutation
+import example.codegen.legacy.model.SignUpInput
+import example.codegen.legacy.model.SignUpMutation
+import example.codegen.legacy.model.ValidationErrorCode
+import io.micronaut.graphql.tools.client.GraphQLHttpClient
+import io.micronaut.graphql.tools.client.InputValue
+import io.micronaut.graphql.tools.client.annotation.GraphQLClient
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+import java.util.Locale
+
+/**
+ * The calls of the migration guide in the style APOLLO_LEGACY, read from Kotlin through properties: the "after" of the same test in the
+ * default client style.
+ */
+@MicronautTest
+class LegacyStyleTest(
+    @GraphQLClient("/") private val http: GraphQLHttpClient,
+    private val mapper: ObjectMapper,
+    private val localeWire: LocaleWire
+) {
+
+    @Test
+    fun aMutationIsBuiltWithBuildersAndTheWholeDataIsRead() {
+        // tag::sign-up[]
+        val response = http.executeBlocking(
+            SignUpMutation.builder()
+                .input(SignUpInput.builder().username("test").password("secret").firstName("Test").lastName("User").build())
+                .build()
+        )
+
+        val payload = response.data.signUp
+        val error = assertInstanceOf(SignUpMutation.AsValidationError::class.java, payload.error)
+        assertEquals(ValidationErrorCode.DUPLICATE, error.validationCode)
+        assertEquals("ValidationError", error.__typename)
+        assertNull(response.errors)
+        // end::sign-up[]
+    }
+
+    @Test
+    fun aBuilderHasThreeStatesForAPositionThatMayBeLeftOut() {
+        // tag::presence[]
+        val byDefault = http.executeBlocking(RecentBooksQuery.builder().build()).dataOrThrow().recentBooks.size
+        val unlimited = http.executeBlocking(RecentBooksQuery.builder().limit(null).build()).dataOrThrow().recentBooks.size
+        val two = http.executeBlocking(RecentBooksQuery.builder().limit(2).build()).dataOrThrow().recentBooks.size
+
+        assertEquals(3, byDefault)
+        assertEquals(5, unlimited)
+        assertEquals(2, two)
+        // end::presence[]
+        assertEquals(5, http.executeBlocking(RecentBooksQuery.builder().limitInput(InputValue.nullValue()).build()).dataOrThrow().recentBooks.size)
+        assertEquals("{}", mapper.writeValueAsString(RecentBooksQuery.builder().build().variables))
+        assertEquals("{\"limit\":null}", mapper.writeValueAsString(RecentBooksQuery.builder().limit(null).build().variables))
+        assertEquals("{\"limit\":2}", mapper.writeValueAsString(RecentBooksQuery.builder().limitInput(InputValue.of(2)).build().variables))
+        assertEquals("{}", mapper.writeValueAsString(RecentBooksQuery.builder().limit(2).limitInput(InputValue.omitted()).build().variables))
+    }
+
+    @Test
+    fun aRequiredPositionThatWasNeverSetFailsWhenTheRequestIsBuilt() {
+        val failure = assertThrows(IllegalStateException::class.java) { SignUpInput.builder().username("test").build() }
+
+        assertEquals(true, failure.message!!.contains("SignUpInput.password"))
+        assertThrows(IllegalStateException::class.java) { SignInMutation.builder().username("test").build() }
+    }
+
+    @Test
+    fun aUnionMemberIsTestedWithIsOrAnExhaustiveWhen() {
+        // tag::union[]
+        val error: SignInMutation.Error = http.executeBlocking(SignInMutation.builder().username("test").password("wrong").build())
+            .dataOrThrow().signIn.error!!
+
+        val description = when (error) {
+            is SignInMutation.AsValidationError -> "validation " + error.validationCode.rawValue()
+            is SignInMutation.AsSecurityError -> "security " + error.securityCode.rawValue()
+            is SignInMutation.AsError -> "other " + error.__typename
+        }
+
+        assertEquals("security INCORRECT_CREDENTIALS", description)
+        // end::union[]
+    }
+
+    @Test
+    fun theFragmentsOfARecordAreHeldByItsFragmentsAccessor() {
+        // tag::fragments[]
+        val book = http.executeBlocking(FragmentBooksQuery.builder().build()).dataOrThrow().allBooks[0]
+
+        assertEquals(book.title, book.fragments.bookBasics.title)
+        assertEquals(book.sellers.size, book.fragments.bookSellers.sellers.size)
+        // end::fragments[]
+    }
+
+    @Test
+    fun aScalarCodecOfTheBuildReadsAndWritesTheScalar() {
+        // tag::scalar-codec[]
+        val tag = Locale.forLanguageTag("pt-BR")
+
+        val data = http.executeBlocking(EchoLocaleQuery.builder().tag(tag).build()).dataOrThrow()
+
+        assertEquals(tag, data.echoLocale)
+        assertInstanceOf(LocaleTagCodec::class.java, localeWire)
+        // end::scalar-codec[]
+    }
+
+    @Test
+    fun aQueryWithoutVariablesHasABuilderToo() {
+        val data = http.executeBlocking(AllBooksQuery.builder().build()).dataOrThrow()
+
+        assertEquals(5, data.allBooks.size)
+    }
+}

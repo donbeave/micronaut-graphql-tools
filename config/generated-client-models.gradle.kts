@@ -87,7 +87,7 @@ registerGeneration("older", clientModelsDir.dir("schema-older"), clientModelsDir
 // The same two clients in the style APOLLO_LEGACY: the result types are nested in the request classes and read through accessors
 registerGeneration("legacy", layout.projectDirectory.dir("src/main/resources"), clientModelsDir.dir("operations/legacy"),
     listOf("packageName=example.codegen.legacy", "clientStyle=APOLLO_LEGACY", "generateInterface=true", "clientInterface=LegacyClient",
-        "clientId=generated", "clientSchema=server"))
+        "clientId=generated", "clientSchema=server", "typeMappings.Locale=java.util.Locale", "scalarCodecs.Locale=example.codegen.LocaleTagCodec"))
 registerGeneration("legacyOlder", clientModelsDir.dir("schema-older"), clientModelsDir.dir("operations/older"),
     listOf("packageName=example.codegen.legacyolder", "clientStyle=APOLLO_LEGACY"))
 
