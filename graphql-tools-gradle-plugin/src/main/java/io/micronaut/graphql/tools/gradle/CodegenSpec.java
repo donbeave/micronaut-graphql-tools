@@ -120,6 +120,14 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getLanguage();
 
     /**
+     * A preset that changes the defaults of {@code modelStyle}, {@code resolverReturnType}, {@code environmentParameter} and
+     * {@code throwsException}: {@code NONE} (the default) or {@code THIRD_PARTY_CODEGEN}. An option that is set wins.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getCompatibility();
+
+    /**
      * {@code SERVER} (the default) or {@code CLIENT}.
      *
      * @return the property
@@ -162,7 +170,7 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getGeneratedAnnotation();
 
     /**
-     * {@code RECORD} (the default) or {@code BEAN}.
+     * {@code RECORD} (the default, {@code BEAN} with the preset {@code THIRD_PARTY_CODEGEN}) or {@code BEAN}.
      *
      * @return the property
      */
@@ -234,6 +242,13 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getContractNameTemplate();
 
     /**
+     * The name of a type resolver contract, with placeholders; see the generator's {@code Options}.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getTypeContractNameTemplate();
+
+    /**
      * Whether the Kotlin contracts use {@code suspend} functions.
      *
      * @return the property
@@ -271,7 +286,7 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<Boolean> getEnvironmentParameter();
 
     /**
-     * Whether every contract method declares {@code throws Exception}. {@code false} by default.
+     * Whether every contract method declares {@code throws Exception}. {@code false} by default, {@code true} with the preset {@code THIRD_PARTY_CODEGEN}.
      *
      * @return the property
      */
@@ -447,6 +462,7 @@ public abstract class CodegenSpec implements Named {
     Map<String, String> toOptionMap() {
         Map<String, String> map = new TreeMap<>();
         put(map, "language", getLanguage());
+        put(map, "compatibility", getCompatibility());
         put(map, "mode", getMode());
         put(map, "packageName", getPackageName());
         put(map, "modelPackage", getModelPackage());
@@ -463,6 +479,7 @@ public abstract class CodegenSpec implements Named {
         put(map, "nullableAnnotation", getNullableAnnotation());
         put(map, "rootContracts", getRootContracts());
         put(map, "contractNameTemplate", getContractNameTemplate());
+        put(map, "typeContractNameTemplate", getTypeContractNameTemplate());
         put(map, "kotlinSuspend", getKotlinSuspend());
         put(map, "subscriptionReturnType", getSubscriptionReturnType());
         put(map, "resolverReturnType", getResolverReturnType());

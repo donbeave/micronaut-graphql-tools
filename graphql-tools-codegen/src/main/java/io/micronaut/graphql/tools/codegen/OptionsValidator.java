@@ -33,6 +33,7 @@ final class OptionsValidator {
     private static final Pattern OMISSION_SELECTOR = Pattern.compile("([_A-Za-z][_0-9A-Za-z]*|\\*)\\.([_A-Za-z][_0-9A-Za-z]*|\\*)");
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([^{}]*)}");
     private static final List<String> PLACEHOLDERS = List.of("Field", "Operation");
+    private static final List<String> TYPE_PLACEHOLDERS = List.of("Type", "Field");
 
     private final Options options;
     private final List<Diagnostic> found = new ArrayList<>();
@@ -94,7 +95,11 @@ final class OptionsValidator {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "omissionFields",
                     "The option omissionFields selects input fields for inputOmission ARGUMENT_VALUE, so it needs inputOmission ARGUMENT_VALUE, not NONE."));
         }
-        contractNameTemplate();
+        template("contractNameTemplate", options.contractNameTemplate(), PLACEHOLDERS);
+        if (!options.typeContractNameTemplate().isEmpty()) {
+            template("typeContractNameTemplate", options.typeContractNameTemplate(),
+                    options.typeContracts() == TypeContracts.PER_FIELD ? TYPE_PLACEHOLDERS : List.of("Type"));
+        }
         for (Map.Entry<String, String> mapping : options.typeMappings().entrySet()) {
             typeMapping(mapping.getKey(), mapping.getValue());
         }
@@ -125,6 +130,10 @@ final class OptionsValidator {
         if (options.kotlinSuspend() && options.language() != Language.KOTLIN) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "kotlinSuspend",
                     "The option kotlinSuspend needs language KOTLIN, not " + options.language() + "."));
+        }
+        if (options.mode() == Mode.CLIENT && options.compatibility() != Compatibility.NONE) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "compatibility",
+                    "The option compatibility " + options.compatibility() + " is a preset of the code of a server, so it needs mode SERVER, not CLIENT."));
         }
         if (options.mode() == Mode.CLIENT && options.inputOmission() != InputOmission.NONE) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "inputOmission",
@@ -221,19 +230,18 @@ final class OptionsValidator {
         }
     }
 
-    private void contractNameTemplate() {
-        String template = options.contractNameTemplate();
+    private void template(String option, String template, List<String> placeholders) {
         Matcher matcher = PLACEHOLDER.matcher(template);
         boolean known = true;
         while (matcher.find()) {
-            if (!PLACEHOLDERS.contains(matcher.group(1))) {
+            if (!placeholders.contains(matcher.group(1))) {
                 known = false;
-                invalid("contractNameTemplate", "The option contractNameTemplate has the unknown placeholder {" + matcher.group(1)
-                        + "}; the placeholders are " + PLACEHOLDERS.stream().map(p -> "{" + p + "}").toList() + ".");
+                invalid(option, "The option " + option + " has the unknown placeholder {" + matcher.group(1)
+                        + "}; the placeholders are " + placeholders.stream().map(p -> "{" + p + "}").toList() + ".");
             }
         }
         if (known && !JavaNames.isIdentifier(PLACEHOLDER.matcher(template).replaceAll("X"))) {
-            invalid("contractNameTemplate", "The option contractNameTemplate must give a Java identifier, not '" + template + "'.");
+            invalid(option, "The option " + option + " must give a Java identifier, not '" + template + "'.");
         }
     }
 

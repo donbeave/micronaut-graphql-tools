@@ -40,8 +40,9 @@ final class OptionsForm {
     }
 
     static Map<String, String> toMap(Options o) {
-        Options defaults = Options.builder().build();
+        Options defaults = Options.builder().compatibility(o.compatibility()).build();
         Map<String, String> map = new TreeMap<>();
+        put(map, "compatibility", o.compatibility(), Compatibility.NONE);
         put(map, "language", o.language(), defaults.language());
         put(map, "mode", o.mode(), defaults.mode());
         put(map, "packageName", o.packageName(), defaults.packageName());
@@ -59,6 +60,7 @@ final class OptionsForm {
         put(map, "nullableAnnotation", o.nullableAnnotation(), Options.defaultNullableAnnotation(o.mode()));
         put(map, "rootContracts", o.rootContracts(), defaults.rootContracts());
         put(map, "contractNameTemplate", o.contractNameTemplate(), defaults.contractNameTemplate());
+        put(map, "typeContractNameTemplate", o.typeContractNameTemplate(), defaults.typeContractNameTemplate());
         put(map, "kotlinSuspend", o.kotlinSuspend(), defaults.kotlinSuspend());
         put(map, "subscriptionReturnType", o.subscriptionReturnType(), defaults.subscriptionReturnType());
         put(map, "resolverReturnType", o.resolverReturnType(), defaults.resolverReturnType());
@@ -110,6 +112,7 @@ final class OptionsForm {
         Reader reader = new Reader(map);
         Options.Builder b = Options.builder();
         reader.enumValue("mode", Mode.values(), b::mode);
+        reader.enumValue("compatibility", Compatibility.values(), b::compatibility);
         reader.enumValue("language", Language.values(), b::language);
         reader.string("packageName", b::packageName);
         reader.string("modelPackage", b::modelPackage);
@@ -126,6 +129,7 @@ final class OptionsForm {
         reader.string("nullableAnnotation", b::nullableAnnotation);
         reader.enumValue("rootContracts", RootContracts.values(), b::rootContracts);
         reader.string("contractNameTemplate", b::contractNameTemplate);
+        reader.string("typeContractNameTemplate", b::typeContractNameTemplate);
         reader.bool("kotlinSuspend", b::kotlinSuspend);
         reader.string("subscriptionReturnType", b::subscriptionReturnType);
         reader.string("resolverReturnType", b::resolverReturnType);

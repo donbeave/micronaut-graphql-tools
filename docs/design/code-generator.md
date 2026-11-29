@@ -158,6 +158,7 @@ under the same rules):
 | Group | Option | Form | Default |
 | --- | --- | --- | --- |
 | Output | `language` | enum `JAVA`, `KOTLIN`, `GROOVY` | `JAVA` |
+| Output | `compatibility` | enum `NONE`, `THIRD_PARTY_CODEGEN` | `NONE`; the preset sets the defaults of `modelStyle` (`BEAN`), `resolverReturnType` (`COMPLETION_STAGE`), `environmentParameter` and `throwsException` (`true`); an explicit option wins |
 | Output | `mode` | enum `SERVER`, `CLIENT` | `SERVER` |
 | Output | `packageName` | string | required |
 | Output | `modelPackage`, `resolverPackage`, `namesPackage` | string | `<packageName>.model`, `.resolver`, `.names` |
@@ -175,6 +176,7 @@ under the same rules):
 | Contracts | `parameterizedFieldResolvers` | boolean | `true` |
 | Contracts | `interfaceContracts` | boolean | `false` |
 | Contracts | `contractNameTemplate` | string | `{Field}{Operation}Resolver` |
+| Contracts | `typeContractNameTemplate` | string | empty |
 | Contracts | `kotlinSuspend` | boolean | `false` |
 | Contracts | `subscriptionReturnType` | class name | `org.reactivestreams.Publisher` |
 | Contracts | `resolverReturnType` | `PLAIN`, `COMPLETION_STAGE` or a class name | `PLAIN` |

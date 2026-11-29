@@ -68,13 +68,14 @@ A parameter is a component of `Options` of the generator, with the same name and
 | `publishTypeMappings` | `micronaut.graphql.tools.codegen.publish.type.mappings` | `true`
 | `outputDirectory` | `micronaut.graphql.tools.codegen.output.directory` | `${project.build.directory}/generated-sources/graphql-tools`
 | `language` | `micronaut.graphql.tools.codegen.language` | `JAVA`
+| `compatibility` | `micronaut.graphql.tools.codegen.compatibility` | `NONE`
 | `mode` | `micronaut.graphql.tools.codegen.mode` | `SERVER`
 | `packageName` | `micronaut.graphql.tools.codegen.package.name` | required
 | `modelPackage` | `micronaut.graphql.tools.codegen.model.package` | `<packageName>.model`
 | `resolverPackage` | `micronaut.graphql.tools.codegen.resolver.package` | `<packageName>.resolver`
 | `namesPackage` | `micronaut.graphql.tools.codegen.names.package` | `<packageName>.names`
 | `generatedAnnotation` | `micronaut.graphql.tools.codegen.generated.annotation` | `javax.annotation.processing.Generated`
-| `modelStyle` | `micronaut.graphql.tools.codegen.model.style` | `RECORD`
+| `modelStyle` | `micronaut.graphql.tools.codegen.model.style` | `RECORD`, `BEAN` with the preset of `compatibility`
 | `interfaceTypes` | none (a list) | empty
 | `sealedAbstractTypes` | `micronaut.graphql.tools.codegen.sealed.abstract.types` | `AUTO`
 | `inputOmission` | `micronaut.graphql.tools.codegen.input.omission` | `NONE`
@@ -84,12 +85,13 @@ A parameter is a component of `Options` of the generator, with the same name and
 | `nullableAnnotation` | `micronaut.graphql.tools.codegen.nullable.annotation` | `io.micronaut.core.annotation.Nullable` (client mode: `org.jspecify.annotations.Nullable`)
 | `rootContracts` | `micronaut.graphql.tools.codegen.root.contracts` | `PER_FIELD`
 | `contractNameTemplate` | `micronaut.graphql.tools.codegen.contract.name.template` | `{Field}{Operation}Resolver`
+| `typeContractNameTemplate` | `micronaut.graphql.tools.codegen.type.contract.name.template` | empty (`{Type}Resolver`, or `{Type}{Field}Resolver` for `PER_FIELD`)
 | `kotlinSuspend` | `micronaut.graphql.tools.codegen.kotlin.suspend` | `false`
 | `subscriptionReturnType` | `micronaut.graphql.tools.codegen.subscription.return.type` | `org.reactivestreams.Publisher`
-| `resolverReturnType` | `micronaut.graphql.tools.codegen.resolver.return.type` | `PLAIN`
+| `resolverReturnType` | `micronaut.graphql.tools.codegen.resolver.return.type` | `PLAIN`, `COMPLETION_STAGE` with the preset
 | `asyncResolverFields` | none (a list) | empty
-| `environmentParameter` | `micronaut.graphql.tools.codegen.environment.parameter` | `false`
-| `throwsException` | `micronaut.graphql.tools.codegen.throws.exception` | `false`
+| `environmentParameter` | `micronaut.graphql.tools.codegen.environment.parameter` | `false`, `true` with the preset
+| `throwsException` | `micronaut.graphql.tools.codegen.throws.exception` | `false`, `true` with the preset
 | `optionalForNullable` | `micronaut.graphql.tools.codegen.optional.for.nullable` | `false`
 | `dataFetcherResultFields` | none (a list) | empty
 | `directiveAnnotations` | none (a map) | empty

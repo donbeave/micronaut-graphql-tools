@@ -56,6 +56,32 @@ An interface is a plain interface, and the generator reports why, when a member 
 
 An interface type has one abstract accessor for each of its fields that has no arguments, and the interface is `@Introspected` with `@AccessorsStyle(readPrefixes = "")`, which is what the library needs to read the fluent accessors of an interface (see the models page).
 
+== Naming
+
+Names come from these options, and each acts on a fixed set of generated types:
+
+[cols="1,3"]
+|===
+| Option | Generated types it names
+
+| `typeNamePrefix`, `typeNameSuffix`
+| Every generated type of the schema (object, interface, input, enum and union types, and in client mode the operation types) and its `<Type>Names` class. Resolver contracts are not affected.
+
+| `contractNameTemplate`
+| The root contracts, with the placeholders `{Field}` and `{Operation}`.
+
+| `typeContractNameTemplate`
+| The type contracts, with the placeholders `{Type}` and `{Field}`.
+
+| `modelPackage`, `resolverPackage`, `namesPackage`
+| The package of the models, of the contracts and of the name constants.
+
+| `nameConstants`
+| Whether the name constants are written.
+|===
+
+After all names are computed, two generated types with the same simple name in the same package fail the generation with the error `name-collision`, which names both schema elements. Types in different packages never collide.
+
 == Root resolver contracts
 
 In server mode the generator writes the resolver contracts of the root types in `resolverPackage`: one interface for each field of `Query`, `Mutation` and `Subscription` by default (`rootContracts` is `PER_FIELD`), named by `contractNameTemplate`, `{Field}{Operation}Resolver`, so `Query.book` is `BookQueryResolver`. `PER_TYPE` writes one interface for each root type, named by the type and `Contract` (`QueryContract`), with a method for every field, and `NONE` writes none.
@@ -72,6 +98,7 @@ In server mode the generator writes the resolver contracts of the root types in 
 A field that cannot be a record component goes into a type contract: a field with arguments, and a field that a type resolver computes. The generator writes one interface for each object type that has such fields, in `resolverPackage`, named by the SDL name of the type and `Resolver` (`BookResolver` for `Book`). It extends `TypeResolver<Book>` with the generated model class as the type argument, carries no `@GraphQLTypeResolver` and no bean stereotype, and is never sealed.
 
 * `typeContracts` is `PER_TYPE` by default. `PER_FIELD` writes one interface for each field, named by the type and the field (`BookReviewsResolver`), and `NONE` writes none.
+* `typeContractNameTemplate` names the type contracts. The placeholders are `{Type}`, the SDL name of the type, and `{Field}`, the field name with a capital first letter, which only `PER_FIELD` accepts. Empty, the default, is `{Type}Resolver` for `PER_TYPE` and `{Type}{Field}Resolver` for `PER_FIELD`. The template has the grammar of `contractNameTemplate`: an unknown placeholder or a result that is not a Java identifier is an `invalid-option-value` error.
 * `parameterizedFieldResolvers` is `true` by default, so a field with arguments is a contract method. With `false` the field is left out of the model and the contract, and you resolve it by hand.
 * `resolverFields` selects fields without arguments that a type resolver computes. An entry is an SDL type name (`Book`, every field of the type), `Type.field` (`Book.author`) or a directive name with a leading `@`, which selects every field that applies the directive. A field that an entry selects is not a record component, so the contract binds with strict precedence. An entry that matches no field is the warning `unused-resolver-field`.
 * A method has the name of the field, the source object as its first parameter, then the field arguments in schema order, named after the arguments. The source parameter is named `source`, or `_source` when an argument has that name. An argument with a default value is nullable (`first: Int = 10` is an `Integer`).
@@ -91,6 +118,7 @@ The defaults suit the hot path: a method returns the value itself, without a `Co
 * `dataFetcherResultFields` lists `Type.field` entries whose method returns `DataFetcherResult<T>`, and `Type.field[]` entries on list fields whose method returns `List<DataFetcherResult<E>>`, so each element carries its own local context. `Type.field[]` on a field that is not a list is the error `invalid-option-value`, and an entry that matches no method is the warning `unused-data-fetcher-result-field`.
 * The wrappers nest as the binding accepts them: `CompletionStage`, then `DataFetcherResult`, then `Optional`. `kotlinSuspend` cannot be combined with a `resolverReturnType` other than `PLAIN` or with `asyncResolverFields`.
 
+[[codegenAnnotations]]
 == Annotation options
 
 Generated code often needs annotations of other libraries (validation, security, documentation). Three options add them without a custom template, so the generated shape stays the same for everyone. An annotation text is a qualified class name with optional members in Java syntax, and the leading `@` is optional. The generator checks the syntax only, and does not look the class up, so the generated code compiles when the class is on the classpath of the project. A text that is not well formed is the error `invalid-option-value` on its entry.
@@ -123,6 +151,73 @@ public interface SecretQueryResolver extends QueryResolver {
 ----
 
 In Maven a placeholder in `pom.xml` is written inside the `directiveAnnotations` element, named by the directive: `<auth>com.example.Secured("{{role}}")</auth>`.
+
+== Bean models
+
+With `modelStyle` set to `BEAN` the generator writes each object type as a mutable class instead of a record: `@Introspected`, a private field, a getter and a setter for each field in schema order, and `equals`, `hashCode` and `toString` over the fields. The class is `final`, because a sealed interface permits only final, sealed or non-sealed classes. The nullability annotations, the Javadoc and `@Deprecated` are the ones of the record, and a field with arguments is not a property, as for a record. An input type stays a record. A getter is `getName()` also for a `boolean`.
+
+== Migrating from a third-party generator
+
+A service that has hundreds of resolver implementations written against the output of another schema-first generator (mutable beans, `CompletionStage` returns, the environment as a parameter and `throws Exception` on every method) can change the generator first and clean the implementations up later. One option does it: `compatibility` set to `THIRD_PARTY_CODEGEN`.
+
+|===
+| Option | Value of the preset | Default without it
+
+| `modelStyle` | `BEAN` | `RECORD`
+| `resolverReturnType` | `COMPLETION_STAGE` | `PLAIN`
+| `environmentParameter` | `true` | `false`
+| `throwsException` | `true` | `false`
+|===
+
+The preset only changes these defaults. An option that you set explicitly wins, in any order, so `compatibility = THIRD_PARTY_CODEGEN` with `throwsException = false` is the preset without `throws Exception`. The preset needs mode `SERVER`; with `CLIENT` the validation reports `invalid-option-combination`. In the string form of the options, and so in Maven and Gradle, an option that the preset sets and that you do not set is absent, and an explicit value is always written. The names of the generated types and packages already match a typical third-party layout by default (`<packageName>.model` and `<packageName>.resolver`); the naming options change the rest.
+
+The preset produces implementations that look like this, and the generator's own tests compile such a class against the generated contracts in strict mode:
+
+[source,java]
+----
+@Singleton
+public class Shelf implements BookQueryResolver {
+
+    @Override
+    public CompletionStage<Book> book(String id, DataFetchingEnvironment environment) throws Exception {
+        Book book = new Book();
+        book.setId(id);
+        book.setTitle("Title");
+        return CompletableFuture.completedFuture(book);
+    }
+}
+----
+
+=== Option by option
+
+A concept of the third-party generator becomes one of three things: an option of this generator, a library concept, or nothing.
+
+|===
+| Third-party concept | Here | Note
+
+| Mutable model beans | `modelStyle` `BEAN` | In the preset.
+| Immutable models | `modelStyle` `RECORD` | The default without the preset.
+| `CompletionStage` return type of an API method | `resolverReturnType` `COMPLETION_STAGE` | In the preset. Any single-value type works too (`reactor.core.publisher.Mono`).
+| Return type chosen per field | `asyncResolverFields` | A list of selectors, with `resolverReturnType` `PLAIN`.
+| The data fetching environment as a parameter | `environmentParameter` | In the preset. It is the last parameter.
+| `throws Exception` on every API method | `throwsException` | In the preset.
+| `Optional` for a nullable return type | `optionalForNullable` | Not in the preset.
+| Resolvers for fields with arguments | `parameterizedFieldResolvers` and `typeContracts` | On by default: a type contract with the source as its first parameter.
+| Resolvers for chosen fields without arguments | `resolverFields` | A list of selectors.
+| Custom scalar mappings | `typeMappings` | Plus the scalar presets of the library, see <<scalarSettings,Scalars>>.
+| Custom annotations for directives and types | `directiveAnnotations`, `contractAnnotations` and `modelAnnotations` | See <<codegenAnnotations,Annotation options>>.
+| Name prefix and suffix of the types, packages | `typeNamePrefix`, `typeNameSuffix`, `packageName`, `modelPackage`, `resolverPackage` | Defaults match a typical layout.
+| `DataFetcherResult` wrappers | `dataFetcherResultFields` | A list of `Type.field` selectors.
+| Parent interfaces of the generated API and model types | The marker interfaces of the library | Replaced: a resolver contract extends the marker of its operation or type, and no option adds another parent. Use `interfaceTypes` where a hand-written class must implement the model.
+| Validation annotations on models | `modelAnnotations` and `directiveAnnotations` | Annotation texts, no template.
+| Generated client, builders, `toString` switches | None | Dropped. The beans always have `equals`, `hashCode` and `toString`; the client of the library is generated in mode `CLIENT`.
+|===
+
+NOTE: The library features that a migrating service also needs are not part of the preset, and the guide describes them: the executor and the context and the DataLoaders (<<execution,Execution>>, <<context,Context>> and <<dataLoaders,Data Loaders>>), a schema in several files (<<binding,Binding>>), scalars (<<scalarSettings,Scalars>>) and uploads (<<fileUpload,File Upload>>).
+
+=== The second step
+
+The preset is a bridge. Once the implementations compile against the generated contracts, take the options out of the preset one at a time and fix the implementations that the compiler flags: remove `throwsException` (the implementations drop `throws Exception`), then `environmentParameter` (they read the environment with a parameter of the library when they need it), then `resolverReturnType` (they return the value, and an operation that is asynchronous says so with `asyncResolverFields`), and last `modelStyle` (the records replace the setters with constructors). Each step is one explicit option set to its default, and the build stays green in between. When all four are explicit, delete `compatibility`.
 
 == Client models
 
@@ -296,4 +391,4 @@ A getter that only an implementation declares is not a property of the GraphQL t
 
 snippet::example.models.OpenModelFixtures[project-base="test-suite", source="test", tags="type-resolver", indent="0"]
 
-The accessors are fluent (`name()`, not `getName()`), which is what the `RECORD` model style writes, and the interface carries `@AccessorsStyle(readPrefixes = "")` for that reason. The `BEAN` model style writes no model yet.
+The accessors are fluent (`name()`, not `getName()`), which is what the `RECORD` model style writes, and the interface carries `@AccessorsStyle(readPrefixes = "")` for that reason. With the `BEAN` model style the accessors are `getName()` and the interface has no `@AccessorsStyle`.
