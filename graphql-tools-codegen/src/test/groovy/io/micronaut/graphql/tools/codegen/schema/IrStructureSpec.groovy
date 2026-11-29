@@ -17,6 +17,7 @@ package io.micronaut.graphql.tools.codegen.schema
 
 import io.micronaut.graphql.tools.codegen.Language
 import io.micronaut.graphql.tools.codegen.Options
+import io.micronaut.graphql.tools.codegen.RootContracts
 import io.micronaut.graphql.tools.codegen.ir.AbstractType
 import io.micronaut.graphql.tools.codegen.ir.shared.Docs
 import io.micronaut.graphql.tools.codegen.ir.shared.Operation
@@ -125,9 +126,9 @@ class IrStructureSpec extends Specification {
         ir.models().empty
     }
 
-    def "rootContracts false generates no contract, and the roots are no models"() {
+    def "rootContracts NONE generates no contract, and the roots are no models"() {
         when:
-        def ir = build('type Query { a: Int }\ntype Other { b: Int }', OPTIONS.toBuilder().rootContracts(false).build()).ir()
+        def ir = build('type Query { a: Int }\ntype Other { b: Int }', OPTIONS.toBuilder().rootContracts(RootContracts.NONE).build()).ir()
 
         then:
         ir.contracts().empty

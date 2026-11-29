@@ -220,11 +220,11 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getNullableAnnotation();
 
     /**
-     * Whether a resolver contract is generated for the root types. The default is {@code true}.
+     * {@code PER_FIELD} (the default), {@code PER_TYPE} or {@code NONE}: how the resolver contracts of the root types are grouped.
      *
      * @return the property
      */
-    public abstract Property<Boolean> getRootContracts();
+    public abstract Property<String> getRootContracts();
 
     /**
      * The name of a resolver contract, with placeholders; see the generator's {@code Options}.

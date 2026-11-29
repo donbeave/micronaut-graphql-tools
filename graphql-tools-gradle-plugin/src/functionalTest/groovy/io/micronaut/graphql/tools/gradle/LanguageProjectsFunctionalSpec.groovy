@@ -114,6 +114,7 @@ public class App {
             }
             graphqlTools {
                 addRuntimeDependency = false
+                codegenSpecs.configureEach { rootContracts.convention("NONE") }
                 codegen { packageName = "example" }
             }
             java {
