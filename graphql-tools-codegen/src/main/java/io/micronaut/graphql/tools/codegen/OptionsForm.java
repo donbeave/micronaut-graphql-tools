@@ -60,6 +60,7 @@ final class OptionsForm {
         put(map, "nullableAnnotation", o.nullableAnnotation(), Options.defaultNullableAnnotation(o.mode()));
         put(map, "rootContracts", o.rootContracts(), defaults.rootContracts());
         put(map, "contractNameTemplate", o.contractNameTemplate(), defaults.contractNameTemplate());
+        put(map, "typeContractNameTemplate", o.typeContractNameTemplate(), defaults.typeContractNameTemplate());
         put(map, "kotlinSuspend", o.kotlinSuspend(), defaults.kotlinSuspend());
         put(map, "subscriptionReturnType", o.subscriptionReturnType(), defaults.subscriptionReturnType());
         put(map, "resolverReturnType", o.resolverReturnType(), defaults.resolverReturnType());
@@ -128,6 +129,7 @@ final class OptionsForm {
         reader.string("nullableAnnotation", b::nullableAnnotation);
         reader.enumValue("rootContracts", RootContracts.values(), b::rootContracts);
         reader.string("contractNameTemplate", b::contractNameTemplate);
+        reader.string("typeContractNameTemplate", b::typeContractNameTemplate);
         reader.bool("kotlinSuspend", b::kotlinSuspend);
         reader.string("subscriptionReturnType", b::subscriptionReturnType);
         reader.string("resolverReturnType", b::resolverReturnType);

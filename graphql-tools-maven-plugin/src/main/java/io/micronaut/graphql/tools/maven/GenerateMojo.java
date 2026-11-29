@@ -173,6 +173,10 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "contract.name.template", defaultValue = Options.DEFAULT_CONTRACT_NAME_TEMPLATE)
     private String contractNameTemplate;
 
+    /** The name of a type resolver contract, with the placeholders {@code {Type}} and {@code {Field}}; empty for the default. */
+    @Parameter(property = PROPERTY + "type.contract.name.template")
+    private String typeContractNameTemplate;
+
     /** Whether a Kotlin contract method is {@code suspend}. */
     @Parameter(property = PROPERTY + "kotlin.suspend", defaultValue = "false")
     private boolean kotlinSuspend;
@@ -475,6 +479,7 @@ public class GenerateMojo extends AbstractMojo {
         putClassName(map, "nullableAnnotation", nullableAnnotation);
         put(map, "rootContracts", rootContracts);
         put(map, "contractNameTemplate", contractNameTemplate);
+        put(map, "typeContractNameTemplate", typeContractNameTemplate);
         map.put("kotlinSuspend", Boolean.toString(kotlinSuspend));
         put(map, "subscriptionReturnType", subscriptionReturnType);
         put(map, "resolverReturnType", resolverReturnType);

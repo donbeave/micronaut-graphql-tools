@@ -207,6 +207,13 @@
           <description>The name of a resolver contract, with the placeholders {Field} and {Operation}.</description>
         </parameter>
         <parameter>
+          <name>typeContractNameTemplate</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The name of a type resolver contract, with the placeholders {Type} and {Field}; empty for the default.</description>
+        </parameter>
+        <parameter>
           <name>kotlinSuspend</name>
           <type>boolean</type>
           <required>false</required>
@@ -430,6 +437,7 @@
         <nullableAnnotation implementation="java.lang.String">${micronaut.graphql.tools.codegen.nullable.annotation}</nullableAnnotation>
         <rootContracts implementation="java.lang.String" default-value="PER_FIELD">${micronaut.graphql.tools.codegen.root.contracts}</rootContracts>
         <contractNameTemplate implementation="java.lang.String" default-value="{Field}{Operation}Resolver">${micronaut.graphql.tools.codegen.contract.name.template}</contractNameTemplate>
+        <typeContractNameTemplate implementation="java.lang.String">${micronaut.graphql.tools.codegen.type.contract.name.template}</typeContractNameTemplate>
         <kotlinSuspend implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.kotlin.suspend}</kotlinSuspend>
         <subscriptionReturnType implementation="java.lang.String" default-value="org.reactivestreams.Publisher">${micronaut.graphql.tools.codegen.subscription.return.type}</subscriptionReturnType>
         <resolverReturnType implementation="java.lang.String">${micronaut.graphql.tools.codegen.resolver.return.type}</resolverReturnType>

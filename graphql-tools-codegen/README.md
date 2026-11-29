@@ -60,10 +60,11 @@ reference; this is the summary.
 | `sealedAbstractTypes` | `AUTO` or `NEVER` | `AUTO`; `NEVER` writes plain interfaces |
 | `inputOmission` | `NONE` or `ARGUMENT_VALUE` | `NONE`; `ARGUMENT_VALUE` writes an `ArgumentValue` component for each selected nullable input field; server mode only |
 | `omissionFields` | list of `Type.field` selectors, `*` for either part | empty: every nullable field of every input type; needs `inputOmission` `ARGUMENT_VALUE` |
-| `typeNamePrefix`, `typeNameSuffix` | string | empty |
+| `typeNamePrefix`, `typeNameSuffix` | string | empty; around the name of every generated type (object, interface, input, enum and union types, and in client mode the operation types) and of its `<Type>Names` class; resolver contracts keep their template names |
 | `nullableAnnotation` | class name, empty for none | `io.micronaut.core.annotation.Nullable`; `org.jspecify.annotations.Nullable` in client mode |
 | `rootContracts` | `PER_FIELD`, `PER_TYPE` or `NONE` | `PER_FIELD` |
 | `contractNameTemplate` | string with `{Field}` and `{Operation}` | `{Field}{Operation}Resolver` |
+| `typeContractNameTemplate` | string with `{Type}`, and `{Field}` for `typeContracts` `PER_FIELD` | empty: `{Type}Resolver`, or `{Type}{Field}Resolver` for `PER_FIELD` |
 | `kotlinSuspend` | `true` or `false` | `false`; needs `language` `KOTLIN` |
 | `subscriptionReturnType` | class name | `org.reactivestreams.Publisher` |
 | `resolverReturnType` | `PLAIN`, `COMPLETION_STAGE` or a class name | `PLAIN`; a class is a generic type with one type argument, a `CompletionStage` subtype or a single-value publisher such as `reactor.core.publisher.Mono` |
@@ -225,7 +226,7 @@ placeholder that names no argument at a use of the directive, including an optio
 selects it, is a method of a type contract: a `ResolverContract` with no operation, extending `TypeResolver<T>` where `T` is the generated class of
 the type (the `source` of the contract). The method has the name of the field, the source object as its first parameter (named `source`, or
 `_source` and so on when an argument has that name), then the arguments in schema order. An argument with a default value is nullable.
-`typeContracts` `PER_TYPE` writes one contract for each type, named `{Type}Resolver` with the SDL name of the type in `resolverPackage`, and
+`typeContracts` `PER_TYPE` writes one contract for each type, named `{Type}Resolver` (by default; `typeContractNameTemplate` changes it) with the SDL name of the type in `resolverPackage`, and
 `PER_FIELD` one for each field, named `{Type}{Field}Resolver`; `NONE` writes none and leaves the fields with arguments out of the model. A
 resolver field without arguments is removed from the record, so the contract binds with strict `precedence`. Only generated object types and
 interface types have contracts; a type that `typeMappings` maps to a class of your own has none. With `interfaceContracts` an interface that
