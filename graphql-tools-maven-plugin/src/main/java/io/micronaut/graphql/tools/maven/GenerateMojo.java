@@ -249,6 +249,20 @@ public class GenerateMojo extends AbstractMojo {
     private Map<String, String> scalarWireForms;
 
     /**
+     * What client mode does with a custom scalar that has no Java class: {@code ERROR} (the default) or {@code OBJECT}, which makes it
+     * {@code Object} with a warning.
+     */
+    @Parameter(property = PROPERTY + "unmapped.scalars", defaultValue = "ERROR")
+    private String unmappedScalars;
+
+    /**
+     * The codec class of a custom scalar in client mode, keyed by the SDL name of the scalar: the qualified name of a
+     * {@code ScalarCodec} subclass with a public constructor without parameters. It replaces the generated wire codec.
+     */
+    @Parameter
+    private Map<String, String> scalarCodecs;
+
+    /**
      * Whether the type mappings file of each dependency is read. The goal gives the generator the jars and class directories of the
      * compile class path of the project (not the classes of the project itself), so a type that a dependency maps needs no
      * {@code typeMappings} entry.
@@ -515,6 +529,10 @@ public class GenerateMojo extends AbstractMojo {
         map.put("typeMappingsFromDependencies", Boolean.toString(typeMappingsFromDependencies));
         if (scalarWireForms != null) {
             scalarWireForms.forEach((key, value) -> map.put("scalarWireForms." + key, value));
+        }
+        put(map, "unmappedScalars", unmappedScalars);
+        if (scalarCodecs != null) {
+            scalarCodecs.forEach((key, value) -> map.put("scalarCodecs." + key, value));
         }
         put(map, "nameConstants", nameConstants);
         putList(map, "includes", includes);

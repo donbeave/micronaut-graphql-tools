@@ -175,6 +175,7 @@ public final class IrBuilder {
         SchemaLoader.Loaded loaded = SchemaLoader.load(sources, options.duplicateTypes(), diagnostics);
         Map<String, String> inherited = options.typeMappingsFromDependencies()
                 ? TypeMappingsFile.read(dependencies, diagnostics) : Map.of();
+        ScalarCodecClasses.check(options, dependencies, diagnostics);
         Ir ir = Ir.EMPTY;
         boolean schemaUsable = diagnostics.stream().noneMatch(Diagnostic::isError);
         OperationDocuments.Parsed documents = null;

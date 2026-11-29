@@ -28,6 +28,7 @@ import io.micronaut.graphql.tools.codegen.SealedAbstractTypes
 import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.codegen.RootContracts
 import io.micronaut.graphql.tools.codegen.TypeContracts
+import io.micronaut.graphql.tools.codegen.UnmappedScalars
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
@@ -182,6 +183,23 @@ class CodegenSpecSpec extends Specification {
         then:
         result.diagnostics().empty
         result.options().scalarWireForms() == [Big: 'STRING', Moment: 'EPOCH_SECONDS']
+    }
+
+    def "unmappedScalars and scalarCodecs are the unmapped scalar rule and the codec classes of a client"() {
+        given:
+        def spec = newSpec()
+        spec.packageName.set('com.example')
+        spec.mode.set('CLIENT')
+        spec.unmappedScalars.set('OBJECT')
+        spec.scalarCodecs.set([Color: 'com.example.ColorCodec'])
+
+        when:
+        def result = Options.fromMap(spec.toOptionMap())
+
+        then:
+        result.diagnostics().empty
+        result.options().unmappedScalars() == UnmappedScalars.OBJECT
+        result.options().scalarCodecs() == [Color: 'com.example.ColorCodec']
     }
 
     def "an empty list option is the default of the generator"() {

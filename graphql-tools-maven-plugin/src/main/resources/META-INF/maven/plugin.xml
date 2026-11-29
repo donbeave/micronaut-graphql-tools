@@ -340,6 +340,20 @@
           <description>The wire form of a custom scalar in client mode, keyed by the SDL name of the scalar: STRING, NUMBER, NUMBER_OR_STRING, EPOCH_MILLIS or EPOCH_SECONDS.</description>
         </parameter>
         <parameter>
+          <name>unmappedScalars</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>What client mode does with a custom scalar that has no Java class: ERROR (the default) or OBJECT, which makes it Object with a warning.</description>
+        </parameter>
+        <parameter>
+          <name>scalarCodecs</name>
+          <type>java.util.Map</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The codec class of a custom scalar in client mode, keyed by the SDL name of the scalar: the qualified name of a ScalarCodec subclass with a public constructor without parameters. It replaces the generated wire codec.</description>
+        </parameter>
+        <parameter>
           <name>nameConstants</name>
           <type>java.lang.String</type>
           <required>false</required>
@@ -477,6 +491,8 @@
         <typeMappings implementation="java.util.Map"/>
         <typeMappingsFromDependencies implementation="boolean" default-value="true">${micronaut.graphql.tools.codegen.type.mappings.from.dependencies}</typeMappingsFromDependencies>
         <scalarWireForms implementation="java.util.Map"/>
+        <unmappedScalars implementation="java.lang.String" default-value="ERROR">${micronaut.graphql.tools.codegen.unmapped.scalars}</unmappedScalars>
+        <scalarCodecs implementation="java.util.Map"/>
         <nameConstants implementation="java.lang.String" default-value="FIELDS">${micronaut.graphql.tools.codegen.name.constants}</nameConstants>
         <includes implementation="java.util.List" default-value="**/*.graphqls,**/*.graphql">${micronaut.graphql.tools.codegen.includes}</includes>
         <excludes implementation="java.util.List">${micronaut.graphql.tools.codegen.excludes}</excludes>
