@@ -33,7 +33,7 @@ import java.time.Instant
 /**
  * The declarative client of the tests: it calls the application of this suite, whose address is the embedded server. The processor
  * checks each operation, a document of {@code src/serdeTest/graphql/client/server}, against the schema of the application and compiles it.
- * The result models are hand-written, because the client mode of the generator does not emit models yet.
+ * The result models are hand-written here so that the guide shows them; the package {@code example.codegen} uses generated ones.
  */
 @CompileStatic
 @GraphQLClient(value = '/', schema = 'server')

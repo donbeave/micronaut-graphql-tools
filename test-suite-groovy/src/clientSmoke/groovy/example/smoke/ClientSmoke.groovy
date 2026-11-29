@@ -34,7 +34,8 @@ class ClientSmoke {
         ApplicationContext context = ApplicationContext.run([
                 'micronaut.server.host'               : address.host,
                 'micronaut.server.port'               : address.port,
-                'micronaut.http.services.example.urls': url
+                'micronaut.http.services.example.urls': url,
+                'micronaut.http.services.generated.urls': url
         ] as Map<String, Object>)
         try {
             int scenarios = context.getBean(SmokeScenarios).run()

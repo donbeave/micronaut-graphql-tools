@@ -158,6 +158,23 @@ val serdeTestTask = tasks.register<Test>("serdeTest") {
     shouldRunAfter(tasks.named("test"))
 }
 tasks.named("check") { dependsOn(serdeTestTask) }
+// The generated client models (#673) are Java sources that javac compiles with the processors of Micronaut Serialization, like any Java code of
+// an application; the checks of the generated declarative client read the same documents and schema as the hand-written ones. The Groovy
+// tests call the compiled classes.
+dependencies {
+    "serdeTestAnnotationProcessor"(mn.micronaut.inject.java)
+    "serdeTestAnnotationProcessor"(mnSerde.micronaut.serde.processor)
+    "serdeTestAnnotationProcessor"(projects.micronautGraphqlToolsProcessor)
+}
+tasks.named<JavaCompile>(serdeTest.compileJavaTaskName) {
+    options.compilerArgs.addAll(listOf("-Amicronaut.graphql.tools.processor.checks=true",
+        "-Amicronaut.graphql.tools.processor.schema.dirs=" + file("src/main/resources").absolutePath,
+        "-Amicronaut.graphql.tools.processor.client.dirs=" + graphqlClientDirs.files.joinToString(File.pathSeparator) { it.absolutePath },
+        "-Amicronaut.graphql.tools.processor.client.checks=true",
+        "-Amicronaut.graphql.tools.processor.module.dir=" + projectDir.absolutePath))
+    inputs.files(graphqlClientDirs).withPropertyName("graphqlClientDirs").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+apply(from = rootProject.file("config/generated-client-models.gradle.kts"))
 // The same tests on the JDK HTTP client: the Netty HTTP client is removed from the class path, because both registries are primary and
 // the Netty client wins whenever it is present. HttpClientImplementationTest asserts the implementation that the task selects.
 val serdeTestJdkRuntime = configurations.create("serdeTestJdkRuntimeClasspath") {
