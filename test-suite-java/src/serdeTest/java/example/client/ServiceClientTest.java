@@ -43,6 +43,9 @@ class ServiceClientTest implements TestPropertyProvider {
     @Inject
     RequestRecorder recorder;
 
+    @Inject
+    AttemptTimeline timeline;
+
     // tag::discovery[]
     @Override
     public Map<String, String> getProperties() {
@@ -84,6 +87,10 @@ class ServiceClientTest implements TestPropertyProvider {
 
     @Test
     void aQueryIsRetried() {
+        timeline.diagnose("aQueryIsRetried", this::retried);
+    }
+
+    private void retried() {
         // tag::retry[]
         int before = recorder.requests();
         recorder.failNext(2);

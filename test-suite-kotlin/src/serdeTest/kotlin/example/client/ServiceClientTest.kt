@@ -40,6 +40,9 @@ class ServiceClientTest : TestPropertyProvider {
     @Inject
     lateinit var recorder: RequestRecorder
 
+    @Inject
+    lateinit var timeline: AttemptTimeline
+
     // tag::discovery[]
     override fun getProperties(): Map<String, String> {
         return mapOf("micronaut.server.port" to "-1", "micronaut.http.services.example.read-timeout" to "60s")
@@ -80,6 +83,10 @@ class ServiceClientTest : TestPropertyProvider {
 
     @Test
     fun aQueryIsRetried() = runBlocking {
+        timeline.diagnose("aQueryIsRetried") { retried() }
+    }
+
+    private suspend fun retried() {
         // tag::retry[]
         val before = recorder.requests()
         recorder.failNext(2)
