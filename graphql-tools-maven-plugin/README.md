@@ -39,7 +39,7 @@ and no other source file yet, so the plugin writes what the generator returns an
   so an invalid configuration fails even when no schema file matches.
 - `GeneratedSources`: the incremental state. Maven has no up-to-date engine, so the manifest `.graphql-tools-generated` in the output
   directory holds the fingerprint of the run (schema paths and content, the canonical string form of the options, the version of
-  the plugin and so of the generator) and the files it wrote. An unchanged run is skipped; a changed input or a new version
+  the plugin and so of the generator) and the files it wrote. An unchanged run logs "up to date, skipped" and touches no file (the modification time of every generated source and of its class file stays, so the compiler has nothing to recompile); a changed input or a new version
   regenerates; a file that the manifest lists and the run no longer emits is deleted; a file is written only when its bytes differ.
 - `META-INF/maven/plugin.xml`: written by hand (the plugin does not use `maven-plugin-plugin`), with `@version@` replaced by the
   build. `PluginDescriptorSpec` compares it with the `@Parameter` fields of the mojo and with the components of `Options`.
