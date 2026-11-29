@@ -63,6 +63,7 @@ public static final class io.micronaut.graphql.tools.codegen.Diagnostic$Severity
 }
 
 public final class io.micronaut.graphql.tools.codegen.GeneratedFile extends java.lang.Record {
+  public boolean isResource();
   public final boolean equals(java.lang.Object);
   public final int hashCode();
   public final java.lang.String toString();
@@ -739,6 +740,14 @@ public static final class io.micronaut.graphql.tools.codegen.ir.shared.Wrapper$S
   public static final io.micronaut.graphql.tools.codegen.ir.shared.Wrapper$Shape GENERIC;
   public static io.micronaut.graphql.tools.codegen.ir.shared.Wrapper$Shape valueOf(java.lang.String);
   public static io.micronaut.graphql.tools.codegen.ir.shared.Wrapper$Shape[] values();
+}
+
+public final class io.micronaut.graphql.tools.codegen.schema.CodegenVersionFile {
+  public static final java.lang.String PATH = "META-INF/micronaut-graphql-tools/codegen.properties";
+  public static final java.lang.String VERSION_KEY = "version";
+  public static io.micronaut.graphql.tools.codegen.GeneratedFile of();
+  public static io.micronaut.graphql.tools.codegen.GeneratedFile of(java.lang.String);
+  public static java.lang.String version();
 }
 
 public final class io.micronaut.graphql.tools.codegen.schema.IrBuilder {

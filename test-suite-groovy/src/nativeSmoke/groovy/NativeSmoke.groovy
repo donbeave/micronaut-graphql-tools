@@ -146,7 +146,7 @@ try {
     print clientOutput
     assert finished: "The native client smoke test did not finish within 120 seconds"
     assert client.exitValue() == 0: "The native client smoke test exited with ${client.exitValue()}"
-    assert clientOutput.contains('Client smoke test passed: 10 scenarios'): "The native client smoke test did not report its scenarios"
+    assert clientOutput.contains('Client smoke test passed: 11 scenarios'): "The native client smoke test did not report its scenarios"
 } finally {
     process.destroy()
     if (!process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {

@@ -40,6 +40,14 @@ Each package has a `package-info.java`. See the [API map](../CONTRIBUTING.md#api
 | `...client.internal.serde` | Internal | The Serde codec of the request, with the array-backed request of a declarative call, and of the response envelope |
 | `...client.internal.ws` | Internal | The WebSocket transport, present with the Micronaut WebSocket client |
 
+## Version check
+
+`GeneratorVersionGuard` (internal, an eager bean) compares the version that the generator stamped on generated code
+(`META-INF/micronaut-graphql-tools/codegen.properties`) with the version of this module, which the build writes to
+`META-INF/micronaut-graphql-tools/client.properties`. A patch difference is accepted; another difference is logged once or stops the
+startup, as `micronaut.graphql.tools.client.version-check` (`OFF`, `WARN` by default, `FAIL`) says. `resource-config.json` includes both
+files in a native image. Code without a stamp is not checked.
+
 ## Who uses it
 
 Applications that call a GraphQL server from Micronaut, and do not serve GraphQL themselves.
