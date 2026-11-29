@@ -88,6 +88,7 @@ A parameter is a component of `Options` of the generator, with the same name and
 | `subscriptionReturnType` | `micronaut.graphql.tools.codegen.subscription.return.type` | `org.reactivestreams.Publisher`
 | `typeMappings` | none (a map) | empty
 | `typeMappingsFromDependencies` | `micronaut.graphql.tools.codegen.type.mappings.from.dependencies` | `true`
+| `scalarWireForms` | none (a map) | empty, plus the presets of client mode
 | `nameConstants` | `micronaut.graphql.tools.codegen.name.constants` | `FIELDS`
 | `includes` | `micronaut.graphql.tools.codegen.includes` (comma separated) | `**/*.graphqls`, `**/*.graphql`
 | `excludes` | `micronaut.graphql.tools.codegen.excludes` (comma separated) | empty

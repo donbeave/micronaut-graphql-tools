@@ -116,6 +116,18 @@ class GenerateMojoSpec extends Specification {
                                          'excludes.size': '1', 'excludes.0': 'a']
     }
 
+    def "scalarWireForms is the wire form of the custom scalars of a client"() {
+        when:
+        def built = MojoProject.create(rule, dir, '''
+            <mode>CLIENT</mode><packageName>example.api</packageName>
+            <scalarWireForms><Big>STRING</Big><Moment>EPOCH_MILLIS</Moment></scalarWireForms>
+        ''')
+
+        then:
+        built.mojo.options().scalarWireForms() == [Big: 'STRING', Moment: 'EPOCH_MILLIS']
+        built.mojo.options().toMap()['scalarWireForms.Moment'] == 'EPOCH_MILLIS'
+    }
+
     def "an empty element is an absent value, so none stands for no annotation"() {
         when:
         def empty = MojoProject.create(rule, dir, '<packageName>example.api</packageName><generatedAnnotation></generatedAnnotation>')

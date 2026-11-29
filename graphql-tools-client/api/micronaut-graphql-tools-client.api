@@ -142,6 +142,16 @@ public final class io.micronaut.graphql.tools.client.OperationType extends java.
   public static io.micronaut.graphql.tools.client.OperationType[] values();
 }
 
+public abstract class io.micronaut.graphql.tools.client.ScalarCodec<T> implements io.micronaut.serde.Serializer<java.lang.Object>, io.micronaut.serde.Deserializer<java.lang.Object> {
+  protected abstract T read(io.micronaut.serde.Decoder) throws java.io.IOException;
+  protected abstract void write(io.micronaut.serde.Encoder, T) throws java.io.IOException;
+  protected io.micronaut.graphql.tools.client.ScalarCodec(java.lang.Class<T>);
+  public final boolean isAbsent(io.micronaut.serde.Serializer$EncoderContext, java.lang.Object);
+  public final boolean isEmpty(io.micronaut.serde.Serializer$EncoderContext, java.lang.Object);
+  public final java.lang.Object deserialize(io.micronaut.serde.Decoder, io.micronaut.serde.Deserializer$DecoderContext, io.micronaut.core.type.Argument<? super java.lang.Object>) throws java.io.IOException;
+  public final void serialize(io.micronaut.serde.Encoder, io.micronaut.serde.Serializer$EncoderContext, io.micronaut.core.type.Argument<?>, java.lang.Object) throws java.io.IOException;
+}
+
 public interface io.micronaut.graphql.tools.client.annotation.GraphQLClient extends java.lang.annotation.Annotation {
   public abstract java.lang.Class<? extends io.micronaut.http.client.HttpClientConfiguration> configuration();
   public abstract java.lang.String endpoint();

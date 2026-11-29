@@ -255,6 +255,14 @@ public abstract class CodegenSpec implements Named {
     public abstract MapProperty<String, String> getTypeMappings();
 
     /**
+     * The wire form of a custom scalar in client mode, keyed by the SDL name of the scalar: {@code STRING}, {@code NUMBER},
+     * {@code NUMBER_OR_STRING}, {@code EPOCH_MILLIS} or {@code EPOCH_SECONDS}. Empty by default, plus the presets of the generator.
+     *
+     * @return the property
+     */
+    public abstract MapProperty<String, String> getScalarWireForms();
+
+    /**
      * {@code NONE}, {@code TYPES} or {@code FIELDS} (the default).
      *
      * @return the property
@@ -334,6 +342,7 @@ public abstract class CodegenSpec implements Named {
         put(map, "subscriptionReturnType", getSubscriptionReturnType());
         getTypeMappings().getOrElse(Map.of()).forEach((key, value) -> map.put("typeMappings." + key, value));
         put(map, "typeMappingsFromDependencies", getTypeMappingsFromDependencies());
+        getScalarWireForms().getOrElse(Map.of()).forEach((key, value) -> map.put("scalarWireForms." + key, value));
         put(map, "nameConstants", getNameConstants());
         putList(map, "includes", getIncludes());
         putList(map, "excludes", getExcludes());

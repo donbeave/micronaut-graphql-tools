@@ -23,6 +23,7 @@ import io.micronaut.graphql.tools.codegen.ir.InputField;
 import io.micronaut.graphql.tools.codegen.ir.InputType;
 import io.micronaut.graphql.tools.codegen.ir.Ir;
 import io.micronaut.graphql.tools.codegen.ir.ModelType;
+import io.micronaut.graphql.tools.codegen.ir.ScalarType;
 import io.micronaut.graphql.tools.codegen.ir.client.FragmentDefinition;
 import io.micronaut.graphql.tools.codegen.ir.client.InlineFragment;
 import io.micronaut.graphql.tools.codegen.ir.client.OperationDocument;
@@ -104,6 +105,7 @@ final class ClientEmitter implements Emitter {
         private final Set<String> permitted = new HashSet<>();
         private final Set<String> others = new HashSet<>();
         private final Map<String, FragmentDefinition> fragments = new TreeMap<>();
+        private final Map<String, ScalarType> codecs = new TreeMap<>();
 
         Emission(Ir ir, Options options) {
             this.ir = ir;
@@ -124,6 +126,12 @@ final class ClientEmitter implements Emitter {
             }
             for (FragmentDefinition fragment : ir.fragments()) {
                 fragments.put(fragment.names().sdlName(), fragment);
+            }
+            for (ScalarType scalar : ir.scalars()) {
+                codecs.put(scalar.names().sdlName(), scalar);
+                if (scalar.wire() != null) {
+                    add(new Names(scalar.names().sdlName(), scalar.names().packageName(), scalar.codecName()), ScalarCodecs.codec(scalar, options));
+                }
             }
             ir.enums().forEach(this::enumeration);
             ir.inputs().forEach(this::input);
@@ -199,12 +207,27 @@ final class ClientEmitter implements Emitter {
             JavaEmitter.recordDocumentation(spec, type.docs(), documented);
             for (InputField field : type.fields()) {
                 ParameterSpec.Builder component = ParameterSpec.builder(valueType(field.type(), field.presence()), field.name());
+                wire(component, field.type());
                 if (field.docs().deprecation() != null) {
                     component.addAnnotation(JavaEmitter.DEPRECATED);
                 }
                 spec.addRecordComponent(component.build());
             }
             add(type.names(), spec);
+        }
+
+        // a scalar with a wire form is read and written by its codec, at the position of a value, a list of values or an InputValue of them
+        private void wire(ParameterSpec.Builder component, TypeRef type) {
+            TypeRef leaf = type;
+            while (leaf instanceof TypeRef.ListOf list) {
+                leaf = list.element();
+            }
+            if (leaf instanceof TypeRef.Mapped mapped && mapped.wire() != null) {
+                ScalarType scalar = codecs.get(mapped.scalar());
+                ClassName codec = ClassName.get(scalar.names().packageName(), scalar.codecName());
+                component.addAnnotation(AnnotationSpec.builder(SERIALIZABLE).addMember("using", "$T.class", codec).build());
+                component.addAnnotation(AnnotationSpec.builder(DESERIALIZABLE).addMember("using", "$T.class", codec).build());
+            }
         }
 
         // a position that the caller may leave out is an InputValue, which tells a left-out value from an explicit null and from a value,
@@ -246,6 +269,7 @@ final class ClientEmitter implements Emitter {
             }
             for (Field field : components) {
                 ParameterSpec.Builder component = ParameterSpec.builder(types.component(field), field.name());
+                wire(component, field.type());
                 if (field.docs().deprecation() != null) {
                     component.addAnnotation(JavaEmitter.DEPRECATED);
                 }
@@ -317,7 +341,9 @@ final class ClientEmitter implements Emitter {
             TypeSpec.Builder variables = operation.variables().isEmpty() ? recordSpec(variablesNames) : sentRecordSpec(variablesNames);
             variables.addJavadoc("The variables of the operation {@code $L}.\n", operation.names().sdlName());
             for (Variable variable : operation.variables()) {
-                variables.addRecordComponent(ParameterSpec.builder(valueType(variable.type(), variable.presence()), variable.name()).build());
+                ParameterSpec.Builder component = ParameterSpec.builder(valueType(variable.type(), variable.presence()), variable.name());
+                wire(component, variable.type());
+                variables.addRecordComponent(component.build());
             }
             add(variablesNames, variables);
             add(operation.names(), request(operation, ClassName.get(variablesNames.packageName(), variablesNames.simpleName())));

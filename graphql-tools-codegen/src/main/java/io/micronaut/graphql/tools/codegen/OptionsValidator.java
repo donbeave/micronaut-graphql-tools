@@ -83,6 +83,13 @@ final class OptionsValidator {
         for (Map.Entry<String, String> mapping : options.typeMappings().entrySet()) {
             typeMapping(mapping.getKey(), mapping.getValue());
         }
+        for (Map.Entry<String, String> form : options.scalarWireForms().entrySet()) {
+            scalarWireForm(form.getKey(), form.getValue());
+        }
+        if (options.mode() != Mode.CLIENT && !options.scalarWireForms().isEmpty()) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "scalarWireForms",
+                    "The option scalarWireForms is the wire form of a client, so it needs mode CLIENT, not " + options.mode() + "."));
+        }
         patterns("includes", options.includes());
         patterns("excludes", options.excludes());
         patterns("operationIncludes", options.operationIncludes());
@@ -152,6 +159,16 @@ final class OptionsValidator {
         }
         if (!JavaNames.isQualifiedName(value)) {
             invalid(option, "The option " + option + " must be a qualified class name, not '" + value + "'.");
+        }
+    }
+
+    private void scalarWireForm(String key, String value) {
+        String option = "scalarWireForms." + key;
+        if (!GRAPHQL_NAME.matcher(key).matches()) {
+            invalid(option, "The option " + option + " must have an SDL name as its key, not '" + key + "'.");
+        }
+        if (Arrays.stream(ScalarWireForm.values()).noneMatch(form -> form.name().equals(value))) {
+            invalid(option, "The option " + option + " must be one of " + Arrays.toString(ScalarWireForm.values()) + ", not '" + value + "'.");
         }
     }
 
