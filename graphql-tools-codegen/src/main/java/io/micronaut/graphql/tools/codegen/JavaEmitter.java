@@ -240,10 +240,13 @@ final class JavaEmitter implements Emitter {
     private static String contractFile(ResolverContract contract, Options options) {
         Names names = contract.names();
         TypeSpec.Builder spec = TypeSpec.interfaceBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
-        spec.addJavadoc("The resolver contract of $L.\n", contract.methods().size() == 1
-                ? "the field " + contract.methods().get(0).coordinate() : "the root type " + names.sdlName());
+        spec.addJavadoc("The resolver contract of $L.\n", names.sdlName().contains(".")
+                ? "the field " + names.sdlName()
+                : (contract.source() == null ? "the root type " : "the type ") + names.sdlName());
         generated(spec, options);
-        spec.addSuperinterface(ClassName.bestGuess(contract.marker()));
+        TypeName source = contract.source() == null ? null : ClassName.bestGuess(contract.source());
+        spec.addSuperinterface(source == null ? ClassName.bestGuess(contract.marker())
+                : ParameterizedTypeName.get(ClassName.bestGuess(contract.marker()), source));
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
         for (ContractMethod method : contract.methods()) {
             MethodSpec.Builder builder = MethodSpec.methodBuilder(method.name())
@@ -252,12 +255,26 @@ final class JavaEmitter implements Emitter {
                             ? ParameterizedTypeName.get(ClassName.bestGuess(method.wrapper().className()), types.wrapped(method.returns()))
                             : types.component(method.returns(), false));
             documentation(builder, method.docs());
+            if (source != null) {
+                builder.addParameter(source, sourceParameter(method));
+            }
             for (Argument argument : method.arguments()) {
                 builder.addParameter(types.component(argument.type(), false), argument.name());
             }
             spec.addMethod(builder.build());
         }
         return write(names.packageName(), spec);
+    }
+
+    private static String sourceParameter(ContractMethod method) {
+        String name = "source";
+        while (true) {
+            String candidate = name;
+            if (method.arguments().stream().noneMatch(it -> it.name().equals(candidate))) {
+                return candidate;
+            }
+            name = "_" + name;
+        }
     }
 
     private static TypeName omissionValue(JavaTypes types, TypeRef type) {
