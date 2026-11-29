@@ -17,6 +17,9 @@ package example.codegen;
 
 import example.codegen.legacy.LegacyClient;
 import example.codegen.legacy.model.AllBooksQuery;
+import example.codegen.legacy.model.FragmentBooksQuery;
+import example.codegen.legacy.model.FragmentOneBookQuery;
+import example.codegen.legacy.model.FragmentSignInMutation;
 import example.codegen.legacy.model.PartialQuery;
 import example.codegen.legacy.model.SecurityErrorCode;
 import example.codegen.legacy.model.SignInMutation;
@@ -123,6 +126,44 @@ class LegacyGeneratedModelsTest {
 
         var error = assertInstanceOf(example.codegen.legacyolder.model.SignInMutation.AsError.class, response.dataOrThrow().signIn().error());
         assertEquals("SecurityError", error.__typename());
+    }
+
+    @Test
+    void aRecordWithOneFragmentReadsItFromTheSameObjectAndKeepsThePlainAccessors() {
+        FragmentOneBookQuery.Data data = http.executeBlocking(new FragmentOneBookQuery(new FragmentOneBookQuery.Variables())).dataOrThrow();
+
+        FragmentOneBookQuery.RecentBook book = data.recentBooks().get(0);
+        assertEquals(book.title(), book.fragments().bookBasics().title());
+        assertEquals(book.id(), book.fragments().bookBasics().id());
+        assertEquals(book.year(), book.fragments().bookBasics().year());
+        assertTrue(book.title().length() > 0);
+    }
+
+    @Test
+    void aRecordWithTwoFragmentsHasOneAccessorForEachAndASharedFragmentIsOneType() {
+        FragmentBooksQuery.Data data = http.executeBlocking(new FragmentBooksQuery(new FragmentBooksQuery.Variables())).dataOrThrow();
+
+        FragmentBooksQuery.AllBook first = data.allBooks().get(0);
+        assertEquals(first.title(), first.fragments().bookBasics().title());
+        assertEquals(first.sellers().size(), first.fragments().bookSellers().sellers().size());
+        assertEquals(first.sellers().get(0).name(), first.fragments().bookSellers().sellers().get(0).name());
+        assertEquals(2, data.recentBooks().size());
+        FragmentBooksQuery.BookBasics shared = data.recentBooks().get(0).fragments().bookBasics();
+        assertEquals(first.fragments().bookBasics().getClass(), shared.getClass());
+        assertEquals(data.recentBooks().get(0).title(), shared.title());
+        example.codegen.legacy.model.BookBasics asInterface = first;
+        assertEquals(first.id(), asInterface.id());
+    }
+
+    @Test
+    void aFragmentOnAUnionMemberIsHeldByTheRecordOfTheMember() {
+        FragmentSignInMutation.Data data = http.executeBlocking(new FragmentSignInMutation(new FragmentSignInMutation.Variables("test", "wrong")))
+                .dataOrThrow();
+
+        FragmentSignInMutation.AsSecurityError error = assertInstanceOf(FragmentSignInMutation.AsSecurityError.class, data.signIn().error());
+        assertEquals(error.message(), error.fragments().securityBits().message());
+        assertEquals(error.securityCode(), error.fragments().securityBits().securityCode());
+        assertEquals("INCORRECT_CREDENTIALS", error.fragments().securityBits().securityCode().rawValue());
     }
 
     @Test

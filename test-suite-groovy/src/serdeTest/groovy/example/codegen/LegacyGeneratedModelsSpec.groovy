@@ -16,6 +16,9 @@
 package example.codegen
 
 import example.codegen.legacy.LegacyClient
+import example.codegen.legacy.model.FragmentBooksQuery
+import example.codegen.legacy.model.FragmentOneBookQuery
+import example.codegen.legacy.model.FragmentSignInMutation
 import example.codegen.legacy.model.PartialQuery
 import example.codegen.legacy.model.SecurityErrorCode
 import example.codegen.legacy.model.SignInMutation
@@ -80,6 +83,47 @@ class LegacyGeneratedModelsSpec extends Specification {
         then:
         error instanceof example.codegen.legacyolder.model.SignInMutation.AsError
         error.__typename() == 'SecurityError'
+    }
+
+    def 'a record with one fragment reads it from the same object and keeps the plain accessors'() {
+        when:
+        def data = http.executeBlocking(new FragmentOneBookQuery(new FragmentOneBookQuery.Variables())).dataOrThrow()
+        def book = data.recentBooks()[0]
+
+        then:
+        book.fragments().bookBasics().title() == book.title()
+        book.fragments().bookBasics().id() == book.id()
+        book.fragments().bookBasics().year() == book.year()
+        !book.title().empty
+    }
+
+    def 'a record with two fragments has one accessor for each and a shared fragment is one type'() {
+        when:
+        def data = http.executeBlocking(new FragmentBooksQuery(new FragmentBooksQuery.Variables())).dataOrThrow()
+        def first = data.allBooks()[0]
+        def shared = data.recentBooks()[0].fragments().bookBasics()
+
+        then:
+        first.fragments().bookBasics().title() == first.title()
+        first.fragments().bookSellers().sellers().size() == first.sellers().size()
+        first.fragments().bookSellers().sellers()[0].name() == first.sellers()[0].name()
+        data.recentBooks().size() == 2
+        shared instanceof FragmentBooksQuery.BookBasics
+        first.fragments().bookBasics().class == shared.class
+        data.recentBooks()[0].title() == shared.title()
+        first instanceof example.codegen.legacy.model.BookBasics
+    }
+
+    def 'a fragment on a union member is held by the record of the member'() {
+        when:
+        def data = http.executeBlocking(new FragmentSignInMutation(new FragmentSignInMutation.Variables('test', 'wrong'))).dataOrThrow()
+        def error = data.signIn().error()
+
+        then:
+        error instanceof FragmentSignInMutation.AsSecurityError
+        error.fragments().securityBits().message() == error.message()
+        error.fragments().securityBits().securityCode() == error.securityCode()
+        error.fragments().securityBits().securityCode().rawValue() == 'INCORRECT_CREDENTIALS'
     }
 
     def 'partial data has null components and the errors list'() {

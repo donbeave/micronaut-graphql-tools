@@ -34,9 +34,28 @@ import java.util.Objects;
  * @param implemented the interfaces that the type implements, in schema order; only the interfaces that are generated
  * @param directives  the applied directives, without {@code @deprecated}
  * @param origin      where the type is defined
+ * @param fragments   the record that holds the fragments of a client result, or {@code null} when the type spreads none: the type has
+ *                    a component of that type, which the reply does not hold, and the emitter reads the fragment records of the
+ *                    holder from the same object as the other components
  */
 public record ModelType(Names names, Docs docs, List<Field> fields, List<Names> memberOf, List<Names> implemented,
-                        List<AppliedDirective> directives, Origin origin) {
+                        List<AppliedDirective> directives, Origin origin, Names fragments) {
+
+    /**
+     * Creates a model type that has no fragment holder.
+     *
+     * @param names       the SDL name and the generated name
+     * @param docs        the description and the deprecation
+     * @param fields      the fields
+     * @param memberOf    the unions that list this type as a member
+     * @param implemented the interfaces that the type implements
+     * @param directives  the applied directives
+     * @param origin      where the type is defined
+     */
+    public ModelType(Names names, Docs docs, List<Field> fields, List<Names> memberOf, List<Names> implemented,
+                     List<AppliedDirective> directives, Origin origin) {
+        this(names, docs, fields, memberOf, implemented, directives, origin, null);
+    }
 
     /**
      * Creates a model type, keeping immutable copies of the lists.

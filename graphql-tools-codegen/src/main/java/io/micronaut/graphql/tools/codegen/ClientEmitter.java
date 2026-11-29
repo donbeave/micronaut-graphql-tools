@@ -50,6 +50,7 @@ import io.micronaut.sourcegen.javapoet.WildcardTypeName;
 import javax.lang.model.element.Modifier;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -75,6 +76,10 @@ final class ClientEmitter implements Emitter {
     private static final ClassName JSON_TYPE_INFO = ClassName.get(JACKSON, "JsonTypeInfo");
     private static final ClassName JSON_TYPE_INFO_ID = ClassName.get(JACKSON, "JsonTypeInfo", "Id");
     private static final ClassName JSON_PROPERTY = ClassName.get(JACKSON, "JsonProperty");
+    private static final ClassName JSON_IGNORE = ClassName.get(JACKSON, "JsonIgnore");
+    private static final ClassName JSON_IGNORE_PROPERTIES = ClassName.get(JACKSON, "JsonIgnoreProperties");
+    private static final ClassName JSON_MAPPER = ClassName.get("io.micronaut.json", "JsonMapper");
+    private static final ClassName JSON_NODE = ClassName.get("io.micronaut.json.tree", "JsonNode");
     private static final ClassName GRAPHQL_VARIABLE = ClassName.get("io.micronaut.graphql.tools.client.annotation", "GraphQLVariable");
     private static final ClassName JSON_INCLUDE = ClassName.get(JACKSON, "JsonInclude");
     private static final ClassName JSON_INCLUDE_VALUE = ClassName.get(JACKSON, "JsonInclude", "Include");
@@ -97,6 +102,8 @@ final class ClientEmitter implements Emitter {
     private static final String UNKNOWN = "UNKNOWN__";
     private static final String LEGACY_UNKNOWN = "$UNKNOWN";
     private static final String FALLBACK = "Fallback";
+    private static final String WIRE = "Wire";
+    private static final String READER = "Reader";
 
     @Override
     public List<GeneratedFile> emit(Ir ir, Options options) {
@@ -123,6 +130,11 @@ final class ClientEmitter implements Emitter {
         private final Set<String> others = new HashSet<>();
         private final Map<String, FragmentDefinition> fragments = new TreeMap<>();
         private final Map<String, ScalarType> codecs = new TreeMap<>();
+        // the records that hold the fragments of a result, and the records of the fragments that they hold
+        private final Map<String, ModelType> holders = new HashMap<>();
+        private final Set<String> fragmentRecords = new HashSet<>();
+        // the records that have a holder
+        private final Set<String> readers = new HashSet<>();
 
         Emission(Ir ir, Options options) {
             this.ir = ir;
@@ -143,6 +155,18 @@ final class ClientEmitter implements Emitter {
             }
             for (FragmentDefinition fragment : ir.fragments()) {
                 fragments.put(fragment.names().sdlName(), fragment);
+            }
+            Map<String, ModelType> models = new HashMap<>();
+            ir.models().forEach(model -> models.put(model.names().qualifiedName(), model));
+            for (ModelType model : ir.models()) {
+                if (model.fragments() != null) {
+                    readers.add(model.names().qualifiedName());
+                    ModelType holder = models.get(model.fragments().qualifiedName());
+                    holders.put(holder.names().qualifiedName(), holder);
+                    for (Field field : holder.fields()) {
+                        fragmentRecords.add(((TypeRef.Reference) field.type()).target().qualifiedName());
+                    }
+                }
             }
             for (ScalarType scalar : ir.scalars()) {
                 codecs.put(scalar.names().sdlName(), scalar);
@@ -344,7 +368,12 @@ final class ClientEmitter implements Emitter {
 
         private void model(ModelType type) {
             Names names = type.names();
-            TypeSpec.Builder spec = recordSpec(names);
+            boolean reads = type.fragments() != null;
+            TypeSpec.Builder spec = reads ? readingRecordSpec(names) : holders.containsKey(names.qualifiedName()) ? bareRecordSpec(names)
+                    : recordSpec(names);
+            if (fragmentRecords.contains(names.qualifiedName())) {
+                spec.addAnnotation(AnnotationSpec.builder(JSON_IGNORE_PROPERTIES).addMember("ignoreUnknown", "$L", true).build());
+            }
             List<Field> components = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
             JavaEmitter.recordDocumentation(spec, type.docs(), components.stream().map(field -> new Field(field.sdlName(),
                     ClientIdentifiers.of(field.name()), field.type(), false, List.of(), field.docs(), field.directives(), field.origin())).toList());
@@ -358,15 +387,96 @@ final class ClientEmitter implements Emitter {
                 spec.addSuperinterface(JavaTypes.className(member));
             }
             for (Field field : components) {
-                ParameterSpec.Builder component = ParameterSpec.builder(types.component(field), ClientIdentifiers.of(field.name()));
-                wire(component, field.type());
-                property(component, field.name());
-                if (field.docs().deprecation() != null) {
-                    component.addAnnotation(JavaEmitter.DEPRECATED);
+                ParameterSpec.Builder component = component(field);
+                if (reads && holds(type, field)) {
+                    component.addAnnotation(JSON_IGNORE);
                 }
                 spec.addRecordComponent(component.build());
             }
+            if (reads) {
+                spec.addType(wire(type, components));
+                spec.addType(reader(type, components));
+            }
             add(names, spec);
+        }
+
+        private ParameterSpec.Builder component(Field field) {
+            ParameterSpec.Builder component = ParameterSpec.builder(types.component(field), ClientIdentifiers.of(field.name()));
+            wire(component, field.type());
+            property(component, field.name());
+            if (field.docs().deprecation() != null) {
+                component.addAnnotation(JavaEmitter.DEPRECATED);
+            }
+            return component;
+        }
+
+        private static boolean holds(ModelType type, Field field) {
+            return field.type() instanceof TypeRef.Reference reference && reference.target().equals(type.fragments());
+        }
+
+        // a record that has fragments is written as its components that the reply holds, and read by its own deserializer, which reads the
+        // object once for the record and once for each fragment: the same names are properties of the record and of its fragments, which an
+        // unwrapped component cannot read
+        private TypeSpec.Builder readingRecordSpec(Names names) {
+            ClassName self = JavaTypes.className(names);
+            TypeSpec.Builder spec = TypeSpec.recordBuilder(self.simpleName()).addModifiers(Modifier.PUBLIC);
+            JavaEmitter.generated(spec, options);
+            spec.addAnnotation(SERIALIZABLE);
+            spec.addAnnotation(AnnotationSpec.builder(DESERIALIZABLE).addMember("using", "$T.class", self.nestedClass(READER)).build());
+            return spec;
+        }
+
+        // the holder of the fragments is only a component that the deserializer of its record fills
+        private TypeSpec.Builder bareRecordSpec(Names names) {
+            TypeSpec.Builder spec = TypeSpec.recordBuilder(JavaTypes.className(names).simpleName()).addModifiers(Modifier.PUBLIC);
+            JavaEmitter.generated(spec, options);
+            return spec;
+        }
+
+        // the components that the reply holds, read as they are
+        private TypeSpec wire(ModelType type, List<Field> components) {
+            TypeSpec.Builder spec = TypeSpec.recordBuilder(WIRE);
+            JavaEmitter.generated(spec, options);
+            spec.addAnnotation(DESERIALIZABLE);
+            for (Field field : components) {
+                if (!holds(type, field)) {
+                    spec.addRecordComponent(component(field).build());
+                }
+            }
+            return spec.build();
+        }
+
+        private TypeSpec reader(ModelType type, List<Field> components) {
+            ClassName self = JavaTypes.className(type.names());
+            ClassName wire = self.nestedClass(WIRE);
+            ClassName holder = JavaTypes.className(type.fragments());
+            ModelType held = holders.get(type.fragments().qualifiedName());
+            MethodSpec.Builder read = MethodSpec.methodBuilder("deserialize").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
+                    .returns(self).addException(java.io.IOException.class)
+                    .addParameter(DECODER, "decoder").addParameter(DECODER_CONTEXT, "context")
+                    .addParameter(ParameterizedTypeName.get(ARGUMENT, WildcardTypeName.supertypeOf(self)), "type")
+                    .addStatement("$T node = decoder.decodeNode()", JSON_NODE)
+                    .addStatement("$T wire = mapper.readValueFromTree(node, $T.of($T.class))", wire, ARGUMENT, wire);
+            List<CodeBlock> fragmentValues = new ArrayList<>();
+            for (Field fragment : held.fields()) {
+                ClassName record = JavaTypes.className(((TypeRef.Reference) fragment.type()).target());
+                String variable = ClientIdentifiers.of(fragment.name());
+                read.addStatement("$T $L = mapper.readValueFromTree(node, $T.of($T.class))", record, variable, ARGUMENT, record);
+                fragmentValues.add(CodeBlock.of("$L", variable));
+            }
+            List<CodeBlock> values = new ArrayList<>();
+            for (Field field : components) {
+                values.add(holds(type, field) ? CodeBlock.of("new $T($L)", holder, CodeBlock.join(fragmentValues, ", "))
+                        : CodeBlock.of("wire.$L()", ClientIdentifiers.of(field.name())));
+            }
+            read.addStatement("return new $T($L)", self, CodeBlock.join(values, ", "));
+            return TypeSpec.classBuilder(READER).addModifiers(Modifier.STATIC, Modifier.FINAL)
+                    .addAnnotation(SINGLETON)
+                    .addSuperinterface(ParameterizedTypeName.get(DESERIALIZER, self))
+                    .addField(FieldSpec.builder(JSON_MAPPER, "mapper", Modifier.PRIVATE, Modifier.FINAL).build())
+                    .addMethod(MethodSpec.constructorBuilder().addParameter(JSON_MAPPER, "mapper").addStatement("this.mapper = mapper").build())
+                    .addMethod(read.build())
+                    .build();
         }
 
         private void abstractType(AbstractType type) {
@@ -383,7 +493,7 @@ final class ClientEmitter implements Emitter {
             JavaEmitter.documentation(spec, type.docs());
             JavaEmitter.generated(spec, options);
             if (!type.members().isEmpty()) {
-                polymorphic(spec, type);
+                polymorphic(spec, type, type.sealed() && type.members().stream().anyMatch(member -> readers.contains(member.qualifiedName())));
             }
             for (Names implemented : type.implemented()) {
                 spec.addSuperinterface(JavaTypes.className(implemented));
@@ -399,8 +509,17 @@ final class ClientEmitter implements Emitter {
 
         // the member is chosen by the field __typename, which the document always selects on an abstract type; a type that the
         // selection does not name is read as the member that has the name of the abstract type
-        private void polymorphic(TypeSpec.Builder spec, AbstractType type) {
-            spec.addAnnotation(SERDEABLE);
+        private void polymorphic(TypeSpec.Builder spec, AbstractType type, boolean reads) {
+            if (reads) {
+                // a record that has fragments is read by a deserializer of its own, and a lookup of the deserializer of the interface then
+                // finds the deserializers of the records instead of reading the members by name: the interface has its own as well
+                ClassName self = JavaTypes.className(type.names());
+                spec.addAnnotation(SERIALIZABLE);
+                spec.addAnnotation(AnnotationSpec.builder(DESERIALIZABLE).addMember("using", "$T.class", self.nestedClass(READER)).build());
+                spec.addType(abstractReader(type, self));
+            } else {
+                spec.addAnnotation(SERDEABLE);
+            }
             AnnotationSpec.Builder info = AnnotationSpec.builder(JSON_TYPE_INFO)
                     .addMember("use", "$T.$L", JSON_TYPE_INFO_ID, "NAME")
                     .addMember("property", "$S", TYPENAME)
@@ -423,6 +542,34 @@ final class ClientEmitter implements Emitter {
             if (any) {
                 spec.addAnnotation(subtypes.build());
             }
+        }
+
+        // the deserializer of a sealed interface whose members include a record that has fragments: it reads the object once and hands it to the
+        // record of the member that __typename names
+        private TypeSpec abstractReader(AbstractType type, ClassName self) {
+            Names other = type.members().stream().filter(member -> member.sdlName().equals(type.names().sdlName())).findFirst().orElseThrow();
+            MethodSpec.Builder read = MethodSpec.methodBuilder("deserialize").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
+                    .returns(self).addException(java.io.IOException.class)
+                    .addParameter(DECODER, "decoder").addParameter(DECODER_CONTEXT, "context")
+                    .addParameter(ParameterizedTypeName.get(ARGUMENT, WildcardTypeName.supertypeOf(self)), "type")
+                    .addStatement("$T node = decoder.decodeNode()", JSON_NODE)
+                    .addStatement("$T typename = node.get($S)", JSON_NODE, TYPENAME)
+                    .addStatement("$T name = typename != null && typename.isString() ? typename.getStringValue() : $S", String.class, "");
+            for (Names member : type.members()) {
+                if (!member.equals(other)) {
+                    read.beginControlFlow("if (name.equals($S))", member.sdlName())
+                            .addStatement("return mapper.readValueFromTree(node, $T.of($T.class))", ARGUMENT, JavaTypes.className(member))
+                            .endControlFlow();
+                }
+            }
+            read.addStatement("return mapper.readValueFromTree(node, $T.of($T.class))", ARGUMENT, JavaTypes.className(other));
+            return TypeSpec.classBuilder(READER).addModifiers(Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)
+                    .addAnnotation(SINGLETON)
+                    .addSuperinterface(ParameterizedTypeName.get(DESERIALIZER, self))
+                    .addField(FieldSpec.builder(JSON_MAPPER, "mapper", Modifier.PRIVATE, Modifier.FINAL).build())
+                    .addMethod(MethodSpec.constructorBuilder().addParameter(JSON_MAPPER, "mapper").addStatement("this.mapper = mapper").build())
+                    .addMethod(read.build())
+                    .build();
         }
 
         // ----- operations

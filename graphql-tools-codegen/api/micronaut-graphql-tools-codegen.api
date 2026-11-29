@@ -552,7 +552,9 @@ public final class io.micronaut.graphql.tools.codegen.ir.ModelType extends java.
   public final java.lang.String toString();
   public io.micronaut.graphql.tools.codegen.Origin origin();
   public io.micronaut.graphql.tools.codegen.ir.ModelType(io.micronaut.graphql.tools.codegen.ir.shared.Names, io.micronaut.graphql.tools.codegen.ir.shared.Docs, java.util.List<io.micronaut.graphql.tools.codegen.ir.Field>, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.Names>, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.Names>, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective>, io.micronaut.graphql.tools.codegen.Origin);
+  public io.micronaut.graphql.tools.codegen.ir.ModelType(io.micronaut.graphql.tools.codegen.ir.shared.Names, io.micronaut.graphql.tools.codegen.ir.shared.Docs, java.util.List<io.micronaut.graphql.tools.codegen.ir.Field>, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.Names>, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.Names>, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective>, io.micronaut.graphql.tools.codegen.Origin, io.micronaut.graphql.tools.codegen.ir.shared.Names);
   public io.micronaut.graphql.tools.codegen.ir.shared.Docs docs();
+  public io.micronaut.graphql.tools.codegen.ir.shared.Names fragments();
   public io.micronaut.graphql.tools.codegen.ir.shared.Names names();
   public java.util.List<io.micronaut.graphql.tools.codegen.ir.Field> fields();
   public java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective> directives();
