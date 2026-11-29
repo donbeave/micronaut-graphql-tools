@@ -307,6 +307,34 @@ public abstract class CodegenSpec implements Named {
     public abstract ListProperty<String> getOperationExcludes();
 
     /**
+     * Whether client mode also generates a {@code @GraphQLClient} interface with one method for each operation.
+     *
+     * @return the property
+     */
+    public abstract Property<Boolean> getGenerateInterface();
+
+    /**
+     * The simple name of the generated interface.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getClientInterface();
+
+    /**
+     * The service id or the URL of the server, the {@code id} of the annotation of the generated interface.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getClientId();
+
+    /**
+     * The name of the client schema, the {@code schema} of the annotation of the generated interface.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getClientSchema();
+
+    /**
      * The options in their string form: the keys of the generator's {@code Options.fromMap}, only for the options that are set.
      *
      * @return the options, in key order
@@ -340,6 +368,10 @@ public abstract class CodegenSpec implements Named {
         put(map, "commentsAsDescriptions", getCommentsAsDescriptions());
         putList(map, "operationIncludes", getOperationIncludes());
         putList(map, "operationExcludes", getOperationExcludes());
+        put(map, "generateInterface", getGenerateInterface());
+        put(map, "clientInterface", getClientInterface());
+        put(map, "clientId", getClientId());
+        put(map, "clientSchema", getClientSchema());
         return map;
     }
 
