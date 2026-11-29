@@ -123,6 +123,49 @@ public final class GetBooksByQuery implements OperationDescriptor<GetBooksByQuer
         return NAME + variables;
     }
 
+    /**
+     * Returns a new builder, which leaves every position that may be left out omitted.
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * The builder of {@link GetBooksByQuery}: reusable and not thread-safe, and {@code build()} does not reset it.
+     */
+    public static final class Builder {
+        private InputValue<Genre> genre = InputValue.omitted();
+
+        private Builder() {
+        }
+
+        /**
+         * Sends the value of {@code genre}; null sends an explicit null.
+         */
+        public Builder genre(@Nullable Genre genre) {
+            this.genre = InputValue.ofNullable(genre);
+            return this;
+        }
+
+        /**
+         * Sets {@code genre} to a value, to an explicit null, or back to omitted.
+         */
+        public Builder genreInput(InputValue<Genre> genre) {
+            this.genre = Objects.requireNonNull(genre, "genre");
+            return this;
+        }
+
+        /**
+         * Builds the value.
+         *
+         * @return the value
+         * @throws IllegalStateException when a required position was not set, or was set to null
+         */
+        public GetBooksByQuery build() {
+            return new GetBooksByQuery(new Variables(genre));
+        }
+    }
+
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
     public record Data(

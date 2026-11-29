@@ -53,7 +53,7 @@ val generatedClientRuntimeClasspath by configurations.creating {
         attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
     }
 }
-// The same with an embedded HTTP server, for the specs that run a generated client against a server of their own.
+// The same with an embedded HTTP server and graphql-java, for the specs that run a generated client against a server of their own.
 val generatedClientServerClasspath by configurations.creating {
     isCanBeConsumed = false
     isCanBeResolved = true
@@ -88,6 +88,7 @@ dependencies {
     generatedClientServerClasspath(mnSerde.micronaut.serde.jackson)
     generatedClientServerClasspath(mn.micronaut.http.server.netty)
     generatedClientServerClasspath(mn.micronaut.http.client)
+    generatedClientServerClasspath(mnGraphql.graphql.java)
     generatedClientServerClasspath(mnLogging.logback.classic)
     kotlinCompiler(libs.kotlin.compiler.embeddable)
 }
