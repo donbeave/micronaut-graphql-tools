@@ -28,6 +28,7 @@ import io.micronaut.graphql.tools.codegen.ir.ModelType;
 import io.micronaut.graphql.tools.codegen.ir.NameClass;
 import io.micronaut.graphql.tools.codegen.ir.NameConstant;
 import io.micronaut.graphql.tools.codegen.ir.ResolverContract;
+import io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective;
 import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.shared.Docs;
 import io.micronaut.graphql.tools.codegen.ir.shared.Names;
@@ -143,6 +144,7 @@ final class JavaEmitter implements Emitter {
         documentation(spec, type.docs());
         generated(spec, options);
         spec.addAnnotation(INTROSPECTED);
+        annotateModel(spec, type.directives(), options);
         for (EnumValue value : type.values()) {
             TypeSpec.Builder constant = TypeSpec.anonymousClassBuilder("");
             documentation(constant, value.docs());
@@ -171,6 +173,7 @@ final class JavaEmitter implements Emitter {
         }
         documentation(spec, type.docs());
         generated(spec, options);
+        annotateModel(spec, type.directives(), options);
         List<Field> accessors = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
         if (!accessors.isEmpty()) {
             spec.addAnnotation(INTROSPECTED);
@@ -185,6 +188,7 @@ final class JavaEmitter implements Emitter {
                     .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
                     .returns(types.component(field));
             documentation(accessor, field.docs());
+            directiveAnnotations(field.directives(), options).forEach(accessor::addAnnotation);
             spec.addMethod(accessor.build());
         }
         return write(names.packageName(), spec);
@@ -195,6 +199,7 @@ final class JavaEmitter implements Emitter {
         TypeSpec.Builder spec = TypeSpec.recordBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
         generated(spec, options);
         spec.addAnnotation(INTROSPECTED);
+        annotateModel(spec, type.directives(), options);
         if (!names.sdlName().equals(names.simpleName())) {
             spec.addAnnotation(AnnotationSpec.builder(GRAPHQL_TYPE).addMember("name", "$S", names.sdlName()).build());
         }
@@ -209,6 +214,7 @@ final class JavaEmitter implements Emitter {
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
         for (Field field : components) {
             ParameterSpec.Builder component = ParameterSpec.builder(types.component(field), field.name());
+            directiveAnnotations(field.directives(), options).forEach(component::addAnnotation);
             if (field.docs().deprecation() != null) {
                 component.addAnnotation(DEPRECATED);
             }
@@ -222,6 +228,7 @@ final class JavaEmitter implements Emitter {
         TypeSpec.Builder spec = TypeSpec.recordBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
         generated(spec, options);
         spec.addAnnotation(INTROSPECTED);
+        annotateModel(spec, type.directives(), options);
         List<Field> documented = new ArrayList<>(type.fields().size());
         for (InputField field : type.fields()) {
             documented.add(new Field(field.sdlName(), field.name(), field.type(), false, List.of(), field.docs(), field.directives(),
@@ -232,6 +239,7 @@ final class JavaEmitter implements Emitter {
         for (InputField field : type.fields()) {
             TypeName componentType = field.omission() ? omissionValue(types, field.type()) : types.component(field.type(), false);
             ParameterSpec.Builder component = ParameterSpec.builder(componentType, field.name());
+            directiveAnnotations(field.directives(), options).forEach(component::addAnnotation);
             if (field.docs().deprecation() != null) {
                 component.addAnnotation(DEPRECATED);
             }
@@ -247,6 +255,7 @@ final class JavaEmitter implements Emitter {
                 ? "the field " + names.sdlName()
                 : (contract.source() == null ? "the root type " : "the type ") + names.sdlName());
         generated(spec, options);
+        options.contractAnnotations().forEach(text -> spec.addAnnotation(annotation(AnnotationTemplate.parse(text))));
         TypeName source = contract.source() == null ? null : ClassName.bestGuess(contract.source());
         spec.addSuperinterface(source == null ? ClassName.bestGuess(contract.marker())
                 : ParameterizedTypeName.get(ClassName.bestGuess(contract.marker()), source));
@@ -266,6 +275,7 @@ final class JavaEmitter implements Emitter {
                     .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
                     .returns(returned);
             documentation(builder, method.docs());
+            directiveAnnotations(method.directives(), options).forEach(builder::addAnnotation);
             String sourceName = source == null ? null : parameterName("source", method, null);
             if (source != null) {
                 builder.addParameter(source, sourceName);
@@ -282,6 +292,28 @@ final class JavaEmitter implements Emitter {
             spec.addMethod(builder.build());
         }
         return write(names.packageName(), spec);
+    }
+
+    private static void annotateModel(TypeSpec.Builder spec, List<AppliedDirective> directives, Options options) {
+        options.modelAnnotations().forEach(text -> spec.addAnnotation(annotation(AnnotationTemplate.parse(text))));
+        directiveAnnotations(directives, options).forEach(spec::addAnnotation);
+    }
+
+    private static List<AnnotationSpec> directiveAnnotations(List<AppliedDirective> directives, Options options) {
+        List<AnnotationSpec> specs = new ArrayList<>();
+        for (AppliedDirective directive : directives) {
+            String text = options.directiveAnnotations().get(directive.name());
+            if (text != null) {
+                specs.add(annotation(AnnotationTemplate.parse(text).resolve(directive.arguments())));
+            }
+        }
+        return specs;
+    }
+
+    private static AnnotationSpec annotation(AnnotationTemplate template) {
+        AnnotationSpec.Builder builder = AnnotationSpec.builder(ClassName.bestGuess(template.className()));
+        template.members().forEach(member -> builder.addMember(member.name(), "$L", member.value()));
+        return builder.build();
     }
 
     private static String parameterName(String base, ContractMethod method, String taken) {

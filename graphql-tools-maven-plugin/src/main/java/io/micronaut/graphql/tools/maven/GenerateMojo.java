@@ -201,6 +201,18 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter
     private List<String> dataFetcherResultFields;
 
+    /** The annotation that a directive adds, keyed by the directive name without {@code @}; {@code {{argument}}} is a directive argument. */
+    @Parameter
+    private Map<String, String> directiveAnnotations;
+
+    /** The annotations that every generated resolver contract gets. */
+    @Parameter
+    private List<String> contractAnnotations;
+
+    /** The annotations that every generated enum, interface, union, record and input type gets. */
+    @Parameter
+    private List<String> modelAnnotations;
+
     /** How the resolver contracts of the object types are grouped: {@code PER_TYPE}, {@code PER_FIELD} or {@code NONE}. */
     @Parameter(property = PROPERTY + "type.contracts", defaultValue = "PER_TYPE")
     private String typeContracts;
@@ -466,6 +478,11 @@ public class GenerateMojo extends AbstractMojo {
         map.put("throwsException", Boolean.toString(throwsException));
         map.put("optionalForNullable", Boolean.toString(optionalForNullable));
         putList(map, "dataFetcherResultFields", dataFetcherResultFields);
+        if (directiveAnnotations != null) {
+            directiveAnnotations.forEach((key, value) -> map.put("directiveAnnotations." + key, value));
+        }
+        putList(map, "contractAnnotations", contractAnnotations);
+        putList(map, "modelAnnotations", modelAnnotations);
         put(map, "typeContracts", typeContracts);
         putList(map, "resolverFields", resolverFields);
         map.put("parameterizedFieldResolvers", Boolean.toString(parameterizedFieldResolvers));

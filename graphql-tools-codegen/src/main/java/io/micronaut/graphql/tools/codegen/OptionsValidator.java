@@ -85,6 +85,7 @@ final class OptionsValidator {
             }
         }
         returnOptions();
+        annotationOptions();
         if (options.typeContracts() == TypeContracts.NONE && !options.resolverFields().isEmpty()) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "resolverFields",
                     "The option resolverFields selects fields for a type contract, so it needs typeContracts PER_TYPE or PER_FIELD, not NONE."));
@@ -171,6 +172,38 @@ final class OptionsValidator {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "kotlinSuspend",
                     "The option kotlinSuspend is the asynchronous form of a Kotlin method, so it cannot be combined with"
                     + " resolverReturnType other than PLAIN or with asyncResolverFields."));
+        }
+    }
+
+    private void annotationOptions() {
+        for (Map.Entry<String, String> entry : options.directiveAnnotations().entrySet()) {
+            String option = "directiveAnnotations." + entry.getKey();
+            if (!GRAPHQL_NAME.matcher(entry.getKey()).matches()) {
+                invalid(option, "The option " + option + " must be keyed by a directive name without @, not '" + entry.getKey() + "'.");
+            } else {
+                annotation(option, entry.getValue(), true);
+            }
+        }
+        for (int i = 0; i < options.contractAnnotations().size(); i++) {
+            annotation("contractAnnotations." + i, options.contractAnnotations().get(i), false);
+        }
+        for (int i = 0; i < options.modelAnnotations().size(); i++) {
+            annotation("modelAnnotations." + i, options.modelAnnotations().get(i), false);
+        }
+        boolean any = !options.directiveAnnotations().isEmpty() || !options.contractAnnotations().isEmpty()
+                || !options.modelAnnotations().isEmpty();
+        if (any && options.mode() == Mode.CLIENT) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "mode",
+                    "The options directiveAnnotations, contractAnnotations and modelAnnotations annotate the code of a server, so they need mode SERVER, not CLIENT."));
+        }
+    }
+
+    private void annotation(String option, String text, boolean placeholders) {
+        String problem = AnnotationTemplate.problem(text);
+        if (problem != null) {
+            invalid(option, "The option " + option + " is not an annotation: " + problem);
+        } else if (!placeholders && !AnnotationTemplate.parse(text).placeholders().isEmpty()) {
+            invalid(option, "The option " + option + " has a placeholder, which only directiveAnnotations resolves: '" + text + "'.");
         }
     }
 

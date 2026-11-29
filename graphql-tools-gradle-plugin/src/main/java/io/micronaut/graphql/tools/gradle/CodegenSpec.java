@@ -293,6 +293,29 @@ public abstract class CodegenSpec implements Named {
     public abstract ListProperty<String> getDataFetcherResultFields();
 
     /**
+     * The annotation that a directive adds to the generated code, keyed by the directive name without {@code @}: the text of an
+     * annotation such as {@code com.example.Secured("{{role}}")}, where {@code {{role}}} is the value of the directive argument
+     * {@code role}.
+     *
+     * @return the property
+     */
+    public abstract MapProperty<String, String> getDirectiveAnnotations();
+
+    /**
+     * The annotations that every generated resolver contract gets, as annotation texts without placeholders.
+     *
+     * @return the property
+     */
+    public abstract ListProperty<String> getContractAnnotations();
+
+    /**
+     * The annotations that every generated enum, interface, union, record and input type gets, as annotation texts without placeholders.
+     *
+     * @return the property
+     */
+    public abstract ListProperty<String> getModelAnnotations();
+
+    /**
      * {@code PER_TYPE} (the default), {@code PER_FIELD} or {@code NONE}: how the resolver contracts of the object types are grouped.
      *
      * @return the property
@@ -448,6 +471,9 @@ public abstract class CodegenSpec implements Named {
         put(map, "throwsException", getThrowsException());
         put(map, "optionalForNullable", getOptionalForNullable());
         putList(map, "dataFetcherResultFields", getDataFetcherResultFields());
+        getDirectiveAnnotations().getOrElse(Map.of()).forEach((key, value) -> map.put("directiveAnnotations." + key, value));
+        putList(map, "contractAnnotations", getContractAnnotations());
+        putList(map, "modelAnnotations", getModelAnnotations());
         put(map, "typeContracts", getTypeContracts());
         putList(map, "resolverFields", getResolverFields());
         put(map, "parameterizedFieldResolvers", getParameterizedFieldResolvers());
