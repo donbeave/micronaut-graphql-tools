@@ -41,6 +41,13 @@ snippets that the compile-time guide page (#12) includes, so a documented snippe
   asserts the goal runs at `generate-sources`, an unchanged run is skipped and a changed schema runs again, `-Dmicronaut.graphql.tools.codegen.package.name`
   and `.skip` bind, a missing option and a syntax error fail with their diagnostics; the Groovy sample shows that GMavenPlus ignores the
   compile source roots (the `sources` snippet is required), and the Kotlin sample records that the Kotlin plugin reads them even with `sourceDirs`.
+- `samples/maven-plugin-client`: a Maven project with two executions of the `generate` goal in client mode, a catalog client (its schema
+  and operations in one directory, one more directory of operations beside the project, the draft operations excluded) and an inventory
+  client (another schema, package and output directory, no mappings file of its own); the tagged `client-executions` snippet is in the guide.
+  `MavenPluginClientSampleTest` builds it: one package for each client that the project compiles, one mappings file for the module, an
+  unchanged execution skipped while the other runs again after an edit of a document beside the project, the include and exclude rules, one
+  `[duplicate-operation]` error that names both files (identical documents, different selections, different arguments), and the same
+  output for any order of files and directories.
 - `samples/<name>-maven` (`java-maven`, `kotlin-kapt-maven`, `groovy-maven`): Maven projects with a Micronaut 4 parent.
   Java passes the option as a `-A` compiler argument and puts the processor on `annotationProcessorPaths`; Kotlin passes
   `annotationProcessorArgs` to the `kapt` execution of `kotlin-maven-plugin`; Groovy puts the processor on the `provided`

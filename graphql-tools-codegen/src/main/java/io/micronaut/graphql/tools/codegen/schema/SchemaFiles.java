@@ -73,6 +73,53 @@ final class SchemaFiles {
         return sources;
     }
 
+    // The path of a source is its label and its path relative to its directory, so two directories that hold a file of the same relative
+    // path give two sources. A file that two directories both reach is read once, under the first. A directory that selects no file is
+    // not a problem, unless no directory selects one.
+    static List<SchemaSource> readDirectories(Kind kind, Map<String, Path> directories, List<String> includes, List<String> excludes,
+                                              List<Diagnostic> diagnostics) {
+        List<SchemaSource> sources = new ArrayList<>();
+        Set<Path> seen = new LinkedHashSet<>();
+        int before = diagnostics.size();
+        directories.forEach((label, directory) -> {
+            String shown = directory.toString().replace('\\', '/');
+            if (!Files.isDirectory(directory)) {
+                diagnostics.add(fileProblem(kind.unreadable(), shown,
+                        "The " + kind.what() + " directory " + shown + " does not exist or is not a directory."));
+                return;
+            }
+            List<Path> files;
+            try {
+                files = SchemaFileSelector.select(directory, includes, excludes);
+            } catch (UncheckedIOException e) {
+                diagnostics.add(fileProblem(kind.unreadable(), shown,
+                        "The " + kind.what() + " directory " + shown + " cannot be listed: " + e.getMessage()));
+                return;
+            }
+            for (Path file : files) {
+                if (seen.add(canonical(file))) {
+                    String relative = relative(directory, file);
+                    read(kind, file, label.isEmpty() ? relative : label + "/" + relative, sources, diagnostics);
+                }
+            }
+        });
+        if (sources.isEmpty() && diagnostics.size() == before) {
+            diagnostics.add(Diagnostic.optionError(kind.none(), kind.includesName(), "No " + kind.what() + " file under "
+                    + directories.values().stream().map(directory -> directory.toString().replace('\\', '/')).toList()
+                    + " matches the option " + kind.includesName() + " " + includes
+                    + (excludes.isEmpty() ? "" : " and is not removed by the option " + kind.excludesName() + " " + excludes) + "."));
+        }
+        return sources;
+    }
+
+    private static Path canonical(Path file) {
+        try {
+            return file.toRealPath();
+        } catch (IOException | RuntimeException e) {
+            return file.toAbsolutePath().normalize();
+        }
+    }
+
     static List<SchemaSource> readFiles(Collection<Path> files, List<Diagnostic> diagnostics) {
         return readFiles(Kind.SCHEMA, files, diagnostics);
     }

@@ -24,7 +24,9 @@ import io.micronaut.graphql.tools.codegen.schema.TypeMappingsFile;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -49,8 +51,9 @@ import java.util.Objects;
  * emitted; the other types and the other languages list no source file until their emitters arrive. The type mappings file
  * {@value TypeMappingsFile#PATH} maps the types of the module to their classes.</p>
  *
- * <p>In client mode the generator also reads operation documents: the files of a directory ({@code withOperationDirectory}, selected
- * by the options {@code operationIncludes} and {@code operationExcludes}), files ({@code withOperationFiles}) or text
+ * <p>In client mode the generator also reads operation documents: the files of a directory ({@code withOperationDirectory}) or of
+ * several directories ({@code withOperationDirectories}), both selected by the options {@code operationIncludes} and
+ * {@code operationExcludes}, files ({@code withOperationFiles}) or text
  * ({@code withOperationSources}). Without any of them it reads the {@code *.graphql} files of the schema directory, where the
  * compile-time checks look for them. The operations, their fragments and the result models they select are in the IR.</p>
  */
@@ -139,6 +142,7 @@ public final class GraphQLCodeGenerator {
         private final List<Path> operationFiles = new ArrayList<>();
         private final List<SchemaSource> operationSources = new ArrayList<>();
         private Path operationDirectory;
+        private final Map<String, Path> operationDirectories = new LinkedHashMap<>();
         private Path outputDirectory;
         private Options options;
 
@@ -214,6 +218,23 @@ public final class GraphQLCodeGenerator {
         }
 
         /**
+         * Sets several directories that hold the operation documents of client mode, for example a directory of the module and one of
+         * another project. The files of each are those whose path relative to it matches the options {@code operationIncludes} and not
+         * {@code operationExcludes}. The path of a document in the IR and in the diagnostics is its label, {@code /} and its path
+         * relative to its directory (just the relative path for an empty label), so the files of two operations of one name are told
+         * apart in the one diagnostic. Documents are read in the order of those paths, so the order of the directories does not change the
+         * IR. A directory that does not exist is an error.
+         *
+         * @param directories the directories by label
+         * @return this builder
+         */
+        public Builder withOperationDirectories(Map<String, Path> directories) {
+            directories.forEach((label, directory) -> operationDirectories.put(Objects.requireNonNull(label, "label"),
+                    Objects.requireNonNull(directory, "operation directory")));
+            return this;
+        }
+
+        /**
          * Adds operation documents of client mode that the caller has read.
          *
          * @param sources the documents, in any order: the path of a source is its origin and they are read in the order of the paths
@@ -227,6 +248,8 @@ public final class GraphQLCodeGenerator {
         OperationInput operationInput() {
             if (operationDirectory != null) {
                 return OperationInput.directory(operationDirectory);
+            } else if (!operationDirectories.isEmpty()) {
+                return OperationInput.directories(operationDirectories);
             } else if (!operationFiles.isEmpty()) {
                 return OperationInput.files(operationFiles);
             } else if (!operationSources.isEmpty()) {
@@ -274,17 +297,17 @@ public final class GraphQLCodeGenerator {
          *
          * @return the generator
          * @throws IllegalStateException when there are both schema files and a schema directory, or more than one of operation files,
-         *                               an operation directory and operation sources, or no output directory or no options: the
+         *                               an operation directory, operation directories and operation sources, or no output directory or no options: the
          *                               caller wired the generator wrongly, which is not a problem of an option value
          */
         public GraphQLCodeGenerator build() {
             if (!schemaFiles.isEmpty() && schemaDirectory != null) {
                 throw new IllegalStateException("withSchemaFiles and withSchemaDirectory are alternatives: call only one");
             }
-            int kinds = (operationDirectory != null ? 1 : 0) + (operationFiles.isEmpty() ? 0 : 1) + (operationSources.isEmpty() ? 0 : 1);
+            int kinds = (operationDirectory != null ? 1 : 0) + (operationDirectories.isEmpty() ? 0 : 1) + (operationFiles.isEmpty() ? 0 : 1) + (operationSources.isEmpty() ? 0 : 1);
             if (kinds > 1) {
-                throw new IllegalStateException("withOperationDirectory, withOperationFiles and withOperationSources are alternatives:"
-                        + " call only one");
+                throw new IllegalStateException("withOperationDirectory, withOperationDirectories, withOperationFiles and"
+                        + " withOperationSources are alternatives: call only one");
             }
             if (outputDirectory == null) {
                 throw new IllegalStateException("withOutputDirectory was not called");

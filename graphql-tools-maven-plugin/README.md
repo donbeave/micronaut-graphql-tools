@@ -14,8 +14,10 @@ and no other source file yet, so the plugin writes what the generator returns an
 
 - `GenerateMojo`: `@Mojo(name = "generate", defaultPhase = GENERATE_SOURCES, threadSafe = true)`. Every component of `Options` is a
   parameter of the same name and default, and its value is the string form of the option (`Options.fromMap`). `schemaDirectory`
-  (default `src/main/resources/graphql`), `outputDirectory` (default `target/generated-sources/graphql-tools`) and `skip` belong to
-  the plugin. The property of a parameter is the dotted lowercase name under `micronaut.graphql.tools.codegen.`, for example
+  (default `src/main/resources/graphql`), `operationDirectories` (client mode: the directories of the operation documents, which may be
+  outside the project; default the schema directory), `publishTypeMappings` (default `true`; `false` writes no mappings file and adds
+  no resource root, for all but one execution of a module that generates several clients), `outputDirectory` (default
+  `target/generated-sources/graphql-tools`) and `skip` belong to the plugin. The property of a parameter is the dotted lowercase name under `micronaut.graphql.tools.codegen.`, for example
   `micronaut.graphql.tools.codegen.package.name`. A list or a map has no property.
 - The generated files are written under `<outputDirectory>/<language>` (`java`, `kotlin` or `groovy`) and that directory is added
   with `project.addCompileSourceRoot`. The Kotlin compiler plugin lists the directory in `sourceDirs`, and GMavenPlus lists it in
@@ -28,6 +30,10 @@ and no other source file yet, so the plugin writes what the generator returns an
   `<outputDirectory>/resources` (a file of the manifest) and that directory is added with `project.addResource`.
 - The fingerprint of a run also holds the path of each dependency on the class path and the bytes of its mappings file (none when the
   option is off), so a dependency whose mappings change regenerates and one whose other content changes does not.
+- Client mode: the goal gives the generator the operation directories by label (`withOperationDirectories`; the label is the path of the
+  directory relative to the project, so the diagnostic of two operations of one name shows `src/main/graphql/Books.graphql` and
+  `../shared-operations/Books.graphql`), and the fingerprint also holds the path and content of each selected document. Two executions
+  are two generation units, each with its own `outputDirectory` and so its own manifest.
 - The schema files: selected by `SchemaFileSelector` of the code generator, so the globs follow the generator's rules (`[` and `]` are literal,
   `**/` also matches no directory) and the files come in the order of their relative path. The options are validated before the selection,
   so an invalid configuration fails even when no schema file matches.
@@ -71,7 +77,7 @@ Run from the repository root:
 
 ```
 ./gradlew :micronaut-graphql-tools-maven-plugin:check
-./gradlew :test-suite-build:buildToolsTest --tests '*MavenPluginSampleTest'
+./gradlew :test-suite-build:buildToolsTest --tests '*MavenPluginSampleTest' --tests '*MavenPluginClientSampleTest'
 ```
 
 The first command compiles with `--release 17`, so it also runs on JDK 17. `GenerateMojoSpec` binds a pom `<configuration>` to the mojo
@@ -82,4 +88,6 @@ resource root. The second command needs `mvn` and the network: it
 builds the samples `maven-plugin-java`, `maven-plugin-kotlin` and `maven-plugin-groovy` of `test-suite-build` with the published plugin;
 the Java sample compiles the enum, the records, the sealed interfaces and the name constants that the goal generated from a small schema of two files
 (`JavaMavenPluginSampleTest` asserts the generated sources and classes, and that a type that leaves the schema leaves no stale record); the other two compile a
-placed source file until their emitters exist.
+placed source file until their emitters exist. `ClientModeMojoSpec` covers client mode with the harness (split schema, documents in a directory beside the
+project, the include and exclude rules, one diagnostic for two operations of one name, the same output for any order, the incremental run and
+`publishTypeMappings`), and `MavenPluginClientSampleTest` builds the sample `maven-plugin-client` (two executions, one for each client) with the real `mvn`.

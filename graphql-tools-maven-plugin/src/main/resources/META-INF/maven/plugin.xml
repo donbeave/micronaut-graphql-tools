@@ -60,6 +60,20 @@
           <description>The directory that holds the schema files.</description>
         </parameter>
         <parameter>
+          <name>operationDirectories</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The directories that hold the operation documents of client mode; without one the goal reads schemaDirectory.</description>
+        </parameter>
+        <parameter>
+          <name>publishTypeMappings</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether the type mappings file is a resource of the project.</description>
+        </parameter>
+        <parameter>
           <name>outputDirectory</name>
           <type>java.io.File</type>
           <required>false</required>
@@ -261,6 +275,8 @@
         <plugin implementation="org.apache.maven.plugin.descriptor.PluginDescriptor" default-value="${plugin}"/>
         <skip implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.skip}</skip>
         <schemaDirectory implementation="java.io.File" default-value="${project.basedir}/src/main/resources/graphql">${micronaut.graphql.tools.codegen.schema.directory}</schemaDirectory>
+        <operationDirectories implementation="java.util.List"/>
+        <publishTypeMappings implementation="boolean" default-value="true">${micronaut.graphql.tools.codegen.publish.type.mappings}</publishTypeMappings>
         <outputDirectory implementation="java.io.File" default-value="${project.build.directory}/generated-sources/graphql-tools">${micronaut.graphql.tools.codegen.output.directory}</outputDirectory>
         <language implementation="java.lang.String" default-value="JAVA">${micronaut.graphql.tools.codegen.language}</language>
         <mode implementation="java.lang.String" default-value="SERVER">${micronaut.graphql.tools.codegen.mode}</mode>

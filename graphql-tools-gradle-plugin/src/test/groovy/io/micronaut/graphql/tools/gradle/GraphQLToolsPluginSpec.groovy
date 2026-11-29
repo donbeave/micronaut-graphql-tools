@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.gradle
 
+import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.testfixtures.ProjectBuilder
 import spock.lang.Specification
 
@@ -91,6 +92,84 @@ class GraphQLToolsPluginSpec extends Specification {
 
         then:
         extension.codegenSpecs.getByName('client').language.get() == 'JAVA'
+    }
+
+    def "the operation directories are an input of a client task only, and are empty by default, which reads the schema directories"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.pluginManager.apply('io.micronaut.graphql.tools')
+        def extension = project.extensions.getByType(GraphQLToolsExtension)
+        def operations = project.file('operations')
+
+        when:
+        extension.codegen('server') { it.schemaDirs.from(project.file('sdl')) }
+        extension.codegen('shared') { it.mode.set('CLIENT'); it.schemaDirs.from(project.file('sdl')) }
+        extension.codegen('split') {
+            it.mode.set('CLIENT')
+            it.schemaDirs.from(project.file('sdl'))
+            it.operationDirs.from(operations, project.file('../shared-operations'))
+        }
+
+        then:
+        project.tasks.getByName('generateServerGraphQL').operationDirectories.files.empty
+        project.tasks.getByName('generateSharedGraphQL').operationDirectories.files.empty
+        project.tasks.getByName('generateSplitGraphQL').operationDirectories.files ==
+                [operations, project.file('../shared-operations')] as Set
+    }
+
+    def "a disabled spec adds no source directory, no resource and no dependency, and skips its task"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.pluginManager.apply('java')
+        project.pluginManager.apply('io.micronaut.graphql.tools')
+        def extension = project.extensions.getByType(GraphQLToolsExtension)
+
+        when:
+        extension.codegen { it.enabled.set(false) }
+        extension.codegen('client') { it.mode.set('CLIENT'); it.packageName.set('example') }
+        def java = project.extensions.getByType(JavaPluginExtension).sourceSets.getByName('main')
+        project.evaluate()
+
+        then:
+        !java.java.srcDirs.contains(project.file('build/generated/sources/graphqlTools/main'))
+        java.java.srcDirs.contains(project.file('build/generated/sources/graphqlTools/client'))
+        !java.resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/main'))
+        project.configurations.implementation.dependencies*.name == ['micronaut-graphql-tools-client']
+        !project.tasks.getByName('generateGraphQL').onlyIf.isSatisfiedBy(project.tasks.getByName('generateGraphQL'))
+        project.tasks.getByName('generateClientGraphQL').onlyIf.isSatisfiedBy(project.tasks.getByName('generateClientGraphQL'))
+    }
+
+    def "two enabled specs that publish the type mappings fail with their names, and publishTypeMappings off resolves it"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.pluginManager.apply('java')
+        project.pluginManager.apply('io.micronaut.graphql.tools')
+        def extension = project.extensions.getByType(GraphQLToolsExtension)
+        extension.codegen { it.packageName.set('example') }
+        extension.codegen('second') { it.packageName.set('example.second') }
+        def resources = project.extensions.getByType(JavaPluginExtension).sourceSets.getByName('main').resources
+
+        when:
+        resources.srcDirs
+
+        then:
+        def e = thrown(Exception)
+        messagesOf(e).any { it.contains("[second] and 'main' all publish a type mappings file") || it.contains("[main] and 'second' all publish") }
+
+        when:
+        extension.codegen('second') { it.publishTypeMappings.set(false) }
+
+        then:
+        resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/main'))
+        !resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/second'))
+    }
+
+    private static List<String> messagesOf(Throwable throwable) {
+        def messages = []
+        for (Throwable t = throwable; t != null; t = t.cause) {
+            messages << String.valueOf(t.message)
+        }
+        messages
     }
 
     def "the Java source set has the output directory, and the compile and sources tasks depend on the generation without mustRunAfter"() {

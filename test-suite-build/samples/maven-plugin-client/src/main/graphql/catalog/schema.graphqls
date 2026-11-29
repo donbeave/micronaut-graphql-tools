@@ -1,0 +1,24 @@
+type Query {
+  book(id: ID!): Book
+  books(genre: Genre, limit: Int): [Book!]!
+  author(id: ID!): Author
+}
+
+type Book {
+  id: ID!
+  title: String!
+  genre: Genre
+  author: Author!
+}
+
+type Author {
+  id: ID!
+  name: String!
+  books: [Book!]!
+}
+
+enum Genre {
+  FANTASY
+  HORROR
+  MYSTERY
+}
