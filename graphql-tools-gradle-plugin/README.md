@@ -46,6 +46,9 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 a
   project directory (a diagnostic of two operations of one name shows `src/main/graphql/Books.graphql` and `../shared-operations/Books.graphql`).
   The project directory is a worker parameter and no input, because it only names files in a diagnostic. The cache key does not hold the
   location of a directory.
+- `VersionAlignment`: the generation task fails, before it runs the generator, when a GraphQL tools artifact that the generator class path, the compile
+  class path or the annotation processor path resolves to has another version than the plugin; the message names both versions.
+  The resolved `name:version` list and the plugin version are inputs of the task. `GradlePluginConsumerTest` of `test-suite-build` proves it.
 - `GenerateGraphQLTask`: `@CacheableTask`. Its inputs are the schema directories (relative path sensitivity; the worker selects the files with the
   generator's `SchemaFileSelector`, so `includes` and `excludes` follow the generator's globs), the options in their string form and the generator class path; its output is the output directory. It
   deletes and recreates the output directory before every run, so a type that the schema no longer has leaves no stale source.

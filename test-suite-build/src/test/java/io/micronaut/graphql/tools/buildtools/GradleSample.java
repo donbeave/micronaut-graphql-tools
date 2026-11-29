@@ -76,6 +76,13 @@ final class GradleSample {
         return new GradleSample(project, cache, List.of());
     }
 
+    /** The same copy, built with more command line arguments. */
+    GradleSample withArguments(String... more) {
+        List<String> all = new ArrayList<>(arguments);
+        all.addAll(List.of(more));
+        return new GradleSample(dir, cache, all);
+    }
+
     Path file(String relativePath) {
         return dir.resolve(relativePath);
     }
