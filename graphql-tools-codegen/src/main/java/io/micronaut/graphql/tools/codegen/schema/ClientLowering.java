@@ -54,6 +54,7 @@ import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType.Kind;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -87,6 +88,7 @@ final class ClientLowering {
     private static final String SCHEMA_FIELD = "__schema";
     private static final String TYPE_FIELD = "__type";
     private static final String OTHER = "Other";
+    private static final String AS = "As";
     private static final String DATA = "Data";
     private static final String VARIABLES = "Variables";
     private static final String BUILDER = "Builder";
@@ -156,7 +158,10 @@ final class ClientLowering {
         Operation kind = Operation.valueOf(operation.getOperation().name());
         Names request = nesting ? requestClass(name, base, kind, origin) : named(name, base);
         register(request, "request class of the operation '" + name + "'", origin);
-        scope = nesting ? new Scope(base, request, origin, new HashSet<>()) : null;
+        scope = nesting ? new Scope(request, new HashSet<>(List.of(BUILDER, VARIABLES))) : null;
+        if (scope != null) {
+            scope.taken().add(request.simpleName());
+        }
         try {
             operation(operation, assembled, name, base, origin, kind, request);
         } finally {
@@ -166,7 +171,7 @@ final class ClientLowering {
 
     private void operation(OperationDefinition operation, OperationAssembler.Assembled assembled, String name, String base, Origin origin,
                            Operation kind, Names request) {
-        Names variablesType = named(name, base + VARIABLES);
+        Names variablesType = nesting ? nestedName(name, VARIABLES) : named(name, base + VARIABLES);
         register(variablesType, "variables type of the operation '" + name + "'", origin);
         List<Variable> variables = new ArrayList<>();
         lowering.checkClientNames("variables", name, operation.getVariableDefinitions().stream().map(VariableDefinition::getName).toList(), origin);
@@ -196,7 +201,7 @@ final class ClientLowering {
         TypeRef result;
         Payload payload = nesting ? Payload.DATA : assembled.payload();
         if (payload == Payload.DATA) {
-            Names data = named(root, base + DATA);
+            Names data = nesting ? nestedType(root, DATA) : named(root, base + DATA);
             record(base + DATA, base, root, flat, data, null, null, false, origin);
             result = new TypeRef.Reference(data, false);
         } else {
@@ -313,6 +318,13 @@ final class ClientLowering {
     private void record(String path, String childPrefix, String scopeType, Flat flat, Names names, Interface sealed, Names sealedNames,
                         boolean union, Origin origin) {
         register(names, "result model '" + path + "'", origin);
+        // a nested style names a type before the types below it and numbers them in document order, so the types below are made at once
+        // and this model keeps its place before them
+        int slot = -1;
+        if (scope != null) {
+            slot = models.size();
+            models.add(null);
+        }
         List<Interface> candidates = new ArrayList<>();
         if (sealed != null) {
             candidates.add(sealed);
@@ -351,8 +363,13 @@ final class ClientLowering {
             } else {
                 Names child = null;
                 if (definition != null && composite(definition.getType())) {
-                    child = named(baseName(definition.getType()), childPrefix + capitalize(group.key));
-                    pending.add(new Pending(child, childPrefix + capitalize(group.key), baseName(definition.getType()), selections(group), at));
+                    child = childName(baseName(definition.getType()), childPrefix + capitalize(group.key), group.key, definition);
+                    Pending below = new Pending(child, childPrefix + capitalize(group.key), baseName(definition.getType()), selections(group), at);
+                    if (scope == null) {
+                        pending.add(below);
+                    } else {
+                        derive(below);
+                    }
                 }
                 type = fieldType(scopeType, group, definition, child);
             }
@@ -362,7 +379,12 @@ final class ClientLowering {
         if (sealedNames != null) {
             (union ? memberOf : implemented).add(0, sealedNames);
         }
-        models.add(new ModelType(names, Docs.NONE, fields, memberOf, implemented, List.of(), origin));
+        ModelType model = new ModelType(names, Docs.NONE, fields, memberOf, implemented, List.of(), origin);
+        if (slot < 0) {
+            models.add(model);
+        } else {
+            models.set(slot, model);
+        }
         pending.forEach(this::derive);
     }
 
@@ -463,11 +485,75 @@ final class ClientLowering {
         record(path + OTHER, path + OTHER, pending.typeName(), abstractFlat, other, sealed, names, union, pending.origin());
     }
 
+    // an abstract selection below a request class: the interface takes the name of its selection, then come the types of its own fields,
+    // one type for each type condition, named As and the type of the condition, in the order of the document, and one named As and the
+    // abstract type for the rest. Each of them has the types of its fields of its own, so no field with a selection set is a field of the
+    // interface
+    private void sealedNested(Pending pending) {
+        MergedType type = schema.types.get(pending.typeName());
+        boolean union = type.kind == Kind.UNION;
+        String path = pending.path();
+        Names names = pending.names();
+        register(names, "sealed result model '" + path + "'", pending.origin());
+        int slot = abstractTypes.size();
+        abstractTypes.add(null);
+        Flat abstractFlat = flatten(pending.sets(), pending.typeName());
+        List<String> variants = inDocumentOrder(variants(pending.typeName(), pending.sets()), pending);
+        Map<String, Entry> keys = new LinkedHashMap<>();
+        List<io.micronaut.graphql.tools.codegen.ir.Field> fields = new ArrayList<>();
+        for (Group group : abstractFlat.groups.values()) {
+            FieldDefinition definition = definition(pending.typeName(), group.fieldName);
+            Origin at = originOf(group.nodes.get(0), pending.origin());
+            if (definition != null && composite(definition.getType())) {
+                derive(new Pending(childName(baseName(definition.getType()), path + capitalize(group.key), group.key, definition),
+                        path + capitalize(group.key), baseName(definition.getType()), selections(group), at));
+                continue;
+            }
+            TypeRef fieldType = fieldType(pending.typeName(), group, definition, null);
+            keys.put(group.key, new Entry(fieldType, null, List.of()));
+            fields.add(field(group, definition, fieldType, at));
+        }
+        Interface sealed = new Interface(names, keys);
+        List<Names> members = new ArrayList<>();
+        for (String variant : variants) {
+            Names member = nestedType(variant, AS + variant);
+            members.add(member);
+            record(path + variant, path + variant, variant, flatten(pending.sets(), variant), member, sealed, names, union, pending.origin());
+        }
+        Names other = nestedType(pending.typeName(), AS + pending.typeName());
+        members.add(other);
+        record(path + OTHER, path + OTHER, pending.typeName(), abstractFlat, other, sealed, names, union, pending.origin());
+        abstractTypes.set(slot, new AbstractType(union ? AbstractType.Kind.UNION : AbstractType.Kind.INTERFACE, names, Docs.NONE, fields,
+                List.of(), members, true, List.of(), pending.origin()));
+    }
+
+    // the object types of an abstract selection in the order of the first type condition that singles them out
+    private List<String> inDocumentOrder(List<String> variants, Pending pending) {
+        Set<String> conditions = new LinkedHashSet<>();
+        for (Sub sub : pending.sets()) {
+            conditions(sub.set(), pending.typeName(), conditions, new HashSet<>());
+        }
+        List<String> ordered = new ArrayList<>(variants);
+        ordered.sort(Comparator.comparingInt(variant -> {
+            int index = 0;
+            for (String condition : conditions) {
+                if (possible(condition).contains(variant)) {
+                    break;
+                }
+                index++;
+            }
+            return index;
+        }));
+        return ordered;
+    }
+
     private void derive(Pending pending) {
         MergedType type = schema.types.get(pending.typeName());
-        if (type.kind == Kind.OBJECT) {
+        if (type.kind == Kind.OBJECT || scope != null && variants(pending.typeName(), pending.sets()).isEmpty()) {
             Flat flat = flatten(pending.sets(), pending.typeName());
             record(pending.path(), pending.path(), pending.typeName(), flat, pending.names(), null, null, false, pending.origin());
+        } else if (scope != null) {
+            sealedNested(pending);
         } else {
             sealed(pending);
         }
@@ -730,23 +816,32 @@ final class ClientLowering {
     // ----- names
 
     private Names named(String sdlName, String path) {
-        if (scope != null && path.startsWith(scope.base())) {
-            return nestedName(sdlName, path.substring(scope.base().length()));
-        }
         return new Names(sdlName, modelPackage, options.typeNamePrefix() + path + options.typeNameSuffix());
     }
 
-    // a type of the operation in a nested style: a nested type of the request class, which reserves the names Data, Variables and Builder
-    // for itself and has no nested type with its own name
+    // a type of the operation in a nested style: a nested type of the request class
     private Names nestedName(String sdlName, String simple) {
         Names request = scope.request();
-        boolean reserved = simple.equals(BUILDER) || simple.equals(request.simpleName());
-        if (reserved || !scope.taken().add(simple)) {
-            collision("The selection '" + Character.toLowerCase(simple.charAt(0)) + simple.substring(1) + "' of the operation '"
-                    + request.sdlName() + "' needs the nested type " + simple + " of " + request.simpleName() + ", which "
-                    + (reserved ? "is reserved" : "is already taken") + ". Give the field an alias.", scope.origin());
-        }
         return new Names(sdlName, request.packageName(), request.simpleName() + "." + simple);
+    }
+
+    // a type of the operation in a nested style that gets the name of its selection: the names that the operation has taken so far, the
+    // names of its request class, its variables and its builder among them, are told apart by a counter, in the order of the document
+    private Names nestedType(String sdlName, String base) {
+        String simple = base;
+        for (int counter = 1; !scope.taken().add(simple); counter++) {
+            simple = base + counter;
+        }
+        return nestedName(sdlName, simple);
+    }
+
+    // the type of a selection that has a selection set: below a request class, the name of its response key
+    private Names childName(String sdlName, String path, String key, FieldDefinition definition) {
+        return scope == null ? named(sdlName, path) : nestedType(sdlName, LegacyNames.typeName(key, isList(definition.getType())));
+    }
+
+    private static boolean isList(Type<?> type) {
+        return type instanceof NonNullType nonNull ? isList(nonNull.getType()) : type instanceof ListType;
     }
 
     private void register(Names names, String description, Origin origin) {
@@ -809,7 +904,7 @@ final class ClientLowering {
     private record Interface(Names names, Map<String, Entry> keys) {
     }
 
-    private record Scope(String base, Names request, Origin origin, Set<String> taken) {
+    private record Scope(Names request, Set<String> taken) {
     }
 
     private record Pending(Names names, String path, String typeName, List<Sub> sets, Origin origin) {

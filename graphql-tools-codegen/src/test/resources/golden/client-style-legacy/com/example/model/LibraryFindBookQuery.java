@@ -133,13 +133,13 @@ public final class LibraryFindBookQuery implements OperationDescriptor<LibraryFi
     public record Book(
             String id,
             String title,
-            BookAuthor author
+            Author author
     ) {
     }
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
-    public record BookAuthor(
+    public record Author(
             String name
     ) {
     }
