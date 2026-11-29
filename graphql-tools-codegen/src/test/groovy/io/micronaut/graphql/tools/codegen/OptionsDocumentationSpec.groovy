@@ -45,7 +45,9 @@ class OptionsDocumentationSpec extends Specification {
         given:
         def map = OptionsSpec.everything().toMap() + Options.builder().mode(Mode.CLIENT).scalarWireForms([Date: 'STRING']).unmappedScalars(UnmappedScalars.OBJECT).scalarCodecs([Date: 'a.B']).build().toMap() +
                 Options.builder().resolverReturnType('COMPLETION_STAGE').asyncResolverFields(['Query']).build().toMap() +
-                Options.builder().compatibility(Compatibility.THIRD_PARTY_CODEGEN).build().toMap()
+                Options.builder().compatibility(Compatibility.THIRD_PARTY_CODEGEN).build().toMap() +
+                Options.builder().mode(Mode.CLIENT).duplicateTypes(DuplicateTypes.MERGE).duplicateOperations(DuplicateOperations.DEDUPLICATE)
+                        .deprecatedRequiredInputs(DeprecatedRequiredInputs.ALLOW).build().toMap()
         def names = map.keySet().collect { it.replaceFirst('\\..*', '') } as Set
 
         expect:
