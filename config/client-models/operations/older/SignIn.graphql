@@ -1,0 +1,14 @@
+mutation SignIn($username: String!, $password: String!) {
+  signIn(username: $username, password: $password) {
+    error {
+      __typename
+      ... on ValidationError {
+        message
+        validationCode: code
+      }
+    }
+    data {
+      username
+    }
+  }
+}

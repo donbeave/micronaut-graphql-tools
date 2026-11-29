@@ -1,0 +1,14 @@
+mutation SignUp($input: SignUpInput!) {
+  signUp(input: $input) {
+    error {
+      __typename
+      ... on ValidationError {
+        message
+        validationCode: code
+      }
+    }
+    data {
+      username
+    }
+  }
+}

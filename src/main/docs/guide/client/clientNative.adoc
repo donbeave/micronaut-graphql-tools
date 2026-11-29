@@ -23,6 +23,9 @@ A type that the client decodes must be known to Micronaut Serialization at build
 
 | Groovy: `:test-suite-groovy:nativeSmokeTest`
 | The Groovy client examples are built into a native executable of their own, which runs the query, mutation, union, error and scalar cases (declarative and low-level client) against the native executable of the Groovy example application, and exits with a non-zero status on a failed case. It is the `native Groovy smoke` job.
+
+| Generated models, all three suites
+| Each suite also generates client models from its schema, and the same tests run in the native executables: the generated interface and descriptors, the three states of a variable, an enum value that the generated enum does not know (read as the default constant) and a type that the generated union does not know (read as the `Other` record). See <<codegenClientVerified,Verified end to end>>.
 |===
 
 The Groovy suite cannot run its Spock tests natively, see <<nativeImage,Native Image>>, which is why the Groovy client has a smoke executable instead of a test. The native tests and their commands are listed on that page, with the results of a run.

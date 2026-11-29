@@ -1,0 +1,10 @@
+query SearchProfile($contains: String!, $limit: Int) {
+  searchProfile(contains: $contains, limit: $limit) {
+    ...ProfileName
+    fullName
+  }
+}
+
+fragment ProfileName on Profile {
+  username
+}
