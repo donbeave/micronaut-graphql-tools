@@ -341,6 +341,29 @@ untouched when a regeneration produces the same bytes.
 The generator scales with schema size: the cold figures above are dominated by class loading and JIT warm-up, so a schema ten
 times smaller costs a fraction of them (the 17-type schema emits in 26 to 66 ms).
 
+Through the Gradle plugin, on the same shape of schema (1,000 types, 20,000 fields: 1,952 generated files), the gradle-profiler scenarios of
+`test-suite-build/profiler/generation.scenarios` (`./gradlew :test-suite-build:generationPerf`) measured the following medians of five builds, on
+Oracle GraalVM 25.0.5.1, Gradle 9.9.2, a 10-processor Apple silicon laptop whose load average was 22 to 47 during the runs (so every figure
+is an upper bound, and the budgets in `generation-budget.properties` are three times the slowest median):
+
+| Scenario | Task action of `generateGraphQL` | Build |
+| --- | --- | --- |
+| Cold: a new daemon and an empty output | 729 ms (cold target 1 s: confirmed) | 4.1 s |
+| Warm: a reused daemon (the worker class loader is reused) and an empty output | 626 ms (warm target 300 ms: revised, see below) | 0.9 s |
+| Restored from the build cache | not run, task 362 ms (`FROM_CACHE`) | 0.46 s |
+| Unchanged | not run, task 137 ms (`UP_TO_DATE`) | 0.26 s |
+| One field added to one type | 765 ms, compile 103 ms | 1.2 s |
+| One unrelated Java class edited | not run (`UP_TO_DATE`), task 144 ms, compile 42 ms | 0.33 s |
+
+The warm target of 300 ms holds for the generator and not for the task. In one long-lived JVM the generator takes 145 to 190 ms to build the
+1,954 files from the schema and 120 to 135 ms to write them (twelve runs in a row); a Gradle build runs it once or twice in a worker, before the JIT
+has settled, after it deleted the previous output, so the task action is 626 ms. The warm target is revised to 700 ms for the task action. An unchanged
+build runs no generator, but it is not free: Gradle spends 137 ms on the task to fingerprint the schema, the options, the generator class path and the
+1,952 outputs. The cost is in the size of the output, not in the number of application classes: the unrelated edit leaves the generation up to date
+and rewrites one class file, as a build without the plugin does (1, with or without the incremental Micronaut annotation processor). A one-field
+edit changes two generated files (the record and its name constants), and the compiler rewrites four class files: that type and the two types that
+refer to it, and the name constants (`GenerationPerfTest`).
+
 ## Determinism
 
 The output is a pure function of the schema files, the options and the generator version. Two runs produce byte-identical

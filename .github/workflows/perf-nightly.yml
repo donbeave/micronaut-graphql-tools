@@ -161,9 +161,15 @@ jobs:
         run: .github/scripts/retry-on-download-failure.sh ./gradlew :test-suite-build:compileTimeBudget --no-daemon -PgradleProfiler="$RUNNER_TEMP/gradle-profiler-0.26.0/bin/gradle-profiler"
         env:
           PREDICTIVE_TEST_SELECTION: 'false'
+      - name: Profile the generation
+        run: .github/scripts/retry-on-download-failure.sh ./gradlew :test-suite-build:generationPerf --no-daemon -PgradleProfiler="$RUNNER_TEMP/gradle-profiler-0.26.0/bin/gradle-profiler"
+        env:
+          PREDICTIVE_TEST_SELECTION: 'false'
       - name: Report the compile time
         if: always()
-        run: cat test-suite-build/build/reports/compile-time/report.md >> "$GITHUB_STEP_SUMMARY" || true
+        run: |
+          cat test-suite-build/build/reports/compile-time/report.md >> "$GITHUB_STEP_SUMMARY" || true
+          cat test-suite-build/build/reports/generation-perf/report.md >> "$GITHUB_STEP_SUMMARY" || true
       - name: Archive the profile
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -172,5 +178,7 @@ jobs:
           path: |
             test-suite-build/build/profiler/output/
             test-suite-build/build/reports/compile-time/
+            test-suite-build/build/generation-perf/output/
+            test-suite-build/build/reports/generation-perf/
           if-no-files-found: ignore
           retention-days: 90
