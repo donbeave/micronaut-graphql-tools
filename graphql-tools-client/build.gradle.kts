@@ -34,6 +34,32 @@ dependencies {
     testRuntimeOnly(mnLogging.logback.classic)
 }
 
+// The client's own version is what the startup compares with the version that the generator stamped on the generated code
+// (GeneratorVersionGuard): a build-time resource, so that the two cannot drift apart.
+val clientVersionDir = layout.buildDirectory.dir("generated/resources/client-version")
+val generateClientVersion = tasks.register("generateClientVersion") {
+    description = "Writes the version of this build to a resource that the client reads."
+    val version = project.version.toString()
+    val output = clientVersionDir.map { it.file("META-INF/micronaut-graphql-tools/client.properties") }
+    inputs.property("version", version)
+    outputs.file(output)
+    doLast {
+        output.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText("version=$version\n")
+        }
+    }
+}
+sourceSets.main {
+    resources.srcDir(clientVersionDir)
+}
+tasks.processResources {
+    dependsOn(generateClientVersion)
+}
+tasks.withType<Jar>().configureEach {
+    dependsOn(generateClientVersion)
+}
+
 // The client runs in an application that calls a server, so it must not bring the server stack: no graphql-java and no
 // graphql-tools runtime on either main classpath. The check reads the resolved components by their identifier, not by a display
 // name: a project is `project <path>` (the core is `:micronaut-graphql-tools` under the standardized project names), a module is

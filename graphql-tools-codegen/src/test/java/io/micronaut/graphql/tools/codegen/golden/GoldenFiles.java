@@ -16,6 +16,7 @@
 package io.micronaut.graphql.tools.codegen.golden;
 
 import io.micronaut.graphql.tools.codegen.GeneratedFile;
+import io.micronaut.graphql.tools.codegen.schema.CodegenVersionFile;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -84,6 +85,10 @@ public final class GoldenFiles {
     public void assertMatches(String caseName, List<GeneratedFile> files) {
         Map<String, String> actual = new TreeMap<>();
         for (GeneratedFile file : files) {
+            // the version stamp holds the version of the build, so it is no snapshot; CodegenVersionFileSpec covers it
+            if (CodegenVersionFile.PATH.equals(file.path())) {
+                continue;
+            }
             if (actual.put(file.path(), file.content()) != null) {
                 throw new AssertionError("The case " + caseName + " generated " + file.path() + " twice");
             }
