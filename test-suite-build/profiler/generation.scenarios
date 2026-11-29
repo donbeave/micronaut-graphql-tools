@@ -1,0 +1,49 @@
+# gradle-profiler scenarios of the generation task (#130), run against a copy of the generation-perf sample (1,000 types, 20,000 fields).
+# The task is generateGraphQL; `classes` adds the compilation of the generated model. The time of the task itself is read from the log
+# of generation.init.gradle.kts, the build time from gradle-profiler. run-generation.sh runs them.
+#   generate-cold    a new daemon for every build, a clean output: the generator and its worker class loader start from nothing
+#   generate-warm    a warm daemon (the worker class loader is reused), a clean output: the generator runs again
+#   generate-cached  a clean output with the build cache on: the generation is restored FROM_CACHE and the generator does not run
+#   noop             nothing changed: the generation and the compilation are UP_TO_DATE
+#   sdl-edit         one field added to one object type, then generate and compile
+#   java-edit        one unrelated class edited, then generate and compile (the generation stays UP_TO_DATE)
+#   sdl-edit-processor, java-edit-processor   the same two edits with the Micronaut annotation processor on the processor path
+
+common = ["-I", "generation.init.gradle.kts"]
+
+generate-cold {
+  tasks = ["generateGraphQL"]
+  cleanup-tasks = ["clean"]
+  daemon = cold
+  gradle-args = ${common} ["-PprofilerScenario=generate-cold"]
+}
+generate-warm {
+  tasks = ["generateGraphQL"]
+  cleanup-tasks = ["clean"]
+  gradle-args = ${common} ["-PprofilerScenario=generate-warm"]
+}
+generate-cached {
+  tasks = ["generateGraphQL"]
+  cleanup-tasks = ["clean"]
+  gradle-args = ${common} ["-PprofilerScenario=generate-cached", "--build-cache"]
+}
+noop {
+  tasks = ["classes"]
+  gradle-args = ${common} ["-PprofilerScenario=noop"]
+}
+sdl-edit {
+  tasks = [":editSchema", "classes"]
+  gradle-args = ${common} ["-PprofilerScenario=sdl-edit"]
+}
+java-edit {
+  tasks = [":editJava", "classes"]
+  gradle-args = ${common} ["-PprofilerScenario=java-edit"]
+}
+sdl-edit-processor {
+  tasks = [":editSchema", "classes"]
+  gradle-args = ${common} ["-PprofilerScenario=sdl-edit-processor", "-PmicronautProcessor=true"]
+}
+java-edit-processor {
+  tasks = [":editJava", "classes"]
+  gradle-args = ${common} ["-PprofilerScenario=java-edit-processor", "-PmicronautProcessor=true"]
+}
