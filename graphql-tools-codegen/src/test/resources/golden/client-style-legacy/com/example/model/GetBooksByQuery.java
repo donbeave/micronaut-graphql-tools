@@ -169,14 +169,14 @@ public final class GetBooksByQuery implements OperationDescriptor<GetBooksByQuer
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
     public record Data(
-            List<Books> books,
+            List<Book> books,
             List<Count> count
     ) {
     }
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
-    public record Books(
+    public record Book(
             String title
     ) {
     }

@@ -294,7 +294,7 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `interface-field-conflict` | error | Two interfaces that a type implements declare one field with a different list element type, or one as a primitive-capable non-null scalar and the other as a nullable scalar, so no single Java type implements both |
 | `dependency-type-mappings` | warning | The mappings of a dependency conflict with another's, are unreadable or are not class names |
 | `unused-type-mapping` | warning | A `typeMappings` entry names no type or field of the schema |
-| `client-name-collision` | error | Client mode: two field names of a result model, input type or fragment interface, or two variables of an operation, become the same Java name after the identifier rules, such as `Class` and `class` or `OrderId` and `orderId`; with `clientStyle` `APOLLO_LEGACY` also a request class that has the name of a schema type or of another request class, or a selection that needs a nested name that its request class reserves (`Data`, `Variables`, `Builder` and the name of the request class) |
+| `client-name-collision` | error | Client mode: two field names of a result model, input type or fragment interface, or two variables of an operation, become the same Java name after the identifier rules, such as `Class` and `class` or `OrderId` and `orderId`; with `clientStyle` `APOLLO_LEGACY` also a request class that has the name of a schema type or of another request class |
 | `client-scalar-conflict` | error | Client mode: the class of a custom scalar does not support the wire form that `scalarWireForms` names for it |
 | `unused-scalar-wire-form` | warning | Client mode: a `scalarWireForms` entry names no custom scalar that an operation reaches |
 | `unmapped-scalar-object` | warning | Client mode with `unmappedScalars` `OBJECT`: a custom scalar has no class, so it is `Object` |
@@ -517,6 +517,17 @@ descriptor has `Data` as its result type and no root field, so the response hold
 mode `CLIENT` (`invalid-option-combination` otherwise). The request class and every input record also get a static `builder()` and a nested `Builder` (`ClientBuilders`): a plain setter for each position (`null` is an explicit null), an `Input` setter that takes an `InputValue` for a position that may be left out (it starts omitted), and a `build()` that throws `IllegalStateException` for a required position that was not set or is `null`; `ClientBuildersSpec` covers it from Java, Kotlin and Groovy. The emitter keeps the lowering of the selections, the presence wrappers, the scalar codecs and the
 descriptor for every style; a style decides the names, the nesting and the payload, which the IR carries (a nested type has the names of its enclosing types
 joined with dots in its simple name).
+
+**Nested type names of the legacy style.** The name of a nested result type is the name that the legacy generator gives it for the same document, because callers
+refer to these types by name. The name is the response key of the selection (the alias when there is one), singularised when the selection is a list (`books`
+gives `Book`, `addresses` `Address`, `statuses` `Status`, `data` stays `Data`) and with its first letter in upper case. The names of one operation are unique among
+all its nested types, wherever they sit: a second type that would be `Data` is `Data1`, the next `Data2`, counted in the order of the document, depth first, so a
+selection takes its name before the selections below it. `Data`, `Variables`, `Builder` and the name of the request class are taken from the start, so a selection
+with one of these keys gets the next counter. An abstract selection that has type conditions is a sealed interface named by its key, with one type named `As` and the
+type of the condition for each condition in the order of the document and one named `As` and the abstract type for the rest; each of them has the types of its
+own fields, so the fields with a selection set are not on the sealed interface, and the type below such a field is made for the interface too, as the legacy
+generator does. An abstract selection without a type condition is one type. The names do not depend on other operations or on the order of the documents.
+The shapes of these types and the fragments are separate (the names of fragment types are not nested types of a request class).
 
 ## Packages
 
