@@ -279,7 +279,7 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `extension-kind-mismatch` | error | An `extend` is of another kind than its base, such as `extend type` of an enum |
 | `unknown-type` | error | A field, argument, union, interface or root operation names a type that is defined nowhere and not in `typeMappings` |
 | `unmapped-scalar` | error | A custom scalar has no `typeMappings` entry; there is no silent `String` |
-| `reserved-name` | error | A type, field, argument, enum value or (client mode) variable name is a Java keyword (and a Kotlin or Groovy keyword for that language); a generated type or contract name is `record`, `var`, `sealed`, `permits` or `yield`, which Java restricts as type names in every output language |
+| `reserved-name` | error | A type, field, argument or enum value name (server mode), or an enum value name (client mode), is a Java keyword (and a Kotlin or Groovy keyword for that language); a generated type or contract name is `record`, `var`, `sealed`, `permits` or `yield`, which Java restricts as type names in every output language |
 | `invalid-implements` | error | A type implements a type that is not an interface, such as an object type or an enum |
 | `invalid-union-member` | error | A union has a member that is not an object type |
 | `reserved-contract-name` | error | `contractNameTemplate` resolves a contract to `Query`, `Mutation` or `Subscription`, the name of a root type |
@@ -293,6 +293,7 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `interface-field-conflict` | error | Two interfaces that a type implements declare one field with a different list element type, or one as a primitive-capable non-null scalar and the other as a nullable scalar, so no single Java type implements both |
 | `dependency-type-mappings` | warning | The mappings of a dependency conflict with another's, are unreadable or are not class names |
 | `unused-type-mapping` | warning | A `typeMappings` entry names no type or field of the schema |
+| `client-name-collision` | error | Client mode: two field names of a result model, input type or fragment interface, or two variables of an operation, become the same Java name after the identifier rules, such as `Class` and `class` or `OrderId` and `orderId` |
 | `client-scalar-conflict` | error | Client mode: the class of a custom scalar does not support the wire form that `scalarWireForms` names for it |
 | `unused-scalar-wire-form` | warning | Client mode: a `scalarWireForms` entry names no custom scalar that an operation reaches |
 | `unmapped-scalar-object` | warning | Client mode with `unmappedScalars` `OBJECT`: a custom scalar has no class, so it is `Object` |
@@ -307,7 +308,8 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `input-too-wide` | error | An input type has more fields than a constructor takes: 254 parameter slots, where a primitive `double` (a non-null `Float`, except in client mode when it has a default value) takes two |
 
 The option diagnostics (`unknown-option`, `invalid-option-value`, `missing-option`, `invalid-option-combination`) are described under the
-options above. A keyword or `Object` method name is an error until a renaming rule exists; there is no renaming option yet.
+options above. In server mode a keyword or `Object` method name is an error until a renaming rule exists; there is no renaming option yet. In client mode the
+identifier rules below apply to every name; a name that is an `Object` method after the rules is the error `object-method-name`.
 
 **Models.** With `modelStyle` `RECORD` (the default), the Java emitter writes one record for each object type that is not a root type and
 that `interfaceTypes` does not select, in `modelPackage`. The record has `@Generated` (no date), `@Introspected`, the description as Javadoc
@@ -481,6 +483,8 @@ transport code. The names are the ones that the IR gives, so `typeNamePrefix` an
 | Enum | An enum with the constants of the schema and one more, `UNKNOWN__`, marked `@JsonEnumDefaultValue`; a nested `Fallback` deserializer reads a name that no constant has as `UNKNOWN__`, because Micronaut Serialization has no default constant of its own. The name is `UNKNOWN__` followed by underscores until it is not a value of the schema |
 
 A `@skip` or `@include` field, and a nullable schema field, is a nullable component, so a primitive never reads an absent value as `0` or `false`. A non-null `Int`, `Float` or `Boolean` that no directive can remove is a primitive.
+
+**Identifiers.** In client mode, for every style and without an option, a field, response key, input field or variable name that is a Java keyword or a reserved literal gets a trailing underscore (`case` becomes `case_`), and a name that starts with a capital letter starts with the lower-case letter (`OrderId` becomes `orderId`, `ID` becomes `iD`); the escaped keyword is checked after the lower-casing, so `Class` becomes `class_`. The record component, the accessor, the setter and the parameter of a declarative client method use the identifier. The wire name stays the name of the schema or of the document: the component has `@JsonProperty("<wire name>")`, and a client method parameter has `@GraphQLVariable("<variable name>")`. Names that need neither rule keep their output. Two names of one type that become the same identifier are the error `client-name-collision` that names both. Enum value names are not changed.
 
 **The request class.** It is a final class that describes an operation and sends nothing. It implements `io.micronaut.graphql.tools.client.OperationDescriptor<Variables, Result>` (#908), so `GraphQLHttpClient` executes it and a transport of your own decodes its replies with the decoders of the interface, which are default methods of the client module:
 
