@@ -51,8 +51,8 @@ class GradlePluginConsumerTest {
 
         BuildResult built = sample.build(":compileJava", ":toolsVersions");
 
-        assertEquals(TaskOutcome.SUCCESS, GradleSample.outcome(built, ":generateGraphQL"));
-        assertEquals(TaskOutcome.SUCCESS, GradleSample.outcome(built, ":compileJava"));
+        assertTrue(ranOrRestored(GradleSample.outcome(built, ":generateGraphQL")), "generateGraphQL ran or came from the build cache");
+        assertTrue(ranOrRestored(GradleSample.outcome(built, ":compileJava")), "compileJava ran or came from the build cache");
         assertTrue(java.nio.file.Files.exists(sample.file("build/generated/sources/graphqlTools/main/example/catalog/model/Books.java")),
                 "the generator wrote the client model");
         assertTrue(java.nio.file.Files.exists(sample.file("build/classes/java/main/example/catalog/model/Books.class")),
@@ -70,6 +70,10 @@ class GradlePluginConsumerTest {
                 "annotationProcessor micronaut-graphql-tools-processor");
         assertTrue(resolved.containsAll(expected), "the build resolved the generator, the client library, the runtime and the processor: " + resolved);
         Report.record("gradle-plugin-consumer resolves " + String.join(", ", resolved) + " at " + Environment.GRAPHQL_TOOLS_VERSION);
+    }
+
+    private static boolean ranOrRestored(TaskOutcome outcome) {
+        return outcome == TaskOutcome.SUCCESS || outcome == TaskOutcome.FROM_CACHE;
     }
 
     @Test
