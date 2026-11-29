@@ -32,7 +32,7 @@ final class VersionAlignment {
 
     private static final String GROUP = "io.micronaut.graphql.tools";
     private static final List<String> CONFIGURATIONS = List.of(GraphQLToolsPlugin.CODEGEN_CLASSPATH_CONFIGURATION, "compileClasspath",
-            "annotationProcessor", "kspClasspath", "kapt");
+            "annotationProcessor", "kspKotlinProcessorClasspath", "kaptClasspath");
 
     private VersionAlignment() {
     }
