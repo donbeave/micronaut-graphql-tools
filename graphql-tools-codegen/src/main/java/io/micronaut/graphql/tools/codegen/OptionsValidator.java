@@ -110,6 +110,17 @@ final class OptionsValidator {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "scalarWireForms",
                     "The option scalarWireForms is the wire form of a client, so it needs mode CLIENT, not " + options.mode() + "."));
         }
+        for (Map.Entry<String, String> codec : options.scalarCodecs().entrySet()) {
+            scalarCodec(codec.getKey(), codec.getValue());
+        }
+        if (options.mode() != Mode.CLIENT && !options.scalarCodecs().isEmpty()) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "scalarCodecs",
+                    "The option scalarCodecs is the codec of a client, so it needs mode CLIENT, not " + options.mode() + "."));
+        }
+        if (options.mode() != Mode.CLIENT && options.unmappedScalars() != UnmappedScalars.ERROR) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "unmappedScalars",
+                    "The option unmappedScalars is the rule of a client, so it needs mode CLIENT, not " + options.mode() + "."));
+        }
         patterns("includes", options.includes());
         patterns("excludes", options.excludes());
         patterns("operationIncludes", options.operationIncludes());
@@ -264,6 +275,16 @@ final class OptionsValidator {
         }
         if (Arrays.stream(ScalarWireForm.values()).noneMatch(form -> form.name().equals(value))) {
             invalid(option, "The option " + option + " must be one of " + Arrays.toString(ScalarWireForm.values()) + ", not '" + value + "'.");
+        }
+    }
+
+    private void scalarCodec(String key, String value) {
+        String option = "scalarCodecs." + key;
+        if (!GRAPHQL_NAME.matcher(key).matches()) {
+            invalid(option, "The option " + option + " must have an SDL name as its key, not '" + key + "'.");
+        }
+        if (!JavaNames.isQualifiedName(value)) {
+            invalid(option, "The option " + option + " must be a qualified class name, not '" + value + "'.");
         }
     }
 

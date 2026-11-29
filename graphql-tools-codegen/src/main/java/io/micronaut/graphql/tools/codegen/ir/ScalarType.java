@@ -32,10 +32,12 @@ import java.util.Objects;
  * @param docs       the description and the deprecation
  * @param className  the qualified name of the class that the scalar is mapped to
  * @param wire       the wire form of the scalar in mode {@code CLIENT}, or {@code null} when it has none
+ * @param codec      the qualified name of the {@code scalarCodecs} class that reads and writes the scalar, or {@code null}
  * @param directives the applied directives, without {@code @deprecated}
  * @param origin     where the scalar is defined
  */
-public record ScalarType(Names names, Docs docs, String className, ScalarWireForm wire, List<AppliedDirective> directives, Origin origin) {
+public record ScalarType(Names names, Docs docs, String className, ScalarWireForm wire, String codec,
+                         List<AppliedDirective> directives, Origin origin) {
 
     /** The suffix of the name of the class that reads and writes the scalar when it has a wire form. */
     public static final String CODEC_SUFFIX = "Wire";
@@ -50,7 +52,7 @@ public record ScalarType(Names names, Docs docs, String className, ScalarWireFor
      * @param origin     where the scalar is defined
      */
     public ScalarType(Names names, Docs docs, String className, List<AppliedDirective> directives, Origin origin) {
-        this(names, docs, className, null, directives, origin);
+        this(names, docs, className, null, null, directives, origin);
     }
 
     /**
@@ -62,6 +64,15 @@ public record ScalarType(Names names, Docs docs, String className, ScalarWireFor
         Objects.requireNonNull(className, "className");
         Objects.requireNonNull(origin, "origin");
         directives = List.copyOf(directives);
+    }
+
+    /**
+     * Whether a class reads and writes the scalar: the generated codec of its wire form or the {@code scalarCodecs} class.
+     *
+     * @return whether the scalar has a codec
+     */
+    public boolean hasCodec() {
+        return wire != null || codec != null;
     }
 
     /**
