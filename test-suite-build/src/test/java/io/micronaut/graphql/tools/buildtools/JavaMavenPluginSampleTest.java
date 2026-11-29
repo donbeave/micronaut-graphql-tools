@@ -119,4 +119,32 @@ class JavaMavenPluginSampleTest extends MavenPluginSampleContract {
         assertEquals(generatedAt, java.nio.file.Files.getLastModifiedTime(model), "the generated source was not rewritten");
         assertEquals(compiledAt, java.nio.file.Files.getLastModifiedTime(compiled), "the compiler had nothing to recompile");
     }
+
+    @Test
+    void aSchemaEditRewritesOnlyTheAffectedFilesAndTheProjectStillCompiles() throws java.io.IOException {
+        MavenSample sample = MavenSample.copyOf(sample(), "partial-rewrite");
+        assertEquals(0, sample.run("compile").exitCode());
+        Path color = sample.file(MODEL + "Color.java");
+        Path product = sample.file(MODEL + "Product.java");
+        Path folder = sample.file(MODEL + "Folder.java");
+        java.nio.file.attribute.FileTime productAt = java.nio.file.Files.getLastModifiedTime(product);
+        java.nio.file.attribute.FileTime folderAt = java.nio.file.Files.getLastModifiedTime(folder);
+        assertFalse(Files.read(color).contains("BLUE"));
+
+        Files.replace(sample.file("src/main/resources/graphql/schema.graphqls"), "  GREEN\n", "  GREEN\n  BLUE\n");
+        MavenSample.Result changed = sample.run("compile");
+
+        assertEquals(0, changed.exitCode(), changed.output());
+        java.util.regex.Matcher counts = java.util.regex.Pattern.compile(": (\\d+) written, (\\d+) unchanged, (\\d+) deleted\\.")
+                .matcher(changed.output());
+        assertTrue(counts.find(), changed.output());
+        assertEquals(1, Integer.parseInt(counts.group(1)), "only the enum was written:\n" + changed.output());
+        assertTrue(Integer.parseInt(counts.group(2)) > 0, changed.output());
+        assertEquals("0", counts.group(3), changed.output());
+        assertTrue(Files.read(color).contains("BLUE"), "the enum has the new constant");
+        assertEquals(productAt, java.nio.file.Files.getLastModifiedTime(product), "an unaffected record was not rewritten");
+        assertEquals(folderAt, java.nio.file.Files.getLastModifiedTime(folder), "an unaffected record was not rewritten");
+        assertTrue(new String(java.nio.file.Files.readAllBytes(sample.file("target/classes/example/api/model/Color.class")),
+                java.nio.charset.StandardCharsets.ISO_8859_1).contains("BLUE"), "the compiled enum has the new constant");
+    }
 }
