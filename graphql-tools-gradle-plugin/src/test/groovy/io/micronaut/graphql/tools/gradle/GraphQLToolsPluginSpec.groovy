@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.gradle
 
+import io.micronaut.graphql.tools.codegen.Options
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.testfixtures.ProjectBuilder
 import spock.lang.Specification
@@ -78,6 +79,16 @@ class GraphQLToolsPluginSpec extends Specification {
         then:
         java.extensions.getByType(GraphQLToolsExtension).codegenSpecs.getByName('main').language.get() == 'JAVA'
         groovy.extensions.getByType(GraphQLToolsExtension).codegenSpecs.getByName('main').language.get() == 'JAVA'
+    }
+
+    def "the language the plugin sets on a spec is the default of Options"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.pluginManager.apply('io.micronaut.graphql.tools')
+
+        expect:
+        project.extensions.getByType(GraphQLToolsExtension).codegenSpecs.getByName('main').language.get() ==
+                Options.builder().build().language().name()
     }
 
     def "a client spec generates Java even when the Groovy plugin is applied"() {

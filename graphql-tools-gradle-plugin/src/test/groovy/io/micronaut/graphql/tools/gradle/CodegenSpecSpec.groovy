@@ -34,6 +34,7 @@ import java.lang.reflect.Method
 
 class CodegenSpecSpec extends Specification {
 
+    /** The getters of the spec that are not options: the plugin's own paths and flags, and the name. */
     private static final Set<String> NOT_OPTIONS = ['Name', 'SchemaDirs', 'OperationDirs', 'Enabled', 'PublishTypeMappings', 'OutputDirectory', 'ResourcesDirectory', 'Class'] as Set
 
     def "the spec has one property for each component of the Options record, and nothing else"() {

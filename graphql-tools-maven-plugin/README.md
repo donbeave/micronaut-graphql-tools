@@ -44,7 +44,7 @@ and no other source file yet, so the plugin writes what the generator returns an
 - `META-INF/maven/plugin.xml`: written by hand (the plugin does not use `maven-plugin-plugin`), with `@version@` replaced by the
   build. `PluginDescriptorSpec` compares it with the `@Parameter` fields of the mojo and with the components of `Options`.
 
-Not in this module: the generator (`graphql-tools-codegen`), the Gradle plugin, and the option parity test across the plugins (#194).
+Not in this module: the generator (`graphql-tools-codegen`) and the Gradle plugin. Their option parity tests are `CodegenSpecSpec` and `GraphQLToolsPluginSpec`.
 
 ## Packages
 
