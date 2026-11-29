@@ -18,7 +18,7 @@ package io.micronaut.graphql.tools.codegen;
 import java.util.Objects;
 
 /**
- * A generated source file.
+ * A generated file: a source file, or a resource under {@code META-INF}.
  *
  * @param path    the path relative to the output directory, with {@code /} separators
  * @param content the text of the file
@@ -31,5 +31,14 @@ public record GeneratedFile(String path, String content) {
     public GeneratedFile {
         Objects.requireNonNull(path, "path");
         Objects.requireNonNull(content, "content");
+    }
+
+    /**
+     * Whether the file is a resource ({@code META-INF/...}) and not a source file. A build plugin puts it under its resource root.
+     *
+     * @return {@code true} for a resource
+     */
+    public boolean isResource() {
+        return path.startsWith("META-INF/");
     }
 }

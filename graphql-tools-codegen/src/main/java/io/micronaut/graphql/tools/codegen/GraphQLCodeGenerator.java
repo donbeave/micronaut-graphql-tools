@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.codegen;
 
+import io.micronaut.graphql.tools.codegen.schema.CodegenVersionFile;
 import io.micronaut.graphql.tools.codegen.schema.IrBuilder;
 import io.micronaut.graphql.tools.codegen.schema.IrResult;
 import io.micronaut.graphql.tools.codegen.schema.OperationInput;
@@ -49,7 +50,8 @@ import java.util.Objects;
  * <p>The schema files are given as files ({@code withSchemaFiles}) or as a directory ({@code withSchemaDirectory}); with neither,
  * the directory {@value #DEFAULT_SCHEMA_DIRECTORY} relative to the working directory is read. For the Java language the enums are
  * emitted; the other types and the other languages list no source file until their emitters arrive. The type mappings file
- * {@value TypeMappingsFile#PATH} maps the types of the module to their classes.</p>
+ * {@value TypeMappingsFile#PATH} maps the types of the module to their classes, and the version file {@value CodegenVersionFile#PATH} stamps the output with the
+ * version of the generator.</p>
  *
  * <p>In client mode the generator also reads operation documents: the files of a directory ({@code withOperationDirectory}) or of
  * several directories ({@code withOperationDirectories}), both selected by the options {@code operationIncludes} and
@@ -114,6 +116,7 @@ public final class GraphQLCodeGenerator {
             if (mappings != null) {
                 files.add(mappings);
             }
+            files.add(CodegenVersionFile.of());
         }
         return new GenerationResult(files, result.diagnostics());
     }

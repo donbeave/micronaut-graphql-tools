@@ -64,6 +64,7 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 a
   `META-INF/micronaut-graphql-tools/type-mappings.properties` from each of them below `typeMappings`, so a type that a dependency
   maps needs no `typeMappings` entry. With `typeMappingsFromDependencies = false` the classpath is empty, so the dependencies are
   neither read nor an input of the task.
+- The version stamp `META-INF/micronaut-graphql-tools/codegen.properties` is written with it (the generator returns both as resources), and follows `publishTypeMappings`.
 - The mappings file of the module is written to `resourcesDirectory` (default `build/generated/resources/graphqlTools/<name>`, a
   second `@OutputDirectory`, recreated on every run), which the plugin adds to the resources of the main source set, so
   `processResources` puts it in the jar. It exists only when the module generates or maps a type. Two specs of one project write
