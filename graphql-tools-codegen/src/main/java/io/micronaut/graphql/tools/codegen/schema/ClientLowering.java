@@ -92,6 +92,12 @@ final class ClientLowering {
     private static final String DATA = "Data";
     private static final String VARIABLES = "Variables";
     private static final String BUILDER = "Builder";
+    private static final String FRAGMENTS = "Fragments";
+    private static final String FRAGMENTS_COMPONENT = "fragments";
+    private static final String HOLDER_FIELD_DOCS = "The fragments that the selection spreads, each read from the same object as the selection.";
+    private static final String HOLDER_DOCS = "The fragments that a selection spreads, each a record that is read from the same object as the selection.";
+    private static final String FRAGMENT_RECORD_DOCS = "A fragment as the selections that spread it read it.";
+    private static final Set<String> READER_TYPES = Set.of("Wire", "Reader", FRAGMENTS);
 
     private final Lowering lowering;
     private final MergedSchema schema;
@@ -108,6 +114,9 @@ final class ClientLowering {
     private final List<ModelType> models = new ArrayList<>();
     private final List<AbstractType> abstractTypes = new ArrayList<>();
     private final Set<String> reached = new HashSet<>();
+    // the records of the operation that is lowered that spread fragments: each has a holder, and the holders and the fragment records are
+    // made when the types of the selections have their names
+    private final List<Holder> holders = new ArrayList<>();
     private final boolean nesting;
     // the styles in which every result record has the field __typename, which the document always selects
     private final boolean typenames;
@@ -216,6 +225,7 @@ final class ClientLowering {
         for (String fragment : assembled.fragments().keySet()) {
             fragmentInterface(fragment);
         }
+        fragmentRecords();
         operations.add(new OperationDocument(request, kind, variables, variablesType, payload, result, selection,
                 assembled.text(), assembled.hash(), new ArrayList<>(assembled.fragments().keySet()), origin));
     }
@@ -359,7 +369,7 @@ final class ClientLowering {
                 if (candidate != sealed) {
                     implemented.add(candidate.names());
                 }
-            } else {
+            } else if (scope == null) {
                 diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.FRAGMENT_INTERFACE_SKIPPED, "The result model "
                         + names.simpleName() + " (" + origin + ") does not implement the interface " + candidate.names().simpleName()
                         + " of the fragment that it spreads: " + problem + " It keeps all the fields of the fragment.", null, origin));
@@ -393,17 +403,72 @@ final class ClientLowering {
             }
             fields.add(field(group, definition, type, at));
         }
+        Names holder = holder(path, names, flat, fields, origin);
         List<Names> memberOf = new ArrayList<>();
         if (sealedNames != null) {
             (union ? memberOf : implemented).add(0, sealedNames);
         }
-        ModelType model = new ModelType(names, Docs.NONE, fields, memberOf, implemented, List.of(), origin);
+        ModelType model = new ModelType(names, Docs.NONE, fields, memberOf, implemented, List.of(), origin, holder);
         if (slot < 0) {
             models.add(model);
         } else {
             models.set(slot, model);
         }
         pending.forEach(this::derive);
+    }
+
+    // the nested record that holds the fragments that a record spreads, with a component of the record for it; null when it spreads none or the
+    // style has no holder
+    private Names holder(String path, Names names, Flat flat, List<io.micronaut.graphql.tools.codegen.ir.Field> fields, Origin origin) {
+        if (scope == null || flat.direct.isEmpty()) {
+            return null;
+        }
+        String simple = names.simpleName().substring(names.simpleName().lastIndexOf('.') + 1);
+        if (READER_TYPES.contains(simple)) {
+            collision("The result model " + names.qualifiedName() + " (" + origin + ") spreads fragments, so it has the nested types "
+                    + String.join(", ", READER_TYPES) + ", and its own name is one of them. Give the field an alias.", origin);
+        }
+        if (fields.stream().anyMatch(field -> field.name().equals(FRAGMENTS_COMPONENT))) {
+            collision("The result model " + names.qualifiedName() + " (" + origin + ") spreads fragments, so it has the component "
+                    + FRAGMENTS_COMPONENT + " for them, and a selection has the response key " + FRAGMENTS_COMPONENT + " as well. Give the field"
+                    + " an alias.", origin);
+        }
+        Names holder = new Names(names.sdlName(), names.packageName(), names.simpleName() + "." + FRAGMENTS);
+        register(holder, "fragments of the result model '" + path + "'", origin);
+        fields.add(new io.micronaut.graphql.tools.codegen.ir.Field(FRAGMENTS_COMPONENT, FRAGMENTS_COMPONENT, new TypeRef.Reference(holder, false), false,
+                List.of(), new Docs(HOLDER_FIELD_DOCS, null), List.of(), origin));
+        holders.add(new Holder(holder, new ArrayList<>(flat.direct), path, origin));
+        return holder;
+    }
+
+    // the records of the fragments that the records of the operation spread, one for each fragment, and the holders that have them. The
+    // fragment records take their names after the selections, so that they never change the name of a selection
+    private void fragmentRecords() {
+        Map<String, Names> records = new LinkedHashMap<>();
+        for (Holder holder : holders) {
+            for (String fragment : holder.fragments()) {
+                records.computeIfAbsent(fragment, name -> {
+                    Interface shape = fragmentInterfaces.get(name);
+                    Origin at = fragmentNodes.get(name).origin();
+                    Names names = nestedType(name, capitalize(name));
+                    register(names, "record of the fragment '" + name + "'", at);
+                    models.add(new ModelType(names, new Docs(FRAGMENT_RECORD_DOCS, null), shape.fields(), List.of(), List.of(shape.names()), List.of(), at));
+                    return names;
+                });
+            }
+        }
+        for (Holder holder : holders) {
+            List<io.micronaut.graphql.tools.codegen.ir.Field> fields = new ArrayList<>();
+            for (String fragment : holder.fragments()) {
+                String name = Character.toString(Character.toLowerCase(fragment.codePointAt(0))) + fragment.substring(Character.charCount(fragment.codePointAt(0)));
+                fields.add(new io.micronaut.graphql.tools.codegen.ir.Field(fragment, name, new TypeRef.Reference(records.get(fragment), false), false,
+                        List.of(), Docs.NONE, List.of(), holder.origin()));
+            }
+            lowering.checkClientNames("fragments", holder.path(), fields.stream().map(io.micronaut.graphql.tools.codegen.ir.Field::name).toList(),
+                    holder.origin());
+            models.add(new ModelType(holder.names(), new Docs(HOLDER_DOCS, null), fields, List.of(), List.of(), List.of(), holder.origin()));
+        }
+        holders.clear();
     }
 
     // why a record cannot implement an interface, or null when it can
@@ -497,7 +562,7 @@ final class ClientLowering {
         abstractTypes.add(new AbstractType(union ? AbstractType.Kind.UNION : AbstractType.Kind.INTERFACE, names, Docs.NONE, fields,
                 List.of(), members, true, List.of(), pending.origin()));
         children.forEach(this::derive);
-        Interface sealed = new Interface(names, keys);
+        Interface sealed = new Interface(names, keys, List.of());
         variants.forEach((variant, flat) -> record(path + variant, path + variant, variant, flat, memberNames.get(variant), sealed, names,
                 union, pending.origin()));
         record(path + OTHER, path + OTHER, pending.typeName(), abstractFlat, other, sealed, names, union, pending.origin());
@@ -531,7 +596,7 @@ final class ClientLowering {
             keys.put(group.key, new Entry(fieldType, null, List.of()));
             fields.add(field(group, definition, fieldType, at));
         }
-        Interface sealed = new Interface(names, keys);
+        Interface sealed = new Interface(names, keys, List.of());
         List<Names> members = new ArrayList<>();
         for (String variant : variants) {
             Names member = nestedType(variant, AS + variant);
@@ -617,7 +682,7 @@ final class ClientLowering {
             keys.put(group.key, new Entry(type, child, composite ? group.nodes : List.of()));
             fields.add(field(group, definition, type, at));
         }
-        Interface created = new Interface(names, keys);
+        Interface created = new Interface(names, keys, fields);
         fragmentInterfaces.put(name, created);
         abstractTypes.add(new AbstractType(AbstractType.Kind.INTERFACE, names, Docs.NONE, fields, List.of(), List.of(), false, List.of(),
                 node.origin()));
@@ -664,6 +729,9 @@ final class ClientLowering {
                     boolean skipped = conditional || conditional(spread.getDirectives());
                     if (!skipped) {
                         flat.fragments.add(spread.getName());
+                        if (active.size() == 1) {
+                            flat.direct.add(spread.getName());
+                        }
                     }
                     // a fragment that two spreads reach is walked once for each state of the condition: its fields, and the conditions that
                     // they get, do not change by a second walk, and a deep chain of fragments that spread each other twice is not exponential
@@ -919,7 +987,11 @@ final class ClientLowering {
     private record Entry(TypeRef type, Names child, List<Field> nodes) {
     }
 
-    private record Interface(Names names, Map<String, Entry> keys) {
+    private record Interface(Names names, Map<String, Entry> keys, List<io.micronaut.graphql.tools.codegen.ir.Field> fields) {
+    }
+
+    // a record that spreads fragments: the record of its holder, the fragments it holds in the order of the document
+    private record Holder(Names names, List<String> fragments, String path, Origin origin) {
     }
 
     private record Scope(Names request, Set<String> taken) {
@@ -949,6 +1021,8 @@ final class ClientLowering {
     private static final class Flat {
         final Map<String, Group> groups = new LinkedHashMap<>();
         final Set<String> fragments = new LinkedHashSet<>();
+        // the fragments that the selection spreads itself, not through another fragment
+        final Set<String> direct = new LinkedHashSet<>();
     }
 
     private interface Leaf {

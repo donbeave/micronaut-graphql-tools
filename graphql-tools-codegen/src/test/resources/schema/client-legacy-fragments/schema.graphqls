@@ -1,0 +1,36 @@
+type Query {
+  book(id: ID!): Book
+  node(id: ID!): Node
+  shelf: Shelf!
+  search(text: String!): [SearchResult!]!
+}
+
+type Shelf {
+  name: String!
+  books: [Book!]!
+  featured: Book
+}
+
+union SearchResult = Book | Author
+
+interface Node {
+  id: ID!
+}
+
+type Book implements Node {
+  id: ID!
+  title: String!
+  genre: Genre!
+  subtitle: String
+  author: Author!
+}
+
+type Author implements Node {
+  id: ID!
+  name: String!
+}
+
+enum Genre {
+  FICTION
+  SCIENCE
+}

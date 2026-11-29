@@ -530,7 +530,7 @@ with one of these keys gets the next counter. An abstract selection that has typ
 type of the condition for each condition in the order of the document and one named `As` and the abstract type for the rest; each of them has the types of its
 own fields, so the fields with a selection set are not on the sealed interface, and the type below such a field is made for the interface too, as the legacy
 generator does. An abstract selection without a type condition is one type. The names do not depend on other operations or on the order of the documents.
-The fragments are separate (the names of fragment types are not nested types of a request class).
+The fragment records are made after these names are taken, and are not part of them.
 
 **Result types of the legacy style.** A result type is a record, as in the default style: each field is a component, so the accessor is named after the response
 key (`createBook()`, `data()`, `error()`), and the records are `@Serdeable` with the nullability annotation of the generation. Every result record has a
@@ -541,6 +541,27 @@ that the selection does not name, and a `__typename` that the client does not kn
 (the value as the schema spells it), a static `safeValueOf(String)` and the constant `$UNKNOWN`, which a value that the client does not know reads as; the
 default style keeps `UNKNOWN__` and has none of the three. `LegacyResultTypesSpec` generates a library schema with a payload, a union and an interface, compiles
 it and decodes the replies of an embedded server.
+
+**Fragments of the legacy style.** A record that spreads fragments in its own selection set (not through another fragment, and not under `@skip` or `@include`)
+has a last component `fragments`, the nested record `Fragments` of that record, with one accessor for each spread fragment, named after the fragment with a
+lower-case first letter (`fragments().bookDetails()`). The plain components keep working: the fields of the fragments are also fields of the record, and the
+record still implements the interface of a fragment when it can. The fragment records are static nested types of the request class, named like the fragment
+(after all selection types, so a fragment never changes the name of a selection; a name taken already gets the next counter), one for each fragment of an
+operation, so a fragment that two selections spread is one type. A fragment record has the components of the interface of the fragment, implements it and
+holds the nested types that the interface names. A record of an abstract selection has its own holder, so a fragment on a union member is held by the
+`As` record of the member. The warning `fragment-interface-skipped` is not given in this style, because the holder gives the access that the interface could not.
+The component `fragments` is not part of the reply and is left out when a record is written. In the IR the component is a `Field` of the type of the holder
+record, `ModelType.fragments()` names that record, and the fragment records and the holders are ordinary models.
+
+A fragment spread reads the same JSON object as the selection it sits in, and the two have names in common (`__typename` at least), so the record cannot take the
+fragments as unwrapped components: Micronaut Serialization refuses an unwrapped record whose property names overlap the outer record. A record that has a holder
+is instead read by its own deserializer, a nested `Reader`, which reads the object into a tree once and decodes the nested record `Wire` (the plain components)
+and each fragment record from it with `JsonMapper`; a record with no fragments keeps the generated deserializer, and the tree does not appear in any
+generated model. A fragment record ignores the properties that it does not have, whatever `ignore-unknown` says. A sealed interface that has such a member has
+a `Reader` as well, which reads the member that `__typename` names, because a lookup of the deserializer of the interface would otherwise find the readers
+of the members. A selection with the response key `fragments`, or a record whose own name is `Wire`, `Reader` or `Fragments`, is the error
+`client-name-collision`; give the field an alias. `LegacyFragmentsSpec` generates a schema with fragments on objects, a union and an interface, compiles the output
+and decodes the replies of an embedded server.
 
 ## Packages
 
