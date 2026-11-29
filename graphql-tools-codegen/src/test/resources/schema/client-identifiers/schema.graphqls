@@ -1,0 +1,23 @@
+type Query {
+    find(case: Int, OrderId: ID): Item
+}
+
+type Mutation {
+    save(input: ItemInput!, default: Boolean): Item
+}
+
+type Item {
+    case: String!
+    class: Int
+    default: Boolean
+    OrderId: ID!
+    ID: ID
+    name: String
+}
+
+input ItemInput {
+    case: String!
+    class: Int
+    OrderId: ID
+    ID: ID
+}
