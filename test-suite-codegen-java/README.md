@@ -22,6 +22,20 @@ with this module. The module is also the Java input of the native-image tests of
   regenerates after a schema edit and asserts that only the affected files change.
 - Generator options of the suite: `packageName=example.generated`, `interfaceTypes=@open`, `inputOmission=ARGUMENT_VALUE`, `resolverFields=Book.summary`.
 
-## Checks
+## Who uses it
+
+Nobody: it is a test suite. The native-image tests of generated Java code take it as their input.
+
+## Public and internal
+
+Nothing is public. The module is not published.
+
+## Relation to other modules
+
+It depends on `micronaut-graphql-tools`, `micronaut-graphql-tools-scalars` and the processor, and on `micronaut-graphql-tools-codegen` for the
+generator (the `serverCodegen` configuration and the regeneration test).
+
+## Build and test
 
 `./gradlew :test-suite-codegen-java:test`. The module runs in every leg of `./gradlew build`, so it runs on both graphql-java legs.
+`-Pmanifest.update` rewrites the golden binding manifest.
