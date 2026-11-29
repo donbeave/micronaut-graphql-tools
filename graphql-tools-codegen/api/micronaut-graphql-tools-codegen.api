@@ -1,8 +1,8 @@
 public final class io.micronaut.graphql.tools.codegen.AnnotationTemplate {
   public io.micronaut.graphql.tools.codegen.AnnotationTemplate resolve(java.util.Map<java.lang.String, java.lang.String>);
-  public java.lang.String className();
-  public java.util.List<io.micronaut.graphql.tools.codegen.AnnotationTemplate$Member> members();
-  public java.util.Set<java.lang.String> placeholders();
+  public java.lang.String getClassName();
+  public java.util.List<io.micronaut.graphql.tools.codegen.AnnotationTemplate$Member> getMembers();
+  public java.util.Set<java.lang.String> getPlaceholders();
   public static io.micronaut.graphql.tools.codegen.AnnotationTemplate parse(java.lang.String);
   public static java.lang.String problem(java.lang.String);
 }

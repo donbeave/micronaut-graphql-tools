@@ -105,7 +105,7 @@ final class DirectiveAnnotationCheck {
             }
             used.add(directive.name());
             Map<String, String> arguments = new LinkedHashMap<>(directive.arguments());
-            for (String placeholder : AnnotationTemplate.parse(text).placeholders()) {
+            for (String placeholder : AnnotationTemplate.parse(text).getPlaceholders()) {
                 if (!arguments.containsKey(placeholder)) {
                     String message = "The option directiveAnnotations." + directive.name() + " uses the placeholder {{" + placeholder
                             + "}}, but @" + directive.name() + " on " + where + " (" + origin + ") has no argument '" + placeholder

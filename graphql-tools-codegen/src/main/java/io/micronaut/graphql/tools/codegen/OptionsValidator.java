@@ -202,7 +202,7 @@ final class OptionsValidator {
         String problem = AnnotationTemplate.problem(text);
         if (problem != null) {
             invalid(option, "The option " + option + " is not an annotation: " + problem);
-        } else if (!placeholders && !AnnotationTemplate.parse(text).placeholders().isEmpty()) {
+        } else if (!placeholders && !AnnotationTemplate.parse(text).getPlaceholders().isEmpty()) {
             invalid(option, "The option " + option + " has a placeholder, which only directiveAnnotations resolves: '" + text + "'.");
         }
     }

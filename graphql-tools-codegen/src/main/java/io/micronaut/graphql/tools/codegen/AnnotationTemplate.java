@@ -74,7 +74,7 @@ public final class AnnotationTemplate {
      *
      * @return the name, without {@code @}
      */
-    public String className() {
+    public String getClassName() {
         return className;
     }
 
@@ -83,7 +83,7 @@ public final class AnnotationTemplate {
      *
      * @return the members
      */
-    public List<Member> members() {
+    public List<Member> getMembers() {
         return members;
     }
 
@@ -92,7 +92,7 @@ public final class AnnotationTemplate {
      *
      * @return the names
      */
-    public Set<String> placeholders() {
+    public Set<String> getPlaceholders() {
         Set<String> names = new LinkedHashSet<>();
         for (Member member : members) {
             Matcher matcher = PLACEHOLDER.matcher(member.value());

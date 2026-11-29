@@ -311,8 +311,8 @@ final class JavaEmitter implements Emitter {
     }
 
     private static AnnotationSpec annotation(AnnotationTemplate template) {
-        AnnotationSpec.Builder builder = AnnotationSpec.builder(ClassName.bestGuess(template.className()));
-        template.members().forEach(member -> builder.addMember(member.name(), "$L", member.value()));
+        AnnotationSpec.Builder builder = AnnotationSpec.builder(ClassName.bestGuess(template.getClassName()));
+        template.getMembers().forEach(member -> builder.addMember(member.name(), "$L", member.value()));
         return builder.build();
     }
 

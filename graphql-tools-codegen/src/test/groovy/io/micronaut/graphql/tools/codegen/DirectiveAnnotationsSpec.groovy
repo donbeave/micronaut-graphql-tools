@@ -118,7 +118,7 @@ type Query {
 
     def "a value is escaped inside a string literal and written as it is elsewhere"() {
         expect:
-        AnnotationTemplate.parse('a.B("x-{{v}}", n = {{n}})').resolve([v: 'q"\\\n', n: '3']).members()*.value() == ['"x-q\\"\\\\\\n"', '3']
+        AnnotationTemplate.parse('a.B("x-{{v}}", n = {{n}})').resolve([v: 'q"\\\n', n: '3']).members*.value() == ['"x-q\\"\\\\\\n"', '3']
     }
 
     private static List<GeneratedFile> stubs() {
