@@ -16,28 +16,47 @@ import javax.annotation.processing.Generated;
 )
 public enum Genre {
 
-    FICTION,
-    SCIENCE,
+    FICTION("FICTION"),
+    SCIENCE("SCIENCE"),
     /**
      * A value that this client does not know, such as one that the schema added after the code was generated.
      */
     @JsonEnumDefaultValue
-    UNKNOWN__;
+    $UNKNOWN("$UNKNOWN");
+
+    private final String rawValue;
+
+    Genre(String rawValue) {
+        this.rawValue = rawValue;
+    }
 
     /**
-     * Reads a name that no constant has as {@link #UNKNOWN__}.
+     * The value as the schema spells it.
+     */
+    public String rawValue() {
+        return rawValue;
+    }
+
+    /**
+     * The constant of a value as the schema spells it, or {@link #$UNKNOWN} for a value that this client does not know.
+     */
+    public static Genre safeValueOf(String rawValue) {
+        for (Genre constant : values()) {
+            if (constant != $UNKNOWN && constant.rawValue.equals(rawValue)) {
+                return constant;
+            }
+        }
+        return $UNKNOWN;
+    }
+
+    /**
+     * Reads a name that no constant has as {@link #$UNKNOWN}.
      */
     @Singleton
     static final class Fallback implements Deserializer<Genre> {
         @Override
         public Genre deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Genre> type) throws IOException {
-            String name = decoder.decodeString();
-            for (Genre constant : values()) {
-                if (constant.name().equals(name)) {
-                    return constant;
-                }
-            }
-            return UNKNOWN__;
+            return safeValueOf(decoder.decodeString());
         }
     }
 }

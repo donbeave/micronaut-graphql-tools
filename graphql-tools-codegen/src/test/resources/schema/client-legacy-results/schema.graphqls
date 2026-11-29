@@ -1,0 +1,66 @@
+type Query {
+  node(id: ID!): Node
+  books(genre: Genre): [Book!]!
+}
+
+type Mutation {
+  createBook(input: BookInput!): CreateBookPayload!
+}
+
+type CreateBookPayload {
+  data: Book
+  error: BookError
+}
+
+union BookError = ValidationError | BookNotFound | Conflict
+
+type ValidationError {
+  message: String!
+  validationErrorCode: ValidationErrorCode!
+  fields: [FieldError!]!
+}
+
+type FieldError {
+  field: String!
+  message: String!
+}
+
+type BookNotFound {
+  message: String!
+  id: ID!
+}
+
+type Conflict {
+  message: String!
+}
+
+interface Node {
+  id: ID!
+}
+
+type Book implements Node {
+  id: ID!
+  title: String!
+  genre: Genre!
+  subtitle: String
+}
+
+type Author implements Node {
+  id: ID!
+  name: String!
+}
+
+enum Genre {
+  FICTION
+  SCIENCE
+}
+
+enum ValidationErrorCode {
+  BLANK
+  TOO_LONG
+}
+
+input BookInput {
+  title: String!
+  genre: Genre!
+}
