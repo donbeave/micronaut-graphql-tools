@@ -65,6 +65,7 @@ class PublishingFunctionalSpec extends PluginFunctionalSpec {
             }
             graphqlTools {
                 addRuntimeDependency = false
+                codegenSpecs.configureEach { rootContracts.convention("NONE") }
                 codegen { packageName = "example" }
             }
         """.stripIndent())
@@ -97,6 +98,7 @@ class PublishingFunctionalSpec extends PluginFunctionalSpec {
             }
             graphqlTools {
                 addRuntimeDependency = false
+                codegenSpecs.configureEach { rootContracts.convention("NONE") }
                 codegen { packageName = "example" }
             }
         """.stripIndent() + PLUGIN_REPORT)
@@ -130,6 +132,7 @@ class PublishingFunctionalSpec extends PluginFunctionalSpec {
             }
             graphqlTools {
                 addRuntimeDependency = false
+                codegenSpecs.configureEach { rootContracts.convention("NONE") }
                 codegen { packageName = "example" }
             }
         """.stripIndent() + PLUGIN_REPORT)

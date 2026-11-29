@@ -75,6 +75,7 @@ type Book {
             }
             graphqlTools {
                 addRuntimeDependency = false
+                codegenSpecs.configureEach { rootContracts.convention("NONE") }
                 $extension
             }
         """.stripIndent()
