@@ -230,6 +230,79 @@ public class Shelf implements BookResolver {
                 .withOutputDirectory(dir.resolve('out')).withOptions(options()).build().generate().files() }
     }
 
+    def "typeContractNameTemplate names the per-type contracts, and a suffix applies to the models only"() {
+        given:
+        def files = generate(SCHEMA, options().toBuilder().typeContractNameTemplate('{Type}Fields').typeNameSuffix('Dto').build())
+        def paths = files*.path()
+
+        expect:
+        paths.containsAll(['com/example/resolver/BookFields.java', 'com/example/resolver/AuthorFields.java',
+                           'com/example/model/BookDto.java', 'com/example/model/AuthorDto.java'])
+        !paths.any { it.endsWith('/BookResolver.java') || it.endsWith('/BookDtoResolver.java') }
+        files.find { it.path() == 'com/example/resolver/BookFields.java' }.content()
+                .contains('public interface BookFields extends TypeResolver<BookDto>')
+        new JavaInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "typeContractNameTemplate with Type and Field names the per-field contracts"() {
+        given:
+        def files = generate(SCHEMA, options().toBuilder().typeContracts(TypeContracts.PER_FIELD)
+                .typeContractNameTemplate('Resolve{Type}{Field}').build())
+        def paths = files*.path()
+
+        expect:
+        paths.containsAll(['com/example/resolver/ResolveBookReviews.java', 'com/example/resolver/ResolveBookPages.java',
+                           'com/example/resolver/ResolveAuthorBooks.java'])
+        !paths.any { it.endsWith('/BookReviewsResolver.java') }
+        new JavaInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "the type contract template has the grammar of contractNameTemplate"() {
+        expect:
+        options().toBuilder().typeContractNameTemplate(template).typeContracts(contracts).build().validate()*.optionName() == names
+
+        where:
+        template         | contracts                | names
+        '{Type}Fields'   | TypeContracts.PER_TYPE   | []
+        '{Type}{Field}'  | TypeContracts.PER_FIELD  | []
+        '{Type}{Field}'  | TypeContracts.PER_TYPE   | ['typeContractNameTemplate']
+        '{Typo}Resolver' | TypeContracts.PER_TYPE   | ['typeContractNameTemplate']
+        '1{Type}'        | TypeContracts.PER_TYPE   | ['typeContractNameTemplate']
+        '{Operation}'    | TypeContracts.PER_TYPE   | ['typeContractNameTemplate']
+    }
+
+    def "two type contracts with one name in one package are a name-collision that names both types"() {
+        when:
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(write('schema.graphqls', SCHEMA))
+                .withOutputDirectory(dir.resolve('out')).withOptions(options().toBuilder().typeContractNameTemplate('Shared').build())
+                .build().generate()
+        def errors = result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }
+
+        then:
+        errors*.code() == [Diagnostic.NAME_COLLISION]
+        errors[0].message().contains("the resolver contract of the object type 'Book'")
+        errors[0].message().contains("the resolver contract of the object type 'Author'")
+        errors[0].message().startsWith('Two schema elements generate the class com.example.resolver.Shared:')
+    }
+
+    def "a model and a contract with one name collide in a shared package and never in different packages"() {
+        given:
+        def schema = 'type Book { id: ID! title(upper: Boolean): String }\ntype BookResolver { id: ID! }\ntype Query { book: Book  r: BookResolver }\n'
+        def shared = options().toBuilder().modelPackage('com.example.all').resolverPackage('com.example.all').build()
+
+        when:
+        def clash = GraphQLCodeGenerator.builder().withSchemaFiles(write('schema.graphqls', schema))
+                .withOutputDirectory(dir.resolve('out')).withOptions(shared).build().generate()
+
+        then:
+        clash.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }*.code() == [Diagnostic.NAME_COLLISION]
+        clash.diagnostics()[0].message().contains("the object type 'BookResolver'")
+        clash.diagnostics()[0].message().contains("the resolver contract of the object type 'Book'")
+
+        expect:
+        generate(schema, options()).find { it.path() == 'com/example/model/BookResolver.java' } != null
+    }
+
     private static Options options() {
         Options.builder().packageName('com.example').build()
     }

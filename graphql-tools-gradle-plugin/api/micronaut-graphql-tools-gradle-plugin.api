@@ -47,6 +47,7 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.Property<java.lang.String> getRootContracts();
   public abstract org.gradle.api.provider.Property<java.lang.String> getSealedAbstractTypes();
   public abstract org.gradle.api.provider.Property<java.lang.String> getSubscriptionReturnType();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getTypeContractNameTemplate();
   public abstract org.gradle.api.provider.Property<java.lang.String> getTypeContracts();
   public abstract org.gradle.api.provider.Property<java.lang.String> getTypeNamePrefix();
   public abstract org.gradle.api.provider.Property<java.lang.String> getTypeNameSuffix();

@@ -175,6 +175,7 @@ under the same rules):
 | Contracts | `parameterizedFieldResolvers` | boolean | `true` |
 | Contracts | `interfaceContracts` | boolean | `false` |
 | Contracts | `contractNameTemplate` | string | `{Field}{Operation}Resolver` |
+| Contracts | `typeContractNameTemplate` | string | empty |
 | Contracts | `kotlinSuspend` | boolean | `false` |
 | Contracts | `subscriptionReturnType` | class name | `org.reactivestreams.Publisher` |
 | Contracts | `resolverReturnType` | `PLAIN`, `COMPLETION_STAGE` or a class name | `PLAIN` |

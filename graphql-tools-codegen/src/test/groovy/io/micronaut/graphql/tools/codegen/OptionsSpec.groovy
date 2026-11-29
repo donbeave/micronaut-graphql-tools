@@ -40,6 +40,7 @@ class OptionsSpec extends Specification {
         o.clientId() == ''
         o.clientSchema() == ''
         o.contractNameTemplate() == '{Field}{Operation}Resolver'
+        o.typeContractNameTemplate() == ''
         !o.kotlinSuspend()
         o.subscriptionReturnType() == 'org.reactivestreams.Publisher'
         o.resolverReturnType() == 'PLAIN'
@@ -326,7 +327,7 @@ class OptionsSpec extends Specification {
                 .modelStyle(ModelStyle.BEAN).interfaceTypes(['Node', 'Entity']).sealedAbstractTypes(SealedAbstractTypes.NEVER).inputOmission(InputOmission.ARGUMENT_VALUE)
                 .omissionFields(['PetInput.*', '*.note']).typeNamePrefix('Gql').typeNameSuffix('Dto')
                 .nullableAnnotation('org.jspecify.annotations.Nullable').rootContracts(RootContracts.NONE)
-                .contractNameTemplate('{Operation}{Field}Contract').kotlinSuspend(true)
+                .contractNameTemplate('{Operation}{Field}Contract').typeContractNameTemplate('{Type}{Field}Contract').kotlinSuspend(true)
                 .subscriptionReturnType('kotlinx.coroutines.flow.Flow')
                 .environmentParameter(true).throwsException(true).optionalForNullable(true)
                 .dataFetcherResultFields(['Query.book', 'Book.reviews[]'])
