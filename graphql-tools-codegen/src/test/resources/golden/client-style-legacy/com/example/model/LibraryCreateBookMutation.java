@@ -22,12 +22,12 @@ public final class LibraryCreateBookMutation implements OperationDescriptor<Libr
     /**
      * The document that is sent: the operation and the fragments it uses, with the field {@code __typename} added where a result needs it.
      */
-    public static final String DOCUMENT = "mutation LibraryCreateBook($input:BookInput!){createBook(input:$input){id title genre}}";
+    public static final String DOCUMENT = "mutation LibraryCreateBook($input:BookInput!){__typename createBook(input:$input){__typename id title genre}}";
 
     /**
      * The SHA-256 of the UTF-8 bytes of the document, as 64 hexadecimal digits.
      */
-    public static final String HASH = "9c39518abf14e9421cafedc85c7301db1e70f24a60a6c85bc3fd0bfaf2d0763b";
+    public static final String HASH = "b7c58d7eb57181c0c67a3bace96918f96b4daf69f1f6ac35e3a84dae37febf89";
 
     /**
      * The kind of the operation.
@@ -162,6 +162,7 @@ public final class LibraryCreateBookMutation implements OperationDescriptor<Libr
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
     public record Data(
+            String __typename,
             CreateBook createBook
     ) {
     }
@@ -169,6 +170,7 @@ public final class LibraryCreateBookMutation implements OperationDescriptor<Libr
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
     public record CreateBook(
+            String __typename,
             String id,
             String title,
             Genre genre

@@ -1,0 +1,4 @@
+query Partial {
+  introduced
+  unreliable
+}

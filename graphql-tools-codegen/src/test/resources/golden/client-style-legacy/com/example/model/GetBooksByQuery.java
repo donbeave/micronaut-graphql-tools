@@ -24,12 +24,12 @@ public final class GetBooksByQuery implements OperationDescriptor<GetBooksByQuer
     /**
      * The document that is sent: the operation and the fragments it uses, with the field {@code __typename} added where a result needs it.
      */
-    public static final String DOCUMENT = "query GetBooksByQuery($genre:Genre){books(genre:$genre){title}count:books{id}}";
+    public static final String DOCUMENT = "query GetBooksByQuery($genre:Genre){__typename books(genre:$genre){__typename title}count:books{__typename id}}";
 
     /**
      * The SHA-256 of the UTF-8 bytes of the document, as 64 hexadecimal digits.
      */
-    public static final String HASH = "eeaab70dbabca433fc8cdd1e24371b29685946816cf786043734800db825f200";
+    public static final String HASH = "25fde1eb472e501514f1b3f208c26e94a69978487f317be422b018e436809cd4";
 
     /**
      * The kind of the operation.
@@ -169,6 +169,7 @@ public final class GetBooksByQuery implements OperationDescriptor<GetBooksByQuer
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
     public record Data(
+            String __typename,
             List<Book> books,
             List<Count> count
     ) {
@@ -177,6 +178,7 @@ public final class GetBooksByQuery implements OperationDescriptor<GetBooksByQuer
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
     public record Book(
+            String __typename,
             String title
     ) {
     }
@@ -184,6 +186,7 @@ public final class GetBooksByQuery implements OperationDescriptor<GetBooksByQuer
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
     public record Count(
+            String __typename,
             String id
     ) {
     }

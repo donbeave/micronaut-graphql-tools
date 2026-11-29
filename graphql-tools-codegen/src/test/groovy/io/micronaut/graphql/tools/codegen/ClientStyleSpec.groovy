@@ -64,6 +64,57 @@ class ClientStyleSpec extends Specification {
                 'com/example/model/LibraryCreateBookMutation.java', 'com/example/model/LibraryFindBookQuery.java']
     }
 
+    def "every result record of the legacy style has the component __typename, and the document selects it in every selection set"() {
+        when:
+        def source = legacy.find { it.path() == 'com/example/model/LibraryFindBookQuery.java' }.content()
+
+        then:
+        ['Data', 'Book', 'Author'].every { name -> source.find(/(?s)record $name\(\s+String __typename,/) }
+        source.contains('DOCUMENT = "query LibraryFindBook($id:ID!){__typename book(id:$id){__typename id title author{__typename name}}}"')
+    }
+
+    def "a legacy enum has rawValue, safeValueOf and the constant \$UNKNOWN, and the default enum keeps UNKNOWN__"() {
+        when:
+        def enumeration = legacy.find { it.path() == 'com/example/model/Genre.java' }.content()
+        def standard = generate(options(null)).find { it.path() == 'com/example/model/Genre.java' }.content()
+
+        then:
+        enumeration.contains('FICTION("FICTION")')
+        enumeration.contains('$UNKNOWN("$UNKNOWN")')
+        enumeration.contains('public String rawValue()')
+        enumeration.contains('public static Genre safeValueOf(String rawValue)')
+        !enumeration.contains('UNKNOWN__')
+        standard.contains('UNKNOWN__')
+        !standard.contains('rawValue') && !standard.contains('safeValueOf') && !standard.contains('$UNKNOWN')
+    }
+
+    def "the default style selects __typename only where an interface or union needs it"() {
+        when:
+        def request = generate(options(null)).find { it.path() == 'com/example/model/LibraryFindBook.java' }.content()
+
+        then:
+        request.contains('DOCUMENT = "query LibraryFindBook($id:ID!){book(id:$id){id title author{name}}}"')
+    }
+
+    def "the root of a subscription takes no __typename in the document, and its data record has the component as a nullable value"() {
+        given:
+        def work = Files.createTempDirectory('client-style')
+        Files.writeString(work.resolve('schema.graphqls'), '''type Query { ok: Int }
+            type Subscription { ticked: Tick! }
+            type Tick { at: Int! }''')
+        Files.writeString(work.resolve('a.graphql'), 'subscription Ticks { ticked { at } }')
+
+        when:
+        def result = run(work, ClientStyle.APOLLO_LEGACY)
+        def source = result.files().find { it.path() == 'com/example/model/TicksSubscription.java' }.content()
+
+        then:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.isEmpty()
+        source.contains('DOCUMENT = "subscription Ticks{ticked{__typename at}}"')
+        source.find(/(?s)record Data\(\s+@Nullable String __typename,\s+Ticked ticked/)
+        source.find(/(?s)record Ticked\(\s+String __typename,/)
+    }
+
     def "the default style is the style that is not set"() {
         expect:
         Options.builder().build().clientStyle() == ClientStyle.DEFAULT

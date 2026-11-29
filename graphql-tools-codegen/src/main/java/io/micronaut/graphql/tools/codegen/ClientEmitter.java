@@ -95,6 +95,7 @@ final class ClientEmitter implements Emitter {
     private static final ClassName OBJECTS = ClassName.get(java.util.Objects.class);
     private static final String TYPENAME = "__typename";
     private static final String UNKNOWN = "UNKNOWN__";
+    private static final String LEGACY_UNKNOWN = "$UNKNOWN";
     private static final String FALLBACK = "Fallback";
 
     @Override
@@ -199,40 +200,66 @@ final class ClientEmitter implements Emitter {
             JavaEmitter.documentation(spec, type.docs());
             JavaEmitter.generated(spec, options);
             spec.addAnnotation(SERIALIZABLE);
+            boolean legacy = options.clientStyle() == ClientStyle.APOLLO_LEGACY;
             Set<String> taken = new HashSet<>();
             for (EnumValue value : type.values()) {
                 taken.add(value.name());
-                TypeSpec.Builder constant = TypeSpec.anonymousClassBuilder("");
+                TypeSpec.Builder constant = legacy ? TypeSpec.anonymousClassBuilder("$S", value.sdlName()) : TypeSpec.anonymousClassBuilder("");
                 JavaEmitter.documentation(constant, value.docs());
                 spec.addEnumConstant(value.name(), constant.build());
             }
-            String unknown = UNKNOWN;
+            String unknown = legacy ? LEGACY_UNKNOWN : UNKNOWN;
             while (taken.contains(unknown)) {
                 unknown += "_";
             }
-            spec.addEnumConstant(unknown, TypeSpec.anonymousClassBuilder("")
+            spec.addEnumConstant(unknown, (legacy ? TypeSpec.anonymousClassBuilder("$S", unknown) : TypeSpec.anonymousClassBuilder(""))
                     .addJavadoc("A value that this client does not know, such as one that the schema added after the code was generated.\n")
                     .addAnnotation(JSON_ENUM_DEFAULT).build());
+            if (legacy) {
+                legacyMembers(spec, self, unknown);
+            }
             ClassName fallback = self.nestedClass(FALLBACK);
             spec.addAnnotation(AnnotationSpec.builder(DESERIALIZABLE).addMember("using", "$T.class", fallback).build());
             TypeName argument = ParameterizedTypeName.get(ARGUMENT, WildcardTypeName.supertypeOf(self));
+            MethodSpec.Builder read = MethodSpec.methodBuilder("deserialize").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
+                    .returns(self).addException(java.io.IOException.class)
+                    .addParameter(DECODER, "decoder").addParameter(DECODER_CONTEXT, "context").addParameter(argument, "type");
+            if (legacy) {
+                read.addStatement("return safeValueOf(decoder.decodeString())");
+            } else {
+                read.addStatement("$T name = decoder.decodeString()", String.class)
+                        .beginControlFlow("for ($T constant : values())", self)
+                        .beginControlFlow("if (constant.name().equals(name))")
+                        .addStatement("return constant")
+                        .endControlFlow()
+                        .endControlFlow()
+                        .addStatement("return $L", unknown);
+            }
             spec.addType(TypeSpec.classBuilder(FALLBACK).addModifiers(Modifier.STATIC, Modifier.FINAL)
                     .addJavadoc("Reads a name that no constant has as {@link #$L}.\n", unknown)
                     .addAnnotation(SINGLETON)
                     .addSuperinterface(ParameterizedTypeName.get(DESERIALIZER, self))
-                    .addMethod(MethodSpec.methodBuilder("deserialize").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
-                            .returns(self).addException(java.io.IOException.class)
-                            .addParameter(DECODER, "decoder").addParameter(DECODER_CONTEXT, "context").addParameter(argument, "type")
-                            .addStatement("$T name = decoder.decodeString()", String.class)
-                            .beginControlFlow("for ($T constant : values())", self)
-                            .beginControlFlow("if (constant.name().equals(name))")
-                            .addStatement("return constant")
-                            .endControlFlow()
-                            .endControlFlow()
-                            .addStatement("return $L", unknown)
-                            .build())
+                    .addMethod(read.build())
                     .build());
             add(type.names(), spec);
+        }
+
+        // the legacy shapes of an enum: the value as the schema spells it, and the constant that a value of another schema version reads as
+        private void legacyMembers(TypeSpec.Builder spec, ClassName self, String unknown) {
+            spec.addField(FieldSpec.builder(String.class, "rawValue", Modifier.PRIVATE, Modifier.FINAL).build());
+            spec.addMethod(MethodSpec.constructorBuilder().addParameter(String.class, "rawValue").addStatement("this.rawValue = rawValue").build());
+            spec.addMethod(MethodSpec.methodBuilder("rawValue").addModifiers(Modifier.PUBLIC).returns(String.class)
+                    .addJavadoc("The value as the schema spells it.\n").addStatement("return rawValue").build());
+            spec.addMethod(MethodSpec.methodBuilder("safeValueOf").addModifiers(Modifier.PUBLIC, Modifier.STATIC).returns(self)
+                    .addParameter(String.class, "rawValue")
+                    .addJavadoc("The constant of a value as the schema spells it, or {@link #$L} for a value that this client does not know.\n", unknown)
+                    .beginControlFlow("for ($T constant : values())", self)
+                    .beginControlFlow("if (constant != $L && constant.rawValue.equals(rawValue))", unknown)
+                    .addStatement("return constant")
+                    .endControlFlow()
+                    .endControlFlow()
+                    .addStatement("return $L", unknown)
+                    .build());
         }
 
         private void input(InputType type) {
