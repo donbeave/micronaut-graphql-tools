@@ -177,6 +177,10 @@ under the same rules):
 | Contracts | `contractNameTemplate` | string | `{Field}{Operation}Resolver` |
 | Contracts | `kotlinSuspend` | boolean | `false` |
 | Contracts | `subscriptionReturnType` | class name | `org.reactivestreams.Publisher` |
+| Contracts | `resolverReturnType` | `PLAIN`, `COMPLETION_STAGE` or a class name | `PLAIN` |
+| Contracts | `asyncResolverFields` | list of selectors: an SDL type name, `Type.field`, or `@directive` | empty |
+| Contracts | `environmentParameter`, `throwsException`, `optionalForNullable` | boolean | `false` |
+| Contracts | `dataFetcherResultFields` | list of `Type.field` or `Type.field[]` | empty |
 | Mapping | `typeMappings` | map from SDL name or `Type.field` to a class | empty, plus built-in presets |
 | Mapping | `typeMappingsFromDependencies` | boolean | `true` |
 | Mapping | `scalarWireForms` | map from an SDL scalar name to a wire form | empty, plus presets; client mode only |

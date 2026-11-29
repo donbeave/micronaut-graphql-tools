@@ -42,6 +42,12 @@ class OptionsSpec extends Specification {
         o.contractNameTemplate() == '{Field}{Operation}Resolver'
         !o.kotlinSuspend()
         o.subscriptionReturnType() == 'org.reactivestreams.Publisher'
+        o.resolverReturnType() == 'PLAIN'
+        o.asyncResolverFields().empty
+        !o.environmentParameter()
+        !o.throwsException()
+        !o.optionalForNullable()
+        o.dataFetcherResultFields().empty
         o.includes() == ['**/*.graphqls', '**/*.graphql']
         o.excludes().empty
         o.interfaceTypes().empty
@@ -322,6 +328,8 @@ class OptionsSpec extends Specification {
                 .nullableAnnotation('org.jspecify.annotations.Nullable').rootContracts(RootContracts.NONE)
                 .contractNameTemplate('{Operation}{Field}Contract').kotlinSuspend(true)
                 .subscriptionReturnType('kotlinx.coroutines.flow.Flow')
+                .environmentParameter(true).throwsException(true).optionalForNullable(true)
+                .dataFetcherResultFields(['Query.book', 'Book.reviews[]'])
                 .typeContracts(TypeContracts.PER_FIELD).resolverFields(['Book.author', '@lazy']).parameterizedFieldResolvers(false)
                 .interfaceContracts(true)
                 .typeMappings([Date: 'java.time.LocalDate', 'Query.now': 'java.time.Instant', 'DateTime': 'java.time.OffsetDateTime'])

@@ -19,6 +19,7 @@ import io.micronaut.graphql.tools.codegen.Origin;
 import io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective;
 import io.micronaut.graphql.tools.codegen.ir.shared.Coordinate;
 import io.micronaut.graphql.tools.codegen.ir.shared.Docs;
+import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 import io.micronaut.graphql.tools.codegen.ir.shared.Wrapper;
 
@@ -33,12 +34,16 @@ import java.util.Objects;
  * @param returns    the type of the field
  * @param arguments  the arguments of the field in schema order
  * @param wrapper    the return shape
+ * @param result     whether the value, or each element of a list, is a {@code DataFetcherResult}
+ * @param optional   whether the return type is an {@code Optional} of the nullable type of the field
+ * @param environment whether the method takes the {@code DataFetchingEnvironment} as its last parameter
+ * @param throwsException whether the method declares {@code throws Exception}
  * @param docs       the description and the deprecation of the field
  * @param directives the applied directives of the field, without {@code @deprecated}
  * @param origin     where the field is defined
  */
 public record ContractMethod(String name, Coordinate coordinate, TypeRef returns, List<Argument> arguments, Wrapper wrapper,
-                             Docs docs, List<AppliedDirective> directives, Origin origin) {
+                             ResultShape result, boolean optional, boolean environment, boolean throwsException, Docs docs, List<AppliedDirective> directives, Origin origin) {
 
     /**
      * Creates a method, keeping immutable copies of the lists.
@@ -48,6 +53,7 @@ public record ContractMethod(String name, Coordinate coordinate, TypeRef returns
         Objects.requireNonNull(coordinate, "coordinate");
         Objects.requireNonNull(returns, "returns");
         Objects.requireNonNull(wrapper, "wrapper");
+        Objects.requireNonNull(result, "result");
         Objects.requireNonNull(docs, "docs");
         Objects.requireNonNull(origin, "origin");
         arguments = List.copyOf(arguments);

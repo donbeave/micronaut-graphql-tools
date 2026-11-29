@@ -54,6 +54,7 @@ import io.micronaut.graphql.tools.codegen.ir.ModelType;
 import io.micronaut.graphql.tools.codegen.ir.NameClass;
 import io.micronaut.graphql.tools.codegen.ir.NameConstant;
 import io.micronaut.graphql.tools.codegen.ir.ResolverContract;
+import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.ScalarType;
 import io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective;
 import io.micronaut.graphql.tools.codegen.ir.shared.BuiltinScalar;
@@ -99,6 +100,7 @@ final class Lowering {
 
     private static final String CONTRACT_SUFFIX = "Contract";
     private static final String TYPE_CONTRACT_SUFFIX = "Resolver";
+    private static final String COMPLETION_STAGE = "java.util.concurrent.CompletionStage";
     private static final String TYPE_RESOLVER = "io.micronaut.graphql.tools.resolver.TypeResolver";
 
     private static final Set<String> ROOT_TYPE_NAMES = Set.of("Query", "Mutation", "Subscription");
@@ -123,6 +125,8 @@ final class Lowering {
     private final Set<String> reachedScalars = new HashSet<>();
     private final Set<Integer> usedOmissionFields = new HashSet<>();
     private final Set<Integer> usedResolverFields = new HashSet<>();
+    private final Set<Integer> usedAsyncFields = new HashSet<>();
+    private final Set<Integer> usedResultFields = new HashSet<>();
     private final Map<String, List<Field>> contracted = new HashMap<>();
 
     private final OperationDocuments.Parsed operations;
@@ -313,6 +317,23 @@ final class Lowering {
                     diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_RESOLVER_FIELD,
                             "The option resolverFields." + i + " selects '" + options.resolverFields().get(i)
                             + "', which matches no field of a generated object type, so it changes nothing.", "resolverFields." + i, null));
+                }
+            }
+        }
+        if (options.mode() != Mode.CLIENT) {
+            for (int i = 0; i < options.asyncResolverFields().size(); i++) {
+                if (!usedAsyncFields.contains(i)) {
+                    diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_ASYNC_RESOLVER_FIELD,
+                            "The option asyncResolverFields." + i + " selects '" + options.asyncResolverFields().get(i)
+                            + "', which matches no method of a resolver contract, so it changes nothing.", "asyncResolverFields." + i, null));
+                }
+            }
+            for (int i = 0; i < options.dataFetcherResultFields().size(); i++) {
+                if (!usedResultFields.contains(i)) {
+                    diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_DATA_FETCHER_RESULT_FIELD,
+                            "The option dataFetcherResultFields." + i + " selects '" + options.dataFetcherResultFields().get(i)
+                            + "', which matches no method of a query, mutation or type resolver contract, so it changes nothing.",
+                            "dataFetcherResultFields." + i, null));
                 }
             }
         }
@@ -846,10 +867,65 @@ final class Lowering {
     }
 
     private ContractMethod method(Operation operation, MergedType type, Field field) {
-        Wrapper wrapper = operation == Operation.SUBSCRIPTION ? Wrapper.generic(options.subscriptionReturnType())
-                : options.kotlinSuspend() ? Wrapper.SUSPEND : Wrapper.PLAIN;
-        return new ContractMethod(field.name(), new Coordinate(type.name, field.sdlName()), field.type(),
-                field.arguments(), wrapper, field.docs(), field.directives(), field.origin());
+        return contractMethod(operation, type.name, field, field.arguments());
+    }
+
+    private ContractMethod contractMethod(Operation operation, String owner, Field field, List<Argument> arguments) {
+        boolean subscription = operation == Operation.SUBSCRIPTION;
+        ResultShape result = subscription ? ResultShape.NONE : resultShape(owner, field);
+        return new ContractMethod(field.name(), new Coordinate(owner, field.sdlName()), field.type(), arguments,
+                wrapper(subscription, owner, field), result, !subscription && options.optionalForNullable() && field.type().isNullable(),
+                options.environmentParameter(), options.throwsException(), field.docs(), field.directives(), field.origin());
+    }
+
+    private Wrapper wrapper(boolean subscription, String owner, Field field) {
+        if (subscription) {
+            return Wrapper.generic(options.subscriptionReturnType());
+        } else if (options.kotlinSuspend()) {
+            return Wrapper.SUSPEND;
+        }
+        String returned = options.resolverReturnType();
+        if (returned.equals(Options.RESOLVER_RETURN_PLAIN)) {
+            return selectedAsync(owner, field) ? Wrapper.generic(COMPLETION_STAGE) : Wrapper.PLAIN;
+        }
+        return Wrapper.generic(returned.equals(Options.RESOLVER_RETURN_COMPLETION_STAGE) ? COMPLETION_STAGE : returned);
+    }
+
+    private boolean selectedAsync(String owner, Field field) {
+        boolean found = false;
+        for (int i = 0; i < options.asyncResolverFields().size(); i++) {
+            String entry = options.asyncResolverFields().get(i);
+            boolean matches = entry.startsWith("@")
+                    ? field.directives().stream().anyMatch(it -> it.name().equals(entry.substring(1)))
+                            || entry.equals("@deprecated") && field.docs().deprecation() != null
+                    : entry.equals(owner) || entry.equals(owner + "." + field.sdlName());
+            if (matches) {
+                usedAsyncFields.add(i);
+                found = true;
+            }
+        }
+        return found;
+    }
+
+    private ResultShape resultShape(String owner, Field field) {
+        ResultShape found = ResultShape.NONE;
+        for (int i = 0; i < options.dataFetcherResultFields().size(); i++) {
+            String entry = options.dataFetcherResultFields().get(i);
+            boolean elements = entry.endsWith("[]");
+            if (!(owner + "." + field.sdlName()).equals(elements ? entry.substring(0, entry.length() - 2) : entry)) {
+                continue;
+            }
+            usedResultFields.add(i);
+            if (elements && !(field.type() instanceof TypeRef.ListOf)) {
+                diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.INVALID_OPTION_VALUE,
+                        "The option dataFetcherResultFields." + i + " is '" + entry + "', but the field '" + owner + "." + field.sdlName()
+                        + "' (" + field.origin() + ") is not a list. Write '" + owner + "." + field.sdlName() + "' to wrap the value.",
+                        "dataFetcherResultFields." + i, field.origin()));
+            } else if (found == ResultShape.NONE || elements) {
+                found = elements ? ResultShape.ELEMENTS : ResultShape.VALUE;
+            }
+        }
+        return found;
     }
 
     private ResolverContract contract(Operation operation, String sourceType, String sdlName, String simple, List<ContractMethod> methods,
@@ -975,8 +1051,7 @@ final class Lowering {
             arguments.add(argument.defaultValue() == null ? argument : new Argument(argument.sdlName(), argument.name(),
                     nullable(argument.type()), argument.defaultValue(), argument.docs(), argument.directives(), argument.origin()));
         }
-        return new ContractMethod(field.name(), new Coordinate(type.name, field.sdlName()), field.type(), arguments,
-                options.kotlinSuspend() ? Wrapper.SUSPEND : Wrapper.PLAIN, field.docs(), field.directives(), field.origin());
+        return contractMethod(null, type.name, field, arguments);
     }
 
     private static TypeRef nullable(TypeRef type) {

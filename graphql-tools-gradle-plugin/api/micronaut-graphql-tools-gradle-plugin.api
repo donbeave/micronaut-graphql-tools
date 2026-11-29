@@ -3,6 +3,8 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.file.ConfigurableFileCollection getSchemaDirs();
   public abstract org.gradle.api.file.DirectoryProperty getOutputDirectory();
   public abstract org.gradle.api.file.DirectoryProperty getResourcesDirectory();
+  public abstract org.gradle.api.provider.ListProperty<java.lang.String> getAsyncResolverFields();
+  public abstract org.gradle.api.provider.ListProperty<java.lang.String> getDataFetcherResultFields();
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getExcludes();
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getIncludes();
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getInterfaceTypes();
@@ -14,11 +16,14 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getTypeMappings();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getCommentsAsDescriptions();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getEnabled();
+  public abstract org.gradle.api.provider.Property<java.lang.Boolean> getEnvironmentParameter();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getGenerateInterface();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getInterfaceContracts();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getKotlinSuspend();
+  public abstract org.gradle.api.provider.Property<java.lang.Boolean> getOptionalForNullable();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getParameterizedFieldResolvers();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getPublishTypeMappings();
+  public abstract org.gradle.api.provider.Property<java.lang.Boolean> getThrowsException();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getTypeMappingsFromDependencies();
   public abstract org.gradle.api.provider.Property<java.lang.String> getClientId();
   public abstract org.gradle.api.provider.Property<java.lang.String> getClientInterface();
@@ -35,6 +40,7 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.Property<java.lang.String> getNullableAnnotation();
   public abstract org.gradle.api.provider.Property<java.lang.String> getPackageName();
   public abstract org.gradle.api.provider.Property<java.lang.String> getResolverPackage();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getResolverReturnType();
   public abstract org.gradle.api.provider.Property<java.lang.String> getRootContracts();
   public abstract org.gradle.api.provider.Property<java.lang.String> getSealedAbstractTypes();
   public abstract org.gradle.api.provider.Property<java.lang.String> getSubscriptionReturnType();

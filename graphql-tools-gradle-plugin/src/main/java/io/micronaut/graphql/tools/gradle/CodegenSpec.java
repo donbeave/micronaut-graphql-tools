@@ -248,6 +248,51 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getSubscriptionReturnType();
 
     /**
+     * {@code PLAIN} (the default), {@code COMPLETION_STAGE} or the class name of a generic return type: what a query, mutation or type
+     * contract method returns.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getResolverReturnType();
+
+    /**
+     * The fields whose method returns a {@code CompletionStage} while {@code resolverReturnType} is {@code PLAIN}: an SDL type name,
+     * {@code Type.field} or {@code @directive}.
+     *
+     * @return the property
+     */
+    public abstract ListProperty<String> getAsyncResolverFields();
+
+    /**
+     * Whether every contract method takes the {@code DataFetchingEnvironment} as its last parameter. {@code false} by default.
+     *
+     * @return the property
+     */
+    public abstract Property<Boolean> getEnvironmentParameter();
+
+    /**
+     * Whether every contract method declares {@code throws Exception}. {@code false} by default.
+     *
+     * @return the property
+     */
+    public abstract Property<Boolean> getThrowsException();
+
+    /**
+     * Whether a method that returns a nullable type returns an {@code Optional} of it. {@code false} by default.
+     *
+     * @return the property
+     */
+    public abstract Property<Boolean> getOptionalForNullable();
+
+    /**
+     * The fields whose method returns a {@code DataFetcherResult}: {@code Type.field} wraps the value, {@code Type.field[]} each element
+     * of a list.
+     *
+     * @return the property
+     */
+    public abstract ListProperty<String> getDataFetcherResultFields();
+
+    /**
      * {@code PER_TYPE} (the default), {@code PER_FIELD} or {@code NONE}: how the resolver contracts of the object types are grouped.
      *
      * @return the property
@@ -397,6 +442,12 @@ public abstract class CodegenSpec implements Named {
         put(map, "contractNameTemplate", getContractNameTemplate());
         put(map, "kotlinSuspend", getKotlinSuspend());
         put(map, "subscriptionReturnType", getSubscriptionReturnType());
+        put(map, "resolverReturnType", getResolverReturnType());
+        putList(map, "asyncResolverFields", getAsyncResolverFields());
+        put(map, "environmentParameter", getEnvironmentParameter());
+        put(map, "throwsException", getThrowsException());
+        put(map, "optionalForNullable", getOptionalForNullable());
+        putList(map, "dataFetcherResultFields", getDataFetcherResultFields());
         put(map, "typeContracts", getTypeContracts());
         putList(map, "resolverFields", getResolverFields());
         put(map, "parameterizedFieldResolvers", getParameterizedFieldResolvers());

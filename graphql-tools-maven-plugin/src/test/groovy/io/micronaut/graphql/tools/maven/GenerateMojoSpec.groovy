@@ -82,6 +82,12 @@ class GenerateMojoSpec extends Specification {
             <contractNameTemplate>{Operation}{Field}</contractNameTemplate>
             <kotlinSuspend>true</kotlinSuspend>
             <subscriptionReturnType>kotlinx.coroutines.flow.Flow</subscriptionReturnType>
+            <resolverReturnType>java.util.concurrent.CompletableFuture</resolverReturnType>
+            <asyncResolverFields><asyncResolverField>Query</asyncResolverField></asyncResolverFields>
+            <environmentParameter>true</environmentParameter>
+            <throwsException>true</throwsException>
+            <optionalForNullable>true</optionalForNullable>
+            <dataFetcherResultFields><dataFetcherResultField>Query.book</dataFetcherResultField><dataFetcherResultField>Book.reviews[]</dataFetcherResultField></dataFetcherResultFields>
             <typeContracts>PER_FIELD</typeContracts>
             <resolverFields><resolverField>Book.author</resolverField><resolverField>@lazy</resolverField></resolverFields>
             <parameterizedFieldResolvers>false</parameterizedFieldResolvers>
@@ -107,6 +113,9 @@ class GenerateMojoSpec extends Specification {
                 .omissionFields(['BookInput.*', '*.note']).typeNamePrefix('Gql').typeNameSuffix('Dto')
                 .nullableAnnotation('example.Nullable').rootContracts(RootContracts.NONE).contractNameTemplate('{Operation}{Field}')
                 .kotlinSuspend(true).subscriptionReturnType('kotlinx.coroutines.flow.Flow')
+                .resolverReturnType('java.util.concurrent.CompletableFuture').asyncResolverFields(['Query'])
+                .environmentParameter(true).throwsException(true).optionalForNullable(true)
+                .dataFetcherResultFields(['Query.book', 'Book.reviews[]'])
                 .typeContracts(TypeContracts.PER_FIELD).resolverFields(['Book.author', '@lazy']).parameterizedFieldResolvers(false)
                 .interfaceContracts(true)
                 .typeMappings([Date: 'java.time.LocalDate', 'Book.title': 'example.Title'])

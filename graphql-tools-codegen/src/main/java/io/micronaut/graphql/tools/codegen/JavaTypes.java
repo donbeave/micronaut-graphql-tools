@@ -15,7 +15,9 @@
  */
 package io.micronaut.graphql.tools.codegen;
 
+import io.micronaut.graphql.tools.codegen.ir.ContractMethod;
 import io.micronaut.graphql.tools.codegen.ir.Field;
+import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 import io.micronaut.sourcegen.javapoet.AnnotationSpec;
 import io.micronaut.sourcegen.javapoet.ClassName;
@@ -29,6 +31,8 @@ import io.micronaut.sourcegen.javapoet.TypeName;
  * element.
  */
 final class JavaTypes {
+
+    static final ClassName DATA_FETCHER_RESULT = ClassName.get("graphql.execution", "DataFetcherResult");
 
     private final AnnotationSpec nullable;
 
@@ -61,6 +65,33 @@ final class JavaTypes {
             }
         }
         return reference(type);
+    }
+
+    /**
+     * The type that a contract method returns before the wrapper of the method: the nullable type of the field in an
+     * {@code Optional} when the method asks for it, and the value, or each element of a list, in a {@code DataFetcherResult}.
+     * A wrapper keeps the nullable annotation on the type it wraps, and an {@code Optional} replaces it.
+     *
+     * @param method the method
+     * @return the Java type
+     */
+    TypeName returned(ContractMethod method) {
+        TypeRef type = method.returns();
+        TypeName value;
+        if (method.result() == ResultShape.ELEMENTS) {
+            TypeRef.ListOf list = (TypeRef.ListOf) type;
+            value = ParameterizedTypeName.get(ClassName.get(java.util.List.class),
+                    ParameterizedTypeName.get(DATA_FETCHER_RESULT, reference(list.element(), false)));
+            if (type.isNullable() && !method.optional() && nullable != null) {
+                value = value.annotated(nullable);
+            }
+        } else {
+            value = method.optional() ? wrapped(type) : reference(type);
+        }
+        if (method.optional()) {
+            value = ParameterizedTypeName.get(ClassName.get(java.util.Optional.class), value);
+        }
+        return method.result() == ResultShape.VALUE ? ParameterizedTypeName.get(DATA_FETCHER_RESULT, value) : value;
     }
 
     /**
