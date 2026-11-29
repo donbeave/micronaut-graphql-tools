@@ -146,8 +146,8 @@ type Subscription {
 
         expect:
         result.diagnostics().empty
-        result.files().find { it.path().endsWith('OldQueryResolver.java') }.content().contains('CompletionStage<String> old()')
-        result.files().find { it.path().endsWith('CurrentQueryResolver.java') }.content().contains('String current()')
+        result.files().find { it.path().endsWith('OldQueryResolver.java') }.content().contains('CompletionStage<@Nullable String> old()')
+        result.files().find { it.path().endsWith('CurrentQueryResolver.java') }.content().contains('@Nullable String current()')
     }
 
     def "the environment parameter gets another name when an argument takes it"() {
