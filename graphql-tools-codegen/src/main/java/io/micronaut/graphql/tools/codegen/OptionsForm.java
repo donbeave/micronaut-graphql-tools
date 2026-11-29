@@ -33,6 +33,7 @@ final class OptionsForm {
 
     private static final String SIZE = ".size";
     private static final String TYPE_MAPPINGS = "typeMappings.";
+    private static final String SCALAR_WIRE_FORMS = "scalarWireForms.";
 
     private OptionsForm() {
     }
@@ -61,6 +62,7 @@ final class OptionsForm {
         put(map, "subscriptionReturnType", o.subscriptionReturnType(), defaults.subscriptionReturnType());
         o.typeMappings().forEach((key, value) -> map.put(TYPE_MAPPINGS + key, value));
         put(map, "typeMappingsFromDependencies", o.typeMappingsFromDependencies(), defaults.typeMappingsFromDependencies());
+        o.scalarWireForms().forEach((key, value) -> map.put(SCALAR_WIRE_FORMS + key, value));
         put(map, "nameConstants", o.nameConstants(), defaults.nameConstants());
         putList(map, "includes", o.includes(), defaults.includes());
         putList(map, "excludes", o.excludes(), defaults.excludes());
@@ -112,8 +114,9 @@ final class OptionsForm {
         reader.string("contractNameTemplate", b::contractNameTemplate);
         reader.bool("kotlinSuspend", b::kotlinSuspend);
         reader.string("subscriptionReturnType", b::subscriptionReturnType);
-        reader.typeMappings(b::typeMappings);
+        reader.keyed(TYPE_MAPPINGS, b::typeMappings);
         reader.bool("typeMappingsFromDependencies", b::typeMappingsFromDependencies);
+        reader.keyed(SCALAR_WIRE_FORMS, b::scalarWireForms);
         reader.enumValue("nameConstants", NameConstants.values(), b::nameConstants);
         reader.list("includes", b::includes);
         reader.list("excludes", b::excludes);
@@ -236,16 +239,16 @@ final class OptionsForm {
             }
         }
 
-        void typeMappings(Consumer<Map<String, String>> sink) {
+        void keyed(String prefix, Consumer<Map<String, String>> sink) {
             Map<String, String> mappings = new TreeMap<>();
             for (Map.Entry<String, String> entry : map.entrySet()) {
                 String key = entry.getKey();
-                if (key.startsWith(TYPE_MAPPINGS)) {
+                if (key.startsWith(prefix)) {
                     known.add(key);
                     if (entry.getValue() == null) {
                         invalid(key, "The option " + key + " has no value.");
                     } else {
-                        mappings.put(key.substring(TYPE_MAPPINGS.length()), entry.getValue());
+                        mappings.put(key.substring(prefix.length()), entry.getValue());
                     }
                 }
             }

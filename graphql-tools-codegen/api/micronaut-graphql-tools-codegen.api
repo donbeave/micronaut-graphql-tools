@@ -10,6 +10,7 @@ public final class io.micronaut.graphql.tools.codegen.Diagnostic extends java.la
   public java.lang.String message();
   public java.lang.String optionName();
   public static final java.lang.String ANONYMOUS_OPERATION = "anonymous-operation";
+  public static final java.lang.String CLIENT_SCALAR_CONFLICT = "client-scalar-conflict";
   public static final java.lang.String CLIENT_SCHEMA_INVALID = "client-schema-invalid";
   public static final java.lang.String DEPENDENCY_TYPE_MAPPINGS = "dependency-type-mappings";
   public static final java.lang.String DOCUMENT_TOO_LARGE = "document-too-large";
@@ -48,6 +49,7 @@ public final class io.micronaut.graphql.tools.codegen.Diagnostic extends java.la
   public static final java.lang.String UNMAPPED_SCALAR = "unmapped-scalar";
   public static final java.lang.String UNUSED_INTERFACE_TYPE = "unused-interface-type";
   public static final java.lang.String UNUSED_OMISSION_FIELD = "unused-omission-field";
+  public static final java.lang.String UNUSED_SCALAR_WIRE_FORM = "unused-scalar-wire-form";
   public static final java.lang.String UNUSED_TYPE_MAPPING = "unused-type-mapping";
   public static io.micronaut.graphql.tools.codegen.Diagnostic optionError(java.lang.String, java.lang.String, java.lang.String);
 }
@@ -152,7 +154,7 @@ public final class io.micronaut.graphql.tools.codegen.Options extends java.lang.
   public io.micronaut.graphql.tools.codegen.ModelStyle modelStyle();
   public io.micronaut.graphql.tools.codegen.NameConstants nameConstants();
   public io.micronaut.graphql.tools.codegen.Options$Builder toBuilder();
-  public io.micronaut.graphql.tools.codegen.Options(io.micronaut.graphql.tools.codegen.Language, io.micronaut.graphql.tools.codegen.Mode, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.ModelStyle, java.util.List<java.lang.String>, io.micronaut.graphql.tools.codegen.SealedAbstractTypes, io.micronaut.graphql.tools.codegen.InputOmission, java.util.List<java.lang.String>, java.lang.String, java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.RootContracts, java.lang.String, boolean, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, boolean, io.micronaut.graphql.tools.codegen.NameConstants, java.util.List<java.lang.String>, java.util.List<java.lang.String>, boolean, java.util.List<java.lang.String>, java.util.List<java.lang.String>, boolean, java.lang.String, java.lang.String, java.lang.String);
+  public io.micronaut.graphql.tools.codegen.Options(io.micronaut.graphql.tools.codegen.Language, io.micronaut.graphql.tools.codegen.Mode, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.ModelStyle, java.util.List<java.lang.String>, io.micronaut.graphql.tools.codegen.SealedAbstractTypes, io.micronaut.graphql.tools.codegen.InputOmission, java.util.List<java.lang.String>, java.lang.String, java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.RootContracts, java.lang.String, boolean, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, boolean, java.util.Map<java.lang.String, java.lang.String>, io.micronaut.graphql.tools.codegen.NameConstants, java.util.List<java.lang.String>, java.util.List<java.lang.String>, boolean, java.util.List<java.lang.String>, java.util.List<java.lang.String>, boolean, java.lang.String, java.lang.String, java.lang.String);
   public io.micronaut.graphql.tools.codegen.RootContracts rootContracts();
   public io.micronaut.graphql.tools.codegen.SealedAbstractTypes sealedAbstractTypes();
   public java.lang.String clientId();
@@ -178,6 +180,7 @@ public final class io.micronaut.graphql.tools.codegen.Options extends java.lang.
   public java.util.List<java.lang.String> omissionFields();
   public java.util.List<java.lang.String> operationExcludes();
   public java.util.List<java.lang.String> operationIncludes();
+  public java.util.Map<java.lang.String, java.lang.String> scalarWireForms();
   public java.util.Map<java.lang.String, java.lang.String> toMap();
   public java.util.Map<java.lang.String, java.lang.String> typeMappings();
   public static final java.lang.String DEFAULT_CLIENT_INTERFACE = "Client";
@@ -220,6 +223,7 @@ public static final class io.micronaut.graphql.tools.codegen.Options$Builder {
   public io.micronaut.graphql.tools.codegen.Options$Builder packageName(java.lang.String);
   public io.micronaut.graphql.tools.codegen.Options$Builder resolverPackage(java.lang.String);
   public io.micronaut.graphql.tools.codegen.Options$Builder rootContracts(io.micronaut.graphql.tools.codegen.RootContracts);
+  public io.micronaut.graphql.tools.codegen.Options$Builder scalarWireForms(java.util.Map<java.lang.String, java.lang.String>);
   public io.micronaut.graphql.tools.codegen.Options$Builder sealedAbstractTypes(io.micronaut.graphql.tools.codegen.SealedAbstractTypes);
   public io.micronaut.graphql.tools.codegen.Options$Builder subscriptionReturnType(java.lang.String);
   public io.micronaut.graphql.tools.codegen.Options$Builder typeMappings(java.util.Map<java.lang.String, java.lang.String>);
@@ -254,6 +258,18 @@ public final class io.micronaut.graphql.tools.codegen.RootContracts extends java
   public static final io.micronaut.graphql.tools.codegen.RootContracts NONE;
   public static io.micronaut.graphql.tools.codegen.RootContracts valueOf(java.lang.String);
   public static io.micronaut.graphql.tools.codegen.RootContracts[] values();
+}
+
+public final class io.micronaut.graphql.tools.codegen.ScalarWireForm extends java.lang.Enum<io.micronaut.graphql.tools.codegen.ScalarWireForm> {
+  public static final io.micronaut.graphql.tools.codegen.ScalarWireForm STRING;
+  public static final io.micronaut.graphql.tools.codegen.ScalarWireForm NUMBER;
+  public static final io.micronaut.graphql.tools.codegen.ScalarWireForm NUMBER_OR_STRING;
+  public static final io.micronaut.graphql.tools.codegen.ScalarWireForm EPOCH_MILLIS;
+  public static final io.micronaut.graphql.tools.codegen.ScalarWireForm EPOCH_SECONDS;
+  public static io.micronaut.graphql.tools.codegen.ScalarWireForm presetOf(java.lang.String);
+  public static io.micronaut.graphql.tools.codegen.ScalarWireForm valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.codegen.ScalarWireForm[] values();
+  public static java.util.Set<io.micronaut.graphql.tools.codegen.ScalarWireForm> supportedBy(java.lang.String);
 }
 
 public final class io.micronaut.graphql.tools.codegen.SealedAbstractTypes extends java.lang.Enum<io.micronaut.graphql.tools.codegen.SealedAbstractTypes> {
@@ -455,11 +471,15 @@ public final class io.micronaut.graphql.tools.codegen.ir.ScalarType extends java
   public final int hashCode();
   public final java.lang.String toString();
   public io.micronaut.graphql.tools.codegen.Origin origin();
+  public io.micronaut.graphql.tools.codegen.ScalarWireForm wire();
+  public io.micronaut.graphql.tools.codegen.ir.ScalarType(io.micronaut.graphql.tools.codegen.ir.shared.Names, io.micronaut.graphql.tools.codegen.ir.shared.Docs, java.lang.String, io.micronaut.graphql.tools.codegen.ScalarWireForm, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective>, io.micronaut.graphql.tools.codegen.Origin);
   public io.micronaut.graphql.tools.codegen.ir.ScalarType(io.micronaut.graphql.tools.codegen.ir.shared.Names, io.micronaut.graphql.tools.codegen.ir.shared.Docs, java.lang.String, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective>, io.micronaut.graphql.tools.codegen.Origin);
   public io.micronaut.graphql.tools.codegen.ir.shared.Docs docs();
   public io.micronaut.graphql.tools.codegen.ir.shared.Names names();
   public java.lang.String className();
+  public java.lang.String codecName();
   public java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective> directives();
+  public static final java.lang.String CODEC_SUFFIX = "Wire";
 }
 
 public final class io.micronaut.graphql.tools.codegen.ir.client.FragmentDefinition extends java.lang.Record {
@@ -666,8 +686,12 @@ public static final class io.micronaut.graphql.tools.codegen.ir.shared.TypeRef$M
   public final boolean equals(java.lang.Object);
   public final int hashCode();
   public final java.lang.String toString();
+  public io.micronaut.graphql.tools.codegen.ScalarWireForm wire();
+  public io.micronaut.graphql.tools.codegen.ir.shared.TypeRef$Mapped withNullable(boolean);
   public io.micronaut.graphql.tools.codegen.ir.shared.TypeRef$Mapped(java.lang.String, boolean);
+  public io.micronaut.graphql.tools.codegen.ir.shared.TypeRef$Mapped(java.lang.String, boolean, java.lang.String, io.micronaut.graphql.tools.codegen.ScalarWireForm);
   public java.lang.String className();
+  public java.lang.String scalar();
 }
 
 public static final class io.micronaut.graphql.tools.codegen.ir.shared.TypeRef$Reference extends java.lang.Record implements io.micronaut.graphql.tools.codegen.ir.shared.TypeRef {

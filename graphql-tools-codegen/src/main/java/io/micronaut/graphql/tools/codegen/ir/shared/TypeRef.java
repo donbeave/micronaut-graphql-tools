@@ -15,6 +15,8 @@
  */
 package io.micronaut.graphql.tools.codegen.ir.shared;
 
+import io.micronaut.graphql.tools.codegen.ScalarWireForm;
+
 import java.util.Objects;
 
 /**
@@ -62,14 +64,39 @@ public sealed interface TypeRef permits TypeRef.Builtin, TypeRef.Mapped, TypeRef
      *
      * @param className the qualified name of the class
      * @param nullable  whether it accepts {@code null}
+     * @param scalar    the SDL name of the custom scalar whose wire form is not that of Micronaut Serialization, or {@code null}
+     * @param wire      the wire form of that scalar in mode {@code CLIENT}, or {@code null} when it has none
      */
-    record Mapped(String className, boolean nullable) implements TypeRef {
+    record Mapped(String className, boolean nullable, String scalar, ScalarWireForm wire) implements TypeRef {
 
         /**
          * Creates the reference.
          */
         public Mapped {
             Objects.requireNonNull(className, "className");
+            if ((scalar == null) != (wire == null)) {
+                throw new IllegalArgumentException("scalar and wire are both set or both null");
+            }
+        }
+
+        /**
+         * Creates a reference to a class whose JSON form is that of Micronaut Serialization.
+         *
+         * @param className the qualified name of the class
+         * @param nullable  whether it accepts {@code null}
+         */
+        public Mapped(String className, boolean nullable) {
+            this(className, nullable, null, null);
+        }
+
+        /**
+         * The same reference with another nullability.
+         *
+         * @param nullable whether it accepts {@code null}
+         * @return the reference
+         */
+        public Mapped withNullable(boolean nullable) {
+            return new Mapped(className, nullable, scalar, wire);
         }
     }
 

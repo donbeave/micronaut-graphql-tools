@@ -1,0 +1,29 @@
+scalar YearMonth
+
+scalar Decimal
+
+scalar Big
+
+scalar Moment
+
+type Reading {
+  month: YearMonth!
+  amount: Decimal!
+  big: Big!
+  moment: Moment!
+  months: [YearMonth!]
+}
+
+input ReadingInput {
+  month: YearMonth
+  big: Big
+  months: [YearMonth!]
+}
+
+type Query {
+  echo(month: YearMonth!, amount: Decimal!, big: Big!, moment: Moment!, months: [YearMonth!]): Reading!
+}
+
+type Mutation {
+  store(input: ReadingInput!): Reading!
+}

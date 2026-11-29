@@ -1,0 +1,16 @@
+query Echo($month: YearMonth!, $amount: Decimal!, $big: Big!, $moment: Moment!, $months: [YearMonth!]) {
+  echo(month: $month, amount: $amount, big: $big, moment: $moment, months: $months) {
+    month
+    amount
+    big
+    moment
+    months
+  }
+}
+
+mutation Store($input: ReadingInput!) {
+  store(input: $input) {
+    month
+    big
+  }
+}
