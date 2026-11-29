@@ -41,11 +41,15 @@ public final class CompileTimeBudget {
     private static final String MEASURED = "measured build #";
 
     /**
-     * The timer noise of a clean build, in milliseconds: the on-minus-off difference of the scenarios of one profiler run ranged from
-     * -57 to +156 ms and of the clean java-client sample was +185 ms, on builds under one second (922 ms against 737 ms, a ratio of
-     * 1.251). A ratio over 1.25 fails only when the difference is also over this slack.
+     * The noise of a clean build on a shared runner, in milliseconds. The on-minus-off difference of the clean build of every one of
+     * the eight profiled samples was collected from 19 runs of the compile-time budget job (152 differences, passed and failed
+     * runs alike): it is spread evenly from -57 to +393 ms whatever the size of the build, from builds under one second to builds of
+     * almost four, so the noise is additive and not proportional (the cost of the checks is about 100 to 190 ms of it). A reported
+     * failure was +327 ms (1279 ms against 952 ms, a ratio of 1.34), and earlier ones +185 ms (922 against 737, 1.251). A ratio over
+     * 1.25 fails only when the difference is also over this slack, the observed maximum plus a margin of about a quarter. The
+     * table is in the README of the module.
      */
-    static final long CLEAN_RATIO_SLACK_MS = 250;
+    static final long CLEAN_RATIO_SLACK_MS = 500;
 
     private CompileTimeBudget() {
     }

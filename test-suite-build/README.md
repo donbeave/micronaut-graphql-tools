@@ -91,9 +91,27 @@ snippets that the compile-time guide page (#12) includes, so a documented snippe
   `compile-time-budget.properties` is the budget; `CompileTimeBudget` compares the medians with it and writes the per-module report.
   `./gradlew :test-suite-build:compileTimeBudget -PgradleProfiler=<path to gradle-profiler>` runs all of it (CI job `compile-time budget`).
   `CompileTimeBudgetTest` runs in `buildToolsTest`: the scenario definitions and the budget check, with a measurement that exceeds its budget.
-  A clean build with the checks on must stay within 1.25 times the build with the checks off, or within 250 ms of it: the on-minus-off
-  difference of the scenarios of one run ranged from -57 to +156 ms and the clean java-client sample was +185 ms, so a ratio of 1.251 on a
-  build under one second (922 ms against 737 ms) is timer noise on a shared runner, while a real regression exceeds both limits.
+  A clean build with the checks on must stay within 1.25 times the build with the checks off, or within 500 ms of it (`CLEAN_RATIO_SLACK_MS`
+  in `CompileTimeBudget`): only a build over both limits fails. The slack is sized from measurements, the median of the measured builds of the
+  clean scenarios of all eight samples in 19 runs of the `compile-time budget` job on the hosted runner (passed and failed runs alike, 152
+  pairs). A shared runner adds noise to a build that does not grow with the size of the build, so a ratio alone fails sub-second builds:
+
+  | sample | checks-off build (ms) | on minus off, min / median / max (ms) | ratio, min / median / max | over 1.25 times |
+  | --- | --- | --- | --- | ---: |
+  | groovy-client-gradle | 1820 to 3299 | 15 / 135 / 264 | 1.006 / 1.054 / 1.117 | 0 of 19 |
+  | groovy-gradle | 1843 to 3320 | 104 / 166 / 256 | 1.036 / 1.067 / 1.116 | 0 of 19 |
+  | java-client-gradle | 590 to 1087 | 15 / 97 / 223 | 1.018 / 1.089 / 1.251 | 2 of 19 |
+  | java-gradle | 607 to 1108 | 20 / 128 / 251 | 1.023 / 1.149 / 1.295 | 2 of 19 |
+  | kotlin-kapt | 1120 to 2173 | -57 / 86 / 265 | 0.964 / 1.060 / 1.187 | 0 of 19 |
+  | kotlin-ksp | 1425 to 2498 | -1 / 123 / 259 | 0.999 / 1.063 / 1.135 | 0 of 19 |
+  | kotlin-ksp-client | 1403 to 2414 | -15 / 109 / 356 | 0.993 / 1.064 / 1.172 | 0 of 19 |
+  | multi-module-gradle | 1094 to 1922 | 48 / 186 / 393 | 1.029 / 1.129 / 1.234 | 0 of 19 |
+
+  The difference ranged from -57 to +393 ms for every sample whatever the size of the build, and about 100 to 190 ms of it is the cost of
+  the checks themselves. Four of the 152 pairs were over 1.25 times, all of them noise (differences of 179, 185, 211 and 223 ms; 922 ms
+  against 737 ms is one), and a later failed run on a pull request measured 1279 ms against 952 ms (a ratio of 1.34, +327 ms), still within
+  the range of the other samples. The slack is the maximum, 393 ms, plus a margin of about a quarter. A real regression exceeds both limits:
+  a clean build of 3000 ms against 1000 ms fails, and the absolute budget of each sample (`compile-time-budget.properties`) still holds.
 - `profiler/large-schema/`: the large-schema spike (#665), a standalone Gradle build that is not part of `buildToolsTest`. `probe` holds one
   workload (a generated schema of 2,000 types and 250 operation documents; graphql-java parses and builds the schema, then parses and validates
   the documents) and three hosts for it: a javac processor, a KSP processor provider and a Groovy global AST transformation. `javac`, `ksp` and

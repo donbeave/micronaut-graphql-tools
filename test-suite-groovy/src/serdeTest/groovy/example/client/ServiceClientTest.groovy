@@ -16,7 +16,6 @@
 package example.client
 
 import example.client.ServiceClient.Viewer
-import io.micronaut.core.io.socket.SocketUtils
 import io.micronaut.graphql.tools.client.GraphQLResponse
 import io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
@@ -39,11 +38,7 @@ class ServiceClientTest extends Specification implements TestPropertyProvider {
     // tag::discovery[]
     @Override
     Map<String, String> getProperties() {
-        int port = SocketUtils.findAvailableTcpPort()
-        [
-                'micronaut.server.port'               : String.valueOf(port),
-                'micronaut.http.services.example.urls': "http://127.0.0.1:${port}".toString()
-        ]
+        ['micronaut.server.port': '-1', 'micronaut.http.services.example.read-timeout': '60s']
     }
     // end::discovery[]
 

@@ -6,6 +6,7 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getExcludes();
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getIncludes();
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getInterfaceTypes();
+  public abstract org.gradle.api.provider.ListProperty<java.lang.String> getOmissionFields();
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getOperationExcludes();
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getOperationIncludes();
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getTypeMappings();
@@ -17,6 +18,7 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getTypeMappingsFromDependencies();
   public abstract org.gradle.api.provider.Property<java.lang.String> getContractNameTemplate();
   public abstract org.gradle.api.provider.Property<java.lang.String> getGeneratedAnnotation();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getInputOmission();
   public abstract org.gradle.api.provider.Property<java.lang.String> getLanguage();
   public abstract org.gradle.api.provider.Property<java.lang.String> getMode();
   public abstract org.gradle.api.provider.Property<java.lang.String> getModelPackage();

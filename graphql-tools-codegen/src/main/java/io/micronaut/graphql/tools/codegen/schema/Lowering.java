@@ -32,6 +32,7 @@ import graphql.language.UnionTypeDefinition;
 import io.micronaut.graphql.tools.codegen.Diagnostic;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType.Kind;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType;
+import io.micronaut.graphql.tools.codegen.InputOmission;
 import io.micronaut.graphql.tools.codegen.Mode;
 import io.micronaut.graphql.tools.codegen.NameConstants;
 import io.micronaut.graphql.tools.codegen.Options;
@@ -81,6 +82,8 @@ final class Lowering {
     static final String NAMES_SUFFIX = "Names";
     static final String TYPE_CONSTANT = "TYPE";
 
+    private static final int MAX_INPUT_SLOTS = 254;
+
     private static final Map<String, BuiltinScalar> BUILTIN = Map.of(
             "ID", BuiltinScalar.ID, "String", BuiltinScalar.STRING, "Int", BuiltinScalar.INT, "Float", BuiltinScalar.FLOAT,
             "Boolean", BuiltinScalar.BOOLEAN);
@@ -109,6 +112,7 @@ final class Lowering {
     private final Set<String> selectedObjects;
     private final List<Unit> units = new ArrayList<>();
     private final Set<String> usedMappings = new HashSet<>();
+    private final Set<Integer> usedOmissionFields = new HashSet<>();
 
     private final OperationDocuments.Parsed operations;
 
@@ -231,6 +235,13 @@ final class Lowering {
     }
 
     private void checkOptionEntries() {
+        for (int i = 0; i < options.omissionFields().size(); i++) {
+            if (!usedOmissionFields.contains(i)) {
+                diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_OMISSION_FIELD,
+                        "The option omissionFields." + i + " selects '" + options.omissionFields().get(i)
+                        + "', which matches no nullable field of an input type, so it changes nothing.", "omissionFields." + i, null));
+            }
+        }
         for (String key : new TreeSet<>(options.typeMappings().keySet())) {
             int dot = key.indexOf('.');
             boolean known;
@@ -452,12 +463,44 @@ final class Lowering {
             checkField("field", type.name, field.getName(), origin);
             TypeRef fieldType = ref(field.getType(), type.name + "." + field.getName(), "field", origin);
             fields.add(new InputField(field.getName(), field.getName(), fieldType, NodeText.value(field.getDefaultValue()),
-                    Presence.of(fieldType, field.getDefaultValue() != null), text.docs(field, field.getDescription(), field.getDirectives()),
+                    Presence.of(fieldType, field.getDefaultValue() != null), omission(type.name, field.getName(), fieldType), text.docs(field, field.getDescription(), field.getDirectives()),
                     text.directives(field.getDirectives()), origin));
         }
         register(type, "input type");
+        checkWidth(type, fields);
         inputs.add(new InputType(names.get(type.name), text.docs(type.base, description(type), type.directives), fields,
                 text.directives(type.directives), type.origin));
+    }
+
+    private boolean omission(String type, String field, TypeRef fieldType) {
+        if (options.mode() != Mode.SERVER || options.inputOmission() != InputOmission.ARGUMENT_VALUE || !fieldType.isNullable()) {
+            return false;
+        }
+        if (options.omissionFields().isEmpty()) {
+            return true;
+        }
+        boolean selected = false;
+        for (int i = 0; i < options.omissionFields().size(); i++) {
+            if (OmissionSelector.matches(options.omissionFields().get(i), type, field)) {
+                usedOmissionFields.add(i);
+                selected = true;
+            }
+        }
+        return selected;
+    }
+
+    private void checkWidth(MergedType type, List<InputField> fields) {
+        int slots = 0;
+        for (InputField field : fields) {
+            boolean primitive = options.mode() == Mode.SERVER || field.presence() == Presence.REQUIRED;
+            slots += primitive && field.type() instanceof TypeRef.Builtin builtin && !builtin.nullable()
+                    && builtin.scalar() == BuiltinScalar.FLOAT ? 2 : 1;
+        }
+        if (slots > MAX_INPUT_SLOTS) {
+            error(Diagnostic.INPUT_TOO_WIDE, "The input type '" + type.name + "' (" + type.origin + ") has " + fields.size() + " fields that take "
+                    + slots + " parameter slots, and a constructor takes at most " + MAX_INPUT_SLOTS + " (a non-null Float takes two). Split the input type"
+                    + " into smaller ones, or map it to a hand-written class with the option typeMappings." + type.name + ".", type.origin);
+        }
     }
 
     private void objectType(MergedType type, List<ModelType> models, List<AbstractType> abstractTypes) {

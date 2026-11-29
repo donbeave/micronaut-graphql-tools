@@ -151,6 +151,20 @@
           <description>Whether unions and interfaces are sealed interfaces: AUTO or NEVER.</description>
         </parameter>
         <parameter>
+          <name>inputOmission</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether a nullable input field is an ArgumentValue: NONE or ARGUMENT_VALUE.</description>
+        </parameter>
+        <parameter>
+          <name>omissionFields</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The input fields that inputOmission ARGUMENT_VALUE applies to, as Type.field; empty means every nullable field.</description>
+        </parameter>
+        <parameter>
           <name>typeNamePrefix</name>
           <type>java.lang.String</type>
           <required>false</required>
@@ -274,6 +288,8 @@
         <modelStyle implementation="java.lang.String" default-value="RECORD">${micronaut.graphql.tools.codegen.model.style}</modelStyle>
         <interfaceTypes implementation="java.util.List"/>
         <sealedAbstractTypes implementation="java.lang.String" default-value="AUTO">${micronaut.graphql.tools.codegen.sealed.abstract.types}</sealedAbstractTypes>
+        <inputOmission implementation="java.lang.String" default-value="NONE">${micronaut.graphql.tools.codegen.input.omission}</inputOmission>
+        <omissionFields implementation="java.util.List"/>
         <typeNamePrefix implementation="java.lang.String">${micronaut.graphql.tools.codegen.type.name.prefix}</typeNamePrefix>
         <typeNameSuffix implementation="java.lang.String">${micronaut.graphql.tools.codegen.type.name.suffix}</typeNameSuffix>
         <nullableAnnotation implementation="java.lang.String">${micronaut.graphql.tools.codegen.nullable.annotation}</nullableAnnotation>

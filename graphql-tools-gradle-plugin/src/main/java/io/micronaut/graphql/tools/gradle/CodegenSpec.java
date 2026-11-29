@@ -183,6 +183,22 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getSealedAbstractTypes();
 
     /**
+     * {@code NONE} (the default) or {@code ARGUMENT_VALUE}: whether a nullable input field is an {@code ArgumentValue}, which tells a
+     * left-out field from an explicit {@code null}.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getInputOmission();
+
+    /**
+     * The input fields that {@code inputOmission} {@code ARGUMENT_VALUE} applies to, as {@code Type.field} with {@code *} for either part;
+     * empty selects every nullable field.
+     *
+     * @return the property
+     */
+    public abstract ListProperty<String> getOmissionFields();
+
+    /**
      * The prefix of every generated type name.
      *
      * @return the property
@@ -307,6 +323,8 @@ public abstract class CodegenSpec implements Named {
         put(map, "modelStyle", getModelStyle());
         putList(map, "interfaceTypes", getInterfaceTypes());
         put(map, "sealedAbstractTypes", getSealedAbstractTypes());
+        put(map, "inputOmission", getInputOmission());
+        putList(map, "omissionFields", getOmissionFields());
         put(map, "typeNamePrefix", getTypeNamePrefix());
         put(map, "typeNameSuffix", getTypeNameSuffix());
         put(map, "nullableAnnotation", getNullableAnnotation());

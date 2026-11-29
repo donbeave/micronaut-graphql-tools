@@ -142,6 +142,14 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "sealed.abstract.types", defaultValue = "AUTO")
     private String sealedAbstractTypes;
 
+    /** Whether a nullable input field is an {@code ArgumentValue}: {@code NONE} or {@code ARGUMENT_VALUE}. */
+    @Parameter(property = PROPERTY + "input.omission", defaultValue = "NONE")
+    private String inputOmission;
+
+    /** The input fields that {@code inputOmission} {@code ARGUMENT_VALUE} applies to, as {@code Type.field}; empty means every nullable field. */
+    @Parameter
+    private List<String> omissionFields;
+
     /** A prefix for the name of every generated type. */
     @Parameter(property = PROPERTY + "type.name.prefix")
     private String typeNamePrefix;
@@ -382,6 +390,8 @@ public class GenerateMojo extends AbstractMojo {
         put(map, "modelStyle", modelStyle);
         putList(map, "interfaceTypes", interfaceTypes);
         put(map, "sealedAbstractTypes", sealedAbstractTypes);
+        put(map, "inputOmission", inputOmission);
+        putList(map, "omissionFields", omissionFields);
         put(map, "typeNamePrefix", typeNamePrefix);
         put(map, "typeNameSuffix", typeNameSuffix);
         putClassName(map, "nullableAnnotation", nullableAnnotation);

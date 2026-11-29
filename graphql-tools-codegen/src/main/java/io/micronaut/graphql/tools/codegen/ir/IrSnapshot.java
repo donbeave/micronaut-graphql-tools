@@ -166,8 +166,8 @@ public final class IrSnapshot {
         details(out, "  ", type.docs(), type.directives());
         for (InputField field : type.fields()) {
             out.append("  field ").append(name(field.sdlName(), field.name())).append(": ").append(type(field.type()))
-                    .append(defaultValue(field.defaultValue())).append(' ').append(presence(field.presence())).append(" @ ")
-                    .append(field.origin()).append('\n');
+                    .append(defaultValue(field.defaultValue())).append(' ').append(presence(field.presence()))
+                    .append(field.omission() ? " argument-value" : "").append(" @ ").append(field.origin()).append('\n');
             details(out, "    ", field.docs(), field.directives());
         }
     }

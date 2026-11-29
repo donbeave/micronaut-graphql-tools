@@ -77,6 +77,8 @@ A parameter is a component of `Options` of the generator, with the same name and
 | `modelStyle` | `micronaut.graphql.tools.codegen.model.style` | `RECORD`
 | `interfaceTypes` | none (a list) | empty
 | `sealedAbstractTypes` | `micronaut.graphql.tools.codegen.sealed.abstract.types` | `AUTO`
+| `inputOmission` | `micronaut.graphql.tools.codegen.input.omission` | `NONE`
+| `omissionFields` | none (a list) | empty
 | `typeNamePrefix` | `micronaut.graphql.tools.codegen.type.name.prefix` | empty
 | `typeNameSuffix` | `micronaut.graphql.tools.codegen.type.name.suffix` | empty
 | `nullableAnnotation` | `micronaut.graphql.tools.codegen.nullable.annotation` | `io.micronaut.core.annotation.Nullable` (client mode: `org.jspecify.annotations.Nullable`)
