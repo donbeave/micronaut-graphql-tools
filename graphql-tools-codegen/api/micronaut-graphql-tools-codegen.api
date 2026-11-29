@@ -123,6 +123,11 @@ public final class io.micronaut.graphql.tools.codegen.DuplicateTypes extends jav
   public static io.micronaut.graphql.tools.codegen.DuplicateTypes[] values();
 }
 
+public interface io.micronaut.graphql.tools.codegen.Emitter {
+  public abstract io.micronaut.graphql.tools.codegen.Language language();
+  public abstract java.util.List<io.micronaut.graphql.tools.codegen.GeneratedFile> emit(io.micronaut.graphql.tools.codegen.ir.Ir, io.micronaut.graphql.tools.codegen.Options);
+}
+
 public final class io.micronaut.graphql.tools.codegen.GeneratedFile extends java.lang.Record {
   public boolean isResource();
   public final boolean equals(java.lang.Object);

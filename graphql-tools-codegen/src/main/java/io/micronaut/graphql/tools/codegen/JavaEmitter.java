@@ -71,6 +71,11 @@ final class JavaEmitter implements Emitter {
     private static final String JSPECIFY = "org.jspecify.annotations";
 
     @Override
+    public Language language() {
+        return Language.JAVA;
+    }
+
+    @Override
     public List<GeneratedFile> emit(Ir ir, Options options) {
         if (options.mode() == Mode.CLIENT) {
             return new ClientEmitter().emit(ir, options);

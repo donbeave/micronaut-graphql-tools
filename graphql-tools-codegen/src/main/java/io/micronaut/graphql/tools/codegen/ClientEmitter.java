@@ -106,6 +106,11 @@ final class ClientEmitter implements Emitter {
     private static final String READER = "Reader";
 
     @Override
+    public Language language() {
+        return Language.JAVA;
+    }
+
+    @Override
     public List<GeneratedFile> emit(Ir ir, Options options) {
         Emission emission = new Emission(ir, options);
         return emission.run();

@@ -15,7 +15,11 @@
  */
 package io.micronaut.graphql.tools.codegen.golden
 
+import io.micronaut.graphql.tools.codegen.Emitter
 import io.micronaut.graphql.tools.codegen.GeneratedFile
+import io.micronaut.graphql.tools.codegen.Language
+import io.micronaut.graphql.tools.codegen.Options
+import io.micronaut.graphql.tools.codegen.ir.Ir
 import spock.lang.Specification
 import spock.lang.TempDir
 
@@ -157,5 +161,21 @@ class GoldenHarnessSpec extends Specification {
     def "a clean file passes the content rules"() {
         expect:
         Determinism.assertContent([new GeneratedFile('A.java', '@jakarta.annotation.Generated("x")\nclass A {}\n')])
+    }
+
+    def "the harness runs any emitter implementation"() {
+        given:
+        Emitter groovy = new Emitter() {
+            @Override
+            Language language() { Language.GROOVY }
+
+            @Override
+            List<GeneratedFile> emit(Ir ir, Options options) { GROOVY }
+        }
+
+        expect:
+        groovy.language() == Language.GROOVY
+        def files = new GoldenFiles().assertEmits('sample-groovy', groovy, Ir.EMPTY, Options.builder().packageName('com.example').build())
+        new GroovyInMemoryCompiler().assertCompiles(files)
     }
 }
