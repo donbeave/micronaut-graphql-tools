@@ -1,0 +1,19 @@
+package com.example.model;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import io.micronaut.graphql.tools.client.InputValue;
+import io.micronaut.serde.annotation.Serdeable;
+import javax.annotation.processing.Generated;
+
+/**
+ * The variables of the operation {@code Save}.
+ */
+@Generated("io.micronaut.graphql.tools.codegen")
+@Serdeable
+@JsonInclude(JsonInclude.Include.NON_ABSENT)
+public record SaveVariables(
+        ItemInput input,
+        @JsonProperty("default") InputValue<Boolean> default_
+) {
+}
