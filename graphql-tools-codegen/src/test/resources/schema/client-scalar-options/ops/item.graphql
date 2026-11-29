@@ -1,0 +1,16 @@
+query Item($color: Color!, $blob: Blob, $colors: [Color!]) {
+  item(color: $color, blob: $blob, colors: $colors) {
+    blob
+    color
+    colors
+  }
+}
+
+query Moments {
+  times {
+    stamp
+    local
+    moment
+    zoned
+  }
+}
