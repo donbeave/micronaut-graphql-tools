@@ -1,0 +1,44 @@
+mutation LibraryCreateBook($input: BookInput!) {
+  createBook(input: $input) {
+    data {
+      id
+      title
+      genre
+      subtitle
+    }
+    error {
+      ... on ValidationError {
+        validationErrorCode
+        message
+        fields {
+          field
+          message
+        }
+      }
+      ... on BookNotFound {
+        message
+        id
+      }
+    }
+  }
+}
+
+query LibraryNode($id: ID!) {
+  node(id: $id) {
+    id
+    ... on Book {
+      title
+      genre
+    }
+    ... on Author {
+      name
+    }
+  }
+}
+
+query LibraryBooks($genre: Genre) {
+  books(genre: $genre) {
+    title
+    genre
+  }
+}
