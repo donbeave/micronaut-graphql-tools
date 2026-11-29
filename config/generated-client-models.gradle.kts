@@ -2,11 +2,11 @@ import org.gradle.process.ExecOperations
 import javax.inject.Inject
 
 // The generated client models of an example suite. The suite applies this script after it has created the source set `serdeTest` and
-// the generator runs twice, as two clients of one server: `current` reads the schema of the application (with the generated
+// the generator runs for four clients of one server: `current` reads the schema of the application (with the generated
 // `@GraphQLClient` interface, which the compile-time checks verify against the same schema) and `older` reads a schema that lacks one enum constant,
-// one union member and one error type of the server, so the replies of the real server hold values that the generated models do not know.
+// one union member and one error type of the server, so the replies of the real server hold values that the generated models do not know. `legacy` and `legacyOlder` are the same two clients in the style APOLLO_LEGACY.
 // The generator stamp (`META-INF/micronaut-graphql-tools/codegen.properties`) is not wired into the suite: the resources of `serdeTest` hold a stamp of an
-// older version on purpose, which GeneratorVersionTest reads. The sources of both clients are Java in every suite: the Kotlin and the Groovy suite compile them with javac and call them from their own language.
+// older version on purpose, which GeneratorVersionTest reads. The sources of all clients are Java in every suite: the Kotlin and the Groovy suite compile them with javac and call them from their own language.
 
 abstract class GenerateClientModels : DefaultTask() {
 
@@ -84,6 +84,12 @@ registerGeneration("current", layout.projectDirectory.dir("src/main/resources"),
     listOf("packageName=example.codegen.current", "generateInterface=true", "clientInterface=GeneratedClient", "clientId=generated", "clientSchema=server"))
 registerGeneration("older", clientModelsDir.dir("schema-older"), clientModelsDir.dir("operations/older"),
     listOf("packageName=example.codegen.older"))
+// The same two clients in the style APOLLO_LEGACY: the result types are nested in the request classes and read through accessors
+registerGeneration("legacy", layout.projectDirectory.dir("src/main/resources"), clientModelsDir.dir("operations/legacy"),
+    listOf("packageName=example.codegen.legacy", "clientStyle=APOLLO_LEGACY", "generateInterface=true", "clientInterface=LegacyClient",
+        "clientId=generated", "clientSchema=server"))
+registerGeneration("legacyOlder", clientModelsDir.dir("schema-older"), clientModelsDir.dir("operations/older"),
+    listOf("packageName=example.codegen.legacyolder", "clientStyle=APOLLO_LEGACY"))
 
 // The golden manifest of the generated models, shared by the three suites (GeneratedModelManifestTest)
 serdeTestSet.resources.srcDir(clientModelsDir.dir("manifest"))
