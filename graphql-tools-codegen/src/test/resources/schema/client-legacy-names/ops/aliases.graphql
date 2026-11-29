@@ -1,0 +1,69 @@
+query Aliased {
+  first: books {
+    title
+  }
+  second: books {
+    title
+    author {
+      name
+    }
+  }
+  book: authors {
+    name
+  }
+  books {
+    title
+  }
+}
+
+query Collide {
+  data {
+    name
+  }
+  inbox {
+    sender {
+      name
+    }
+    data {
+      id
+      sender {
+        name
+        sender {
+          name
+        }
+      }
+      data {
+        size
+      }
+    }
+    messages {
+      sender {
+        name
+        sender {
+          name
+        }
+      }
+      recipients {
+        name
+      }
+    }
+  }
+}
+
+mutation AddAuthored($input: BookInput!) {
+  addBook(input: $input) {
+    id
+    author {
+      name
+      mentor {
+        name
+        mentor {
+          name
+        }
+      }
+    }
+    coAuthors {
+      name
+    }
+  }
+}

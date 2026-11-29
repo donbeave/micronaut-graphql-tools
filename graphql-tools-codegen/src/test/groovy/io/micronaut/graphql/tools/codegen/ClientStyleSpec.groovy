@@ -99,7 +99,7 @@ class ClientStyleSpec extends Specification {
         found*.message().any { it.contains('both generate the request class') }
     }
 
-    def "a selection that needs a reserved nested name fails with client-name-collision and the field"() {
+    def "a selection whose name is taken by the request class gets the next counter"() {
         given:
         def work = Files.createTempDirectory('client-style')
         Files.writeString(work.resolve('schema.graphqls'), '''type Query { data: Box, variables: Box, builder: Box, ok: Box }
@@ -107,13 +107,15 @@ class ClientStyleSpec extends Specification {
         Files.writeString(work.resolve('a.graphql'), 'query Reserved { data { id } variables { id } builder { id } ok { id } }\nquery Fine { ok { id } }')
 
         when:
-        def messages = run(work, ClientStyle.APOLLO_LEGACY).diagnostics().findAll { it.code() == 'client-name-collision' }*.message()
+        def result = run(work, ClientStyle.APOLLO_LEGACY)
+        def source = result.files().find { it.path() == 'com/example/model/ReservedQuery.java' }.content()
 
         then:
-        messages.size() == 3
-        messages.any { it.contains("'data'") && it.contains('already taken') }
-        messages.any { it.contains("'variables'") }
-        messages.any { it.contains("'builder'") && it.contains('reserved') }
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.isEmpty()
+        ['Data', 'Data1', 'Variables', 'Variables1', 'Builder1', 'Ok'].every { source.contains(" record $it(") }
+        source.contains('Data1 data')
+        source.contains('Variables1 variables')
+        source.contains('Builder1 builder')
     }
 
     private static Options options(ClientStyle style) {
