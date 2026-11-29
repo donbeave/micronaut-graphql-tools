@@ -158,6 +158,7 @@ under the same rules):
 | Group | Option | Form | Default |
 | --- | --- | --- | --- |
 | Output | `language` | enum `JAVA`, `KOTLIN`, `GROOVY` | `JAVA` |
+| Output | `compatibility` | enum `NONE`, `THIRD_PARTY_CODEGEN` | `NONE`; the preset sets the defaults of `modelStyle` (`BEAN`), `resolverReturnType` (`COMPLETION_STAGE`), `environmentParameter` and `throwsException` (`true`); an explicit option wins |
 | Output | `mode` | enum `SERVER`, `CLIENT` | `SERVER` |
 | Output | `packageName` | string | required |
 | Output | `modelPackage`, `resolverPackage`, `namesPackage` | string | `<packageName>.model`, `.resolver`, `.names` |

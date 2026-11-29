@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.gradle
 
+import io.micronaut.graphql.tools.codegen.Compatibility
 import io.micronaut.graphql.tools.codegen.InputOmission
 import io.micronaut.graphql.tools.codegen.Language
 import io.micronaut.graphql.tools.codegen.Mode
@@ -61,6 +62,25 @@ class CodegenSpecSpec extends Specification {
         }
     }
 
+    def "the preset is the string form that gives the preset defaults, and an explicit value wins"() {
+        given:
+        def spec = newSpec()
+        spec.compatibility.set('THIRD_PARTY_CODEGEN')
+        spec.packageName.set('com.example')
+
+        expect:
+        Options.fromMap(spec.toOptionMap()).options() == Options.builder().packageName('com.example')
+                .compatibility(Compatibility.THIRD_PARTY_CODEGEN).build()
+        Options.fromMap(spec.toOptionMap()).options().modelStyle() == ModelStyle.BEAN
+
+        when:
+        spec.throwsException.set(false)
+
+        then:
+        !Options.fromMap(spec.toOptionMap()).options().throwsException()
+        Options.fromMap(spec.toOptionMap()).options().environmentParameter()
+    }
+
     def "an empty spec contributes no option"() {
         expect:
         newSpec().toOptionMap().isEmpty()
@@ -70,6 +90,7 @@ class CodegenSpecSpec extends Specification {
         given:
         def spec = newSpec()
         spec.language.set('KOTLIN')
+        spec.compatibility.set('THIRD_PARTY_CODEGEN')
         spec.mode.set('SERVER')
         spec.packageName.set('com.example')
         spec.modelPackage.set('com.example.m')
@@ -120,7 +141,7 @@ class CodegenSpecSpec extends Specification {
         then:
         result.diagnostics().empty
         result.options() == Options.builder()
-                .language(Language.KOTLIN).mode(Mode.SERVER).packageName('com.example').modelPackage('com.example.m')
+                .language(Language.KOTLIN).compatibility(Compatibility.THIRD_PARTY_CODEGEN).mode(Mode.SERVER).packageName('com.example').modelPackage('com.example.m')
                 .resolverPackage('com.example.r').namesPackage('com.example.n').generatedAnnotation('com.example.Gen')
                 .modelStyle(ModelStyle.BEAN).interfaceTypes(['Node', 'Entity']).sealedAbstractTypes(SealedAbstractTypes.NEVER).inputOmission(InputOmission.ARGUMENT_VALUE)
                 .omissionFields(['Pet.*', '*.note']).typeNamePrefix('Pre')

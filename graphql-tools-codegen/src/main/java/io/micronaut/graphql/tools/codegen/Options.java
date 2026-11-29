@@ -37,6 +37,10 @@ import java.util.Objects;
  *
  * @param language               the language of the generated sources. Default {@code JAVA}.
  * @param mode                   what is generated: a server or a client. Default {@code SERVER}. Client mode generates Java only.
+ * @param compatibility          a preset that changes the defaults of {@code modelStyle}, {@code resolverReturnType},
+ *                               {@code environmentParameter} and {@code throwsException}; an option that is set explicitly wins.
+ *                               {@code THIRD_PARTY_CODEGEN} makes them {@code BEAN}, {@code COMPLETION_STAGE}, {@code true} and
+ *                               {@code true}. Default {@code NONE}. It needs mode {@code SERVER}.
  * @param packageName            the Java package of the generated sources. Required: the default is the empty string, and
  *                               {@link #validate()} reports it.
  * @param modelPackage           the package of the model, input and enum types. Default is the empty string, which means
@@ -151,6 +155,7 @@ import java.util.Objects;
 public record Options(
         Language language,
         Mode mode,
+        Compatibility compatibility,
         String packageName,
         String modelPackage,
         String resolverPackage,
@@ -232,6 +237,7 @@ public record Options(
     public Options {
         Objects.requireNonNull(language, "language");
         Objects.requireNonNull(mode, "mode");
+        Objects.requireNonNull(compatibility, "compatibility");
         Objects.requireNonNull(packageName, "packageName");
         Objects.requireNonNull(modelPackage, "modelPackage");
         Objects.requireNonNull(resolverPackage, "resolverPackage");
@@ -307,7 +313,7 @@ public record Options(
      */
     public Builder toBuilder() {
         return new Builder()
-                .language(language).mode(mode).packageName(packageName).modelPackage(modelPackage)
+                .language(language).mode(mode).compatibility(compatibility).packageName(packageName).modelPackage(modelPackage)
                 .resolverPackage(resolverPackage).namesPackage(namesPackage).generatedAnnotation(generatedAnnotation)
                 .modelStyle(modelStyle).interfaceTypes(interfaceTypes).sealedAbstractTypes(sealedAbstractTypes)
                 .inputOmission(inputOmission).omissionFields(omissionFields).typeNamePrefix(typeNamePrefix)
@@ -394,12 +400,13 @@ public record Options(
 
         private Language language = Language.JAVA;
         private Mode mode = Mode.SERVER;
+        private Compatibility compatibility = Compatibility.NONE;
         private String packageName = "";
         private String modelPackage = "";
         private String resolverPackage = "";
         private String namesPackage = "";
         private String generatedAnnotation = DEFAULT_GENERATED_ANNOTATION;
-        private ModelStyle modelStyle = ModelStyle.RECORD;
+        private ModelStyle modelStyle;
         private List<String> interfaceTypes = List.of();
         private SealedAbstractTypes sealedAbstractTypes = SealedAbstractTypes.AUTO;
         private InputOmission inputOmission = InputOmission.NONE;
@@ -412,10 +419,10 @@ public record Options(
         private String typeContractNameTemplate = "";
         private boolean kotlinSuspend;
         private String subscriptionReturnType = DEFAULT_SUBSCRIPTION_RETURN_TYPE;
-        private String resolverReturnType = RESOLVER_RETURN_PLAIN;
+        private String resolverReturnType;
         private List<String> asyncResolverFields = List.of();
-        private boolean environmentParameter;
-        private boolean throwsException;
+        private Boolean environmentParameter;
+        private Boolean throwsException;
         private boolean optionalForNullable;
         private List<String> dataFetcherResultFields = List.of();
         private Map<String, String> directiveAnnotations = Map.of();
@@ -461,6 +468,18 @@ public record Options(
          */
         public Builder mode(Mode value) {
             this.mode = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code compatibility}. The preset gives the defaults of {@code modelStyle}, {@code resolverReturnType},
+         * {@code environmentParameter} and {@code throwsException}; one of them that is set on this builder, in any order, wins.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder compatibility(Compatibility value) {
+            this.compatibility = value;
             return this;
         }
 
@@ -955,10 +974,16 @@ public record Options(
          */
         public Options build() {
             String nullable = nullableAnnotation != null ? nullableAnnotation : defaultNullableAnnotation(mode);
-            return new Options(language, mode, packageName, modelPackage, resolverPackage, namesPackage, generatedAnnotation,
-                    modelStyle, interfaceTypes, sealedAbstractTypes, inputOmission, omissionFields, typeNamePrefix, typeNameSuffix, nullable, rootContracts,
+            boolean preset = compatibility == Compatibility.THIRD_PARTY_CODEGEN;
+            ModelStyle style = modelStyle != null ? modelStyle : preset ? ModelStyle.BEAN : ModelStyle.RECORD;
+            String returned = resolverReturnType != null ? resolverReturnType
+                    : preset ? RESOLVER_RETURN_COMPLETION_STAGE : RESOLVER_RETURN_PLAIN;
+            boolean environment = environmentParameter != null ? environmentParameter : preset;
+            boolean throwing = throwsException != null ? throwsException : preset;
+            return new Options(language, mode, compatibility, packageName, modelPackage, resolverPackage, namesPackage, generatedAnnotation,
+                    style, interfaceTypes, sealedAbstractTypes, inputOmission, omissionFields, typeNamePrefix, typeNameSuffix, nullable, rootContracts,
                     contractNameTemplate, typeContractNameTemplate, kotlinSuspend, subscriptionReturnType,
-                    resolverReturnType, asyncResolverFields, environmentParameter, throwsException, optionalForNullable,
+                    returned, asyncResolverFields, environment, throwing, optionalForNullable,
                     dataFetcherResultFields, directiveAnnotations, contractAnnotations, modelAnnotations, typeContracts, resolverFields, parameterizedFieldResolvers, interfaceContracts, typeMappings,
                     typeMappingsFromDependencies, scalarWireForms, nameConstants,
                     includes, excludes, commentsAsDescriptions, operationIncludes, operationExcludes,

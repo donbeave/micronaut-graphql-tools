@@ -105,6 +105,10 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "language", defaultValue = "JAVA")
     private String language;
 
+    /** A preset that changes the defaults of {@code modelStyle}, {@code resolverReturnType}, {@code environmentParameter} and {@code throwsException}: {@code NONE} or {@code THIRD_PARTY_CODEGEN}. */
+    @Parameter(property = PROPERTY + "compatibility", defaultValue = "NONE")
+    private String compatibility;
+
     /** What is generated: {@code SERVER} or {@code CLIENT}. */
     @Parameter(property = PROPERTY + "mode", defaultValue = "SERVER")
     private String mode;
@@ -130,7 +134,7 @@ public class GenerateMojo extends AbstractMojo {
     private String generatedAnnotation;
 
     /** The shape of a model type: {@code RECORD} or {@code BEAN}. */
-    @Parameter(property = PROPERTY + "model.style", defaultValue = "RECORD")
+    @Parameter(property = PROPERTY + "model.style")
     private String modelStyle;
 
     /** The selectors of the object types that are generated as non-sealed interfaces: an SDL type name, or a directive name with a leading @ for every object type that applies it. */
@@ -182,7 +186,7 @@ public class GenerateMojo extends AbstractMojo {
     private String subscriptionReturnType;
 
     /** What a query, mutation or type contract method returns: {@code PLAIN}, {@code COMPLETION_STAGE} or the class name of a generic type. */
-    @Parameter(property = PROPERTY + "resolver.return.type", defaultValue = Options.RESOLVER_RETURN_PLAIN)
+    @Parameter(property = PROPERTY + "resolver.return.type")
     private String resolverReturnType;
 
     /** The fields whose method returns a {@code CompletionStage} while {@code resolverReturnType} is {@code PLAIN}. */
@@ -190,12 +194,12 @@ public class GenerateMojo extends AbstractMojo {
     private List<String> asyncResolverFields;
 
     /** Whether every contract method takes the {@code DataFetchingEnvironment} as its last parameter. */
-    @Parameter(property = PROPERTY + "environment.parameter", defaultValue = "false")
-    private boolean environmentParameter;
+    @Parameter(property = PROPERTY + "environment.parameter")
+    private Boolean environmentParameter;
 
     /** Whether every contract method declares {@code throws Exception}. */
-    @Parameter(property = PROPERTY + "throws.exception", defaultValue = "false")
-    private boolean throwsException;
+    @Parameter(property = PROPERTY + "throws.exception")
+    private Boolean throwsException;
 
     /** Whether a method that returns a nullable type returns an {@code Optional} of it. */
     @Parameter(property = PROPERTY + "optional.for.nullable", defaultValue = "false")
@@ -451,13 +455,14 @@ public class GenerateMojo extends AbstractMojo {
     }
 
     /**
-     * The string form of the option parameters; a parameter that is not set is absent, so the option keeps its default.
+     * The string form of the option parameters; a parameter that is not set is absent, so the option keeps its default, which the preset of {@code compatibility} may set.
      *
      * @return the string form, as {@link Options#fromMap(Map)} reads it
      */
     Map<String, String> optionMap() {
         Map<String, String> map = new LinkedHashMap<>();
         put(map, "language", language);
+        put(map, "compatibility", compatibility);
         put(map, "mode", mode);
         put(map, "packageName", packageName);
         put(map, "modelPackage", modelPackage);
@@ -479,8 +484,8 @@ public class GenerateMojo extends AbstractMojo {
         put(map, "subscriptionReturnType", subscriptionReturnType);
         put(map, "resolverReturnType", resolverReturnType);
         putList(map, "asyncResolverFields", asyncResolverFields);
-        map.put("environmentParameter", Boolean.toString(environmentParameter));
-        map.put("throwsException", Boolean.toString(throwsException));
+        put(map, "environmentParameter", environmentParameter == null ? null : environmentParameter.toString());
+        put(map, "throwsException", throwsException == null ? null : throwsException.toString());
         map.put("optionalForNullable", Boolean.toString(optionalForNullable));
         putList(map, "dataFetcherResultFields", dataFetcherResultFields);
         if (directiveAnnotations != null) {
