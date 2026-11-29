@@ -90,11 +90,11 @@ import example.library.model.GetBookVariables;
 
 public class App {
     public static String document() {
-        return new GetBook(new GetBookVariables("1")).document();
+        return new GetBook(new GetBookVariables("1")).getDocument();
     }
 
     public static String shared() {
-        return new AuthorWithBooks(new AuthorWithBooksVariables("1")).name();
+        return new AuthorWithBooks(new AuthorWithBooksVariables("1")).getName();
     }
 
     public static Genre genre() {
@@ -119,9 +119,9 @@ import example.library.model.GetBook
 import example.library.model.GetBookVariables
 
 object App {
-    fun document(): String = GetBook(GetBookVariables("1")).document()
+    fun document(): String = GetBook(GetBookVariables("1")).getDocument()
 
-    fun shared(): String = AuthorWithBooks(AuthorWithBooksVariables("1")).name()
+    fun shared(): String = AuthorWithBooks(AuthorWithBooksVariables("1")).getName()
 
     fun genre(): Genre = Genre.FANTASY
 }
@@ -147,9 +147,9 @@ import example.library.model.GetBook
 import example.library.model.GetBookVariables
 
 class App {
-    static String document() { new GetBook(new GetBookVariables('1')).document() }
+    static String document() { new GetBook(new GetBookVariables('1')).getDocument() }
 
-    static String shared() { new AuthorWithBooks(new AuthorWithBooksVariables('1')).name() }
+    static String shared() { new AuthorWithBooks(new AuthorWithBooksVariables('1')).getName() }
 
     static Genre genre() { Genre.FANTASY }
 }

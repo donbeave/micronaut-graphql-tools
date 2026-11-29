@@ -30,7 +30,7 @@ public final class Main {
     }
 
     public static String describe() {
-        return new GetBook(new GetBookVariables("1")).name() + " " + new AuthorWithBooks(new AuthorWithBooksVariables("1")).name()
-                + " " + new StockOf(new StockOfVariables("w1")).name() + " " + Genre.FANTASY + " " + Unit.BOX;
+        return new GetBook(new GetBookVariables("1")).getName() + " " + new AuthorWithBooks(new AuthorWithBooksVariables("1")).getName()
+                + " " + new StockOf(new StockOfVariables("w1")).getName() + " " + Genre.FANTASY + " " + Unit.BOX;
     }
 }
