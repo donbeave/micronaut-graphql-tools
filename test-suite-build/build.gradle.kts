@@ -89,6 +89,18 @@ val profilerIterations = providers.gradleProperty("profiler.iterations").orElse(
 val profiledSamples = listOf("java-gradle", "kotlin-ksp", "kotlin-kapt", "groovy-gradle", "multi-module-gradle",
     "java-client-gradle", "kotlin-ksp-client", "groovy-client-gradle")
 
+fun profiledProperties(): String = listOf(
+    "graphqlToolsRepository=" + sampleRepository.get().asFile.toURI(),
+    "graphqlToolsVersion=" + providers.gradleProperty("projectVersion").get(),
+    "micronautPlatformVersion=" + libs.versions.micronaut.platform.get(),
+    "micronautGradlePluginVersion=" + pluginPin("io.micronaut.application"),
+    "kotlinVersion=" + pluginPin("org.jetbrains.kotlin.jvm"),
+    "kspVersion=" + pluginPin("com.google.devtools.ksp"),
+    "groovyVersion=" + libs.versions.groovy.get(),
+    "org.gradle.vfs.watch=false",
+    "org.gradle.jvmargs=-Xmx1g -Dfile.encoding=UTF-8",
+    "").joinToString("\n")
+
 val prepareCompileTimeProfile by tasks.registering(Sync::class) {
     description = "Copies the profiled samples with the properties and the init script that the scenarios need."
     dependsOn(publishLibrary)
@@ -96,19 +108,7 @@ val prepareCompileTimeProfile by tasks.registering(Sync::class) {
     profiledSamples.forEach { from(profilerDir.file("profiler.init.gradle.kts")) { into(it) } }
     into(profilerProjects)
     doLast {
-        profiledSamples.forEach {
-            profilerProjects.get().dir(it).file("gradle.properties").asFile.writeText(listOf(
-                "graphqlToolsRepository=" + sampleRepository.get().asFile.toURI(),
-                "graphqlToolsVersion=" + providers.gradleProperty("projectVersion").get(),
-                "micronautPlatformVersion=" + libs.versions.micronaut.platform.get(),
-                "micronautGradlePluginVersion=" + pluginPin("io.micronaut.application"),
-                "kotlinVersion=" + pluginPin("org.jetbrains.kotlin.jvm"),
-                "kspVersion=" + pluginPin("com.google.devtools.ksp"),
-                "groovyVersion=" + libs.versions.groovy.get(),
-                "org.gradle.vfs.watch=false",
-                "org.gradle.jvmargs=-Xmx1g -Dfile.encoding=UTF-8",
-                "").joinToString("\n"))
-        }
+        profiledSamples.forEach { profilerProjects.get().dir(it).file("gradle.properties").asFile.writeText(profiledProperties()) }
     }
 }
 
@@ -130,6 +130,54 @@ val compileTimeBudget by tasks.registering(JavaExec::class) {
     mainClass.set("io.micronaut.graphql.tools.buildtools.CompileTimeBudget")
     args(profilerOutput.get().asFile.absolutePath, profilerDir.file("compile-time-budget.properties").asFile.absolutePath,
         layout.buildDirectory.file("reports/compile-time/report.md").get().asFile.absolutePath, profilerIterations.get())
+}
+
+// The generation of a large schema (#130): gradle-profiler scenarios (profiler/generation.scenarios) run against a copy of the
+// generation-perf sample, whose schema (1,000 types, 20,000 fields) SyntheticSchema writes.
+//   generationPerf  needs gradle-profiler on the PATH (or -PgradleProfiler=<path>) and the network; writes
+//                   build/reports/generation-perf/report.md; fails when an unchanged build runs the generator
+//                   or a measured time exceeds its budget (profiler/generation-budget.properties)
+val generationProjects = layout.buildDirectory.dir("generation-perf/projects")
+val generationOutput = layout.buildDirectory.dir("generation-perf/output")
+
+val prepareGenerationPerf by tasks.registering(Sync::class) {
+    description = "Copies the generation-perf sample with the properties and the init script of the scenarios."
+    dependsOn(publishLibrary)
+    from(samples.dir("generation-perf")) { into("generation-perf") }
+    from(profilerDir.file("generation.init.gradle.kts")) { into("generation-perf") }
+    into(generationProjects)
+    doLast {
+        generationProjects.get().dir("generation-perf").file("gradle.properties").asFile.writeText(profiledProperties())
+    }
+}
+
+val writeGenerationPerfSchema by tasks.registering(JavaExec::class) {
+    description = "Writes the synthetic schema of 1,000 types and 20,000 fields into the copy of the sample."
+    dependsOn(prepareGenerationPerf, tasks.named("testClasses"))
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("io.micronaut.graphql.tools.buildtools.SyntheticSchema")
+    args(generationProjects.get().dir("generation-perf").file("src/main/resources/graphql/schema.graphqls").asFile.absolutePath)
+}
+
+val generationProfile by tasks.registering(Exec::class) {
+    description = "Runs the gradle-profiler scenarios of the generation task."
+    group = "verification"
+    dependsOn(writeGenerationPerfSchema)
+    inputs.dir(profilerDir).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.upToDateWhen { false }
+    commandLine(profilerDir.file("run-generation.sh").asFile.absolutePath, providers.gradleProperty("gradleProfiler").getOrElse("gradle-profiler"),
+        generationProjects.get().dir("generation-perf").asFile.absolutePath, generationOutput.get().asFile.absolutePath, profilerWarmups.get(),
+        profilerIterations.get(), gradle.gradleVersion)
+}
+
+val generationPerf by tasks.registering(JavaExec::class) {
+    description = "Prints the generation times (cold, warm, unchanged, one-field edit, unrelated edit) and fails when an outcome or a budget is not met."
+    group = "verification"
+    dependsOn(generationProfile)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("io.micronaut.graphql.tools.buildtools.GenerationPerf")
+    args(generationOutput.get().asFile.absolutePath, profilerDir.file("generation-budget.properties").asFile.absolutePath,
+        layout.buildDirectory.file("reports/generation-perf/report.md").get().asFile.absolutePath, profilerIterations.get(), gradle.gradleVersion)
 }
 
 // The standard test task stays out of `check`: the specs are slow, build real projects and need the network.
