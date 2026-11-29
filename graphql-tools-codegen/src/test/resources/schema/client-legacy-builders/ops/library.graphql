@@ -1,0 +1,13 @@
+query LibraryFindBook($input: LibraryFindBookInput!) {
+  findBook(input: $input) {
+    id
+    title
+  }
+}
+
+query LibraryPage($size: Int, $after: String) {
+  page(size: $size, after: $after) {
+    size
+    after
+  }
+}

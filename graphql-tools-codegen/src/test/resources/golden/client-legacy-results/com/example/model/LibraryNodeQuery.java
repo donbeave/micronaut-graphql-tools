@@ -123,6 +123,44 @@ public final class LibraryNodeQuery implements OperationDescriptor<LibraryNodeQu
         return NAME + variables;
     }
 
+    /**
+     * Returns a new builder, which leaves every position that may be left out omitted.
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * The builder of {@link LibraryNodeQuery}: reusable and not thread-safe, and {@code build()} does not reset it.
+     */
+    public static final class Builder {
+        private String id;
+
+        private Builder() {
+        }
+
+        /**
+         * Sets the value of the required position {@code id}.
+         */
+        public Builder id(String id) {
+            this.id = id;
+            return this;
+        }
+
+        /**
+         * Builds the value.
+         *
+         * @return the value
+         * @throws IllegalStateException when a required position was not set, or was set to null
+         */
+        public LibraryNodeQuery build() {
+            if (id == null) {
+                throw new IllegalStateException("The required field LibraryNodeQuery.id is not set, or is null");
+            }
+            return new LibraryNodeQuery(new Variables(id));
+        }
+    }
+
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
     @JsonTypeInfo(

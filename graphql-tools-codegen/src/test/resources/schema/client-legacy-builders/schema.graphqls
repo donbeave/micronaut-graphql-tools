@@ -1,0 +1,34 @@
+type Query {
+  findBook(input: LibraryFindBookInput!): Book
+  page(size: Int = 3, after: String): Page!
+}
+
+type Book {
+  id: ID!
+  title: String!
+}
+
+type Page {
+  size: Int
+  after: String
+}
+
+enum Genre {
+  FICTION
+  SCIENCE
+}
+
+input LibraryFindBookInput {
+  genre: Genre!
+  tags: [String!]
+  year: Int
+  range: YearRange
+  ranges: [YearRange!]
+  label: String = "none"
+}
+
+input YearRange {
+  from: Int!
+  to: Int
+  note: String
+}

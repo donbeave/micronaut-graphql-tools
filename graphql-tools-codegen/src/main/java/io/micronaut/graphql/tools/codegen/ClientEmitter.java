@@ -294,6 +294,16 @@ final class ClientEmitter implements Emitter {
                         field.origin()));
             }
             JavaEmitter.recordDocumentation(spec, type.docs(), documented);
+            // a record component named builder has the accessor builder(), which the static factory cannot share, so that record gets no builder
+            if (options.clientStyle() == ClientStyle.APOLLO_LEGACY
+                    && type.fields().stream().noneMatch(field -> ClientIdentifiers.of(field.name()).equals("builder"))) {
+                List<ClientBuilders.Slot> slots = new ArrayList<>();
+                for (InputField field : type.fields()) {
+                    slots.add(slot(ClientIdentifiers.of(field.name()), field.type(), field.presence()));
+                }
+                ClassName self = JavaTypes.className(type.names());
+                ClientBuilders.add(spec, self, self.simpleName(), slots, self, null);
+            }
             for (InputField field : type.fields()) {
                 ParameterSpec.Builder component = ParameterSpec.builder(valueType(field.type(), field.presence()), ClientIdentifiers.of(field.name()));
                 wire(component, field.type());
@@ -332,6 +342,12 @@ final class ClientEmitter implements Emitter {
         private TypeName valueType(TypeRef type, Presence presence) {
             return presence == Presence.REQUIRED ? types.component(type, false)
                     : ParameterizedTypeName.get(INPUT_VALUE, types.wrapped(type));
+        }
+
+        // a builder setter takes the type of a required position, and the nullable value type that the InputValue wraps otherwise
+        private ClientBuilders.Slot slot(String name, TypeRef type, Presence presence) {
+            boolean required = presence == Presence.REQUIRED;
+            return new ClientBuilders.Slot(name, required ? types.component(type, false) : types.nullableValue(type), types.wrapped(type), required);
         }
 
         private TypeSpec.Builder recordSpec(Names names) {
@@ -569,7 +585,16 @@ final class ClientEmitter implements Emitter {
                 variables.addRecordComponent(component.build());
             }
             add(variablesNames, variables);
-            add(operation.names(), request(operation, JavaTypes.className(variablesNames)));
+            TypeSpec.Builder request = request(operation, JavaTypes.className(variablesNames));
+            if (options.clientStyle() == ClientStyle.APOLLO_LEGACY) {
+                List<ClientBuilders.Slot> slots = new ArrayList<>();
+                for (Variable variable : operation.variables()) {
+                    slots.add(slot(ClientIdentifiers.of(variable.name()), variable.type(), variable.presence()));
+                }
+                ClassName self = JavaTypes.className(operation.names());
+                ClientBuilders.add(request, self, self.simpleName(), slots, self, JavaTypes.className(variablesNames));
+            }
+            add(operation.names(), request);
         }
 
         // one method for each operation, named like the operation with a lower-case first letter, whose parameters are the variables as the
