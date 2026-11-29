@@ -26,6 +26,16 @@ import example.client.ExampleClient.SignUpInput
 import example.client.ExampleClient.ValidationError
 import example.client.ExampleClient.ValidationErrorCode
 import example.client.ServiceClient
+import example.codegen.current.GeneratedClient
+import example.codegen.current.model.RecentBooks
+import example.codegen.current.model.RecentBooksVariables
+import example.codegen.current.model.SignInSignInErrorSecurityError
+import example.codegen.older.model.SignInSignIn as OlderSignInPayload
+import example.codegen.older.model.SignInSignInErrorOther
+import example.codegen.older.model.SignUpSignUp as OlderSignUpPayload
+import example.codegen.older.model.SignUpSignUpErrorValidationError as OlderValidationError
+import example.codegen.older.model.ValidationErrorCode as OlderValidationErrorCode
+import io.micronaut.graphql.tools.client.InputValue
 import groovy.transform.CompileStatic
 import groovy.transform.Canonical
 import io.micronaut.graphql.tools.client.GraphQLHttpClient
@@ -63,12 +73,15 @@ class SmokeScenarios {
 
     private final ExampleClient client
     private final ServiceClient service
+    private final GeneratedClient generated
     private final GraphQLHttpClient lowLevel
     private final GeneratorVersionGuard guard
     private int scenarios
 
-    SmokeScenarios(ExampleClient client, ServiceClient service, @GraphQLClient('example') GraphQLHttpClient lowLevel, GeneratorVersionGuard guard) {
+    SmokeScenarios(ExampleClient client, ServiceClient service, GeneratedClient generated,
+                   @GraphQLClient('example') GraphQLHttpClient lowLevel, GeneratorVersionGuard guard) {
         this.guard = guard
+        this.generated = generated
         this.client = client
         this.service = service
         this.lowLevel = lowLevel
@@ -86,7 +99,28 @@ class SmokeScenarios {
         typedLowLevelQuery()
         dynamicLowLevelQuery()
         generatorVersionCheck()
+        generatedModels()
         scenarios
+    }
+
+    private void generatedModels() {
+        scenario('the generated models: variables with three presence states, a descriptor and unknown values')
+        expect('omitted variable', generated.recentBooks(InputValue.<Integer> omitted()).size(), 3)
+        expect('explicit null variable', generated.recentBooks(InputValue.<Integer> nullValue()).size(), 5)
+        expect('present variable', generated.recentBooks(InputValue.of(2)).size(), 2)
+        expect('generated interface', generated.searchProfile('bob', InputValue.<Integer> omitted())*.username(), ['bob'])
+        expect('a known union member', generated.signIn('test', 'wrong').error() instanceof SignInSignInErrorSecurityError, true)
+        GraphQLResponse<List<example.codegen.current.model.RecentBooksRecentBooks>> byDescriptor =
+                lowLevel.executeBlocking(new RecentBooks(new RecentBooksVariables(InputValue.of(1))))
+        expect('descriptor', byDescriptor.dataOrThrow().size(), 1)
+        GraphQLResponse<OlderSignUpPayload> signUp = lowLevel.executeBlocking(new example.codegen.older.model.SignUp(
+                new example.codegen.older.model.SignUpVariables(new example.codegen.older.model.SignUpInput('test', 'secret', 'Test', 'Test'))))
+        expect('unknown enum value is the default constant', ((OlderValidationError) signUp.dataOrThrow().error()).validationCode(),
+                OlderValidationErrorCode.UNKNOWN__)
+        GraphQLResponse<OlderSignInPayload> signIn = lowLevel.executeBlocking(new example.codegen.older.model.SignIn(
+                new example.codegen.older.model.SignInVariables('test', 'wrong')))
+        expect('unknown typename is the other record', signIn.dataOrThrow().error() instanceof SignInSignInErrorOther, true)
+        expect('unknown typename is kept', ((SignInSignInErrorOther) signIn.dataOrThrow().error()).__typename(), 'SecurityError')
     }
 
     private void generatorVersionCheck() {
