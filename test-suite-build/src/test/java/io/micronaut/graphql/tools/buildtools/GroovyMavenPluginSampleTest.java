@@ -17,6 +17,7 @@ package io.micronaut.graphql.tools.buildtools;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -41,5 +42,21 @@ class GroovyMavenPluginSampleTest extends MavenPluginSampleContract {
         assertNotEquals(0, without.exitCode(), without.output());
         assertTrue(without.output().contains("package placed does not exist") || without.output().contains("unable to resolve class placed.Placed"),
                 without.output());
+    }
+
+    /** The classes of the project are Groovy classes that GMavenPlus compiled, with the generated directory as one of its sources. */
+    @Test
+    void gMavenPlusCompilesTheGeneratedDirectoryAndTheProject() throws java.io.IOException {
+        MavenSample sample = MavenSample.copyOf(sample(), "groovy-compile");
+
+        MavenSample.Result built = sample.run("compile");
+
+        assertEquals(0, built.exitCode(), built.output());
+        assertTrue(java.nio.file.Files.isRegularFile(sample.file("target/generated-sources/graphql-tools/groovy/placed/Placed.groovy")), built.output());
+        for (String type : new String[] {"example/Main", "placed/Placed"}) {
+            byte[] bytes = java.nio.file.Files.readAllBytes(sample.file("target/classes/" + type + ".class"));
+            assertTrue(new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1).contains("groovy/lang/GroovyObject"),
+                    type + " is a Groovy class");
+        }
     }
 }
