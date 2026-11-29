@@ -56,6 +56,17 @@ An interface is a plain interface, and the generator reports why, when a member 
 
 An interface type has one abstract accessor for each of its fields that has no arguments, and the interface is `@Introspected` with `@AccessorsStyle(readPrefixes = "")`, which is what the library needs to read the fluent accessors of an interface (see the models page).
 
+== Root resolver contracts
+
+In server mode the generator writes the resolver contracts of the root types in `resolverPackage`: one interface for each field of `Query`, `Mutation` and `Subscription` by default (`rootContracts` is `PER_FIELD`), named by `contractNameTemplate`, `{Field}{Operation}Resolver`, so `Query.book` is `BookQueryResolver`. `PER_TYPE` writes one interface for each root type, named by the type and `Contract` (`QueryContract`), with a method for every field, and `NONE` writes none.
+
+* A contract extends the marker of its operation (`QueryResolver`, `MutationResolver` or `SubscriptionResolver`). It carries no bean stereotype and no `@GraphQLRootResolver`, and it is never sealed, because Micronaut AOP subclasses its implementations. You write `implements BookQueryResolver` on your own bean and nothing else.
+* A method has the name of its field and the parameters of the field arguments in schema order, named after the arguments, so the arguments bind by name. A nullable argument or result is a boxed, `@Nullable` type, a non-null `Int`, `Float` and `Boolean` is a primitive, and a subscription method returns `Publisher<T>` (the `subscriptionReturnType` option). The field description becomes the Javadoc and a deprecated field becomes `@Deprecated`.
+* The generator emits `@GraphQLSchemaCoordinate` on a method only when the method name differs from the field name, which the default naming never produces. The same field name on `Query` and `Subscription` therefore gives two contracts, each bound by its marker.
+* One bean can implement several contracts. Only the methods that implement a contract method are candidates for binding, so a public helper method of the bean does not trip strict mode.
+* A contract method has no injected parameter (`DataFetchingEnvironment`, the context, a data loader or the request): an implementation that adds a parameter would no longer override the method and would count as a helper. A field that needs one is resolved by a hand-written method, as <<resolverParameters,Resolver Parameters>> describes, with the same argument names.
+* A field or an argument whose name is a keyword of the output language fails the generation with the error `reserved-name`, because the generator has no renaming option yet.
+
 == Client models
 
 With `mode` set to `CLIENT` the generator reads the operation documents of the client as well as its schema, and writes Java sources that Java, Kotlin and Groovy callers use: for each operation a request class, a record of its variables and the records of its result, and the enums and input records that the operations reach. They are in one package, `modelPackage`, with a `package-info.java` that is null-marked when the nullable annotation is JSpecify, which is the default in this mode.

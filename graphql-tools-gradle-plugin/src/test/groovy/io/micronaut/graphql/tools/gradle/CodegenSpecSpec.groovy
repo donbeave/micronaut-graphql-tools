@@ -22,6 +22,7 @@ import io.micronaut.graphql.tools.codegen.ModelStyle
 import io.micronaut.graphql.tools.codegen.NameConstants
 import io.micronaut.graphql.tools.codegen.SealedAbstractTypes
 import io.micronaut.graphql.tools.codegen.Options
+import io.micronaut.graphql.tools.codegen.RootContracts
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
@@ -82,7 +83,7 @@ class CodegenSpecSpec extends Specification {
         spec.typeNamePrefix.set('Pre')
         spec.typeNameSuffix.set('Suf')
         spec.nullableAnnotation.set('com.example.Nullable')
-        spec.rootContracts.set(false)
+        spec.rootContracts.set('NONE')
         spec.contractNameTemplate.set('{Field}Contract')
         spec.kotlinSuspend.set(true)
         spec.subscriptionReturnType.set('kotlinx.coroutines.flow.Flow')
@@ -104,7 +105,7 @@ class CodegenSpecSpec extends Specification {
                 .resolverPackage('com.example.r').namesPackage('com.example.n').generatedAnnotation('com.example.Gen')
                 .modelStyle(ModelStyle.BEAN).interfaceTypes(['Node', 'Entity']).sealedAbstractTypes(SealedAbstractTypes.NEVER).inputOmission(InputOmission.ARGUMENT_VALUE)
                 .omissionFields(['Pet.*', '*.note']).typeNamePrefix('Pre')
-                .typeNameSuffix('Suf').nullableAnnotation('com.example.Nullable').rootContracts(false)
+                .typeNameSuffix('Suf').nullableAnnotation('com.example.Nullable').rootContracts(RootContracts.NONE)
                 .contractNameTemplate('{Field}Contract').kotlinSuspend(true)
                 .subscriptionReturnType('kotlinx.coroutines.flow.Flow')
                 .typeMappings([DateTime: 'java.time.Instant', Url: 'java.net.URI']).nameConstants(NameConstants.TYPES)

@@ -107,7 +107,7 @@ class OptionsSpec extends Specification {
 
     def "the round trip holds for every combination of the enums and booleans"() {
         expect:
-        [Language.values(), Mode.values(), ModelStyle.values(), NameConstants.values(), SealedAbstractTypes.values(), InputOmission.values(), [true, false], [true, false]].combinations().every {
+        [Language.values(), Mode.values(), ModelStyle.values(), NameConstants.values(), SealedAbstractTypes.values(), InputOmission.values(), RootContracts.values(), [true, false]].combinations().every {
             def o = Options.builder().packageName('p').language(it[0]).mode(it[1]).modelStyle(it[2]).nameConstants(it[3])
                     .sealedAbstractTypes(it[4]).inputOmission(it[5]).rootContracts(it[6]).commentsAsDescriptions(it[7]).build()
             Options.fromMap(o.toMap()).options() == o
@@ -172,7 +172,7 @@ class OptionsSpec extends Specification {
         'nameConstants'    | 'ALL'    | Diagnostic.INVALID_OPTION_VALUE
         'sealedAbstractTypes' | 'ALWAYS' | Diagnostic.INVALID_OPTION_VALUE
         'inputOmission'    | 'ALWAYS' | Diagnostic.INVALID_OPTION_VALUE
-        'rootContracts'    | 'yes'    | Diagnostic.INVALID_OPTION_VALUE
+        'rootContracts'    | 'false'    | Diagnostic.INVALID_OPTION_VALUE
         'kotlinSuspend'    | 'TRUE'   | Diagnostic.INVALID_OPTION_VALUE
         'includes.size'    | 'many'   | Diagnostic.INVALID_OPTION_VALUE
         'excludes.size'    | '-1'     | Diagnostic.INVALID_OPTION_VALUE
@@ -313,7 +313,7 @@ class OptionsSpec extends Specification {
                 .resolverPackage('com.example.r').namesPackage('com.example.n').generatedAnnotation('jakarta.annotation.Generated')
                 .modelStyle(ModelStyle.BEAN).interfaceTypes(['Node', 'Entity']).sealedAbstractTypes(SealedAbstractTypes.NEVER).inputOmission(InputOmission.ARGUMENT_VALUE)
                 .omissionFields(['PetInput.*', '*.note']).typeNamePrefix('Gql').typeNameSuffix('Dto')
-                .nullableAnnotation('org.jspecify.annotations.Nullable').rootContracts(false)
+                .nullableAnnotation('org.jspecify.annotations.Nullable').rootContracts(RootContracts.NONE)
                 .contractNameTemplate('{Operation}{Field}Contract').kotlinSuspend(true)
                 .subscriptionReturnType('kotlinx.coroutines.flow.Flow')
                 .typeMappings([Date: 'java.time.LocalDate', 'Query.now': 'java.time.Instant', 'DateTime': 'java.time.OffsetDateTime'])

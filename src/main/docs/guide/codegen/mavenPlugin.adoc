@@ -82,7 +82,7 @@ A parameter is a component of `Options` of the generator, with the same name and
 | `typeNamePrefix` | `micronaut.graphql.tools.codegen.type.name.prefix` | empty
 | `typeNameSuffix` | `micronaut.graphql.tools.codegen.type.name.suffix` | empty
 | `nullableAnnotation` | `micronaut.graphql.tools.codegen.nullable.annotation` | `io.micronaut.core.annotation.Nullable` (client mode: `org.jspecify.annotations.Nullable`)
-| `rootContracts` | `micronaut.graphql.tools.codegen.root.contracts` | `true`
+| `rootContracts` | `micronaut.graphql.tools.codegen.root.contracts` | `PER_FIELD`
 | `contractNameTemplate` | `micronaut.graphql.tools.codegen.contract.name.template` | `{Field}{Operation}Resolver`
 | `kotlinSuspend` | `micronaut.graphql.tools.codegen.kotlin.suspend` | `false`
 | `subscriptionReturnType` | `micronaut.graphql.tools.codegen.subscription.return.type` | `org.reactivestreams.Publisher`

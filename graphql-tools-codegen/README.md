@@ -62,7 +62,7 @@ reference; this is the summary.
 | `omissionFields` | list of `Type.field` selectors, `*` for either part | empty: every nullable field of every input type; needs `inputOmission` `ARGUMENT_VALUE` |
 | `typeNamePrefix`, `typeNameSuffix` | string | empty |
 | `nullableAnnotation` | class name, empty for none | `io.micronaut.core.annotation.Nullable`; `org.jspecify.annotations.Nullable` in client mode |
-| `rootContracts` | `true` or `false` | `true` |
+| `rootContracts` | `PER_FIELD`, `PER_TYPE` or `NONE` | `PER_FIELD` |
 | `contractNameTemplate` | string with `{Field}` and `{Operation}` | `{Field}{Operation}Resolver` |
 | `kotlinSuspend` | `true` or `false` | `false`; needs `language` `KOTLIN` |
 | `subscriptionReturnType` | class name | `org.reactivestreams.Publisher` |
@@ -148,7 +148,7 @@ because Java generics are invariant and the generator writes no wildcards, and t
 narrowed value (`Node` in the interface, `Folder` in the object) is left alone, because a Java accessor may return a subtype. The root types are not models: each field of
 `Query`, `Mutation` and `Subscription` is a `ResolverContract` named by `contractNameTemplate` in `resolverPackage`, extending
 `QueryResolver`, `MutationResolver` or `SubscriptionResolver`. With `kotlinSuspend` a query or mutation method has the wrapper `SUSPEND`;
-a subscription method is wrapped in `subscriptionReturnType`. `rootContracts=false` generates none, and the fields of the root types are still validated. An `extend schema` block without a `schema` block adds its operations to the implicit roots (`Query`, `Mutation`, `Subscription`) that the files define. Every list is in schema order.
+a subscription method is wrapped in `subscriptionReturnType`. `rootContracts` `PER_TYPE` groups the fields of a root type into one contract named by the type and `Contract`, and `NONE` generates none; the fields of the root types are still validated. An `extend schema` block without a `schema` block adds its operations to the implicit roots (`Query`, `Mutation`, `Subscription`) that the files define. Every list is in schema order.
 
 **Documentation.** The description is the SDL description, or with `commentsAsDescriptions` the `#` comment lines before a definition
 (a line that holds only `#` ends them), as graphql-java reads them. Neither JavaPoet nor KotlinPoet escapes comment text, so the loader

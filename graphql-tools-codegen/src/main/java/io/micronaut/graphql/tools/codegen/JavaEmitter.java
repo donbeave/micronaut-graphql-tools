@@ -16,6 +16,8 @@
 package io.micronaut.graphql.tools.codegen;
 
 import io.micronaut.graphql.tools.codegen.ir.AbstractType;
+import io.micronaut.graphql.tools.codegen.ir.Argument;
+import io.micronaut.graphql.tools.codegen.ir.ContractMethod;
 import io.micronaut.graphql.tools.codegen.ir.EnumType;
 import io.micronaut.graphql.tools.codegen.ir.EnumValue;
 import io.micronaut.graphql.tools.codegen.ir.Field;
@@ -25,9 +27,11 @@ import io.micronaut.graphql.tools.codegen.ir.Ir;
 import io.micronaut.graphql.tools.codegen.ir.ModelType;
 import io.micronaut.graphql.tools.codegen.ir.NameClass;
 import io.micronaut.graphql.tools.codegen.ir.NameConstant;
+import io.micronaut.graphql.tools.codegen.ir.ResolverContract;
 import io.micronaut.graphql.tools.codegen.ir.shared.Docs;
 import io.micronaut.graphql.tools.codegen.ir.shared.Names;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
+import io.micronaut.graphql.tools.codegen.ir.shared.Wrapper;
 import io.micronaut.sourcegen.javapoet.AnnotationSpec;
 import io.micronaut.sourcegen.javapoet.ClassName;
 import io.micronaut.sourcegen.javapoet.FieldSpec;
@@ -96,6 +100,11 @@ final class JavaEmitter implements Emitter {
             files.add(new GeneratedFile(path(names.packageName(), names.simpleName()), inputFile(type, options)));
             packages.add(names.packageName());
             modelPackages.add(names.packageName());
+        }
+        for (ResolverContract contract : ir.contracts()) {
+            Names names = contract.names();
+            files.add(new GeneratedFile(path(names.packageName(), names.simpleName()), contractFile(contract, options)));
+            packages.add(names.packageName());
         }
         for (NameClass nameClass : ir.nameClasses()) {
             files.add(new GeneratedFile(path(nameClass.packageName(), nameClass.simpleName()), nameClassFile(nameClass, options)));
@@ -224,6 +233,29 @@ final class JavaEmitter implements Emitter {
                 component.addAnnotation(DEPRECATED);
             }
             spec.addRecordComponent(component.build());
+        }
+        return write(names.packageName(), spec);
+    }
+
+    private static String contractFile(ResolverContract contract, Options options) {
+        Names names = contract.names();
+        TypeSpec.Builder spec = TypeSpec.interfaceBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
+        spec.addJavadoc("The resolver contract of $L.\n", contract.methods().size() == 1
+                ? "the field " + contract.methods().get(0).coordinate() : "the root type " + names.sdlName());
+        generated(spec, options);
+        spec.addSuperinterface(ClassName.bestGuess(contract.marker()));
+        JavaTypes types = new JavaTypes(options.nullableAnnotation());
+        for (ContractMethod method : contract.methods()) {
+            MethodSpec.Builder builder = MethodSpec.methodBuilder(method.name())
+                    .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
+                    .returns(method.wrapper().shape() == Wrapper.Shape.GENERIC
+                            ? ParameterizedTypeName.get(ClassName.bestGuess(method.wrapper().className()), types.wrapped(method.returns()))
+                            : types.component(method.returns(), false));
+            documentation(builder, method.docs());
+            for (Argument argument : method.arguments()) {
+                builder.addParameter(types.component(argument.type(), false), argument.name());
+            }
+            spec.addMethod(builder.build());
         }
         return write(names.packageName(), spec);
     }

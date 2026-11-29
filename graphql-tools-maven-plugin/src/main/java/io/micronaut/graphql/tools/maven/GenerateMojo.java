@@ -162,9 +162,9 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "nullable.annotation")
     private String nullableAnnotation;
 
-    /** Whether a resolver contract is generated for the root types. */
-    @Parameter(property = PROPERTY + "root.contracts", defaultValue = "true")
-    private boolean rootContracts;
+    /** How the resolver contracts of the root types are grouped: {@code PER_FIELD}, {@code PER_TYPE} or {@code NONE}. */
+    @Parameter(property = PROPERTY + "root.contracts", defaultValue = "PER_FIELD")
+    private String rootContracts;
 
     /** The name of a resolver contract, with the placeholders {@code {Field}} and {@code {Operation}}. */
     @Parameter(property = PROPERTY + "contract.name.template", defaultValue = Options.DEFAULT_CONTRACT_NAME_TEMPLATE)
@@ -395,7 +395,7 @@ public class GenerateMojo extends AbstractMojo {
         put(map, "typeNamePrefix", typeNamePrefix);
         put(map, "typeNameSuffix", typeNameSuffix);
         putClassName(map, "nullableAnnotation", nullableAnnotation);
-        map.put("rootContracts", Boolean.toString(rootContracts));
+        put(map, "rootContracts", rootContracts);
         put(map, "contractNameTemplate", contractNameTemplate);
         map.put("kotlinSuspend", Boolean.toString(kotlinSuspend));
         put(map, "subscriptionReturnType", subscriptionReturnType);

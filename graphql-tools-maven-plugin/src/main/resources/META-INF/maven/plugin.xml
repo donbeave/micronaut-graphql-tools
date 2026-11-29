@@ -187,10 +187,10 @@
         </parameter>
         <parameter>
           <name>rootContracts</name>
-          <type>boolean</type>
+          <type>java.lang.String</type>
           <required>false</required>
           <editable>true</editable>
-          <description>Whether a resolver contract is generated for the root types.</description>
+          <description>How the resolver contracts of the root types are grouped: PER_FIELD, PER_TYPE or NONE.</description>
         </parameter>
         <parameter>
           <name>contractNameTemplate</name>
@@ -293,7 +293,7 @@
         <typeNamePrefix implementation="java.lang.String">${micronaut.graphql.tools.codegen.type.name.prefix}</typeNamePrefix>
         <typeNameSuffix implementation="java.lang.String">${micronaut.graphql.tools.codegen.type.name.suffix}</typeNameSuffix>
         <nullableAnnotation implementation="java.lang.String">${micronaut.graphql.tools.codegen.nullable.annotation}</nullableAnnotation>
-        <rootContracts implementation="boolean" default-value="true">${micronaut.graphql.tools.codegen.root.contracts}</rootContracts>
+        <rootContracts implementation="java.lang.String" default-value="PER_FIELD">${micronaut.graphql.tools.codegen.root.contracts}</rootContracts>
         <contractNameTemplate implementation="java.lang.String" default-value="{Field}{Operation}Resolver">${micronaut.graphql.tools.codegen.contract.name.template}</contractNameTemplate>
         <kotlinSuspend implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.kotlin.suspend}</kotlinSuspend>
         <subscriptionReturnType implementation="java.lang.String" default-value="org.reactivestreams.Publisher">${micronaut.graphql.tools.codegen.subscription.return.type}</subscriptionReturnType>

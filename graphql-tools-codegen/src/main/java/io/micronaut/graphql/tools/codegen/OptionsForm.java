@@ -104,7 +104,7 @@ final class OptionsForm {
         reader.string("typeNamePrefix", b::typeNamePrefix);
         reader.string("typeNameSuffix", b::typeNameSuffix);
         reader.string("nullableAnnotation", b::nullableAnnotation);
-        reader.bool("rootContracts", b::rootContracts);
+        reader.enumValue("rootContracts", RootContracts.values(), b::rootContracts);
         reader.string("contractNameTemplate", b::contractNameTemplate);
         reader.bool("kotlinSuspend", b::kotlinSuspend);
         reader.string("subscriptionReturnType", b::subscriptionReturnType);

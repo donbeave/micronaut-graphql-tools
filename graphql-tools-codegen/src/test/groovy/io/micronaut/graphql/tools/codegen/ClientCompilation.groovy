@@ -47,7 +47,17 @@ class ClientCompilation {
         run(work, generated, extra, clientSchemaDir, true)
     }
 
-    private static Result run(Path work, List<GeneratedFile> generated, Map<String, String> extra, Path clientSchemaDir, boolean processors) {
+    /**
+     * Compiles generated server sources and the Java next to them with the test class path and all the processors, with the
+     * compile-time checks of the resolvers reading the schema from {@code schemaDir}.
+     */
+    static Result server(Path work, List<GeneratedFile> generated, Map<String, String> extra, Path schemaDir) {
+        run(work, generated, extra, null, true, ["-Amicronaut.graphql.tools.processor.schema.dirs=${schemaDir}".toString(),
+                                                  "-Amicronaut.graphql.tools.processor.module.dir=${schemaDir.parent}".toString()])
+    }
+
+    private static Result run(Path work, List<GeneratedFile> generated, Map<String, String> extra, Path clientSchemaDir, boolean processors,
+                              List<String> extraArguments = []) {
         Path sources = Files.createDirectories(work.resolve('sources'))
         Path classes = Files.createDirectories(work.resolve('classes'))
         List<Path> units = []
@@ -64,14 +74,17 @@ class ClientCompilation {
         if (processors) {
             arguments.add('-proc:full')
             Path client = Files.createDirectories(work.resolve('client/models'))
-            clientSchemaDir.toFile().eachFileRecurse { File file ->
+            clientSchemaDir?.toFile()?.eachFileRecurse { File file ->
                 if (file.isFile() && (file.name.endsWith('.graphqls') || file.name.endsWith('.graphql'))) {
                     Path target = client.resolve(clientSchemaDir.relativize(file.toPath()).toString())
                     Files.createDirectories(target.parent)
                     Files.copy(file.toPath(), target)
                 }
             }
-            arguments.add("-A${CLIENT_DIRS}=${work.resolve('client')}".toString())
+            if (clientSchemaDir != null) {
+                arguments.add("-A${CLIENT_DIRS}=${work.resolve('client')}".toString())
+            }
+            arguments.addAll(extraArguments)
         } else {
             arguments.add('-proc:none')
         }

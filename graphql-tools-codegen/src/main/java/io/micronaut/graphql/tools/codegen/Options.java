@@ -64,10 +64,13 @@ import java.util.Objects;
  * @param nullableAnnotation     the class name of the annotation on a nullable type, or the empty string for none. Default
  *                               {@code io.micronaut.core.annotation.Nullable} in server mode and
  *                               {@code org.jspecify.annotations.Nullable} in client mode.
- * @param rootContracts          whether a resolver contract is generated for the root types. Default {@code true}.
+ * @param rootContracts          how the resolver contracts of the root types are grouped: {@code PER_FIELD} is one contract for
+ *                               each root field, {@code PER_TYPE} one for each root type and {@code NONE} none. Default
+ *                               {@code PER_FIELD}.
  * @param contractNameTemplate   the name of a resolver contract, with the placeholders {@code {Field}} (the field name with a
  *                               capital first letter) and {@code {Operation}} (the root type name). Default
- *                               {@code {Field}{Operation}Resolver}.
+ *                               {@code {Field}{Operation}Resolver}. A {@code PER_TYPE} contract is named by the root type name and
+ *                               {@code Contract}.
  * @param kotlinSuspend          whether a Kotlin contract method is {@code suspend}. Default {@code false}; it needs the language
  *                               {@code KOTLIN}.
  * @param subscriptionReturnType the class name of the type that a subscription method returns. Default
@@ -108,7 +111,7 @@ public record Options(
         String typeNamePrefix,
         String typeNameSuffix,
         String nullableAnnotation,
-        boolean rootContracts,
+        RootContracts rootContracts,
         String contractNameTemplate,
         boolean kotlinSuspend,
         String subscriptionReturnType,
@@ -155,6 +158,7 @@ public record Options(
         Objects.requireNonNull(generatedAnnotation, "generatedAnnotation");
         Objects.requireNonNull(modelStyle, "modelStyle");
         Objects.requireNonNull(sealedAbstractTypes, "sealedAbstractTypes");
+        Objects.requireNonNull(rootContracts, "rootContracts");
         Objects.requireNonNull(inputOmission, "inputOmission");
         Objects.requireNonNull(typeNamePrefix, "typeNamePrefix");
         Objects.requireNonNull(typeNameSuffix, "typeNameSuffix");
@@ -291,7 +295,7 @@ public record Options(
         private String typeNamePrefix = "";
         private String typeNameSuffix = "";
         private String nullableAnnotation;
-        private boolean rootContracts = true;
+        private RootContracts rootContracts = RootContracts.PER_FIELD;
         private String contractNameTemplate = DEFAULT_CONTRACT_NAME_TEMPLATE;
         private boolean kotlinSuspend;
         private String subscriptionReturnType = DEFAULT_SUBSCRIPTION_RETURN_TYPE;
@@ -478,7 +482,7 @@ public record Options(
          * @param value the value
          * @return this builder
          */
-        public Builder rootContracts(boolean value) {
+        public Builder rootContracts(RootContracts value) {
             this.rootContracts = value;
             return this;
         }

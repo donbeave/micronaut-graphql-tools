@@ -169,7 +169,7 @@ under the same rules):
 | Models | `omissionFields` | list of `Type.field` selectors, `*` for either part | empty (every nullable input field) |
 | Models | `typeNamePrefix`, `typeNameSuffix` | string | empty |
 | Models | `nullableAnnotation` | class name, empty for none | `io.micronaut.core.annotation.Nullable`; `org.jspecify.annotations.Nullable` in client mode |
-| Contracts | `rootContracts` | boolean | `true` |
+| Contracts | `rootContracts` | enum `PER_FIELD`, `PER_TYPE`, `NONE` | `PER_FIELD` |
 | Contracts | `contractNameTemplate` | string | `{Field}{Operation}Resolver` |
 | Contracts | `kotlinSuspend` | boolean | `false` |
 | Contracts | `subscriptionReturnType` | class name | `org.reactivestreams.Publisher` |
