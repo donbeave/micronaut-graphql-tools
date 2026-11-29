@@ -441,7 +441,7 @@ graphql-java `default` leg and `ubuntu-latest`, and each states them in its name
   score (the spread of the repeated runs) and the bytes per operation. A row is flagged as a regression when the score is worse by more than 10
   percent (`--threshold`) and the two scores differ by more than the sum of their errors; the summary then lists each flagged benchmark with both numbers.
 - `startup` runs the command above with `--reference-root` on a second checkout of the commit in `test-suite-benchmarks/startup-reference-commit`, and archives `startup-benchmark.json` and `startup-reference.json` as `startup-nightly-<ref>`. Both builds start their cold JVMs in turn on the same runner, so its summary prints the medians and the change against the reference of the same run; read that change first. The change against the last successful run is printed too, and it compares two runners (`test-suite-benchmarks/README.md`, "The start-up reference").
-- `compile-time` runs `:test-suite-build:compileTimeBudget` and archives the profile as `compile-time-nightly-<ref>`.
+- `compile-time` runs `:test-suite-build:compileTimeBudget` and then `:test-suite-build:generationPerf` (the generation of a schema of 1,000 types and 20,000 fields: cold, warm, unchanged and edit times), and archives both profiles as `compile-time-nightly-<ref>`.
 
 The previous run is the last successful run of the workflow. To read a result, open the run, read the summary and read the
 allocation columns first: bytes per operation do not depend on the runner, while a time change inside the reported error is noise. To refresh a
