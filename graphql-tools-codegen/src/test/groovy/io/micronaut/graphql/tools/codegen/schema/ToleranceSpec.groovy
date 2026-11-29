@@ -109,7 +109,9 @@ class ToleranceSpec extends Specification {
 
         expect:
         strict.hasErrors()
-        strict.diagnostics()*.code() == [Diagnostic.CLIENT_SCHEMA_INVALID]
+        strict.diagnostics()*.code() == [Diagnostic.DEPRECATED_REQUIRED_INPUT, Diagnostic.DEPRECATED_REQUIRED_INPUT]
+        strict.diagnostics().every { it.isError() }
+        strict.diagnostics()*.message().any { it.contains("'Filter.old'") && it.contains('schema.graphqls') }
         !relaxed.hasErrors()
         relaxed.diagnostics()*.code() == [Diagnostic.DEPRECATED_REQUIRED_INPUT, Diagnostic.DEPRECATED_REQUIRED_INPUT]
         relaxed.diagnostics()*.message().any { it.contains("'Filter.old'") && it.contains('schema.graphqls') }

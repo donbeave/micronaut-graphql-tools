@@ -97,16 +97,20 @@ final class ClientSchema {
 
     private static GraphQLSchema read(MergedSchema merged, DeprecatedRequiredInputs deprecated, List<Diagnostic> diagnostics) {
         TypeDefinitionRegistry registry = new TypeDefinitionRegistry();
-        merged.definitions.stream().map(definition -> deprecated == DeprecatedRequiredInputs.ALLOW
-                ? allowDeprecatedRequired(definition, diagnostics) : definition).forEach(definition -> registry.add(definition).ifPresent(error -> {
+        merged.definitions.stream().map(definition -> checkDeprecatedRequired(definition, deprecated, diagnostics)).forEach(definition -> registry.add(definition).ifPresent(error -> {
             throw new SchemaProblem(List.of(error));
         }));
         return UnExecutableSchemaGenerator.makeUnExecutableSchema(registry);
     }
 
-    // the check of graphql-java rejects a required input that is deprecated: the copy that it checks has the directive removed, and
-    // the generated sources still read the deprecation from the merged definitions
-    private static SDLDefinition<?> allowDeprecatedRequired(SDLDefinition<?> definition, List<Diagnostic> diagnostics) {
+    // a required input that is deprecated is reported here, an error or a warning as the option says, the same on every graphql-java
+    // version: the copy that graphql-java checks has the directive removed, and the generated sources still read the deprecation from
+    // the merged definitions
+    private static SDLDefinition<?> checkDeprecatedRequired(SDLDefinition<?> definition, DeprecatedRequiredInputs deprecated,
+                                                            List<Diagnostic> diagnostics) {
+        Diagnostic.Severity severity = deprecated == DeprecatedRequiredInputs.ALLOW ? Diagnostic.Severity.WARNING : Diagnostic.Severity.ERROR;
+        String hint = deprecated == DeprecatedRequiredInputs.ALLOW ? ""
+                : " Remove @deprecated, make the input optional, or set deprecatedRequiredInputs to ALLOW.";
         return (SDLDefinition<?>) new AstTransformer().transform(definition, new NodeVisitorStub() {
             @Override
             public TraversalControl visitInputValueDefinition(InputValueDefinition input, TraverserContext<Node> context) {
@@ -117,9 +121,8 @@ final class ClientSchema {
                 Node<?> parent = context.getParentNode();
                 String owner = parent instanceof NamedNode<?> named ? named.getName() + "." : "";
                 Origin origin = SchemaLoader.origin(input);
-                diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.DEPRECATED_REQUIRED_INPUT,
-                        "The required input '" + owner + input.getName() + "' at " + origin + " is deprecated. The option"
-                                + " deprecatedRequiredInputs ALLOW lets it pass.", null, origin));
+                diagnostics.add(new Diagnostic(severity, Diagnostic.DEPRECATED_REQUIRED_INPUT,
+                        "The required input '" + owner + input.getName() + "' at " + origin + " is deprecated." + hint, null, origin));
                 return TreeTransformerUtil.changeNode(context, input.transform(builder -> builder.directives(
                         input.getDirectives().stream().filter(directive -> !"deprecated".equals(directive.getName())).toList())));
             }
