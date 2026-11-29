@@ -35,7 +35,8 @@ class GraphQLCodeGeneratorSpec extends Specification {
         then:
         result.diagnostics().empty
         !result.hasErrors()
-        result.files()*.path() == ['com/example/names/QueryNames.java', 'com/example/names/package-info.java']
+        result.files()*.path() == ['com/example/names/QueryNames.java', 'com/example/names/package-info.java',
+                                   'com/example/resolver/HelloQueryResolver.java', 'com/example/resolver/package-info.java']
     }
 
     def "the builder takes a list of files too, and keeps the output directory"() {

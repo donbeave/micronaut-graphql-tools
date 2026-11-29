@@ -19,6 +19,7 @@ import io.micronaut.graphql.tools.codegen.Diagnostic
 import io.micronaut.graphql.tools.codegen.Language
 import io.micronaut.graphql.tools.codegen.NameConstants
 import io.micronaut.graphql.tools.codegen.Options
+import io.micronaut.graphql.tools.codegen.RootContracts
 import io.micronaut.graphql.tools.codegen.Origin
 import spock.lang.Specification
 import spock.lang.Unroll
@@ -338,10 +339,10 @@ class IrDiagnosticsSpec extends Specification {
         build('type Query { a: record }\ntype record { x: Int }', OPTIONS.toBuilder().typeNamePrefix('Gql').build()).diagnostics().empty
     }
 
-    def "the root fields are validated when rootContracts is false"() {
+    def "the root fields are validated when rootContracts is NONE"() {
         when:
         def result = build('type Query {\n  class: String\n  b(i: Unknown): Int\n  hashCode: Int\n}',
-                OPTIONS.toBuilder().rootContracts(false).build())
+                OPTIONS.toBuilder().rootContracts(RootContracts.NONE).build())
 
         then:
         result.diagnostics()*.code() == [Diagnostic.RESERVED_NAME, Diagnostic.UNKNOWN_TYPE,
@@ -353,9 +354,9 @@ class IrDiagnosticsSpec extends Specification {
         result.ir().contracts().empty
     }
 
-    def "a valid schema with rootContracts false reports nothing and has no contract"() {
+    def "a valid schema with rootContracts NONE reports nothing and has no contract"() {
         when:
-        def result = build('type Query { a: String }', OPTIONS.toBuilder().rootContracts(false).build())
+        def result = build('type Query { a: String }', OPTIONS.toBuilder().rootContracts(RootContracts.NONE).build())
 
         then:
         result.diagnostics().empty

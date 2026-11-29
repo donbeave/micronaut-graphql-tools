@@ -37,6 +37,7 @@ import io.micronaut.graphql.tools.codegen.Mode;
 import io.micronaut.graphql.tools.codegen.NameConstants;
 import io.micronaut.graphql.tools.codegen.Options;
 import io.micronaut.graphql.tools.codegen.Origin;
+import io.micronaut.graphql.tools.codegen.RootContracts;
 import io.micronaut.graphql.tools.codegen.ScalarWireForm;
 import io.micronaut.graphql.tools.codegen.SealedAbstractTypes;
 import io.micronaut.graphql.tools.codegen.ir.AbstractType;
@@ -94,6 +95,8 @@ final class Lowering {
             Operation.QUERY, "io.micronaut.graphql.tools.resolver.QueryResolver",
             Operation.MUTATION, "io.micronaut.graphql.tools.resolver.MutationResolver",
             Operation.SUBSCRIPTION, "io.micronaut.graphql.tools.resolver.SubscriptionResolver");
+
+    private static final String CONTRACT_SUFFIX = "Contract";
 
     private static final Set<String> ROOT_TYPE_NAMES = Set.of("Query", "Mutation", "Subscription");
 
@@ -803,37 +806,52 @@ final class Lowering {
             if (type == null || type.kind != Kind.OBJECT) {
                 continue;
             }
+            List<ContractMethod> methods = new ArrayList<>();
+            Origin first = null;
             for (FieldDefinition definition : type.fields) {
                 Field field = field(type.name, definition);
-                if (options.rootContracts()) {
-                    contracts.add(contract(operation, type, field));
+                ContractMethod method = method(operation, type, field);
+                if (options.rootContracts() == RootContracts.PER_FIELD) {
+                    String simple = options.contractNameTemplate().replace("{Field}", capitalize(field.name()))
+                            .replace("{Operation}", type.name);
+                    contracts.add(contract(operation, type.name + "." + field.sdlName(), simple, List.of(method), field.origin(),
+                            "the resolver contract of the field '" + method.coordinate() + "'", true));
+                } else {
+                    methods.add(method);
+                    first = first == null ? field.origin() : first;
                 }
+            }
+            if (options.rootContracts() == RootContracts.PER_TYPE && !methods.isEmpty()) {
+                contracts.add(contract(operation, type.name, type.name + CONTRACT_SUFFIX, methods, first,
+                        "the resolver contract of the root type '" + type.name + "'", false));
             }
         }
         return contracts;
     }
 
-    private ResolverContract contract(Operation operation, MergedType type, Field field) {
+    private ContractMethod method(Operation operation, MergedType type, Field field) {
         Wrapper wrapper = operation == Operation.SUBSCRIPTION ? Wrapper.generic(options.subscriptionReturnType())
                 : options.kotlinSuspend() ? Wrapper.SUSPEND : Wrapper.PLAIN;
-        ContractMethod method = new ContractMethod(field.name(), new Coordinate(type.name, field.sdlName()), field.type(),
+        return new ContractMethod(field.name(), new Coordinate(type.name, field.sdlName()), field.type(),
                 field.arguments(), wrapper, field.docs(), field.directives(), field.origin());
-        String simple = options.contractNameTemplate().replace("{Field}", capitalize(field.name()))
-                .replace("{Operation}", type.name);
-        Names contractNames = new Names(type.name + "." + field.sdlName(), options.effectiveResolverPackage(), simple);
-        String description = "the resolver contract of the field '" + method.coordinate() + "' (" + field.origin() + ")";
+    }
+
+    private ResolverContract contract(Operation operation, String sdlName, String simple, List<ContractMethod> methods, Origin origin,
+                                      String what, boolean templated) {
+        Names contractNames = new Names(sdlName, options.effectiveResolverPackage(), simple);
+        String description = what + " (" + origin + ")";
+        String source = templated ? "The option contractNameTemplate '" + options.contractNameTemplate() + "' names "
+                : "The root type names ";
         if (ROOT_TYPE_NAMES.contains(simple)) {
-            error(Diagnostic.RESERVED_CONTRACT_NAME, "The option contractNameTemplate '" + options.contractNameTemplate() + "' names "
-                    + description + " '" + simple + "', which is the name of a root type. Add text around the placeholders, for example"
-                    + " {Field}{Operation}Resolver.", field.origin());
+            error(Diagnostic.RESERVED_CONTRACT_NAME, source + description + " '" + simple + "', which is the name of a root type. Add"
+                    + " text around the placeholders, for example {Field}{Operation}Resolver.", origin);
         }
         String problem = ReservedNames.typeNameProblem(options.language(), simple);
         if (problem != null) {
-            error(Diagnostic.RESERVED_NAME, "The option contractNameTemplate '" + options.contractNameTemplate() + "' names " + description
-                    + " '" + simple + "', which is a " + problem + ".", field.origin());
+            error(Diagnostic.RESERVED_NAME, source + description + " '" + simple + "', which is a " + problem + ".", origin);
         }
-        units.add(new Unit(contractNames.packageName(), simple, description, field.origin()));
-        return new ResolverContract(operation, contractNames, MARKERS.get(operation), List.of(method), field.origin());
+        units.add(new Unit(contractNames.packageName(), simple, description, origin));
+        return new ResolverContract(operation, contractNames, MARKERS.get(operation), methods, origin);
     }
 
     private static String capitalize(String name) {

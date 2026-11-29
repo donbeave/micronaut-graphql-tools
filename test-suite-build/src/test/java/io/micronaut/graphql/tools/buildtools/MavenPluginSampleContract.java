@@ -146,7 +146,7 @@ abstract class MavenPluginSampleContract {
         MavenSample sample = MavenSample.copyOf(sample(), "dependency-mappings");
         dependOnMappingsJar(sample);
 
-        MavenSample.Result built = sample.run("compile");
+        MavenSample.Result built = sample.run("compile", "-Dmicronaut.graphql.tools.codegen.root.contracts=NONE");
 
         assertEquals(0, built.exitCode(), built.output());
         assertTrue(Files.read(sample.file(GENERATED + "/resources/" + MAPPINGS)).contains("Money=org.lib.Money"), built.output());
