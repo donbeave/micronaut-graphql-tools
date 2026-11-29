@@ -15,7 +15,7 @@ and no other source file yet, so the plugin writes what the generator returns an
 - `GenerateMojo`: `@Mojo(name = "generate", defaultPhase = GENERATE_SOURCES, threadSafe = true)`. Every component of `Options` is a
   parameter of the same name and default, and its value is the string form of the option (`Options.fromMap`). `schemaDirectory`
   (default `src/main/resources/graphql`), `operationDirectories` (client mode: the directories of the operation documents, which may be
-  outside the project; default the schema directory), `publishTypeMappings` (default `true`; `false` writes no mappings file and adds
+  outside the project; default the schema directory), `publishTypeMappings` (default `true`; `false` writes no mappings file and no version stamp and adds
   no resource root, for all but one execution of a module that generates several clients), `outputDirectory` (default
   `target/generated-sources/graphql-tools`) and `skip` belong to the plugin. The property of a parameter is the dotted lowercase name under `micronaut.graphql.tools.codegen.`, for example
   `micronaut.graphql.tools.codegen.package.name`. A list or a map has no property.
@@ -27,7 +27,7 @@ and no other source file yet, so the plugin writes what the generator returns an
   `project.getBuild().getOutputDirectory()` (the classes of the project itself, which may hold a mappings file of an earlier build
   and would map the module's own types to external classes), so a type that a dependency maps needs no `typeMappings` entry. With
   `typeMappingsFromDependencies` off the generator reads none of them. The mappings file of the module is written to
-  `<outputDirectory>/resources` (a file of the manifest) and that directory is added with `project.addResource`.
+  `<outputDirectory>/resources` (a file of the manifest), together with the version stamp `META-INF/micronaut-graphql-tools/codegen.properties` and that directory is added with `project.addResource`.
 - The fingerprint of a run also holds the path of each dependency on the class path and the bytes of its mappings file (none when the
   option is off), so a dependency whose mappings change regenerates and one whose other content changes does not.
 - Client mode: the goal gives the generator the operation directories by label (`withOperationDirectories`; the label is the path of the

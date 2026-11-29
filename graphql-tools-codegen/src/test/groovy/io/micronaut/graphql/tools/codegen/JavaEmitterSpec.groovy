@@ -92,7 +92,7 @@ enum Size { SMALL, MEDIUM }
         then:
         files*.path() == ['com/example/model/Color.java', 'com/example/model/Size.java', 'com/example/model/package-info.java',
                 'com/example/names/GraphQLTypeNames.java', 'com/example/names/package-info.java',
-                'META-INF/micronaut-graphql-tools/type-mappings.properties']
+                'META-INF/micronaut-graphql-tools/type-mappings.properties', 'META-INF/micronaut-graphql-tools/codegen.properties']
         files.find { it.path() == 'com/example/model/package-info.java' }.content() == 'package com.example.model;\n'
     }
 

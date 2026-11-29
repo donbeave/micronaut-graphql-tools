@@ -70,6 +70,32 @@ dependencies {
     kotlinCompiler(libs.kotlin.compiler.embeddable)
 }
 
+// The version of this build is the version that the generator stamps on its output (CodegenVersionFile): a build-time resource, so that
+// the two cannot drift apart.
+val codegenVersionDir = layout.buildDirectory.dir("generated/resources/codegen-version")
+val generateCodegenVersion = tasks.register("generateCodegenVersion") {
+    description = "Writes the version of this build to a resource that the generator reads."
+    val version = project.version.toString()
+    val output = codegenVersionDir.map { it.file("io/micronaut/graphql/tools/codegen/schema/codegen-version.properties") }
+    inputs.property("version", version)
+    outputs.file(output)
+    doLast {
+        output.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText("version=$version\n")
+        }
+    }
+}
+sourceSets.main {
+    resources.srcDir(codegenVersionDir)
+}
+tasks.processResources {
+    dependsOn(generateCodegenVersion)
+}
+tasks.withType<Jar>().configureEach {
+    dependsOn(generateCodegenVersion)
+}
+
 // The generator is a build-time library: no Gradle API, no Maven API and no Micronaut runtime or injection on a main classpath, and
 // no other module of this repository. The BOMs that manage the versions are not dependencies. The check reads the resolved components by their identifier, as checkNoGraphQLJava of the
 // client does.
@@ -118,6 +144,7 @@ tasks.named<Test>("test") {
     // IrGoldenSpec compares the IR snapshots in src/test/resources/golden; -Pcodegen.golden.update=true rewrites them.
     systemProperty("codegen.golden", layout.projectDirectory.dir("src/test/resources/golden").asFile.absolutePath)
     providers.gradleProperty("codegen.golden.update").orNull?.let { systemProperty("codegen.golden.update", it) }
+    systemProperty("codegen.version", project.version.toString())
     systemProperty("codegen.readme", layout.projectDirectory.file("README.md").asFile.absolutePath)
     inputs.file(layout.projectDirectory.file("README.md")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("codegenReadme")
     inputs.files(layout.projectDirectory.dir("src/main/java").asFileTree)

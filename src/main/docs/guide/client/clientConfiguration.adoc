@@ -1,5 +1,5 @@
 [[clientConfiguration]]
-The client adds no configuration key of its own. It is configured with the keys of the Micronaut HTTP client for the service id, and with two options of the annotation processor at build time. This page lists where each setting lives.
+The client adds one configuration key of its own, `micronaut.graphql.tools.client.version-check` (see <<clientVersionCheck,Version check>>). It is otherwise configured with the keys of the Micronaut HTTP client for the service id, and with two options of the annotation processor at build time. This page lists where each setting lives.
 
 [[clientServer]]
 == The server
@@ -33,3 +33,18 @@ The client needs Micronaut Serialization and its JSON implementation (`io.micron
 == Build-time options
 
 The declarative client is checked at compile time by the annotation processor. Two options control the check: `micronaut.graphql.tools.processor.client.dirs` names the directories of the client schemas, and `micronaut.graphql.tools.processor.client.checks` switches the schema checks off. They are described on the <<compileTimeOptions,Options>> page, and the client checks on <<clientChecks,Compile-time checks>>.
+
+[[clientVersionCheck]]
+== Version check
+
+Code that the generator wrote compiles against the client of the same line: generator X.Y emits code that compiles against client X.Y.*. A milestone or release candidate counts as its own line, so `1.0.0-M5` code needs the client `1.0.0-M5`. Both build plugins stamp the generated resources with the version of the generator, in `META-INF/micronaut-graphql-tools/codegen.properties`, and the client compares that version with its own when the application context starts. A patch difference is accepted. Any other difference is handled as the key `micronaut.graphql.tools.client.version-check` says:
+
+* `WARN` (the default) logs the difference once, with both versions.
+* `FAIL` stops the startup with a message that names both versions and the stamp.
+* `OFF` does not read the stamp.
+
+Code that is written by hand has no stamp, and nothing is checked. The check reads one small resource for each stamp on the class path, so it adds no measurable time to the startup. The stamp is a resource of the module, so it is in the native image, and the check runs there too. With the Maven plugin it is written with the type mappings file and follows `publishTypeMappings`; with the Gradle plugin it follows the same property of the spec.
+
+The test of the example puts a stamp of another minor version on the class path and starts the application with `FAIL`:
+
+snippet::example.client.GeneratorVersionTest[project-base="test-suite", source="serdeTest", tags="fail", indent="0"]

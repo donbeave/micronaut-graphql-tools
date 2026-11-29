@@ -32,7 +32,9 @@ import io.micronaut.graphql.tools.client.GraphQLHttpClient
 import io.micronaut.graphql.tools.client.GraphQLRequest
 import io.micronaut.graphql.tools.client.GraphQLResponse
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient
+import io.micronaut.context.ApplicationContext
 import io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException
+import io.micronaut.graphql.tools.client.internal.GeneratorVersionGuard
 import io.micronaut.serde.annotation.Serdeable
 import jakarta.inject.Singleton
 
@@ -62,9 +64,11 @@ class SmokeScenarios {
     private final ExampleClient client
     private final ServiceClient service
     private final GraphQLHttpClient lowLevel
+    private final GeneratorVersionGuard guard
     private int scenarios
 
-    SmokeScenarios(ExampleClient client, ServiceClient service, @GraphQLClient('example') GraphQLHttpClient lowLevel) {
+    SmokeScenarios(ExampleClient client, ServiceClient service, @GraphQLClient('example') GraphQLHttpClient lowLevel, GeneratorVersionGuard guard) {
+        this.guard = guard
         this.client = client
         this.service = service
         this.lowLevel = lowLevel
@@ -81,7 +85,21 @@ class SmokeScenarios {
         serviceClientParameters()
         typedLowLevelQuery()
         dynamicLowLevelQuery()
+        generatorVersionCheck()
         scenarios
+    }
+
+    private void generatorVersionCheck() {
+        scenario('the version of the generated code is checked at startup')
+        expect('the stamp is read', guard.findings*.generator(), ['0.1.0'])
+        expect('the stamp is of another minor version', guard.findings*.compatibility(), [GeneratorVersionGuard.Compatibility.LINE_DIFFERENT])
+        String message = null
+        try {
+            ApplicationContext.run(['micronaut.graphql.tools.client.version-check': 'FAIL'] as Map<String, Object>).close()
+        } catch (Exception failure) {
+            message = failure.message
+        }
+        expect('the fail mode stops the startup', message != null && message.contains('0.1.0'), true)
     }
 
     private void payloadMethod() {
