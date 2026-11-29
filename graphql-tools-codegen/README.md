@@ -8,8 +8,7 @@ Gradle project `:micronaut-graphql-tools-codegen`, folder `graphql-tools-codegen
 The code generator of the library, as a plain Java library: the Gradle plugin and the Maven plugin map their configuration one
 to one onto it and add only wiring. This module holds the entry point, the options model, the diagnostics, the schema loader and
 the intermediate representation (IR), including the operation IR of client mode. The Java emitter (`JavaEmitter`, behind the package-private `Emitter` interface) writes the
-enums, the unions and interfaces (sealed interfaces), the object models and the input types (records) and the name constants of the IR; in client mode `ClientEmitter` writes the client models (see "Client models"). The other languages and the bean model style
-and contracts produce no source file yet. The type mappings file is written for every run that has no errors: it checks the options, loads the schema files,
+enums, the unions and interfaces (sealed interfaces), the object models (records, or mutable beans for `modelStyle` `BEAN`) and the input types (records) and the name constants of the IR; in client mode `ClientEmitter` writes the client models (see "Client models"). The other languages produce no source file yet. The type mappings file is written for every run that has no errors: it checks the options, loads the schema files,
 builds the IR and reports what is wrong.
 Each package that holds a generated type gets a `package-info.java`.
 
@@ -51,11 +50,12 @@ reference; this is the summary.
 | Option | String form | Default |
 | --- | --- | --- |
 | `language` | `JAVA`, `KOTLIN` or `GROOVY` | `JAVA` |
+| `compatibility` | `NONE` or `THIRD_PARTY_CODEGEN` | `NONE`; `THIRD_PARTY_CODEGEN` changes the defaults of `modelStyle` (`BEAN`), `resolverReturnType` (`COMPLETION_STAGE`), `environmentParameter` and `throwsException` (`true`); an explicit option wins; mode `SERVER` |
 | `mode` | `SERVER` or `CLIENT` | `SERVER`; `CLIENT` generates Java only |
 | `packageName` | string | required (empty, and `validate()` reports it) |
 | `modelPackage`, `resolverPackage`, `namesPackage` | string | empty: `<packageName>.model`, `.resolver` and `.names` |
 | `generatedAnnotation` | class name, empty for none | `javax.annotation.processing.Generated` |
-| `modelStyle` | `RECORD` or `BEAN` | `RECORD` |
+| `modelStyle` | `RECORD` or `BEAN` | `RECORD`; `BEAN` with `compatibility` `THIRD_PARTY_CODEGEN` |
 | `interfaceTypes` | list of selectors: an SDL object type name, or `@directive` for every object type that applies the directive | empty |
 | `sealedAbstractTypes` | `AUTO` or `NEVER` | `AUTO`; `NEVER` writes plain interfaces |
 | `inputOmission` | `NONE` or `ARGUMENT_VALUE` | `NONE`; `ARGUMENT_VALUE` writes an `ArgumentValue` component for each selected nullable input field; server mode only |
@@ -311,7 +311,9 @@ The generator writes no type dictionary and no index of the generated contracts.
 | Docs | The description is the Javadoc of the record; a component with a description or a deprecation gets a `@param` line (a record component has no Javadoc of its own), and a deprecation reads `Deprecated: <reason>` |
 | JSpecify | When `nullableAnnotation` is in `org.jspecify.annotations`, the `package-info.java` of the model package is `@NullMarked` |
 
-`modelStyle` `BEAN` writes no model yet.
+**Bean models.** With `modelStyle` `BEAN` each object type is a `public final` class with `@Generated` and `@Introspected` (and the `@GraphQLType` rename and the model annotations of the record), a private field, `getX()` and `setX(x)` for each field in schema order (`getX()` also for a `boolean`), and `equals`, `hashCode` and `toString` over the fields. A field with arguments is not a property. The nullability annotations, the Javadoc and `@Deprecated` are the ones of the record. An input is a record in every case.
+
+**Compatibility preset.** `compatibility` `THIRD_PARTY_CODEGEN` is a set of defaults, not a mode of the emitters: the builder gives `modelStyle`, `resolverReturnType`, `environmentParameter` and `throwsException` the values `BEAN`, `COMPLETION_STAGE`, `true` and `true` when they are not set, whatever the order of the calls. A value that is set wins, also when it equals the default of the option. `toMap()` writes `compatibility` and, of those four, only the values that differ from the preset, so `fromMap(toMap(options))` gives back equal options; the Maven parameters and the Gradle properties of the four are therefore unset by default, which is how an explicit value is told from none. The preset needs mode `SERVER`.
 
 **Inputs.** The Java emitter writes one record for each input type in `modelPackage`, whatever the `modelStyle`: an input is a record in every
 case. The record has `@Generated` (no date) and `@Introspected`, which is all the library needs to build it through its canonical constructor. A
@@ -358,8 +360,7 @@ leading `@` (`@open`), which selects every object type that applies the directiv
 `unused-interface-type`, and a type that two entries select is written once. A selected type is not a record: it is an interface with the
 annotations and the accessors above, and it extends the interfaces that it implements. It is `non-sealed` when a sealed interface permits
 it, so a hand-written class or a record implements it. The accessors follow the model style: the fluent accessors of the `RECORD` style
-(`name()`, with `@AccessorsStyle(readPrefixes = "")`) are what the generator writes today, and the `BEAN` style, which writes no model yet,
-is to write `getName()`. A getter that only an implementation declares is not a property of the GraphQL type. The marker directive is
+(`name()`, with `@AccessorsStyle(readPrefixes = "")`) are what the generator writes today, and the `BEAN` style writes `getName()` and no `@AccessorsStyle`. A getter that only an implementation declares is not a property of the GraphQL type. The marker directive is
 declared in the schema, and the runtime lists it in `micronaut.graphql.tools.allow.inert-directives`, because nothing wires it.
 
 **Name constants.** With `nameConstants` other than `NONE`, the rules emit name classes in `namesPackage`. Each object, interface and input

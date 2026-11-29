@@ -245,10 +245,13 @@ type Query {
         !pet.contains('Nullable')
     }
 
-    def "the model style BEAN writes no record"() {
+    def "the model style BEAN writes a class and no record"() {
+        given:
+        def pet = generate('type Pet { name: String }\n', base().modelStyle(ModelStyle.BEAN).build()).find { it.path().endsWith('Pet.java') }
+
         expect:
-        generate('type Pet { name: String }\n', base().modelStyle(ModelStyle.BEAN).build())
-                .every { !it.path().endsWith('Pet.java') }
+        pet.content().contains('public final class Pet')
+        !pet.content().contains('record')
     }
 
     private ClassLoader load() {

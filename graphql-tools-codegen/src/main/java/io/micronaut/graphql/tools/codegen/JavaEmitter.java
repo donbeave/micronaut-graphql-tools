@@ -91,13 +91,12 @@ final class JavaEmitter implements Emitter {
             packages.add(names.packageName());
             modelPackages.add(names.packageName());
         }
-        if (options.modelStyle() == ModelStyle.RECORD) {
-            for (ModelType type : ir.models()) {
-                Names names = type.names();
-                files.add(new GeneratedFile(path(names.packageName(), names.simpleName()), recordFile(type, options)));
-                packages.add(names.packageName());
-                modelPackages.add(names.packageName());
-            }
+        for (ModelType type : ir.models()) {
+            Names names = type.names();
+            String source = options.modelStyle() == ModelStyle.BEAN ? beanFile(type, options) : recordFile(type, options);
+            files.add(new GeneratedFile(path(names.packageName(), names.simpleName()), source));
+            packages.add(names.packageName());
+            modelPackages.add(names.packageName());
         }
         for (InputType type : ir.inputs()) {
             Names names = type.names();
@@ -175,16 +174,19 @@ final class JavaEmitter implements Emitter {
         generated(spec, options);
         annotateModel(spec, type.directives(), options);
         List<Field> accessors = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
+        boolean bean = options.modelStyle() == ModelStyle.BEAN;
         if (!accessors.isEmpty()) {
             spec.addAnnotation(INTROSPECTED);
-            spec.addAnnotation(AnnotationSpec.builder(ACCESSORS_STYLE).addMember("readPrefixes", "$S", "").build());
+            if (!bean) {
+                spec.addAnnotation(AnnotationSpec.builder(ACCESSORS_STYLE).addMember("readPrefixes", "$S", "").build());
+            }
         }
         for (Names implemented : type.implemented()) {
             spec.addSuperinterface(ClassName.get(implemented.packageName(), implemented.simpleName()));
         }
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
         for (Field field : accessors) {
-            MethodSpec.Builder accessor = MethodSpec.methodBuilder(field.name())
+            MethodSpec.Builder accessor = MethodSpec.methodBuilder(bean ? getter(field.name()) : field.name())
                     .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
                     .returns(types.component(field));
             documentation(accessor, field.docs());
@@ -220,6 +222,90 @@ final class JavaEmitter implements Emitter {
             }
             spec.addRecordComponent(component.build());
         }
+        return write(names.packageName(), spec);
+    }
+
+    private static String getter(String name) {
+        return "get" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    }
+
+    private static String setter(String name) {
+        return "set" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    }
+
+    private static String beanFile(ModelType type, Options options) {
+        Names names = type.names();
+        TypeSpec.Builder spec = TypeSpec.classBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
+        generated(spec, options);
+        spec.addAnnotation(INTROSPECTED);
+        annotateModel(spec, type.directives(), options);
+        if (!names.sdlName().equals(names.simpleName())) {
+            spec.addAnnotation(AnnotationSpec.builder(GRAPHQL_TYPE).addMember("name", "$S", names.sdlName()).build());
+        }
+        documentation(spec, type.docs());
+        for (Names implemented : type.implemented()) {
+            spec.addSuperinterface(ClassName.get(implemented.packageName(), implemented.simpleName()));
+        }
+        for (Names member : type.memberOf()) {
+            spec.addSuperinterface(ClassName.get(member.packageName(), member.simpleName()));
+        }
+        JavaTypes types = new JavaTypes(options.nullableAnnotation());
+        List<Field> properties = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
+        for (Field field : properties) {
+            spec.addField(FieldSpec.builder(types.component(field), field.name(), Modifier.PRIVATE).build());
+        }
+        for (Field field : properties) {
+            MethodSpec.Builder getter = MethodSpec.methodBuilder(getter(field.name()))
+                    .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
+                    .returns(types.component(field))
+                    .addStatement("return this.$N", field.name());
+            documentation(getter, field.docs());
+            directiveAnnotations(field.directives(), options).forEach(getter::addAnnotation);
+            spec.addMethod(getter.build());
+            MethodSpec.Builder setter = MethodSpec.methodBuilder(setter(field.name()))
+                    .addModifiers(Modifier.PUBLIC)
+                    .addParameter(types.component(field), field.name())
+                    .addStatement("this.$N = $N", field.name(), field.name());
+            if (field.docs().deprecation() != null) {
+                setter.addAnnotation(DEPRECATED);
+            }
+            spec.addMethod(setter.build());
+        }
+        ClassName self = ClassName.get(names.packageName(), names.simpleName());
+        MethodSpec.Builder equals = MethodSpec.methodBuilder("equals")
+                .addAnnotation(Override.class)
+                .addModifiers(Modifier.PUBLIC)
+                .returns(TypeName.BOOLEAN)
+                .addParameter(ClassName.get(Object.class), "other")
+                .beginControlFlow("if (this == other)").addStatement("return true").endControlFlow()
+                .beginControlFlow("if (!(other instanceof $T that))", self).addStatement("return false").endControlFlow();
+        StringBuilder compared = new StringBuilder("return ");
+        for (int i = 0; i < properties.size(); i++) {
+            String name = properties.get(i).name();
+            compared.append(i == 0 ? "" : " && ").append("$T.equals(this.").append(name).append(", that.").append(name).append(")");
+        }
+        if (properties.isEmpty()) {
+            compared.append("true");
+        }
+        equals.addStatement(compared.toString(), properties.stream().map(f -> (Object) ClassName.get(java.util.Objects.class)).toArray());
+        spec.addMethod(equals.build());
+        StringBuilder hashed = new StringBuilder("return $T.hash(");
+        StringBuilder printed = new StringBuilder("return $S");
+        List<Object> printedArguments = new ArrayList<>();
+        printedArguments.add(names.simpleName() + "{");
+        for (int i = 0; i < properties.size(); i++) {
+            String name = properties.get(i).name();
+            hashed.append(i == 0 ? "" : ", ").append("this.").append(name);
+            printed.append(" + $S + this.").append(name);
+            printedArguments.add((i == 0 ? "" : ", ") + name + "=");
+        }
+        hashed.append(")");
+        printed.append(" + $S");
+        printedArguments.add("}");
+        spec.addMethod(MethodSpec.methodBuilder("hashCode").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
+                .returns(TypeName.INT).addStatement(hashed.toString(), ClassName.get(java.util.Objects.class)).build());
+        spec.addMethod(MethodSpec.methodBuilder("toString").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
+                .returns(STRING).addStatement(printed.toString(), printedArguments.toArray()).build());
         return write(names.packageName(), spec);
     }
 
