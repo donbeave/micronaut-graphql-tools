@@ -169,7 +169,7 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getModelStyle();
 
     /**
-     * The SDL names of the object types that are generated as interfaces.
+     * The selectors of the object types that are generated as non-sealed interfaces: an SDL type name, or a directive name with a leading @ for every object type that applies it.
      *
      * @return the property
      */

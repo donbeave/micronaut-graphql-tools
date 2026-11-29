@@ -258,6 +258,8 @@ class OptionsSpec extends Specification {
         base().typeMappings(['': 'a.B']).build()                                           | 'typeMappings.'
         base().typeNameSuffix('x-').build()                                                | 'typeNameSuffix'
         base().interfaceTypes(['Ok', '1x']).build()                                        | 'interfaceTypes.1'
+        base().interfaceTypes(['@open', '@']).build()                                      | 'interfaceTypes.1'
+        base().interfaceTypes(['@@open']).build()                                          | 'interfaceTypes.0'
         base().contractNameTemplate('{Fieldd}Resolver').build()                            | 'contractNameTemplate'
         base().contractNameTemplate('1{Field}').build()                                    | 'contractNameTemplate'
         base().contractNameTemplate('').build()                                            | 'contractNameTemplate'
