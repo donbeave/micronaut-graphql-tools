@@ -1,0 +1,26 @@
+query LibraryFindBook($id: ID!) {
+  book(id: $id) {
+    id
+    title
+    author {
+      name
+    }
+  }
+}
+
+mutation LibraryCreateBook($input: BookInput!) {
+  createBook(input: $input) {
+    id
+    title
+    genre
+  }
+}
+
+query GetBooksByQuery($genre: Genre) {
+  books(genre: $genre) {
+    title
+  }
+  count: books {
+    id
+  }
+}

@@ -234,6 +234,39 @@ With `mode` set to `CLIENT` the generator reads the operation documents of the c
 
 The sources compile with the dependencies that a client needs anyway: `micronaut-graphql-tools-client`, which exposes the JSpecify annotations as an API dependency, and `micronaut-serde-jackson`, which brings the Jackson annotations that the polymorphic types and the default constant of an enum use (annotations only, no Jackson databind). Kotlin callers read the JSpecify nullability and match the sealed interfaces exhaustively; a record component is a property in Kotlin, and an accessor of a fragment interface is a method.
 
+[[codegenClientStyle]]
+=== Client styles
+
+The option `clientStyle` selects the shapes of the generated client: `DEFAULT` (the records described above) or `APOLLO_LEGACY`. The values are read in any case. A style copies shapes only: the generated code never imports or implements the type of another client library. The option needs `mode = CLIENT`, and with `SERVER` the generation fails with `invalid-option-combination`.
+
+A generation is one client with its own package, so the style belongs to the client. Two clients in one project use two specs (Gradle) or two executions (Maven), each with its own style and its own package; no generation writes both styles into one package.
+
+`APOLLO_LEGACY` moves a project that uses a generated-types client with few rewrites:
+
+* The request class is named `<Operation>Query`, `<Operation>Mutation` or `<Operation>Subscription` and is in `modelPackage`. The kind is appended only when the operation name does not already end with it, so `LibraryCreateBook` gives `LibraryCreateBookMutation` and `GetOrdersByQuery` stays `GetOrdersByQuery`.
+* The variables record (`Variables`), the data record (`Data`) and the result types of the operation are static nested types of the request class. Input types and enums stay top-level types of `modelPackage` with the names of the schema.
+* The request always reads the whole `data` object: `GraphQLHttpClient.executeBlocking(request)` returns a `GraphQLResponse<Data>`, and `response.data()` has one accessor for each root field, such as `data.createBook()`. A generated interface takes the variables of the request and returns the `Data` record; its methods say so with `@GraphQLOperation(payload = DATA)`.
+* `GraphQLResponse` also has the JavaBean getters `getData()` and `getErrors()`, so a caller in Kotlin or Groovy can write `response.data`. `getErrors()` is `null` when the response has no errors, and `errors()` keeps returning a list that is never `null`. Groovy reads the components of a record for the property syntax, so there `response.errors` is the list of `errors()` (empty without errors) and `response.getErrors()` is the getter.
+* A request class that has the name of a schema type, of an enum, of an input type or of another request class fails with `client-name-collision`, and so does a selection that needs a reserved nested name (`Data`, `Variables`, `Builder` or the name of the request class); give the field an alias.
+
+It combines with `generateInterface`, `scalarWireForms`, `typeMappings` and `nullableAnnotation`.
+
+[source,kotlin]
+----
+graphqlTools {
+    codegen { enabled = false }
+    codegen("legacy") {
+        mode = "CLIENT"
+        clientStyle = "APOLLO_LEGACY"
+        packageName = "example.legacy"
+    }
+    codegen("records") {
+        mode = "CLIENT"
+        packageName = "example.records"
+    }
+}
+----
+
 [[codegenClientVerified]]
 === Verified end to end
 

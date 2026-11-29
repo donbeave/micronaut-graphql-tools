@@ -403,6 +403,13 @@
           <description>Whether client mode also generates a @GraphQLClient interface with one method for each operation.</description>
         </parameter>
         <parameter>
+          <name>clientStyle</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The shapes of the generated client: DEFAULT or APOLLO_LEGACY. Client mode only.</description>
+        </parameter>
+        <parameter>
           <name>clientInterface</name>
           <type>java.lang.String</type>
           <required>false</required>
@@ -479,6 +486,7 @@
         <operationIncludes implementation="java.util.List" default-value="**/*.graphql">${micronaut.graphql.tools.codegen.operation.includes}</operationIncludes>
         <operationExcludes implementation="java.util.List">${micronaut.graphql.tools.codegen.operation.excludes}</operationExcludes>
         <generateInterface implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.generate.interface}</generateInterface>
+        <clientStyle implementation="java.lang.String" default-value="DEFAULT">${micronaut.graphql.tools.codegen.client.style}</clientStyle>
         <clientInterface implementation="java.lang.String" default-value="Client">${micronaut.graphql.tools.codegen.client.interface}</clientInterface>
         <clientId implementation="java.lang.String">${micronaut.graphql.tools.codegen.client.id}</clientId>
         <clientSchema implementation="java.lang.String">${micronaut.graphql.tools.codegen.client.schema}</clientSchema>

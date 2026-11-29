@@ -298,6 +298,10 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "generate.interface", defaultValue = "false")
     private boolean generateInterface;
 
+    /** The shapes of the generated client: {@code DEFAULT} or {@code APOLLO_LEGACY}. Client mode only. */
+    @Parameter(property = PROPERTY + "client.style", defaultValue = "DEFAULT")
+    private String clientStyle;
+
     /** The simple name of the generated interface. */
     @Parameter(property = PROPERTY + "client.interface", defaultValue = Options.DEFAULT_CLIENT_INTERFACE)
     private String clientInterface;
@@ -529,6 +533,7 @@ public class GenerateMojo extends AbstractMojo {
         putList(map, "operationIncludes", operationIncludes);
         putList(map, "operationExcludes", operationExcludes);
         map.put("generateInterface", Boolean.toString(generateInterface));
+        put(map, "clientStyle", clientStyle);
         put(map, "clientInterface", clientInterface);
         put(map, "clientId", clientId);
         put(map, "clientSchema", clientSchema);

@@ -195,6 +195,7 @@ under the same rules):
 | Schema | `commentsAsDescriptions` | boolean | `false` (must match the runtime setting) |
 | Client | `operationIncludes`, `operationExcludes` | list of globs | `**/*.graphql`; none |
 | Client | `generateInterface` | boolean | `false` |
+| Client | `clientStyle` | enum `DEFAULT`, `APOLLO_LEGACY` | `DEFAULT` |
 | Client | `clientInterface` | string | `Client` |
 | Client | `clientId`, `clientSchema` | string | empty |
 

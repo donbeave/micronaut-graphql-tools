@@ -1,0 +1,158 @@
+package com.example.model;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.micronaut.core.type.Argument;
+import io.micronaut.graphql.tools.client.InputValue;
+import io.micronaut.graphql.tools.client.OperationDescriptor;
+import io.micronaut.graphql.tools.client.OperationType;
+import io.micronaut.serde.annotation.Serdeable;
+import java.util.List;
+import java.util.Objects;
+import javax.annotation.processing.Generated;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The request of the query {@code GetBooksByQuery}: its document, its variables and the types of its result. It sends nothing.
+ */
+@Generated("io.micronaut.graphql.tools.codegen")
+public final class GetBooksByQuery implements OperationDescriptor<GetBooksByQuery.Variables, GetBooksByQuery.Data> {
+    /**
+     * The name of the operation.
+     */
+    public static final String NAME = "GetBooksByQuery";
+
+    /**
+     * The document that is sent: the operation and the fragments it uses, with the field {@code __typename} added where a result needs it.
+     */
+    public static final String DOCUMENT = "query GetBooksByQuery($genre:Genre){books(genre:$genre){title}count:books{id}}";
+
+    /**
+     * The SHA-256 of the UTF-8 bytes of the document, as 64 hexadecimal digits.
+     */
+    public static final String HASH = "eeaab70dbabca433fc8cdd1e24371b29685946816cf786043734800db825f200";
+
+    /**
+     * The kind of the operation.
+     */
+    public static final OperationType TYPE = OperationType.QUERY;
+
+    /**
+     * The type of the payload: the value of the root field when the operation selects one, and the {@code data} object otherwise.
+     */
+    public static final Argument<Data> RESULT = Argument.of(Data.class);
+
+    /**
+     * The type that the {@code data} object of the response is read as.
+     */
+    public static final Argument<Data> DATA = RESULT;
+
+    private final Variables variables;
+
+    public GetBooksByQuery(Variables variables) {
+        this.variables = Objects.requireNonNull(variables, "variables");
+    }
+
+    /**
+     * The variables of this request.
+     */
+    @Override
+    public Variables getVariables() {
+        return variables;
+    }
+
+    /**
+     * The name of the operation.
+     */
+    @Override
+    public String getName() {
+        return NAME;
+    }
+
+    /**
+     * The document of the operation.
+     */
+    @Override
+    public String getDocument() {
+        return DOCUMENT;
+    }
+
+    /**
+     * The hash of the document.
+     */
+    @Override
+    public String getHash() {
+        return HASH;
+    }
+
+    /**
+     * The kind of the operation.
+     */
+    @Override
+    public OperationType getKind() {
+        return TYPE;
+    }
+
+    /**
+     * The type of the result.
+     */
+    @Override
+    public Argument<Data> getResultType() {
+        return RESULT;
+    }
+
+    /**
+     * The response key of the one root field that the operation selects, or null when it selects more than one.
+     */
+    @Override
+    public @Nullable String getRootField() {
+        return null;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return this == other || other instanceof GetBooksByQuery that && variables.equals(that.variables);
+    }
+
+    @Override
+    public int hashCode() {
+        return variables.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return NAME + variables;
+    }
+
+    @Generated("io.micronaut.graphql.tools.codegen")
+    @Serdeable
+    public record Data(
+            List<Books> books,
+            List<Count> count
+    ) {
+    }
+
+    @Generated("io.micronaut.graphql.tools.codegen")
+    @Serdeable
+    public record Books(
+            String title
+    ) {
+    }
+
+    @Generated("io.micronaut.graphql.tools.codegen")
+    @Serdeable
+    public record Count(
+            String id
+    ) {
+    }
+
+    /**
+     * The variables of the operation {@code GetBooksByQuery}.
+     */
+    @Generated("io.micronaut.graphql.tools.codegen")
+    @Serdeable
+    @JsonInclude(JsonInclude.Include.NON_ABSENT)
+    public record Variables(
+            InputValue<Genre> genre
+    ) {
+    }
+}
