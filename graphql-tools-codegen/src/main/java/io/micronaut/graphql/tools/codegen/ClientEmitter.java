@@ -35,6 +35,7 @@ import io.micronaut.graphql.tools.codegen.ir.shared.Names;
 import io.micronaut.graphql.tools.codegen.ir.shared.Operation;
 import io.micronaut.graphql.tools.codegen.ir.shared.Presence;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
+import io.micronaut.graphql.tools.codegen.schema.ClientIdentifiers;
 import io.micronaut.sourcegen.javapoet.AnnotationSpec;
 import io.micronaut.sourcegen.javapoet.ClassName;
 import io.micronaut.sourcegen.javapoet.CodeBlock;
@@ -73,6 +74,8 @@ final class ClientEmitter implements Emitter {
     private static final ClassName DESERIALIZABLE = ClassName.get("io.micronaut.serde.annotation", "Serdeable", "Deserializable");
     private static final ClassName JSON_TYPE_INFO = ClassName.get(JACKSON, "JsonTypeInfo");
     private static final ClassName JSON_TYPE_INFO_ID = ClassName.get(JACKSON, "JsonTypeInfo", "Id");
+    private static final ClassName JSON_PROPERTY = ClassName.get(JACKSON, "JsonProperty");
+    private static final ClassName GRAPHQL_VARIABLE = ClassName.get("io.micronaut.graphql.tools.client.annotation", "GraphQLVariable");
     private static final ClassName JSON_INCLUDE = ClassName.get(JACKSON, "JsonInclude");
     private static final ClassName JSON_INCLUDE_VALUE = ClassName.get(JACKSON, "JsonInclude", "Include");
     private static final ClassName INPUT_VALUE = ClassName.get("io.micronaut.graphql.tools.client", "InputValue");
@@ -236,19 +239,27 @@ final class ClientEmitter implements Emitter {
             TypeSpec.Builder spec = sentRecordSpec(type.names());
             List<Field> documented = new ArrayList<>();
             for (InputField field : type.fields()) {
-                documented.add(new Field(field.sdlName(), field.name(), field.type(), false, List.of(), field.docs(), field.directives(),
+                documented.add(new Field(field.sdlName(), ClientIdentifiers.of(field.name()), field.type(), false, List.of(), field.docs(), field.directives(),
                         field.origin()));
             }
             JavaEmitter.recordDocumentation(spec, type.docs(), documented);
             for (InputField field : type.fields()) {
-                ParameterSpec.Builder component = ParameterSpec.builder(valueType(field.type(), field.presence()), field.name());
+                ParameterSpec.Builder component = ParameterSpec.builder(valueType(field.type(), field.presence()), ClientIdentifiers.of(field.name()));
                 wire(component, field.type());
+                property(component, field.name());
                 if (field.docs().deprecation() != null) {
                     component.addAnnotation(JavaEmitter.DEPRECATED);
                 }
                 spec.addRecordComponent(component.build());
             }
             add(type.names(), spec);
+        }
+
+        // a name that the identifier rules change keeps its wire name through the serialization annotation
+        private void property(ParameterSpec.Builder component, String wireName) {
+            if (ClientIdentifiers.renamed(wireName)) {
+                component.addAnnotation(AnnotationSpec.builder(JSON_PROPERTY).addMember("value", "$S", wireName).build());
+            }
         }
 
         // a scalar with a wire form is read and written by its codec, at the position of a value, a list of values or an InputValue of them
@@ -292,7 +303,8 @@ final class ClientEmitter implements Emitter {
             Names names = type.names();
             TypeSpec.Builder spec = recordSpec(names);
             List<Field> components = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
-            JavaEmitter.recordDocumentation(spec, type.docs(), components);
+            JavaEmitter.recordDocumentation(spec, type.docs(), components.stream().map(field -> new Field(field.sdlName(),
+                    ClientIdentifiers.of(field.name()), field.type(), false, List.of(), field.docs(), field.directives(), field.origin())).toList());
             if (others.contains(names.qualifiedName())) {
                 spec.addJavadoc("$L\n", "The object types that the selection does not name; the field {@code __typename} holds the name of the type.");
             }
@@ -303,8 +315,9 @@ final class ClientEmitter implements Emitter {
                 spec.addSuperinterface(JavaTypes.className(member));
             }
             for (Field field : components) {
-                ParameterSpec.Builder component = ParameterSpec.builder(types.component(field), field.name());
+                ParameterSpec.Builder component = ParameterSpec.builder(types.component(field), ClientIdentifiers.of(field.name()));
                 wire(component, field.type());
+                property(component, field.name());
                 if (field.docs().deprecation() != null) {
                     component.addAnnotation(JavaEmitter.DEPRECATED);
                 }
@@ -334,7 +347,7 @@ final class ClientEmitter implements Emitter {
             }
             for (Field field : type.fields()) {
                 if (field.arguments().isEmpty()) {
-                    spec.addMethod(MethodSpec.methodBuilder(field.name()).addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
+                    spec.addMethod(MethodSpec.methodBuilder(ClientIdentifiers.of(field.name())).addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
                             .returns(types.component(field)).build());
                 }
             }
@@ -376,8 +389,9 @@ final class ClientEmitter implements Emitter {
             TypeSpec.Builder variables = operation.variables().isEmpty() ? recordSpec(variablesNames) : sentRecordSpec(variablesNames);
             variables.addJavadoc("The variables of the operation {@code $L}.\n", operation.names().sdlName());
             for (Variable variable : operation.variables()) {
-                ParameterSpec.Builder component = ParameterSpec.builder(valueType(variable.type(), variable.presence()), variable.name());
+                ParameterSpec.Builder component = ParameterSpec.builder(valueType(variable.type(), variable.presence()), ClientIdentifiers.of(variable.name()));
                 wire(component, variable.type());
+                property(component, variable.name());
                 variables.addRecordComponent(component.build());
             }
             add(variablesNames, variables);
@@ -410,7 +424,12 @@ final class ClientEmitter implements Emitter {
                         .addAnnotation(operationAnnotation(request))
                         .returns(result);
                 for (Variable variable : operation.variables()) {
-                    builder.addParameter(ParameterSpec.builder(valueType(variable.type(), variable.presence()), variable.name()).build());
+                    ParameterSpec.Builder parameter = ParameterSpec.builder(valueType(variable.type(), variable.presence()),
+                            ClientIdentifiers.of(variable.name()));
+                    if (ClientIdentifiers.renamed(variable.name())) {
+                        parameter.addAnnotation(AnnotationSpec.builder(GRAPHQL_VARIABLE).addMember("value", "$S", variable.name()).build());
+                    }
+                    builder.addParameter(parameter.build());
                 }
                 spec.addMethod(builder.build());
             }

@@ -169,6 +169,7 @@ final class ClientLowering {
         Names variablesType = named(name, base + VARIABLES);
         register(variablesType, "variables type of the operation '" + name + "'", origin);
         List<Variable> variables = new ArrayList<>();
+        lowering.checkClientNames("variables", name, operation.getVariableDefinitions().stream().map(VariableDefinition::getName).toList(), origin);
         for (VariableDefinition variable : operation.getVariableDefinitions()) {
             Origin at = SchemaLoader.origin(variable);
             lowering.checkField("variable", name, variable.getName(), at);
@@ -336,6 +337,7 @@ final class ClientLowering {
         }
         List<io.micronaut.graphql.tools.codegen.ir.Field> fields = new ArrayList<>();
         List<Pending> pending = new ArrayList<>();
+        lowering.checkClientNames("fields", path, flat.groups.values().stream().map(group -> group.key).toList(), origin);
         for (Group group : flat.groups.values()) {
             Entry entry = fixed.get(group.key);
             Origin at = originOf(group.nodes.get(0), origin);
@@ -497,6 +499,7 @@ final class ClientLowering {
         Map<String, Entry> keys = new LinkedHashMap<>();
         List<io.micronaut.graphql.tools.codegen.ir.Field> fields = new ArrayList<>();
         List<Pending> pending = new ArrayList<>();
+        lowering.checkClientNames("fields", "fragment " + name, flat.groups.values().stream().map(group -> group.key).toList(), node.origin());
         for (Group group : flat.groups.values()) {
             FieldDefinition definition = definition(condition, group.fieldName);
             Origin at = originOf(group.nodes.get(0), node.origin());

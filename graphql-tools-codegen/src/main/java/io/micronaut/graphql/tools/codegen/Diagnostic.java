@@ -84,8 +84,9 @@ public record Diagnostic(Severity severity, String code, String message, String 
     public static final String NAME_COLLISION = "name-collision";
 
     /**
-     * The code of a client in the style {@code APOLLO_LEGACY} whose request class has the name of another generated type or of a schema
-     * type, or whose selection needs a nested name that the request class reserves. An error.
+     * The code of two names of a client input type, variables type or result model that generate the same Java name, and, in the style
+     * {@code APOLLO_LEGACY}, of a request class that has the name of another generated type or of a schema type, or a selection that
+     * needs a nested name that its request class reserves. An error.
      */
     public static final String CLIENT_NAME_COLLISION = "client-name-collision";
 

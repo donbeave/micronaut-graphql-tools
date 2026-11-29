@@ -832,6 +832,11 @@ public static final class io.micronaut.graphql.tools.codegen.ir.shared.Wrapper$S
   public static io.micronaut.graphql.tools.codegen.ir.shared.Wrapper$Shape[] values();
 }
 
+public final class io.micronaut.graphql.tools.codegen.schema.ClientIdentifiers {
+  public static boolean renamed(java.lang.String);
+  public static java.lang.String of(java.lang.String);
+}
+
 public final class io.micronaut.graphql.tools.codegen.schema.CodegenVersionFile {
   public static final java.lang.String PATH = "META-INF/micronaut-graphql-tools/codegen.properties";
   public static final java.lang.String VERSION_KEY = "version";

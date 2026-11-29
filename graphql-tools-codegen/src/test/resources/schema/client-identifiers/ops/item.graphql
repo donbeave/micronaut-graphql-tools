@@ -1,0 +1,17 @@
+query Find($case: Int, $OrderId: ID) {
+    find(case: $case, OrderId: $OrderId) {
+        case
+        class
+        default
+        OrderId
+        ID
+        label: name
+    }
+}
+
+mutation Save($input: ItemInput!, $default: Boolean) {
+    save(input: $input, default: $default) {
+        case
+        OrderId
+    }
+}
