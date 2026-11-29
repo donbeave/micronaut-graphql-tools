@@ -94,6 +94,13 @@ import java.util.Objects;
  *                               them. Default {@code **}{@code /*.graphql}. It applies to a directory only; documents that the caller
  *                               gives as files or as text are used as given.
  * @param operationExcludes      the globs that remove operation documents from the selection. Default empty.
+ * @param generateInterface      whether client mode also generates a {@code @GraphQLClient} interface with one method for each
+ *                               operation, in {@code packageName}. Default {@code false}; it needs mode {@code CLIENT}.
+ * @param clientInterface        the simple name of the generated interface. Default {@code Client}.
+ * @param clientId               the {@code id} of the {@code @GraphQLClient} annotation of the generated interface: the service id or
+ *                               the URL of the server. Default is the empty string, which leaves the member out.
+ * @param clientSchema           the {@code schema} of the {@code @GraphQLClient} annotation, the name of the client schema that the
+ *                               operations are checked against. Default is the empty string, the schema without a name.
  */
 public record Options(
         Language language,
@@ -122,7 +129,11 @@ public record Options(
         List<String> excludes,
         boolean commentsAsDescriptions,
         List<String> operationIncludes,
-        List<String> operationExcludes) {
+        List<String> operationExcludes,
+        boolean generateInterface,
+        String clientInterface,
+        String clientId,
+        String clientSchema) {
 
     /** The default of {@code generatedAnnotation}. */
     public static final String DEFAULT_GENERATED_ANNOTATION = "javax.annotation.processing.Generated";
@@ -141,6 +152,9 @@ public record Options(
 
     /** The default of {@code includes}. */
     public static final List<String> DEFAULT_INCLUDES = List.of("**/*.graphqls", "**/*.graphql");
+
+    /** The default of {@code clientInterface}. */
+    public static final String DEFAULT_CLIENT_INTERFACE = "Client";
 
     /** The default of {@code operationIncludes}. */
     public static final List<String> DEFAULT_OPERATION_INCLUDES = List.of("**/*.graphql");
@@ -165,6 +179,9 @@ public record Options(
         Objects.requireNonNull(contractNameTemplate, "contractNameTemplate");
         Objects.requireNonNull(subscriptionReturnType, "subscriptionReturnType");
         Objects.requireNonNull(nameConstants, "nameConstants");
+        Objects.requireNonNull(clientInterface, "clientInterface");
+        Objects.requireNonNull(clientId, "clientId");
+        Objects.requireNonNull(clientSchema, "clientSchema");
         interfaceTypes = List.copyOf(interfaceTypes);
         omissionFields = List.copyOf(omissionFields);
         includes = List.copyOf(includes);
@@ -213,7 +230,9 @@ public record Options(
                 .subscriptionReturnType(subscriptionReturnType).typeMappings(typeMappings)
                 .typeMappingsFromDependencies(typeMappingsFromDependencies).nameConstants(nameConstants)
                 .includes(includes).excludes(excludes).commentsAsDescriptions(commentsAsDescriptions)
-                .operationIncludes(operationIncludes).operationExcludes(operationExcludes);
+                .operationIncludes(operationIncludes).operationExcludes(operationExcludes)
+                .generateInterface(generateInterface).clientInterface(clientInterface).clientId(clientId)
+                .clientSchema(clientSchema);
     }
 
     /**
@@ -306,6 +325,10 @@ public record Options(
         private boolean commentsAsDescriptions;
         private List<String> operationIncludes = DEFAULT_OPERATION_INCLUDES;
         private List<String> operationExcludes = List.of();
+        private boolean generateInterface;
+        private String clientInterface = DEFAULT_CLIENT_INTERFACE;
+        private String clientId = "";
+        private String clientSchema = "";
 
         Builder() {
         }
@@ -608,6 +631,50 @@ public record Options(
         }
 
         /**
+         * Sets {@code generateInterface}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder generateInterface(boolean value) {
+            this.generateInterface = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code clientInterface}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder clientInterface(String value) {
+            this.clientInterface = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code clientId}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder clientId(String value) {
+            this.clientId = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code clientSchema}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder clientSchema(String value) {
+            this.clientSchema = value;
+            return this;
+        }
+
+        /**
          * Builds the options.
          *
          * @return the options
@@ -618,7 +685,8 @@ public record Options(
                     modelStyle, interfaceTypes, sealedAbstractTypes, inputOmission, omissionFields, typeNamePrefix, typeNameSuffix, nullable, rootContracts,
                     contractNameTemplate, kotlinSuspend, subscriptionReturnType, typeMappings,
                     typeMappingsFromDependencies, nameConstants,
-                    includes, excludes, commentsAsDescriptions, operationIncludes, operationExcludes);
+                    includes, excludes, commentsAsDescriptions, operationIncludes, operationExcludes,
+                    generateInterface, clientInterface, clientId, clientSchema);
         }
     }
 }
