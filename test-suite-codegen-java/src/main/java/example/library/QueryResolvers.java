@@ -1,0 +1,99 @@
+package example.library;
+
+import example.generated.model.Author;
+import example.generated.model.Book;
+import example.generated.model.Citation;
+import example.generated.model.Node;
+import example.generated.model.Note;
+import example.generated.model.SearchResult;
+import example.generated.model.BookFilter;
+import example.generated.resolver.BookQueryResolver;
+import example.generated.resolver.BooksQueryResolver;
+import example.generated.resolver.CitationsQueryResolver;
+import example.generated.resolver.NodeQueryResolver;
+import example.generated.resolver.NotesQueryResolver;
+import example.generated.resolver.SearchQueryResolver;
+import example.generated.resolver.StartedQueryResolver;
+import io.micronaut.core.annotation.Nullable;
+import jakarta.inject.Singleton;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+// Each class only implements a generated contract: no annotation, dictionary or schema-specific glue
+public final class QueryResolvers {
+
+    private QueryResolvers() {
+    }
+
+    @Singleton
+    public record BookQuery(Library library) implements BookQueryResolver {
+        @Override
+        public @Nullable Book book(String id) {
+            return library.book(id).orElse(null);
+        }
+    }
+
+    @Singleton
+    public record BooksQuery(Library library) implements BooksQueryResolver {
+        @Override
+        public List<Book> books(@Nullable BookFilter filter) {
+            return library.books().stream()
+                    .filter(book -> filter == null || filter.title().asOptional().map(book.title()::contains).orElse(true))
+                    .filter(book -> filter == null || filter.genre().asOptional().map(genre -> book.genre() == genre).orElse(true))
+                    .filter(book -> filter == null || filter.minYear().asOptional().map(year -> book.year() >= year).orElse(true))
+                    .toList();
+        }
+    }
+
+    @Singleton
+    public record NodeQuery(Library library) implements NodeQueryResolver {
+        @Override
+        public @Nullable Node node(String id) {
+            Node book = library.book(id).orElse(null);
+            if (book != null) {
+                return book;
+            }
+            return library.author(id).<Node>map(author -> author).orElseGet(() ->
+                    library.allReviews().stream().filter(review -> review.id().equals(id)).findFirst().orElse(null));
+        }
+    }
+
+    @Singleton
+    public record SearchQuery(Library library) implements SearchQueryResolver {
+        @Override
+        public List<SearchResult> search(String text) {
+            List<SearchResult> found = new ArrayList<>();
+            library.books().stream().filter(book -> book.title().contains(text)).forEach(found::add);
+            library.authors().stream().filter(author -> author.name().contains(text)).forEach(found::add);
+            return found;
+        }
+    }
+
+    @Singleton
+    public record CitationsQuery(Library library) implements CitationsQueryResolver {
+        @Override
+        public List<Citation> citations() {
+            List<Citation> found = new ArrayList<>(library.books());
+            found.addAll(library.allReviews());
+            return found;
+        }
+    }
+
+    @Singleton
+    public record NotesQuery() implements NotesQueryResolver {
+        @Override
+        public List<Note> notes() {
+            return List.of(new NoteEntity("n1", "first"), new NoteEntity("n2", "second"));
+        }
+    }
+
+    @Singleton
+    public record StartedQuery() implements StartedQueryResolver {
+        @Override
+        public Instant started() {
+            return Library.STARTED;
+        }
+    }
+}
