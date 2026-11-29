@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.codegen.ir;
+package io.micronaut.graphql.tools.codegen.ir.shared;
 
 /**
  * Whether a contract method returns {@code graphql.execution.DataFetcherResult}, and around what.

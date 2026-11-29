@@ -19,6 +19,7 @@ import io.micronaut.graphql.tools.codegen.Origin;
 import io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective;
 import io.micronaut.graphql.tools.codegen.ir.shared.Coordinate;
 import io.micronaut.graphql.tools.codegen.ir.shared.Docs;
+import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 import io.micronaut.graphql.tools.codegen.ir.shared.Wrapper;
 

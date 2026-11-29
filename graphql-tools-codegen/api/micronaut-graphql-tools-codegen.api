@@ -359,10 +359,10 @@ public final class io.micronaut.graphql.tools.codegen.ir.ContractMethod extends 
   public final int hashCode();
   public final java.lang.String toString();
   public io.micronaut.graphql.tools.codegen.Origin origin();
-  public io.micronaut.graphql.tools.codegen.ir.ContractMethod(java.lang.String, io.micronaut.graphql.tools.codegen.ir.shared.Coordinate, io.micronaut.graphql.tools.codegen.ir.shared.TypeRef, java.util.List<io.micronaut.graphql.tools.codegen.ir.Argument>, io.micronaut.graphql.tools.codegen.ir.shared.Wrapper, io.micronaut.graphql.tools.codegen.ir.ResultShape, boolean, boolean, boolean, io.micronaut.graphql.tools.codegen.ir.shared.Docs, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective>, io.micronaut.graphql.tools.codegen.Origin);
-  public io.micronaut.graphql.tools.codegen.ir.ResultShape result();
+  public io.micronaut.graphql.tools.codegen.ir.ContractMethod(java.lang.String, io.micronaut.graphql.tools.codegen.ir.shared.Coordinate, io.micronaut.graphql.tools.codegen.ir.shared.TypeRef, java.util.List<io.micronaut.graphql.tools.codegen.ir.Argument>, io.micronaut.graphql.tools.codegen.ir.shared.Wrapper, io.micronaut.graphql.tools.codegen.ir.shared.ResultShape, boolean, boolean, boolean, io.micronaut.graphql.tools.codegen.ir.shared.Docs, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective>, io.micronaut.graphql.tools.codegen.Origin);
   public io.micronaut.graphql.tools.codegen.ir.shared.Coordinate coordinate();
   public io.micronaut.graphql.tools.codegen.ir.shared.Docs docs();
+  public io.micronaut.graphql.tools.codegen.ir.shared.ResultShape result();
   public io.micronaut.graphql.tools.codegen.ir.shared.TypeRef returns();
   public io.micronaut.graphql.tools.codegen.ir.shared.Wrapper wrapper();
   public java.lang.String name();
@@ -503,14 +503,6 @@ public final class io.micronaut.graphql.tools.codegen.ir.ResolverContract extend
   public java.lang.String marker();
   public java.lang.String source();
   public java.util.List<io.micronaut.graphql.tools.codegen.ir.ContractMethod> methods();
-}
-
-public final class io.micronaut.graphql.tools.codegen.ir.ResultShape extends java.lang.Enum<io.micronaut.graphql.tools.codegen.ir.ResultShape> {
-  public static final io.micronaut.graphql.tools.codegen.ir.ResultShape NONE;
-  public static final io.micronaut.graphql.tools.codegen.ir.ResultShape VALUE;
-  public static final io.micronaut.graphql.tools.codegen.ir.ResultShape ELEMENTS;
-  public static io.micronaut.graphql.tools.codegen.ir.ResultShape valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.codegen.ir.ResultShape[] values();
 }
 
 public final class io.micronaut.graphql.tools.codegen.ir.ScalarType extends java.lang.Record {
@@ -704,6 +696,14 @@ public final class io.micronaut.graphql.tools.codegen.ir.shared.Presence extends
   public static io.micronaut.graphql.tools.codegen.ir.shared.Presence of(io.micronaut.graphql.tools.codegen.ir.shared.TypeRef, boolean);
   public static io.micronaut.graphql.tools.codegen.ir.shared.Presence valueOf(java.lang.String);
   public static io.micronaut.graphql.tools.codegen.ir.shared.Presence[] values();
+}
+
+public final class io.micronaut.graphql.tools.codegen.ir.shared.ResultShape extends java.lang.Enum<io.micronaut.graphql.tools.codegen.ir.shared.ResultShape> {
+  public static final io.micronaut.graphql.tools.codegen.ir.shared.ResultShape NONE;
+  public static final io.micronaut.graphql.tools.codegen.ir.shared.ResultShape VALUE;
+  public static final io.micronaut.graphql.tools.codegen.ir.shared.ResultShape ELEMENTS;
+  public static io.micronaut.graphql.tools.codegen.ir.shared.ResultShape valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.codegen.ir.shared.ResultShape[] values();
 }
 
 public interface io.micronaut.graphql.tools.codegen.ir.shared.TypeRef permits io.micronaut.graphql.tools.codegen.ir.shared.TypeRef$Builtin, io.micronaut.graphql.tools.codegen.ir.shared.TypeRef$ListOf, io.micronaut.graphql.tools.codegen.ir.shared.TypeRef$Mapped, io.micronaut.graphql.tools.codegen.ir.shared.TypeRef$Reference {
