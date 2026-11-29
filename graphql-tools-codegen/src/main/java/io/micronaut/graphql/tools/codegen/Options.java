@@ -90,6 +90,20 @@ import java.util.Objects;
  *                               {@code KOTLIN}.
  * @param subscriptionReturnType the class name of the type that a subscription method returns. Default
  *                               {@code org.reactivestreams.Publisher}.
+ * @param resolverReturnType     what a query, mutation or type contract method returns: {@code PLAIN} (the default, the value itself),
+ *                               {@code COMPLETION_STAGE} ({@code java.util.concurrent.CompletionStage<T>}) or the qualified name of a
+ *                               generic class with one type argument, a {@code CompletionStage} subtype or a single-value publisher such
+ *                               as {@code reactor.core.publisher.Mono}. A subscription method returns {@code subscriptionReturnType}.
+ * @param asyncResolverFields    the selectors of the fields whose method returns a {@code CompletionStage} while {@code resolverReturnType}
+ *                               is {@code PLAIN}: an SDL type name, {@code Type.field} or a directive name with a leading {@code @}.
+ *                               Default empty; it needs {@code resolverReturnType} {@code PLAIN}.
+ * @param environmentParameter   whether every contract method takes the {@code graphql.schema.DataFetchingEnvironment} as its last
+ *                               parameter. Default {@code false}.
+ * @param throwsException        whether every contract method declares {@code throws Exception}. Default {@code false}.
+ * @param optionalForNullable    whether a method that returns a nullable type returns {@code java.util.Optional} of it. Default
+ *                               {@code false}.
+ * @param dataFetcherResultFields the fields whose method returns {@code graphql.execution.DataFetcherResult}: {@code Type.field} wraps the
+ *                               value, {@code Type.field[]} wraps each element of a list field. Default empty.
  * @param typeMappings           the classes of custom scalars and of single fields, keyed by the SDL name ({@code Date}) or by
  *                               {@code Type.field}. A type-level key names a scalar, or an object, enum or input type that is an
  *                               existing class and generates nothing; {@code Type.field} maps a field whose type is a scalar, and is an
@@ -142,6 +156,12 @@ public record Options(
         String contractNameTemplate,
         boolean kotlinSuspend,
         String subscriptionReturnType,
+        String resolverReturnType,
+        List<String> asyncResolverFields,
+        boolean environmentParameter,
+        boolean throwsException,
+        boolean optionalForNullable,
+        List<String> dataFetcherResultFields,
         TypeContracts typeContracts,
         List<String> resolverFields,
         boolean parameterizedFieldResolvers,
@@ -175,6 +195,12 @@ public record Options(
     /** The default of {@code subscriptionReturnType}. */
     public static final String DEFAULT_SUBSCRIPTION_RETURN_TYPE = "org.reactivestreams.Publisher";
 
+    /** The value of {@code resolverReturnType} that returns the value itself, and its default. */
+    public static final String RESOLVER_RETURN_PLAIN = "PLAIN";
+
+    /** The value of {@code resolverReturnType} that returns a {@code java.util.concurrent.CompletionStage}. */
+    public static final String RESOLVER_RETURN_COMPLETION_STAGE = "COMPLETION_STAGE";
+
     /** The default of {@code includes}. */
     public static final List<String> DEFAULT_INCLUDES = List.of("**/*.graphqls", "**/*.graphql");
 
@@ -205,6 +231,7 @@ public record Options(
         Objects.requireNonNull(nullableAnnotation, "nullableAnnotation");
         Objects.requireNonNull(contractNameTemplate, "contractNameTemplate");
         Objects.requireNonNull(subscriptionReturnType, "subscriptionReturnType");
+        Objects.requireNonNull(resolverReturnType, "resolverReturnType");
         Objects.requireNonNull(nameConstants, "nameConstants");
         Objects.requireNonNull(clientInterface, "clientInterface");
         Objects.requireNonNull(clientId, "clientId");
@@ -212,6 +239,8 @@ public record Options(
         interfaceTypes = List.copyOf(interfaceTypes);
         omissionFields = List.copyOf(omissionFields);
         resolverFields = List.copyOf(resolverFields);
+        asyncResolverFields = List.copyOf(asyncResolverFields);
+        dataFetcherResultFields = List.copyOf(dataFetcherResultFields);
         includes = List.copyOf(includes);
         excludes = List.copyOf(excludes);
         operationIncludes = List.copyOf(operationIncludes);
@@ -260,7 +289,10 @@ public record Options(
                 .inputOmission(inputOmission).omissionFields(omissionFields).typeNamePrefix(typeNamePrefix)
                 .typeNameSuffix(typeNameSuffix).nullableAnnotation(nullableAnnotation).rootContracts(rootContracts)
                 .contractNameTemplate(contractNameTemplate).kotlinSuspend(kotlinSuspend)
-                .subscriptionReturnType(subscriptionReturnType).typeContracts(typeContracts)
+                .subscriptionReturnType(subscriptionReturnType).resolverReturnType(resolverReturnType)
+                .asyncResolverFields(asyncResolverFields).environmentParameter(environmentParameter)
+                .throwsException(throwsException).optionalForNullable(optionalForNullable)
+                .dataFetcherResultFields(dataFetcherResultFields).typeContracts(typeContracts)
                 .resolverFields(resolverFields).parameterizedFieldResolvers(parameterizedFieldResolvers)
                 .interfaceContracts(interfaceContracts).typeMappings(typeMappings)
                 .typeMappingsFromDependencies(typeMappingsFromDependencies).scalarWireForms(scalarWireForms)
@@ -353,6 +385,12 @@ public record Options(
         private String contractNameTemplate = DEFAULT_CONTRACT_NAME_TEMPLATE;
         private boolean kotlinSuspend;
         private String subscriptionReturnType = DEFAULT_SUBSCRIPTION_RETURN_TYPE;
+        private String resolverReturnType = RESOLVER_RETURN_PLAIN;
+        private List<String> asyncResolverFields = List.of();
+        private boolean environmentParameter;
+        private boolean throwsException;
+        private boolean optionalForNullable;
+        private List<String> dataFetcherResultFields = List.of();
         private TypeContracts typeContracts = TypeContracts.PER_TYPE;
         private List<String> resolverFields = List.of();
         private boolean parameterizedFieldResolvers = true;
@@ -584,6 +622,72 @@ public record Options(
         }
 
         /**
+         * Sets {@code resolverReturnType}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder resolverReturnType(String value) {
+            this.resolverReturnType = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code asyncResolverFields}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder asyncResolverFields(List<String> value) {
+            this.asyncResolverFields = List.copyOf(value);
+            return this;
+        }
+
+        /**
+         * Sets {@code environmentParameter}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder environmentParameter(boolean value) {
+            this.environmentParameter = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code throwsException}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder throwsException(boolean value) {
+            this.throwsException = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code optionalForNullable}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder optionalForNullable(boolean value) {
+            this.optionalForNullable = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code dataFetcherResultFields}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder dataFetcherResultFields(List<String> value) {
+            this.dataFetcherResultFields = List.copyOf(value);
+            return this;
+        }
+
+        /**
          * Sets {@code typeContracts}.
          *
          * @param value the value
@@ -780,7 +884,8 @@ public record Options(
             return new Options(language, mode, packageName, modelPackage, resolverPackage, namesPackage, generatedAnnotation,
                     modelStyle, interfaceTypes, sealedAbstractTypes, inputOmission, omissionFields, typeNamePrefix, typeNameSuffix, nullable, rootContracts,
                     contractNameTemplate, kotlinSuspend, subscriptionReturnType,
-                    typeContracts, resolverFields, parameterizedFieldResolvers, interfaceContracts, typeMappings,
+                    resolverReturnType, asyncResolverFields, environmentParameter, throwsException, optionalForNullable,
+                    dataFetcherResultFields, typeContracts, resolverFields, parameterizedFieldResolvers, interfaceContracts, typeMappings,
                     typeMappingsFromDependencies, scalarWireForms, nameConstants,
                     includes, excludes, commentsAsDescriptions, operationIncludes, operationExcludes,
                     generateInterface, clientInterface, clientId, clientSchema);

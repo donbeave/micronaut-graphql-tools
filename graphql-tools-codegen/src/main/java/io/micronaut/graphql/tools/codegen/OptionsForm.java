@@ -60,6 +60,12 @@ final class OptionsForm {
         put(map, "contractNameTemplate", o.contractNameTemplate(), defaults.contractNameTemplate());
         put(map, "kotlinSuspend", o.kotlinSuspend(), defaults.kotlinSuspend());
         put(map, "subscriptionReturnType", o.subscriptionReturnType(), defaults.subscriptionReturnType());
+        put(map, "resolverReturnType", o.resolverReturnType(), defaults.resolverReturnType());
+        putList(map, "asyncResolverFields", o.asyncResolverFields(), defaults.asyncResolverFields());
+        put(map, "environmentParameter", o.environmentParameter(), defaults.environmentParameter());
+        put(map, "throwsException", o.throwsException(), defaults.throwsException());
+        put(map, "optionalForNullable", o.optionalForNullable(), defaults.optionalForNullable());
+        putList(map, "dataFetcherResultFields", o.dataFetcherResultFields(), defaults.dataFetcherResultFields());
         put(map, "typeContracts", o.typeContracts(), defaults.typeContracts());
         putList(map, "resolverFields", o.resolverFields(), defaults.resolverFields());
         put(map, "parameterizedFieldResolvers", o.parameterizedFieldResolvers(), defaults.parameterizedFieldResolvers());
@@ -118,6 +124,12 @@ final class OptionsForm {
         reader.string("contractNameTemplate", b::contractNameTemplate);
         reader.bool("kotlinSuspend", b::kotlinSuspend);
         reader.string("subscriptionReturnType", b::subscriptionReturnType);
+        reader.string("resolverReturnType", b::resolverReturnType);
+        reader.list("asyncResolverFields", b::asyncResolverFields);
+        reader.bool("environmentParameter", b::environmentParameter);
+        reader.bool("throwsException", b::throwsException);
+        reader.bool("optionalForNullable", b::optionalForNullable);
+        reader.list("dataFetcherResultFields", b::dataFetcherResultFields);
         reader.enumValue("typeContracts", TypeContracts.values(), b::typeContracts);
         reader.list("resolverFields", b::resolverFields);
         reader.bool("parameterizedFieldResolvers", b::parameterizedFieldResolvers);

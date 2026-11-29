@@ -27,6 +27,7 @@ import io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective;
 import io.micronaut.graphql.tools.codegen.ir.shared.Docs;
 import io.micronaut.graphql.tools.codegen.ir.shared.Names;
 import io.micronaut.graphql.tools.codegen.ir.shared.Presence;
+import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 import io.micronaut.graphql.tools.codegen.ir.shared.Wrapper;
 
@@ -196,7 +197,10 @@ public final class IrSnapshot {
                 .append(contract.origin()).append('\n');
         for (ContractMethod method : contract.methods()) {
             out.append("  method ").append(name(method.coordinate().fieldName(), method.name())).append(" returns ")
-                    .append(type(method.returns())).append(" wrapper ").append(wrapper(method.wrapper())).append(" @ ")
+                    .append(type(method.returns())).append(" wrapper ").append(wrapper(method.wrapper()))
+                    .append(method.result() == ResultShape.NONE ? "" : " result " + method.result().name().toLowerCase(Locale.ROOT))
+                    .append(method.optional() ? " optional" : "").append(method.environment() ? " environment" : "")
+                    .append(method.throwsException() ? " throws" : "").append(" @ ")
                     .append(method.origin()).append('\n');
             details(out, "    ", method.docs(), method.directives());
             arguments(out, method.arguments());

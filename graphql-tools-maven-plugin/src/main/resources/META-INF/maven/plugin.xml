@@ -214,6 +214,48 @@
           <description>The class name of the type that a subscription method returns.</description>
         </parameter>
         <parameter>
+          <name>resolverReturnType</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>What a query, mutation or type contract method returns: PLAIN, COMPLETION_STAGE or the class name of a generic type.</description>
+        </parameter>
+        <parameter>
+          <name>asyncResolverFields</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The fields whose method returns a CompletionStage while resolverReturnType is PLAIN.</description>
+        </parameter>
+        <parameter>
+          <name>environmentParameter</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether every contract method takes the DataFetchingEnvironment as its last parameter.</description>
+        </parameter>
+        <parameter>
+          <name>throwsException</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether every contract method declares throws Exception.</description>
+        </parameter>
+        <parameter>
+          <name>optionalForNullable</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether a method that returns a nullable type returns an Optional of it.</description>
+        </parameter>
+        <parameter>
+          <name>dataFetcherResultFields</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The fields whose method returns a DataFetcherResult: Type.field, or Type.field[] for each list element.</description>
+        </parameter>
+        <parameter>
           <name>typeContracts</name>
           <type>java.lang.String</type>
           <required>false</required>
@@ -360,6 +402,12 @@
         <contractNameTemplate implementation="java.lang.String" default-value="{Field}{Operation}Resolver">${micronaut.graphql.tools.codegen.contract.name.template}</contractNameTemplate>
         <kotlinSuspend implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.kotlin.suspend}</kotlinSuspend>
         <subscriptionReturnType implementation="java.lang.String" default-value="org.reactivestreams.Publisher">${micronaut.graphql.tools.codegen.subscription.return.type}</subscriptionReturnType>
+        <resolverReturnType implementation="java.lang.String" default-value="PLAIN">${micronaut.graphql.tools.codegen.resolver.return.type}</resolverReturnType>
+        <asyncResolverFields implementation="java.util.List"/>
+        <environmentParameter implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.environment.parameter}</environmentParameter>
+        <throwsException implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.throws.exception}</throwsException>
+        <optionalForNullable implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.optional.for.nullable}</optionalForNullable>
+        <dataFetcherResultFields implementation="java.util.List"/>
         <typeContracts implementation="java.lang.String" default-value="PER_TYPE">${micronaut.graphql.tools.codegen.type.contracts}</typeContracts>
         <resolverFields implementation="java.util.List"/>
         <parameterizedFieldResolvers implementation="boolean" default-value="true">${micronaut.graphql.tools.codegen.parameterized.field.resolvers}</parameterizedFieldResolvers>

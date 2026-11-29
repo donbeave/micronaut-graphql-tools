@@ -177,6 +177,30 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "subscription.return.type", defaultValue = Options.DEFAULT_SUBSCRIPTION_RETURN_TYPE)
     private String subscriptionReturnType;
 
+    /** What a query, mutation or type contract method returns: {@code PLAIN}, {@code COMPLETION_STAGE} or the class name of a generic type. */
+    @Parameter(property = PROPERTY + "resolver.return.type", defaultValue = Options.RESOLVER_RETURN_PLAIN)
+    private String resolverReturnType;
+
+    /** The fields whose method returns a {@code CompletionStage} while {@code resolverReturnType} is {@code PLAIN}. */
+    @Parameter
+    private List<String> asyncResolverFields;
+
+    /** Whether every contract method takes the {@code DataFetchingEnvironment} as its last parameter. */
+    @Parameter(property = PROPERTY + "environment.parameter", defaultValue = "false")
+    private boolean environmentParameter;
+
+    /** Whether every contract method declares {@code throws Exception}. */
+    @Parameter(property = PROPERTY + "throws.exception", defaultValue = "false")
+    private boolean throwsException;
+
+    /** Whether a method that returns a nullable type returns an {@code Optional} of it. */
+    @Parameter(property = PROPERTY + "optional.for.nullable", defaultValue = "false")
+    private boolean optionalForNullable;
+
+    /** The fields whose method returns a {@code DataFetcherResult}: {@code Type.field}, or {@code Type.field[]} for each list element. */
+    @Parameter
+    private List<String> dataFetcherResultFields;
+
     /** How the resolver contracts of the object types are grouped: {@code PER_TYPE}, {@code PER_FIELD} or {@code NONE}. */
     @Parameter(property = PROPERTY + "type.contracts", defaultValue = "PER_TYPE")
     private String typeContracts;
@@ -436,6 +460,12 @@ public class GenerateMojo extends AbstractMojo {
         put(map, "contractNameTemplate", contractNameTemplate);
         map.put("kotlinSuspend", Boolean.toString(kotlinSuspend));
         put(map, "subscriptionReturnType", subscriptionReturnType);
+        put(map, "resolverReturnType", resolverReturnType);
+        putList(map, "asyncResolverFields", asyncResolverFields);
+        map.put("environmentParameter", Boolean.toString(environmentParameter));
+        map.put("throwsException", Boolean.toString(throwsException));
+        map.put("optionalForNullable", Boolean.toString(optionalForNullable));
+        putList(map, "dataFetcherResultFields", dataFetcherResultFields);
         put(map, "typeContracts", typeContracts);
         putList(map, "resolverFields", resolverFields);
         map.put("parameterizedFieldResolvers", Boolean.toString(parameterizedFieldResolvers));

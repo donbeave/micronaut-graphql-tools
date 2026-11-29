@@ -29,6 +29,7 @@ final class OptionsValidator {
 
     private static final Pattern GRAPHQL_NAME = Pattern.compile("[_A-Za-z][_0-9A-Za-z]*");
     private static final Pattern RESOLVER_SELECTOR = Pattern.compile("(@?[_A-Za-z][_0-9A-Za-z]*)|([_A-Za-z][_0-9A-Za-z]*\\.[_A-Za-z][_0-9A-Za-z]*)");
+    private static final Pattern RESULT_SELECTOR = Pattern.compile("[_A-Za-z][_0-9A-Za-z]*\\.[_A-Za-z][_0-9A-Za-z]*(\\[])?");
     private static final Pattern OMISSION_SELECTOR = Pattern.compile("([_A-Za-z][_0-9A-Za-z]*|\\*)\\.([_A-Za-z][_0-9A-Za-z]*|\\*)");
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([^{}]*)}");
     private static final List<String> PLACEHOLDERS = List.of("Field", "Operation");
@@ -83,6 +84,7 @@ final class OptionsValidator {
                         + " must be an SDL type name, Type.field or a directive name with a leading @, not '" + selector + "'.");
             }
         }
+        returnOptions();
         if (options.typeContracts() == TypeContracts.NONE && !options.resolverFields().isEmpty()) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "resolverFields",
                     "The option resolverFields selects fields for a type contract, so it needs typeContracts PER_TYPE or PER_FIELD, not NONE."));
@@ -136,6 +138,39 @@ final class OptionsValidator {
     private void optionalQualifiedName(String option, String value) {
         if (!value.isEmpty()) {
             qualifiedName(option, value);
+        }
+    }
+
+    private void returnOptions() {
+        String returned = options.resolverReturnType();
+        boolean keyword = returned.equals(Options.RESOLVER_RETURN_PLAIN) || returned.equals(Options.RESOLVER_RETURN_COMPLETION_STAGE);
+        if (!keyword && !(returned.indexOf('.') > 0 && JavaNames.isQualifiedName(returned))) {
+            invalid("resolverReturnType", "The option resolverReturnType must be PLAIN, COMPLETION_STAGE or the qualified name of a class"
+                    + " such as java.util.concurrent.CompletableFuture, not '" + returned + "'.");
+        }
+        for (int i = 0; i < options.asyncResolverFields().size(); i++) {
+            String selector = options.asyncResolverFields().get(i);
+            if (!RESOLVER_SELECTOR.matcher(selector).matches()) {
+                invalid("asyncResolverFields." + i, "The option asyncResolverFields." + i
+                        + " must be an SDL type name, Type.field or a directive name with a leading @, not '" + selector + "'.");
+            }
+        }
+        for (int i = 0; i < options.dataFetcherResultFields().size(); i++) {
+            String selector = options.dataFetcherResultFields().get(i);
+            if (!RESULT_SELECTOR.matcher(selector).matches()) {
+                invalid("dataFetcherResultFields." + i, "The option dataFetcherResultFields." + i
+                        + " must be Type.field or Type.field[], not '" + selector + "'.");
+            }
+        }
+        if (!options.asyncResolverFields().isEmpty() && !returned.equals(Options.RESOLVER_RETURN_PLAIN)) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "asyncResolverFields",
+                    "The option asyncResolverFields selects the fields that are asynchronous while the others are not, so it needs"
+                    + " resolverReturnType PLAIN, not '" + returned + "'."));
+        }
+        if (options.kotlinSuspend() && (!returned.equals(Options.RESOLVER_RETURN_PLAIN) || !options.asyncResolverFields().isEmpty())) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "kotlinSuspend",
+                    "The option kotlinSuspend is the asynchronous form of a Kotlin method, so it cannot be combined with"
+                    + " resolverReturnType other than PLAIN or with asyncResolverFields."));
         }
     }
 

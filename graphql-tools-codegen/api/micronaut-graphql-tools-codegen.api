@@ -47,6 +47,8 @@ public final class io.micronaut.graphql.tools.codegen.Diagnostic extends java.la
   public static final java.lang.String UNKNOWN_OPTION = "unknown-option";
   public static final java.lang.String UNKNOWN_TYPE = "unknown-type";
   public static final java.lang.String UNMAPPED_SCALAR = "unmapped-scalar";
+  public static final java.lang.String UNUSED_ASYNC_RESOLVER_FIELD = "unused-async-resolver-field";
+  public static final java.lang.String UNUSED_DATA_FETCHER_RESULT_FIELD = "unused-data-fetcher-result-field";
   public static final java.lang.String UNUSED_INTERFACE_TYPE = "unused-interface-type";
   public static final java.lang.String UNUSED_OMISSION_FIELD = "unused-omission-field";
   public static final java.lang.String UNUSED_RESOLVER_FIELD = "unused-resolver-field";
@@ -144,10 +146,13 @@ public final class io.micronaut.graphql.tools.codegen.NameConstants extends java
 
 public final class io.micronaut.graphql.tools.codegen.Options extends java.lang.Record {
   public boolean commentsAsDescriptions();
+  public boolean environmentParameter();
   public boolean generateInterface();
   public boolean interfaceContracts();
   public boolean kotlinSuspend();
+  public boolean optionalForNullable();
   public boolean parameterizedFieldResolvers();
+  public boolean throwsException();
   public boolean typeMappingsFromDependencies();
   public final boolean equals(java.lang.Object);
   public final int hashCode();
@@ -158,7 +163,7 @@ public final class io.micronaut.graphql.tools.codegen.Options extends java.lang.
   public io.micronaut.graphql.tools.codegen.ModelStyle modelStyle();
   public io.micronaut.graphql.tools.codegen.NameConstants nameConstants();
   public io.micronaut.graphql.tools.codegen.Options$Builder toBuilder();
-  public io.micronaut.graphql.tools.codegen.Options(io.micronaut.graphql.tools.codegen.Language, io.micronaut.graphql.tools.codegen.Mode, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.ModelStyle, java.util.List<java.lang.String>, io.micronaut.graphql.tools.codegen.SealedAbstractTypes, io.micronaut.graphql.tools.codegen.InputOmission, java.util.List<java.lang.String>, java.lang.String, java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.RootContracts, java.lang.String, boolean, java.lang.String, io.micronaut.graphql.tools.codegen.TypeContracts, java.util.List<java.lang.String>, boolean, boolean, java.util.Map<java.lang.String, java.lang.String>, boolean, java.util.Map<java.lang.String, java.lang.String>, io.micronaut.graphql.tools.codegen.NameConstants, java.util.List<java.lang.String>, java.util.List<java.lang.String>, boolean, java.util.List<java.lang.String>, java.util.List<java.lang.String>, boolean, java.lang.String, java.lang.String, java.lang.String);
+  public io.micronaut.graphql.tools.codegen.Options(io.micronaut.graphql.tools.codegen.Language, io.micronaut.graphql.tools.codegen.Mode, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.ModelStyle, java.util.List<java.lang.String>, io.micronaut.graphql.tools.codegen.SealedAbstractTypes, io.micronaut.graphql.tools.codegen.InputOmission, java.util.List<java.lang.String>, java.lang.String, java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.RootContracts, java.lang.String, boolean, java.lang.String, java.lang.String, java.util.List<java.lang.String>, boolean, boolean, boolean, java.util.List<java.lang.String>, io.micronaut.graphql.tools.codegen.TypeContracts, java.util.List<java.lang.String>, boolean, boolean, java.util.Map<java.lang.String, java.lang.String>, boolean, java.util.Map<java.lang.String, java.lang.String>, io.micronaut.graphql.tools.codegen.NameConstants, java.util.List<java.lang.String>, java.util.List<java.lang.String>, boolean, java.util.List<java.lang.String>, java.util.List<java.lang.String>, boolean, java.lang.String, java.lang.String, java.lang.String);
   public io.micronaut.graphql.tools.codegen.RootContracts rootContracts();
   public io.micronaut.graphql.tools.codegen.SealedAbstractTypes sealedAbstractTypes();
   public io.micronaut.graphql.tools.codegen.TypeContracts typeContracts();
@@ -175,10 +180,13 @@ public final class io.micronaut.graphql.tools.codegen.Options extends java.lang.
   public java.lang.String nullableAnnotation();
   public java.lang.String packageName();
   public java.lang.String resolverPackage();
+  public java.lang.String resolverReturnType();
   public java.lang.String subscriptionReturnType();
   public java.lang.String typeNamePrefix();
   public java.lang.String typeNameSuffix();
   public java.util.List<io.micronaut.graphql.tools.codegen.Diagnostic> validate();
+  public java.util.List<java.lang.String> asyncResolverFields();
+  public java.util.List<java.lang.String> dataFetcherResultFields();
   public java.util.List<java.lang.String> excludes();
   public java.util.List<java.lang.String> includes();
   public java.util.List<java.lang.String> interfaceTypes();
@@ -195,6 +203,8 @@ public final class io.micronaut.graphql.tools.codegen.Options extends java.lang.
   public static final java.lang.String DEFAULT_GENERATED_ANNOTATION = "javax.annotation.processing.Generated";
   public static final java.lang.String DEFAULT_SERVER_NULLABLE_ANNOTATION = "io.micronaut.core.annotation.Nullable";
   public static final java.lang.String DEFAULT_SUBSCRIPTION_RETURN_TYPE = "org.reactivestreams.Publisher";
+  public static final java.lang.String RESOLVER_RETURN_COMPLETION_STAGE = "COMPLETION_STAGE";
+  public static final java.lang.String RESOLVER_RETURN_PLAIN = "PLAIN";
   public static final java.util.List<java.lang.String> DEFAULT_INCLUDES;
   public static final java.util.List<java.lang.String> DEFAULT_OPERATION_INCLUDES;
   public static io.micronaut.graphql.tools.codegen.Options$Builder builder();
@@ -204,11 +214,14 @@ public final class io.micronaut.graphql.tools.codegen.Options extends java.lang.
 
 public static final class io.micronaut.graphql.tools.codegen.Options$Builder {
   public io.micronaut.graphql.tools.codegen.Options build();
+  public io.micronaut.graphql.tools.codegen.Options$Builder asyncResolverFields(java.util.List<java.lang.String>);
   public io.micronaut.graphql.tools.codegen.Options$Builder clientId(java.lang.String);
   public io.micronaut.graphql.tools.codegen.Options$Builder clientInterface(java.lang.String);
   public io.micronaut.graphql.tools.codegen.Options$Builder clientSchema(java.lang.String);
   public io.micronaut.graphql.tools.codegen.Options$Builder commentsAsDescriptions(boolean);
   public io.micronaut.graphql.tools.codegen.Options$Builder contractNameTemplate(java.lang.String);
+  public io.micronaut.graphql.tools.codegen.Options$Builder dataFetcherResultFields(java.util.List<java.lang.String>);
+  public io.micronaut.graphql.tools.codegen.Options$Builder environmentParameter(boolean);
   public io.micronaut.graphql.tools.codegen.Options$Builder excludes(java.util.List<java.lang.String>);
   public io.micronaut.graphql.tools.codegen.Options$Builder generateInterface(boolean);
   public io.micronaut.graphql.tools.codegen.Options$Builder generatedAnnotation(java.lang.String);
@@ -227,14 +240,17 @@ public static final class io.micronaut.graphql.tools.codegen.Options$Builder {
   public io.micronaut.graphql.tools.codegen.Options$Builder omissionFields(java.util.List<java.lang.String>);
   public io.micronaut.graphql.tools.codegen.Options$Builder operationExcludes(java.util.List<java.lang.String>);
   public io.micronaut.graphql.tools.codegen.Options$Builder operationIncludes(java.util.List<java.lang.String>);
+  public io.micronaut.graphql.tools.codegen.Options$Builder optionalForNullable(boolean);
   public io.micronaut.graphql.tools.codegen.Options$Builder packageName(java.lang.String);
   public io.micronaut.graphql.tools.codegen.Options$Builder parameterizedFieldResolvers(boolean);
   public io.micronaut.graphql.tools.codegen.Options$Builder resolverFields(java.util.List<java.lang.String>);
   public io.micronaut.graphql.tools.codegen.Options$Builder resolverPackage(java.lang.String);
+  public io.micronaut.graphql.tools.codegen.Options$Builder resolverReturnType(java.lang.String);
   public io.micronaut.graphql.tools.codegen.Options$Builder rootContracts(io.micronaut.graphql.tools.codegen.RootContracts);
   public io.micronaut.graphql.tools.codegen.Options$Builder scalarWireForms(java.util.Map<java.lang.String, java.lang.String>);
   public io.micronaut.graphql.tools.codegen.Options$Builder sealedAbstractTypes(io.micronaut.graphql.tools.codegen.SealedAbstractTypes);
   public io.micronaut.graphql.tools.codegen.Options$Builder subscriptionReturnType(java.lang.String);
+  public io.micronaut.graphql.tools.codegen.Options$Builder throwsException(boolean);
   public io.micronaut.graphql.tools.codegen.Options$Builder typeContracts(io.micronaut.graphql.tools.codegen.TypeContracts);
   public io.micronaut.graphql.tools.codegen.Options$Builder typeMappings(java.util.Map<java.lang.String, java.lang.String>);
   public io.micronaut.graphql.tools.codegen.Options$Builder typeMappingsFromDependencies(boolean);
@@ -336,13 +352,17 @@ public final class io.micronaut.graphql.tools.codegen.ir.Argument extends java.l
 }
 
 public final class io.micronaut.graphql.tools.codegen.ir.ContractMethod extends java.lang.Record {
+  public boolean environment();
+  public boolean optional();
+  public boolean throwsException();
   public final boolean equals(java.lang.Object);
   public final int hashCode();
   public final java.lang.String toString();
   public io.micronaut.graphql.tools.codegen.Origin origin();
-  public io.micronaut.graphql.tools.codegen.ir.ContractMethod(java.lang.String, io.micronaut.graphql.tools.codegen.ir.shared.Coordinate, io.micronaut.graphql.tools.codegen.ir.shared.TypeRef, java.util.List<io.micronaut.graphql.tools.codegen.ir.Argument>, io.micronaut.graphql.tools.codegen.ir.shared.Wrapper, io.micronaut.graphql.tools.codegen.ir.shared.Docs, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective>, io.micronaut.graphql.tools.codegen.Origin);
+  public io.micronaut.graphql.tools.codegen.ir.ContractMethod(java.lang.String, io.micronaut.graphql.tools.codegen.ir.shared.Coordinate, io.micronaut.graphql.tools.codegen.ir.shared.TypeRef, java.util.List<io.micronaut.graphql.tools.codegen.ir.Argument>, io.micronaut.graphql.tools.codegen.ir.shared.Wrapper, io.micronaut.graphql.tools.codegen.ir.shared.ResultShape, boolean, boolean, boolean, io.micronaut.graphql.tools.codegen.ir.shared.Docs, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective>, io.micronaut.graphql.tools.codegen.Origin);
   public io.micronaut.graphql.tools.codegen.ir.shared.Coordinate coordinate();
   public io.micronaut.graphql.tools.codegen.ir.shared.Docs docs();
+  public io.micronaut.graphql.tools.codegen.ir.shared.ResultShape result();
   public io.micronaut.graphql.tools.codegen.ir.shared.TypeRef returns();
   public io.micronaut.graphql.tools.codegen.ir.shared.Wrapper wrapper();
   public java.lang.String name();
@@ -676,6 +696,14 @@ public final class io.micronaut.graphql.tools.codegen.ir.shared.Presence extends
   public static io.micronaut.graphql.tools.codegen.ir.shared.Presence of(io.micronaut.graphql.tools.codegen.ir.shared.TypeRef, boolean);
   public static io.micronaut.graphql.tools.codegen.ir.shared.Presence valueOf(java.lang.String);
   public static io.micronaut.graphql.tools.codegen.ir.shared.Presence[] values();
+}
+
+public final class io.micronaut.graphql.tools.codegen.ir.shared.ResultShape extends java.lang.Enum<io.micronaut.graphql.tools.codegen.ir.shared.ResultShape> {
+  public static final io.micronaut.graphql.tools.codegen.ir.shared.ResultShape NONE;
+  public static final io.micronaut.graphql.tools.codegen.ir.shared.ResultShape VALUE;
+  public static final io.micronaut.graphql.tools.codegen.ir.shared.ResultShape ELEMENTS;
+  public static io.micronaut.graphql.tools.codegen.ir.shared.ResultShape valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.codegen.ir.shared.ResultShape[] values();
 }
 
 public interface io.micronaut.graphql.tools.codegen.ir.shared.TypeRef permits io.micronaut.graphql.tools.codegen.ir.shared.TypeRef$Builtin, io.micronaut.graphql.tools.codegen.ir.shared.TypeRef$ListOf, io.micronaut.graphql.tools.codegen.ir.shared.TypeRef$Mapped, io.micronaut.graphql.tools.codegen.ir.shared.TypeRef$Reference {

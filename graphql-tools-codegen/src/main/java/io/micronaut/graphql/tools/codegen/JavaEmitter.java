@@ -28,8 +28,10 @@ import io.micronaut.graphql.tools.codegen.ir.ModelType;
 import io.micronaut.graphql.tools.codegen.ir.NameClass;
 import io.micronaut.graphql.tools.codegen.ir.NameConstant;
 import io.micronaut.graphql.tools.codegen.ir.ResolverContract;
+import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.shared.Docs;
 import io.micronaut.graphql.tools.codegen.ir.shared.Names;
+import io.micronaut.graphql.tools.codegen.ir.shared.Operation;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 import io.micronaut.graphql.tools.codegen.ir.shared.Wrapper;
 import io.micronaut.sourcegen.javapoet.AnnotationSpec;
@@ -64,6 +66,7 @@ final class JavaEmitter implements Emitter {
     private static final ClassName ACCESSORS_STYLE = ClassName.get("io.micronaut.core.annotation", "AccessorsStyle");
     private static final ClassName ARGUMENT_VALUE = ClassName.get("io.micronaut.graphql.tools.input", "ArgumentValue");
     private static final ClassName GRAPHQL_TYPE = ClassName.get("io.micronaut.graphql.tools.annotation", "GraphQLType");
+    private static final ClassName ENVIRONMENT = ClassName.get("graphql.schema", "DataFetchingEnvironment");
     private static final String JSPECIFY = "org.jspecify.annotations";
 
     @Override
@@ -249,28 +252,43 @@ final class JavaEmitter implements Emitter {
                 : ParameterizedTypeName.get(ClassName.bestGuess(contract.marker()), source));
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
         for (ContractMethod method : contract.methods()) {
+            boolean generic = method.wrapper().shape() == Wrapper.Shape.GENERIC;
+            boolean subscription = contract.operation() == Operation.SUBSCRIPTION;
+            boolean wrapped = generic || method.result() != ResultShape.NONE || method.optional();
+            TypeName returned;
+            if (generic) {
+                returned = ParameterizedTypeName.get(ClassName.bestGuess(method.wrapper().className()),
+                        subscription ? types.wrapped(method.returns()) : types.returned(method));
+            } else {
+                returned = wrapped ? types.returned(method) : types.component(method.returns(), false);
+            }
             MethodSpec.Builder builder = MethodSpec.methodBuilder(method.name())
                     .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
-                    .returns(method.wrapper().shape() == Wrapper.Shape.GENERIC
-                            ? ParameterizedTypeName.get(ClassName.bestGuess(method.wrapper().className()), types.wrapped(method.returns()))
-                            : types.component(method.returns(), false));
+                    .returns(returned);
             documentation(builder, method.docs());
+            String sourceName = source == null ? null : parameterName("source", method, null);
             if (source != null) {
-                builder.addParameter(source, sourceParameter(method));
+                builder.addParameter(source, sourceName);
             }
             for (Argument argument : method.arguments()) {
                 builder.addParameter(types.component(argument.type(), false), argument.name());
+            }
+            if (method.environment()) {
+                builder.addParameter(ENVIRONMENT, parameterName("environment", method, sourceName));
+            }
+            if (method.throwsException()) {
+                builder.addException(ClassName.get(Exception.class));
             }
             spec.addMethod(builder.build());
         }
         return write(names.packageName(), spec);
     }
 
-    private static String sourceParameter(ContractMethod method) {
-        String name = "source";
+    private static String parameterName(String base, ContractMethod method, String taken) {
+        String name = base;
         while (true) {
             String candidate = name;
-            if (method.arguments().stream().noneMatch(it -> it.name().equals(candidate))) {
+            if (method.arguments().stream().noneMatch(it -> it.name().equals(candidate)) && !candidate.equals(taken)) {
                 return candidate;
             }
             name = "_" + name;

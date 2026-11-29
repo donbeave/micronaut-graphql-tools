@@ -66,6 +66,12 @@ reference; this is the summary.
 | `contractNameTemplate` | string with `{Field}` and `{Operation}` | `{Field}{Operation}Resolver` |
 | `kotlinSuspend` | `true` or `false` | `false`; needs `language` `KOTLIN` |
 | `subscriptionReturnType` | class name | `org.reactivestreams.Publisher` |
+| `resolverReturnType` | `PLAIN`, `COMPLETION_STAGE` or a class name | `PLAIN`; a class is a generic type with one type argument, a `CompletionStage` subtype or a single-value publisher such as `reactor.core.publisher.Mono` |
+| `asyncResolverFields` | list of selectors: an SDL type name, `Type.field`, or `@directive` | empty; those methods return `CompletionStage`; needs `resolverReturnType` `PLAIN` |
+| `environmentParameter` | `true` or `false` | `false`; `true` adds `graphql.schema.DataFetchingEnvironment` as the last parameter of every method |
+| `throwsException` | `true` or `false` | `false`; `true` adds `throws Exception` to every method |
+| `optionalForNullable` | `true` or `false` | `false`; `true` returns `Optional` of a nullable type |
+| `dataFetcherResultFields` | list of `Type.field` or `Type.field[]` | empty; wraps the value, or each element of a list field with `[]`, in `graphql.execution.DataFetcherResult` |
 | `typeContracts` | `PER_TYPE`, `PER_FIELD` or `NONE` | `PER_TYPE` |
 | `resolverFields` | list of selectors: an SDL type name, `Type.field`, or `@directive` for every field that applies the directive | empty; needs `typeContracts` other than `NONE` |
 | `parameterizedFieldResolvers` | `true` or `false` | `true`; `false` leaves a field with arguments to a hand-written resolver |
@@ -185,6 +191,20 @@ narrowed value (`Node` in the interface, `Folder` in the object) is left alone, 
 `QueryResolver`, `MutationResolver` or `SubscriptionResolver`. With `kotlinSuspend` a query or mutation method has the wrapper `SUSPEND`;
 a subscription method is wrapped in `subscriptionReturnType`. `rootContracts` `PER_TYPE` groups the fields of a root type into one contract named by the type and `Contract`, and `NONE` generates none; the fields of the root types are still validated. An `extend schema` block without a `schema` block adds its operations to the implicit roots (`Query`, `Mutation`, `Subscription`) that the files define. Every list is in schema order.
 
+**Return and parameter options.** By default a query, mutation or type contract method returns the value itself and takes only the
+field arguments (and the source object of a type contract), so a service allocates no future per field. `resolverReturnType`
+`COMPLETION_STAGE` wraps every such return in `CompletionStage<T>`; a class name wraps it in that generic class (for example
+`reactor.core.publisher.Mono`, which the binding adapts as a single value); `asyncResolverFields` makes only the selected fields return a
+`CompletionStage` while the rest stay plain. A subscription method always returns `subscriptionReturnType`, and the options below that
+change a return do not apply to it. `optionalForNullable` returns `Optional<T>` for a nullable field type (the binding reads an empty
+`Optional` as `null`); `dataFetcherResultFields` returns `DataFetcherResult<T>` for `Type.field`, and `List<DataFetcherResult<E>>` for
+`Type.field[]` on a list field. The wrappers nest in the order the binding accepts: `CompletionStage`, then `DataFetcherResult`, then `Optional`.
+`environmentParameter` adds `DataFetchingEnvironment` as the last parameter (named `environment`, with leading underscores when an argument
+has that name) and `throwsException` declares `throws Exception`. `resolverReturnType` other than `PLAIN` and `asyncResolverFields` cannot
+be combined with `kotlinSuspend`. An invalid `resolverReturnType` is `invalid-option-value`; `Type.field[]` on a field that is not a list is
+`invalid-option-value` with a location. The classes are not looked up: whether a class is a `CompletionStage` subtype is checked by the
+binding when the application is compiled and started.
+
 **Type contracts.** A field that is not a record component because it has arguments (`parameterizedFieldResolvers`), or because `resolverFields`
 selects it, is a method of a type contract: a `ResolverContract` with no operation, extending `TypeResolver<T>` where `T` is the generated class of
 the type (the `source` of the contract). The method has the name of the field, the source object as its first parameter (named `source`, or
@@ -244,6 +264,8 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `unused-scalar-wire-form` | warning | Client mode: a `scalarWireForms` entry names no custom scalar that an operation reaches |
 | `unused-interface-type` | warning | An `interfaceTypes` entry names no object type of the schema, or names a directive that no object type applies |
 | `unused-resolver-field` | warning | A `resolverFields` entry matches no field of a generated object or interface type |
+| `unused-async-resolver-field` | warning | An `asyncResolverFields` entry matches no method of a resolver contract |
+| `unused-data-fetcher-result-field` | warning | A `dataFetcherResultFields` entry matches no method of a query, mutation or type resolver contract |
 | `unused-omission-field` | warning | An `omissionFields` entry selects no nullable field of an input type |
 | `input-too-wide` | error | An input type has more fields than a constructor takes: 254 parameter slots, where a primitive `double` (a non-null `Float`, except in client mode when it has a default value) takes two |
 
