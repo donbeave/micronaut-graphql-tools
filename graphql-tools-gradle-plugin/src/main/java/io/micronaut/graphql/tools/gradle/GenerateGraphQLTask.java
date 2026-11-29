@@ -21,6 +21,7 @@ import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.FileSystemOperations;
 import org.gradle.api.file.ProjectLayout;
+import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.MapProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.CacheableTask;
@@ -122,6 +123,23 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
     public abstract ConfigurableFileCollection getDependencyClasspath();
 
     /**
+     * The version of the plugin, which every GraphQL tools artifact of the build must resolve to.
+     *
+     * @return the version
+     */
+    @Input
+    public abstract Property<String> getPluginVersion();
+
+    /**
+     * The GraphQL tools artifacts that the generator class path, the compile class path and the annotation processor path of the project
+     * resolve to, as {@code name:version} in a stable order.
+     *
+     * @return the resolved artifacts
+     */
+    @Input
+    public abstract ListProperty<String> getResolvedToolsArtifacts();
+
+    /**
      * The directory that receives the generated sources.
      *
      * @return the directory
@@ -149,6 +167,7 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
     /** Recreates the output directory and runs the generator in an isolated worker. */
     @TaskAction
     public void generate() {
+        VersionAlignment.verify(getPluginVersion().get(), getResolvedToolsArtifacts().get());
         File output = getOutputDirectory().get().getAsFile();
         File resources = getResourcesDirectory().get().getAsFile();
         getFileSystemOperations().delete(spec -> spec.delete(output, resources));
