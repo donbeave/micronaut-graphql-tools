@@ -110,6 +110,17 @@ final class JavaTypes {
     }
 
     /**
+     * The type that a plain builder setter takes for a position that may be left out: the type that an {@code InputValue} wraps, marked
+     * nullable at the outermost level, because {@code null} sends an explicit null.
+     *
+     * @param type the type of the position
+     * @return the Java type
+     */
+    TypeName nullableValue(TypeRef type) {
+        return reference(type, true);
+    }
+
+    /**
      * The type of a type argument that is not a position of the model: a reference type without the nullable annotation, at every level.
      *
      * @param type the type

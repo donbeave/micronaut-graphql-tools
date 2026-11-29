@@ -514,7 +514,7 @@ clients of one project use two specs (Gradle) or two executions (Maven) with two
 end with it (`LibraryCreateBook` gives `LibraryCreateBookMutation`, `GetOrdersByQuery` stays). The variables record `Variables`, the data record `Data` and
 the result types of the operation are static nested types of the request class, and inputs and enums stay top-level types with the names of the schema. The
 descriptor has `Data` as its result type and no root field, so the response holds the `Data` record with one accessor for each root field. The option needs
-mode `CLIENT` (`invalid-option-combination` otherwise). The emitter keeps the lowering of the selections, the presence wrappers, the scalar codecs and the
+mode `CLIENT` (`invalid-option-combination` otherwise). The request class and every input record also get a static `builder()` and a nested `Builder` (`ClientBuilders`): a plain setter for each position (`null` is an explicit null), an `Input` setter that takes an `InputValue` for a position that may be left out (it starts omitted), and a `build()` that throws `IllegalStateException` for a required position that was not set or is `null`; `ClientBuildersSpec` covers it from Java, Kotlin and Groovy. The emitter keeps the lowering of the selections, the presence wrappers, the scalar codecs and the
 descriptor for every style; a style decides the names, the nesting and the payload, which the IR carries (a nested type has the names of its enclosing types
 joined with dots in its simple name).
 
