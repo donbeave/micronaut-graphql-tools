@@ -101,6 +101,12 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of a {@code typeMappings} entry {@code Type.field} for a field whose type is not a scalar. An error. */
     public static final String FIELD_MAPPING_NOT_SCALAR = "field-mapping-not-scalar";
 
+    /** The code of a custom scalar in mode {@code CLIENT} whose class does not support the wire form that {@code scalarWireForms} names. An error. */
+    public static final String CLIENT_SCALAR_CONFLICT = "client-scalar-conflict";
+
+    /** The code of a {@code scalarWireForms} entry that names no custom scalar that the operations reach. A warning. */
+    public static final String UNUSED_SCALAR_WIRE_FORM = "unused-scalar-wire-form";
+
     /** The code of a union or interface that has a member that {@code typeMappings} maps to an external class. A warning. */
     public static final String MAPPED_MEMBER = "mapped-member";
 

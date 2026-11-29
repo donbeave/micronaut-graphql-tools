@@ -16,6 +16,7 @@
 package io.micronaut.graphql.tools.codegen.ir;
 
 import io.micronaut.graphql.tools.codegen.Origin;
+import io.micronaut.graphql.tools.codegen.ScalarWireForm;
 import io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective;
 import io.micronaut.graphql.tools.codegen.ir.shared.Docs;
 import io.micronaut.graphql.tools.codegen.ir.shared.Names;
@@ -30,10 +31,27 @@ import java.util.Objects;
  * @param names      the SDL name and the name in the model package
  * @param docs       the description and the deprecation
  * @param className  the qualified name of the class that the scalar is mapped to
+ * @param wire       the wire form of the scalar in mode {@code CLIENT}, or {@code null} when it has none
  * @param directives the applied directives, without {@code @deprecated}
  * @param origin     where the scalar is defined
  */
-public record ScalarType(Names names, Docs docs, String className, List<AppliedDirective> directives, Origin origin) {
+public record ScalarType(Names names, Docs docs, String className, ScalarWireForm wire, List<AppliedDirective> directives, Origin origin) {
+
+    /** The suffix of the name of the class that reads and writes the scalar when it has a wire form. */
+    public static final String CODEC_SUFFIX = "Wire";
+
+    /**
+     * Creates a scalar type that has no wire form.
+     *
+     * @param names      the SDL name and the name in the model package
+     * @param docs       the description and the deprecation
+     * @param className  the qualified name of the class that the scalar is mapped to
+     * @param directives the applied directives, without {@code @deprecated}
+     * @param origin     where the scalar is defined
+     */
+    public ScalarType(Names names, Docs docs, String className, List<AppliedDirective> directives, Origin origin) {
+        this(names, docs, className, null, directives, origin);
+    }
 
     /**
      * Creates a scalar type, keeping an immutable copy of the list.
@@ -44,5 +62,14 @@ public record ScalarType(Names names, Docs docs, String className, List<AppliedD
         Objects.requireNonNull(className, "className");
         Objects.requireNonNull(origin, "origin");
         directives = List.copyOf(directives);
+    }
+
+    /**
+     * The simple name of the class that reads and writes the scalar, in the package of {@link #names()}.
+     *
+     * @return the name
+     */
+    public String codecName() {
+        return names.simpleName() + CODEC_SUFFIX;
     }
 }

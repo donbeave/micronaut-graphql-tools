@@ -68,6 +68,7 @@ reference; this is the summary.
 | `subscriptionReturnType` | class name | `org.reactivestreams.Publisher` |
 | `typeMappings` | map from an SDL name or `Type.field` to a class | empty, plus the scalar presets below |
 | `typeMappingsFromDependencies` | `true` or `false` | `true`; reads the mappings of the dependency jars the caller gives the generator |
+| `scalarWireForms` | map from an SDL scalar name to `STRING`, `NUMBER`, `NUMBER_OR_STRING`, `EPOCH_MILLIS` or `EPOCH_SECONDS` | empty, plus the wire form presets below; client mode only |
 | `nameConstants` | `NONE`, `TYPES` or `FIELDS` | `FIELDS` |
 | `includes`, `excludes` | list of globs | `**/*.graphqls` and `**/*.graphql`; none |
 | `commentsAsDescriptions` | `true` or `false` | `false`; must match the runtime setting |
@@ -103,6 +104,28 @@ and the generator are checked against each other, so the table follows `Standard
 | `PositiveFloat`, `NegativeFloat`, `NonPositiveFloat`, `NonNegativeFloat` | `java.lang.Double` |
 
 `ScalarPresets.presets()` returns the table. Any other custom scalar needs an entry; the error names it.
+
+**Wire forms of a client.** In client mode the class of a custom scalar is also read and written in a JSON form that
+`scalarWireForms` names for the scalar, so a client can map one scalar to another class or form than another client of the same
+schema does (each client is one generation with its own options and its own package). A scalar that has a wire form gets a codec
+class `<Scalar>Wire` in the model package, a singleton that extends `ScalarCodec` of the client module, and the record components of the
+scalar name it as their serializer and deserializer, for a value, a list of values and a variable or input field that may be left out.
+Reading accepts the other JSON token of the form (a string for a number, a number for a string).
+
+| Class | Forms | Preset |
+| --- | --- | --- |
+| `java.lang.Long` | `STRING`, `NUMBER`, `NUMBER_OR_STRING` | `NUMBER_OR_STRING`: a number up to 2^53 - 1 in magnitude, a string beyond it, so a JavaScript client does not round it |
+| `java.math.BigDecimal` | `STRING`, `NUMBER` | `STRING` |
+| `java.math.BigInteger` | `STRING`, `NUMBER`, `NUMBER_OR_STRING` | `STRING` |
+| `java.time.YearMonth` | `STRING` | `STRING` (Micronaut Serialization has no form of its own for it) |
+| `java.time.Year` | `STRING`, `NUMBER` | none |
+| `java.time.Instant`, `java.time.Duration` | `STRING`, `EPOCH_MILLIS`, `EPOCH_SECONDS` | none |
+| `java.time.OffsetDateTime`, `ZonedDateTime`, `LocalDateTime`, `LocalDate`, `LocalTime`, `OffsetTime` | `STRING` (ISO-8601) | none |
+
+A class without a preset keeps the form of Micronaut Serialization until `scalarWireForms` names one. The presets are the form
+that `ScalarWireForm.presetOf(className)` returns, and an entry of `scalarWireForms` replaces the preset of its scalar. An entry that
+names a form that the class of the scalar does not support is the error `client-scalar-conflict`, which names the option; an entry for
+a scalar that no operation reaches is the warning `unused-scalar-wire-form`, and an entry in server mode is an invalid option combination.
 
 **Mappings between modules.** The generator writes `META-INF/micronaut-graphql-tools/type-mappings.properties` for its own output:
 one `SdlName=qualified.ClassName` line for each type it generates and each custom scalar it maps, sorted by name, with no date, so
@@ -196,6 +219,8 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `interface-field-conflict` | error | Two interfaces that a type implements declare one field with a different list element type, or one as a primitive-capable non-null scalar and the other as a nullable scalar, so no single Java type implements both |
 | `dependency-type-mappings` | warning | The mappings of a dependency conflict with another's, are unreadable or are not class names |
 | `unused-type-mapping` | warning | A `typeMappings` entry names no type or field of the schema |
+| `client-scalar-conflict` | error | Client mode: the class of a custom scalar does not support the wire form that `scalarWireForms` names for it |
+| `unused-scalar-wire-form` | warning | Client mode: a `scalarWireForms` entry names no custom scalar that an operation reaches |
 | `unused-interface-type` | warning | An `interfaceTypes` entry names no object type of the schema, or names a directive that no object type applies |
 | `unused-omission-field` | warning | An `omissionFields` entry selects no nullable field of an input type |
 | `input-too-wide` | error | An input type has more fields than a constructor takes: 254 parameter slots, where a primitive `double` (a non-null `Float`, except in client mode when it has a default value) takes two |

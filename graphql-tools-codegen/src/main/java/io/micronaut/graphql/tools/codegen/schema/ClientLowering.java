@@ -664,7 +664,7 @@ final class ClientLowering {
         if (type instanceof TypeRef.Builtin builtin) {
             return new TypeRef.Builtin(builtin.scalar(), true);
         } else if (type instanceof TypeRef.Mapped mapped) {
-            return new TypeRef.Mapped(mapped.className(), true);
+            return mapped.withNullable(true);
         } else if (type instanceof TypeRef.Reference reference) {
             return new TypeRef.Reference(reference.target(), true);
         }
