@@ -73,6 +73,21 @@ class ClientStyleSpec extends Specification {
         source.contains('DOCUMENT = "query LibraryFindBook($id:ID!){__typename book(id:$id){__typename id title author{__typename name}}}"')
     }
 
+    def "a legacy enum has rawValue, safeValueOf and the constant \$UNKNOWN, and the default enum keeps UNKNOWN__"() {
+        when:
+        def enumeration = legacy.find { it.path() == 'com/example/model/Genre.java' }.content()
+        def standard = generate(options(null)).find { it.path() == 'com/example/model/Genre.java' }.content()
+
+        then:
+        enumeration.contains('FICTION("FICTION")')
+        enumeration.contains('$UNKNOWN("$UNKNOWN")')
+        enumeration.contains('public String rawValue()')
+        enumeration.contains('public static Genre safeValueOf(String rawValue)')
+        !enumeration.contains('UNKNOWN__')
+        standard.contains('UNKNOWN__')
+        !standard.contains('rawValue') && !standard.contains('safeValueOf') && !standard.contains('$UNKNOWN')
+    }
+
     def "the default style selects __typename only where an interface or union needs it"() {
         when:
         def request = generate(options(null)).find { it.path() == 'com/example/model/LibraryFindBook.java' }.content()
