@@ -117,6 +117,9 @@ A parameter is a component of `Options` of the generator, with the same name and
 | `clientInterface` | `micronaut.graphql.tools.codegen.client.interface` | `Client`
 | `clientId` | `micronaut.graphql.tools.codegen.client.id` | empty
 | `clientSchema` | `micronaut.graphql.tools.codegen.client.schema` | empty
+| `duplicateTypes` | `micronaut.graphql.tools.codegen.duplicate.types` | `ERROR`
+| `duplicateOperations` | `micronaut.graphql.tools.codegen.duplicate.operations` | `ERROR`
+| `deprecatedRequiredInputs` | `micronaut.graphql.tools.codegen.deprecated.required.inputs` | `ERROR`
 |===
 
 `includes` and `excludes` are globs relative to `schemaDirectory`; the selected files are read in the order of their relative path. `operationIncludes` and `operationExcludes` select the operation documents of client mode in the same way, from each of the `operationDirectories`. An empty element is an absent value in Maven, which has the default, so the options that name a class and are empty for none (`generatedAnnotation` and `nullableAnnotation`) take the word `none` for no annotation. A list is written as child elements, a map by key:

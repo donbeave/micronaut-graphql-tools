@@ -430,6 +430,27 @@
           <editable>true</editable>
           <description>The name of the client schema, the schema of the annotation of the generated interface.</description>
         </parameter>
+        <parameter>
+          <name>duplicateTypes</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>What to do with a type defined in more than one schema file: ERROR or MERGE.</description>
+        </parameter>
+        <parameter>
+          <name>duplicateOperations</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>What to do with an operation defined in more than one operation document: ERROR or DEDUPLICATE.</description>
+        </parameter>
+        <parameter>
+          <name>deprecatedRequiredInputs</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>What to do with a deprecated required input: ERROR or ALLOW.</description>
+        </parameter>
       </parameters>
       <configuration>
         <project implementation="org.apache.maven.project.MavenProject" default-value="${project}"/>
@@ -490,6 +511,9 @@
         <clientInterface implementation="java.lang.String" default-value="Client">${micronaut.graphql.tools.codegen.client.interface}</clientInterface>
         <clientId implementation="java.lang.String">${micronaut.graphql.tools.codegen.client.id}</clientId>
         <clientSchema implementation="java.lang.String">${micronaut.graphql.tools.codegen.client.schema}</clientSchema>
+        <duplicateTypes implementation="java.lang.String" default-value="ERROR">${micronaut.graphql.tools.codegen.duplicate.types}</duplicateTypes>
+        <duplicateOperations implementation="java.lang.String" default-value="ERROR">${micronaut.graphql.tools.codegen.duplicate.operations}</duplicateOperations>
+        <deprecatedRequiredInputs implementation="java.lang.String" default-value="ERROR">${micronaut.graphql.tools.codegen.deprecated.required.inputs}</deprecatedRequiredInputs>
       </configuration>
     </mojo>
   </mojos>
