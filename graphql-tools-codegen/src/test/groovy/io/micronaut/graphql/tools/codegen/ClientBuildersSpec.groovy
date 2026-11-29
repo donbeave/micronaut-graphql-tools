@@ -117,6 +117,20 @@ class ClientBuildersSpec extends Specification {
         generate(options(ClientStyle.DEFAULT)).every { !it.content().contains('Builder') && !it.content().contains('builder()') }
     }
 
+    def "an input record with a field named builder gets no builder, and the output compiles"() {
+        given:
+        def work = Files.createTempDirectory('client-builders-name')
+        Files.writeString(work.resolve('schema.graphqls'), 'type Query { f(input: Options): Int }\ninput Options { builder: String }')
+        Files.writeString(work.resolve('a.graphql'), 'query Q($input: Options) { f(input: $input) }')
+        def result = GraphQLCodeGenerator.builder().withOutputDirectory(Paths.get('build/unused')).withOptions(options(ClientStyle.APOLLO_LEGACY))
+                .withSchemaDirectory(work).build().generate()
+
+        expect:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.isEmpty()
+        !result.files().find { it.path() == 'com/example/model/Options.java' }.content().contains('Builder')
+        ClientCompilation.plain(Files.createTempDirectory('client-builders-name-c'), result.files()).success
+    }
+
     def "a request that the builders make has the same JSON as the one that the constructors make"() {
         given:
         def loader = compiled.isolated()

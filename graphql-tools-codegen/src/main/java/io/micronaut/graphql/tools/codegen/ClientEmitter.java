@@ -243,7 +243,9 @@ final class ClientEmitter implements Emitter {
                         field.origin()));
             }
             JavaEmitter.recordDocumentation(spec, type.docs(), documented);
-            if (options.clientStyle() == ClientStyle.APOLLO_LEGACY) {
+            // a record component named builder has the accessor builder(), which the static factory cannot share, so that record gets no builder
+            if (options.clientStyle() == ClientStyle.APOLLO_LEGACY
+                    && type.fields().stream().noneMatch(field -> ClientIdentifiers.of(field.name()).equals("builder"))) {
                 List<ClientBuilders.Slot> slots = new ArrayList<>();
                 for (InputField field : type.fields()) {
                     slots.add(slot(ClientIdentifiers.of(field.name()), field.type(), field.presence()));
