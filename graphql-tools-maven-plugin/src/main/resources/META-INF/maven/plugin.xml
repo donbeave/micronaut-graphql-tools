@@ -256,6 +256,27 @@
           <description>The fields whose method returns a DataFetcherResult: Type.field, or Type.field[] for each list element.</description>
         </parameter>
         <parameter>
+          <name>directiveAnnotations</name>
+          <type>java.util.Map</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The annotation that a directive adds to the generated code, keyed by the directive name without @: an annotation such as com.example.Secured("{{role}}"), where {{role}} is the value of the directive argument role.</description>
+        </parameter>
+        <parameter>
+          <name>contractAnnotations</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The annotations that every generated resolver contract gets.</description>
+        </parameter>
+        <parameter>
+          <name>modelAnnotations</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The annotations that every generated enum, interface, union, record and input type gets.</description>
+        </parameter>
+        <parameter>
           <name>typeContracts</name>
           <type>java.lang.String</type>
           <required>false</required>
@@ -408,6 +429,9 @@
         <throwsException implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.throws.exception}</throwsException>
         <optionalForNullable implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.optional.for.nullable}</optionalForNullable>
         <dataFetcherResultFields implementation="java.util.List"/>
+        <directiveAnnotations implementation="java.util.Map"/>
+        <contractAnnotations implementation="java.util.List"/>
+        <modelAnnotations implementation="java.util.List"/>
         <typeContracts implementation="java.lang.String" default-value="PER_TYPE">${micronaut.graphql.tools.codegen.type.contracts}</typeContracts>
         <resolverFields implementation="java.util.List"/>
         <parameterizedFieldResolvers implementation="boolean" default-value="true">${micronaut.graphql.tools.codegen.parameterized.field.resolvers}</parameterizedFieldResolvers>

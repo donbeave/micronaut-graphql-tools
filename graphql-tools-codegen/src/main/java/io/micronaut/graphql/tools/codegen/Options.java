@@ -104,6 +104,14 @@ import java.util.Objects;
  *                               {@code false}.
  * @param dataFetcherResultFields the fields whose method returns {@code graphql.execution.DataFetcherResult}: {@code Type.field} wraps the
  *                               value, {@code Type.field[]} wraps each element of a list field. Default empty.
+ * @param directiveAnnotations    the annotation that a directive adds, keyed by the directive name without {@code @}: the text of an
+ *                               annotation ({@link AnnotationTemplate}) in which {@code {{argument}}} is the value of an argument of the
+ *                               directive. The annotation goes on the contract method of a field, on the generated type that a type
+ *                               definition declares, and on the record component or accessor of a field. Default empty.
+ * @param contractAnnotations    the annotations (texts as in {@code directiveAnnotations}, without placeholders) that every generated resolver
+ *                               contract gets. Default empty.
+ * @param modelAnnotations       the annotations (texts as in {@code directiveAnnotations}, without placeholders) that every generated enum,
+ *                               interface, union, record and input type gets. Default empty.
  * @param typeMappings           the classes of custom scalars and of single fields, keyed by the SDL name ({@code Date}) or by
  *                               {@code Type.field}. A type-level key names a scalar, or an object, enum or input type that is an
  *                               existing class and generates nothing; {@code Type.field} maps a field whose type is a scalar, and is an
@@ -162,6 +170,9 @@ public record Options(
         boolean throwsException,
         boolean optionalForNullable,
         List<String> dataFetcherResultFields,
+        Map<String, String> directiveAnnotations,
+        List<String> contractAnnotations,
+        List<String> modelAnnotations,
         TypeContracts typeContracts,
         List<String> resolverFields,
         boolean parameterizedFieldResolvers,
@@ -241,6 +252,13 @@ public record Options(
         resolverFields = List.copyOf(resolverFields);
         asyncResolverFields = List.copyOf(asyncResolverFields);
         dataFetcherResultFields = List.copyOf(dataFetcherResultFields);
+        contractAnnotations = List.copyOf(contractAnnotations);
+        modelAnnotations = List.copyOf(modelAnnotations);
+        directiveAnnotations = Collections.unmodifiableMap(new LinkedHashMap<>(directiveAnnotations));
+        directiveAnnotations.forEach((key, value) -> {
+            Objects.requireNonNull(key, "directiveAnnotations key");
+            Objects.requireNonNull(value, "directiveAnnotations value");
+        });
         includes = List.copyOf(includes);
         excludes = List.copyOf(excludes);
         operationIncludes = List.copyOf(operationIncludes);
@@ -292,7 +310,8 @@ public record Options(
                 .subscriptionReturnType(subscriptionReturnType).resolverReturnType(resolverReturnType)
                 .asyncResolverFields(asyncResolverFields).environmentParameter(environmentParameter)
                 .throwsException(throwsException).optionalForNullable(optionalForNullable)
-                .dataFetcherResultFields(dataFetcherResultFields).typeContracts(typeContracts)
+                .dataFetcherResultFields(dataFetcherResultFields).directiveAnnotations(directiveAnnotations)
+                .contractAnnotations(contractAnnotations).modelAnnotations(modelAnnotations).typeContracts(typeContracts)
                 .resolverFields(resolverFields).parameterizedFieldResolvers(parameterizedFieldResolvers)
                 .interfaceContracts(interfaceContracts).typeMappings(typeMappings)
                 .typeMappingsFromDependencies(typeMappingsFromDependencies).scalarWireForms(scalarWireForms)
@@ -391,6 +410,9 @@ public record Options(
         private boolean throwsException;
         private boolean optionalForNullable;
         private List<String> dataFetcherResultFields = List.of();
+        private Map<String, String> directiveAnnotations = Map.of();
+        private List<String> contractAnnotations = List.of();
+        private List<String> modelAnnotations = List.of();
         private TypeContracts typeContracts = TypeContracts.PER_TYPE;
         private List<String> resolverFields = List.of();
         private boolean parameterizedFieldResolvers = true;
@@ -688,6 +710,39 @@ public record Options(
         }
 
         /**
+         * Sets {@code directiveAnnotations}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder directiveAnnotations(Map<String, String> value) {
+            this.directiveAnnotations = new LinkedHashMap<>(value);
+            return this;
+        }
+
+        /**
+         * Sets {@code contractAnnotations}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder contractAnnotations(List<String> value) {
+            this.contractAnnotations = List.copyOf(value);
+            return this;
+        }
+
+        /**
+         * Sets {@code modelAnnotations}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder modelAnnotations(List<String> value) {
+            this.modelAnnotations = List.copyOf(value);
+            return this;
+        }
+
+        /**
          * Sets {@code typeContracts}.
          *
          * @param value the value
@@ -885,7 +940,7 @@ public record Options(
                     modelStyle, interfaceTypes, sealedAbstractTypes, inputOmission, omissionFields, typeNamePrefix, typeNameSuffix, nullable, rootContracts,
                     contractNameTemplate, kotlinSuspend, subscriptionReturnType,
                     resolverReturnType, asyncResolverFields, environmentParameter, throwsException, optionalForNullable,
-                    dataFetcherResultFields, typeContracts, resolverFields, parameterizedFieldResolvers, interfaceContracts, typeMappings,
+                    dataFetcherResultFields, directiveAnnotations, contractAnnotations, modelAnnotations, typeContracts, resolverFields, parameterizedFieldResolvers, interfaceContracts, typeMappings,
                     typeMappingsFromDependencies, scalarWireForms, nameConstants,
                     includes, excludes, commentsAsDescriptions, operationIncludes, operationExcludes,
                     generateInterface, clientInterface, clientId, clientSchema);

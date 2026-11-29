@@ -92,6 +92,9 @@ A parameter is a component of `Options` of the generator, with the same name and
 | `throwsException` | `micronaut.graphql.tools.codegen.throws.exception` | `false`
 | `optionalForNullable` | `micronaut.graphql.tools.codegen.optional.for.nullable` | `false`
 | `dataFetcherResultFields` | none (a list) | empty
+| `directiveAnnotations` | none (a map) | empty
+| `contractAnnotations` | none (a list) | empty
+| `modelAnnotations` | none (a list) | empty
 | `typeContracts` | `micronaut.graphql.tools.codegen.type.contracts` | `PER_TYPE`
 | `resolverFields` | none (a list) | empty
 | `parameterizedFieldResolvers` | `micronaut.graphql.tools.codegen.parameterized.field.resolvers` | `true`
