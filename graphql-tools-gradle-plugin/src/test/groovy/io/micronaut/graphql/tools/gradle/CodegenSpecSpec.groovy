@@ -117,6 +117,21 @@ class CodegenSpecSpec extends Specification {
                 .generateInterface(true).clientInterface('BookClient').clientId('books').clientSchema('books-schema').build()
     }
 
+    def "scalarWireForms is the wire form of the custom scalars of a client"() {
+        given:
+        def spec = newSpec()
+        spec.packageName.set('com.example')
+        spec.mode.set('CLIENT')
+        spec.scalarWireForms.set([Big: 'STRING', Moment: 'EPOCH_SECONDS'])
+
+        when:
+        def result = Options.fromMap(spec.toOptionMap())
+
+        then:
+        result.diagnostics().empty
+        result.options().scalarWireForms() == [Big: 'STRING', Moment: 'EPOCH_SECONDS']
+    }
+
     def "an empty list option is the default of the generator"() {
         given:
         def spec = newSpec()

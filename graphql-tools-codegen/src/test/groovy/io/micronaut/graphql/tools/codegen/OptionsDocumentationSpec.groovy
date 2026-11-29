@@ -43,7 +43,7 @@ class OptionsDocumentationSpec extends Specification {
 
     def "every component has a key in the string form of a changed value"() {
         given:
-        def map = OptionsSpec.everything().toMap() + Options.builder().mode(Mode.CLIENT).build().toMap()
+        def map = OptionsSpec.everything().toMap() + Options.builder().mode(Mode.CLIENT).scalarWireForms([Date: 'STRING']).build().toMap()
         def names = map.keySet().collect { it.replaceFirst('\\..*', '') } as Set
 
         expect:

@@ -84,6 +84,11 @@ import java.util.Objects;
  *                               the dependency jars that the caller gives it, and applies the mappings below {@code typeMappings}.
  *                               Default {@code true}; it has no effect without dependencies. The generator always writes the file
  *                               for its own output.
+ * @param scalarWireForms        the wire form of a custom scalar in mode {@code CLIENT}, keyed by the SDL name of the scalar, with the name
+ *                               of a {@link ScalarWireForm} as the value. Default empty, plus the presets of
+ *                               {@link ScalarWireForm#presetOf(String)}, which an entry replaces. The class that
+ *                               {@code typeMappings} gives the scalar must support the form, or the scalar is a
+ *                               {@code client-scalar-conflict} diagnostic. Setting it needs the mode {@code CLIENT}.
  * @param nameConstants          which name constants are generated. Default {@code FIELDS}.
  * @param includes               the globs that select the schema files, relative to the schema root. Default
  *                               {@code **}{@code /*.graphqls} and {@code **}{@code /*.graphql}.
@@ -124,6 +129,7 @@ public record Options(
         String subscriptionReturnType,
         Map<String, String> typeMappings,
         boolean typeMappingsFromDependencies,
+        Map<String, String> scalarWireForms,
         NameConstants nameConstants,
         List<String> includes,
         List<String> excludes,
@@ -189,6 +195,11 @@ public record Options(
         operationIncludes = List.copyOf(operationIncludes);
         operationExcludes = List.copyOf(operationExcludes);
         typeMappings = Collections.unmodifiableMap(new LinkedHashMap<>(typeMappings));
+        scalarWireForms = Collections.unmodifiableMap(new LinkedHashMap<>(scalarWireForms));
+        scalarWireForms.forEach((key, value) -> {
+            Objects.requireNonNull(key, "scalarWireForms key");
+            Objects.requireNonNull(value, "scalarWireForms value");
+        });
         typeMappings.forEach((key, value) -> {
             Objects.requireNonNull(key, "typeMappings key");
             Objects.requireNonNull(value, "typeMappings value");
@@ -228,7 +239,8 @@ public record Options(
                 .typeNameSuffix(typeNameSuffix).nullableAnnotation(nullableAnnotation).rootContracts(rootContracts)
                 .contractNameTemplate(contractNameTemplate).kotlinSuspend(kotlinSuspend)
                 .subscriptionReturnType(subscriptionReturnType).typeMappings(typeMappings)
-                .typeMappingsFromDependencies(typeMappingsFromDependencies).nameConstants(nameConstants)
+                .typeMappingsFromDependencies(typeMappingsFromDependencies).scalarWireForms(scalarWireForms)
+                .nameConstants(nameConstants)
                 .includes(includes).excludes(excludes).commentsAsDescriptions(commentsAsDescriptions)
                 .operationIncludes(operationIncludes).operationExcludes(operationExcludes)
                 .generateInterface(generateInterface).clientInterface(clientInterface).clientId(clientId)
@@ -319,6 +331,7 @@ public record Options(
         private String subscriptionReturnType = DEFAULT_SUBSCRIPTION_RETURN_TYPE;
         private Map<String, String> typeMappings = Map.of();
         private boolean typeMappingsFromDependencies = true;
+        private Map<String, String> scalarWireForms = Map.of();
         private NameConstants nameConstants = NameConstants.FIELDS;
         private List<String> includes = DEFAULT_INCLUDES;
         private List<String> excludes = List.of();
@@ -565,6 +578,17 @@ public record Options(
         }
 
         /**
+         * Sets {@code scalarWireForms}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder scalarWireForms(Map<String, String> value) {
+            this.scalarWireForms = new LinkedHashMap<>(value);
+            return this;
+        }
+
+        /**
          * Sets {@code nameConstants}.
          *
          * @param value the value
@@ -684,7 +708,7 @@ public record Options(
             return new Options(language, mode, packageName, modelPackage, resolverPackage, namesPackage, generatedAnnotation,
                     modelStyle, interfaceTypes, sealedAbstractTypes, inputOmission, omissionFields, typeNamePrefix, typeNameSuffix, nullable, rootContracts,
                     contractNameTemplate, kotlinSuspend, subscriptionReturnType, typeMappings,
-                    typeMappingsFromDependencies, nameConstants,
+                    typeMappingsFromDependencies, scalarWireForms, nameConstants,
                     includes, excludes, commentsAsDescriptions, operationIncludes, operationExcludes,
                     generateInterface, clientInterface, clientId, clientSchema);
         }

@@ -23,7 +23,8 @@
  * describes an operation that the generated request classes implement, to execute with the client or to decode with a transport of your own. {@link io.micronaut.graphql.tools.client.OperationType},
  * {@link io.micronaut.graphql.tools.client.GraphQLMediaTypes} and {@link io.micronaut.graphql.tools.client.GraphQLClientAttributes}
  * name the kinds, the media types and the request attributes. {@link io.micronaut.graphql.tools.client.InputValue} is the value of a
- * nullable variable or input field that tells a left-out value from an explicit {@code null}.</p>
+ * nullable variable or input field that tells a left-out value from an explicit {@code null}.
+ * {@link io.micronaut.graphql.tools.client.ScalarCodec} is the base of the codecs that the code generator writes for custom scalars.</p>
  *
  * <p><b>Audience.</b> Public. An application imports from here.</p>
  */
