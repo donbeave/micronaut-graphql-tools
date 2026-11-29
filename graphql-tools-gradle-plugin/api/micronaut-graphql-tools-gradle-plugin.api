@@ -12,9 +12,13 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getTypeMappings();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getCommentsAsDescriptions();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getEnabled();
+  public abstract org.gradle.api.provider.Property<java.lang.Boolean> getGenerateInterface();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getKotlinSuspend();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getPublishTypeMappings();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getTypeMappingsFromDependencies();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getClientId();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getClientInterface();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getClientSchema();
   public abstract org.gradle.api.provider.Property<java.lang.String> getContractNameTemplate();
   public abstract org.gradle.api.provider.Property<java.lang.String> getGeneratedAnnotation();
   public abstract org.gradle.api.provider.Property<java.lang.String> getInputOmission();

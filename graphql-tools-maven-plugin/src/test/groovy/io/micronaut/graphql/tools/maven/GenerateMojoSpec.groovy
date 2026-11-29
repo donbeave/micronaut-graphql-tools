@@ -88,6 +88,10 @@ class GenerateMojoSpec extends Specification {
             <commentsAsDescriptions>true</commentsAsDescriptions>
             <operationIncludes><operationInclude>ops/**/*.graphql</operationInclude></operationIncludes>
             <operationExcludes><operationExclude>**/draft/**</operationExclude></operationExcludes>
+            <generateInterface>true</generateInterface>
+            <clientInterface>BookClient</clientInterface>
+            <clientId>books</clientId>
+            <clientSchema>books-schema</clientSchema>
         ''')
 
         then:
@@ -100,7 +104,8 @@ class GenerateMojoSpec extends Specification {
                 .kotlinSuspend(true).subscriptionReturnType('kotlinx.coroutines.flow.Flow')
                 .typeMappings([Date: 'java.time.LocalDate', 'Book.title': 'example.Title'])
                 .nameConstants(NameConstants.TYPES).includes(['**/*.gql']).excludes(['**/draft/**'])
-                .commentsAsDescriptions(true).operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**']).build()
+                .commentsAsDescriptions(true).operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
+                .generateInterface(true).clientInterface('BookClient').clientId('books').clientSchema('books-schema').build()
     }
 
     def "the string form of the parameters is the string form of the options"() {

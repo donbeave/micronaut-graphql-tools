@@ -94,6 +94,10 @@ class CodegenSpecSpec extends Specification {
         spec.commentsAsDescriptions.set(true)
         spec.operationIncludes.set(['ops/**/*.graphql'])
         spec.operationExcludes.set(['**/draft/**'])
+        spec.generateInterface.set(true)
+        spec.clientInterface.set('BookClient')
+        spec.clientId.set('books')
+        spec.clientSchema.set('books-schema')
 
         when:
         def result = Options.fromMap(spec.toOptionMap())
@@ -110,7 +114,8 @@ class CodegenSpecSpec extends Specification {
                 .subscriptionReturnType('kotlinx.coroutines.flow.Flow')
                 .typeMappings([DateTime: 'java.time.Instant', Url: 'java.net.URI']).nameConstants(NameConstants.TYPES)
                 .includes(['**/*.graphqls']).excludes(['**/internal/**']).commentsAsDescriptions(true)
-                .operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**']).build()
+                .operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
+                .generateInterface(true).clientInterface('BookClient').clientId('books').clientSchema('books-schema').build()
     }
 
     def "an empty list option is the default of the generator"() {

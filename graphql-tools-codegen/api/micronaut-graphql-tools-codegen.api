@@ -140,6 +140,7 @@ public final class io.micronaut.graphql.tools.codegen.NameConstants extends java
 
 public final class io.micronaut.graphql.tools.codegen.Options extends java.lang.Record {
   public boolean commentsAsDescriptions();
+  public boolean generateInterface();
   public boolean kotlinSuspend();
   public boolean typeMappingsFromDependencies();
   public final boolean equals(java.lang.Object);
@@ -151,9 +152,12 @@ public final class io.micronaut.graphql.tools.codegen.Options extends java.lang.
   public io.micronaut.graphql.tools.codegen.ModelStyle modelStyle();
   public io.micronaut.graphql.tools.codegen.NameConstants nameConstants();
   public io.micronaut.graphql.tools.codegen.Options$Builder toBuilder();
-  public io.micronaut.graphql.tools.codegen.Options(io.micronaut.graphql.tools.codegen.Language, io.micronaut.graphql.tools.codegen.Mode, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.ModelStyle, java.util.List<java.lang.String>, io.micronaut.graphql.tools.codegen.SealedAbstractTypes, io.micronaut.graphql.tools.codegen.InputOmission, java.util.List<java.lang.String>, java.lang.String, java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.RootContracts, java.lang.String, boolean, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, boolean, io.micronaut.graphql.tools.codegen.NameConstants, java.util.List<java.lang.String>, java.util.List<java.lang.String>, boolean, java.util.List<java.lang.String>, java.util.List<java.lang.String>);
+  public io.micronaut.graphql.tools.codegen.Options(io.micronaut.graphql.tools.codegen.Language, io.micronaut.graphql.tools.codegen.Mode, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.ModelStyle, java.util.List<java.lang.String>, io.micronaut.graphql.tools.codegen.SealedAbstractTypes, io.micronaut.graphql.tools.codegen.InputOmission, java.util.List<java.lang.String>, java.lang.String, java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.RootContracts, java.lang.String, boolean, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, boolean, io.micronaut.graphql.tools.codegen.NameConstants, java.util.List<java.lang.String>, java.util.List<java.lang.String>, boolean, java.util.List<java.lang.String>, java.util.List<java.lang.String>, boolean, java.lang.String, java.lang.String, java.lang.String);
   public io.micronaut.graphql.tools.codegen.RootContracts rootContracts();
   public io.micronaut.graphql.tools.codegen.SealedAbstractTypes sealedAbstractTypes();
+  public java.lang.String clientId();
+  public java.lang.String clientInterface();
+  public java.lang.String clientSchema();
   public java.lang.String contractNameTemplate();
   public java.lang.String effectiveModelPackage();
   public java.lang.String effectiveNamesPackage();
@@ -176,6 +180,7 @@ public final class io.micronaut.graphql.tools.codegen.Options extends java.lang.
   public java.util.List<java.lang.String> operationIncludes();
   public java.util.Map<java.lang.String, java.lang.String> toMap();
   public java.util.Map<java.lang.String, java.lang.String> typeMappings();
+  public static final java.lang.String DEFAULT_CLIENT_INTERFACE = "Client";
   public static final java.lang.String DEFAULT_CLIENT_NULLABLE_ANNOTATION = "org.jspecify.annotations.Nullable";
   public static final java.lang.String DEFAULT_CONTRACT_NAME_TEMPLATE = "{Field}{Operation}Resolver";
   public static final java.lang.String DEFAULT_GENERATED_ANNOTATION = "javax.annotation.processing.Generated";
@@ -190,9 +195,13 @@ public final class io.micronaut.graphql.tools.codegen.Options extends java.lang.
 
 public static final class io.micronaut.graphql.tools.codegen.Options$Builder {
   public io.micronaut.graphql.tools.codegen.Options build();
+  public io.micronaut.graphql.tools.codegen.Options$Builder clientId(java.lang.String);
+  public io.micronaut.graphql.tools.codegen.Options$Builder clientInterface(java.lang.String);
+  public io.micronaut.graphql.tools.codegen.Options$Builder clientSchema(java.lang.String);
   public io.micronaut.graphql.tools.codegen.Options$Builder commentsAsDescriptions(boolean);
   public io.micronaut.graphql.tools.codegen.Options$Builder contractNameTemplate(java.lang.String);
   public io.micronaut.graphql.tools.codegen.Options$Builder excludes(java.util.List<java.lang.String>);
+  public io.micronaut.graphql.tools.codegen.Options$Builder generateInterface(boolean);
   public io.micronaut.graphql.tools.codegen.Options$Builder generatedAnnotation(java.lang.String);
   public io.micronaut.graphql.tools.codegen.Options$Builder includes(java.util.List<java.lang.String>);
   public io.micronaut.graphql.tools.codegen.Options$Builder inputOmission(io.micronaut.graphql.tools.codegen.InputOmission);

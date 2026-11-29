@@ -67,6 +67,10 @@ final class OptionsForm {
         put(map, "commentsAsDescriptions", o.commentsAsDescriptions(), defaults.commentsAsDescriptions());
         putList(map, "operationIncludes", o.operationIncludes(), defaults.operationIncludes());
         putList(map, "operationExcludes", o.operationExcludes(), defaults.operationExcludes());
+        put(map, "generateInterface", o.generateInterface(), defaults.generateInterface());
+        put(map, "clientInterface", o.clientInterface(), defaults.clientInterface());
+        put(map, "clientId", o.clientId(), defaults.clientId());
+        put(map, "clientSchema", o.clientSchema(), defaults.clientSchema());
         return Collections.unmodifiableMap(new LinkedHashMap<>(map));
     }
 
@@ -116,6 +120,10 @@ final class OptionsForm {
         reader.bool("commentsAsDescriptions", b::commentsAsDescriptions);
         reader.list("operationIncludes", b::operationIncludes);
         reader.list("operationExcludes", b::operationExcludes);
+        reader.bool("generateInterface", b::generateInterface);
+        reader.string("clientInterface", b::clientInterface);
+        reader.string("clientId", b::clientId);
+        reader.string("clientSchema", b::clientSchema);
         reader.rejectUnknown();
         return new OptionsResult(b.build(), reader.diagnostics);
     }
