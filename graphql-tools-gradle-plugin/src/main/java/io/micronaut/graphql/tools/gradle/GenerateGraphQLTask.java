@@ -22,6 +22,7 @@ import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.FileSystemOperations;
 import org.gradle.api.file.ProjectLayout;
 import org.gradle.api.provider.MapProperty;
+import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.CacheableTask;
 import org.gradle.api.tasks.Classpath;
 import org.gradle.api.tasks.Input;
@@ -73,6 +74,15 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
     @IgnoreEmptyDirectories
     @PathSensitive(PathSensitivity.RELATIVE)
     public abstract ConfigurableFileCollection getOperationDirectories();
+
+    /**
+     * Whether operation directories are configured. Without any the worker reads the operation documents from the schema directories,
+     * so a configured directory that is empty must not fingerprint like none.
+     *
+     * @return whether the spec sets operation directories
+     */
+    @Input
+    public abstract Property<Boolean> getOperationDirectoriesConfigured();
 
     /**
      * The options in their string form, the input of {@code Options.fromMap}.

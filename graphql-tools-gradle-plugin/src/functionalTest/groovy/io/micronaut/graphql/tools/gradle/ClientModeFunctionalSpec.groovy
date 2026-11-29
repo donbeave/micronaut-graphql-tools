@@ -275,4 +275,35 @@ class ClientModeFunctionalSpec extends ClientProjectsFunctionalSpec {
         where:
         gradle << GRADLE_VERSIONS
     }
+
+    @Unroll
+    def "an operation directory that is configured but empty is not the same input as none on Gradle #gradle"() {
+        given:
+        settings()
+        files('src/main/graphql/schema', SCHEMA_FILES)
+        files('src/main/graphql/schema', OPERATIONS)
+        Files.createDirectories(project.resolve('src/main/graphql/empty'))
+        def configure = { String operationDirs ->
+            write('build.gradle.kts', generationBuild("""
+                codegen {
+                    mode = "CLIENT"
+                    packageName = "example.library"
+                    schemaDirs.from("src/main/graphql/schema")
+                    $operationDirs
+                }
+            """.stripIndent()))
+        }
+        configure('')
+        assert outcome(build(gradle, 'generateGraphQL'), ':generateGraphQL') == TaskOutcome.SUCCESS
+
+        when: 'the documents of the schema directory are no longer read, because an empty directory is the only operation directory'
+        configure('operationDirs.from("src/main/graphql/empty")')
+        def result = buildAndFail(gradle, 'generateGraphQL')
+
+        then:
+        result.output.contains('[no-operation-documents]')
+
+        where:
+        gradle << GRADLE_VERSIONS
+    }
 }

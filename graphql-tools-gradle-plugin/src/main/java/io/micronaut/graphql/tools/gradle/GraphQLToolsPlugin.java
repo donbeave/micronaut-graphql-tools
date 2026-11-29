@@ -121,6 +121,8 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
             task.getSchemaDirectories().from(spec.getSchemaDirs());
             task.getOperationDirectories().from(spec.getMode().orElse(SERVER).map(mode ->
                     CLIENT.equals(mode) ? (FileCollection) spec.getOperationDirs() : project.files()));
+            task.getOperationDirectoriesConfigured().set(spec.getMode().orElse(SERVER).zip(spec.getOperationDirs().getElements(),
+                    (mode, directories) -> CLIENT.equals(mode) && !directories.isEmpty()));
             task.getOptions().set(project.provider(spec::toOptionMap));
             task.getGeneratorClasspath().from(project.getConfigurations().named(CODEGEN_CLASSPATH_CONFIGURATION));
             task.getDependencyClasspath().from(spec.getTypeMappingsFromDependencies().orElse(true).map(read ->
