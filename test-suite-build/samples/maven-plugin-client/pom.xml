@@ -104,6 +104,21 @@
               <publishTypeMappings>false</publishTypeMappings>
             </configuration>
           </execution>
+          <execution>
+            <!-- the inventory schema again as a client in the legacy style: its own package and its own output directory -->
+            <id>inventory-legacy</id>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+            <configuration>
+              <mode>CLIENT</mode>
+              <clientStyle>APOLLO_LEGACY</clientStyle>
+              <packageName>example.legacy</packageName>
+              <schemaDirectory>${project.basedir}/src/main/graphql/inventory</schemaDirectory>
+              <outputDirectory>${project.build.directory}/generated-sources/legacy</outputDirectory>
+              <publishTypeMappings>false</publishTypeMappings>
+            </configuration>
+          </execution>
         </executions>
         <!-- end::client-executions[] -->
       </plugin>
