@@ -68,7 +68,14 @@ val kotlinCompiler by configurations.creating {
     isCanBeConsumed = false
     isCanBeResolved = true
 }
+// The oracle of the differential test of the legacy nested type names (#967): the compiler of the older generated-types client line, with its
+// own dependencies, which the test runs in a class loader of its own. It is optional: when it cannot be resolved (offline), the test skips itself.
+val legacyCompiler by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
 dependencies {
+    legacyCompiler(libs.apollo.legacy.compiler)
     generatedClientClasspath(platform(libs.micronaut.platform))
     generatedClientClasspath(projects.micronautGraphqlToolsClient)
     generatedClientClasspath(mnSerde.micronaut.serde.jackson)
@@ -148,12 +155,14 @@ tasks.named<Test>("test") {
     inputs.files(generatedClientClasspath).withPropertyName("generatedClientClasspath")
     inputs.files(generatedClientRuntimeClasspath).withPropertyName("generatedClientRuntimeClasspath")
     inputs.files(kotlinCompiler).withPropertyName("kotlinCompiler")
+    inputs.property("legacyCompilerVersion", libs.versions.apollo.legacy.compiler)
     // resolved when the task runs, so that the jar of the client module is built first
     doFirst {
         systemProperty("codegen.client.classpath", generatedClientClasspath.asPath)
         systemProperty("codegen.client.runtime.classpath", generatedClientRuntimeClasspath.asPath)
         systemProperty("codegen.client.server.classpath", generatedClientServerClasspath.asPath)
         systemProperty("codegen.kotlin.compiler", kotlinCompiler.asPath)
+        systemProperty("codegen.legacy.classpath", runCatching { legacyCompiler.resolve().joinToString(File.pathSeparator) }.getOrElse { "" })
     }
     // OptionsDocumentationSpec reads the Javadoc of Options behind Gradle's back.
     systemProperty("codegen.sources", layout.projectDirectory.dir("src/main/java/io/micronaut/graphql/tools/codegen").asFile.absolutePath)

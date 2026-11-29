@@ -39,6 +39,11 @@ maven-plugin-testing-harness = "3.4.0"
 # (the root build declares the plugin at the same version); the Micronaut BOM manages the 1.9 line of Kotlin.
 kotlin-compiler = "2.1.21"
 
+# Differential-test oracle of the codegen module (#967): the compiler of the older generated-types client line, whose nested result type names the
+# legacy clientStyle reproduces. Test scope of graphql-tools-codegen only, run in an isolated class loader, never a dependency of the generator or
+# of a consumer; the Micronaut catalogs do not manage it, and the test skips itself when it cannot be resolved. The newest release of the 2.x line.
+apollo-legacy-compiler = "2.5.14"
+
 # test oracle for the scalar SPI: the date/time scalars many graphql-java applications use
 graphql-java-datetime = "6.0.0"
 
@@ -82,6 +87,7 @@ micronaut-logging = { module = "io.micronaut.logging:micronaut-logging-bom", ver
 graphql-java-extended-validation = { module = "com.graphql-java:graphql-java-extended-validation", version.ref = "graphql-java-extended-validation" }
 
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
+apollo-legacy-compiler = { module = "com.apollographql.apollo:apollo-compiler", version.ref = "apollo-legacy-compiler" }
 kotlin-compiler-embeddable = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable", version.ref = "kotlin-compiler" }
 jetbrains-annotations = { module = "org.jetbrains:annotations", version.ref = "jetbrains-annotations" }
 micronaut-reactor = { module = "io.micronaut.reactor:micronaut-reactor", version.ref = "micronaut-reactor" }
