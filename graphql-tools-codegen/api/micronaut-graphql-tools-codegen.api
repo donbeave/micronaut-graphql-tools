@@ -89,6 +89,7 @@ public final class io.micronaut.graphql.tools.codegen.GraphQLCodeGenerator {
 public static final class io.micronaut.graphql.tools.codegen.GraphQLCodeGenerator$Builder {
   public io.micronaut.graphql.tools.codegen.GraphQLCodeGenerator build();
   public io.micronaut.graphql.tools.codegen.GraphQLCodeGenerator$Builder withDependencies(java.util.Collection<java.nio.file.Path>);
+  public io.micronaut.graphql.tools.codegen.GraphQLCodeGenerator$Builder withOperationDirectories(java.util.Map<java.lang.String, java.nio.file.Path>);
   public io.micronaut.graphql.tools.codegen.GraphQLCodeGenerator$Builder withOperationDirectory(java.nio.file.Path);
   public io.micronaut.graphql.tools.codegen.GraphQLCodeGenerator$Builder withOperationFiles(java.nio.file.Path...);
   public io.micronaut.graphql.tools.codegen.GraphQLCodeGenerator$Builder withOperationFiles(java.util.Collection<java.nio.file.Path>);
@@ -705,6 +706,7 @@ public final class io.micronaut.graphql.tools.codegen.schema.IrResult extends ja
 }
 
 public final class io.micronaut.graphql.tools.codegen.schema.OperationInput {
+  public static io.micronaut.graphql.tools.codegen.schema.OperationInput directories(java.util.Map<java.lang.String, java.nio.file.Path>);
   public static io.micronaut.graphql.tools.codegen.schema.OperationInput directory(java.nio.file.Path);
   public static io.micronaut.graphql.tools.codegen.schema.OperationInput files(java.util.Collection<java.nio.file.Path>);
   public static io.micronaut.graphql.tools.codegen.schema.OperationInput none();

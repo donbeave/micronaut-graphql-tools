@@ -20,12 +20,15 @@ import io.micronaut.graphql.tools.codegen.Options;
 
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
- * Where the operation documents of client mode come from: the files of a directory, files that the caller chose, or text that the
- * caller has read. The documents are read in a defined order, the order of their paths in UTF-8 byte order, so the same documents
+ * Where the operation documents of client mode come from: the files of a directory or of several directories, files that the caller
+ * chose, or text that the caller has read. The documents are read in a defined order, the order of their paths in UTF-8 byte order, so the same documents
  * in any order give the same IR.
  *
  * <p>The files of a directory are those whose path relative to the directory matches a glob of
@@ -35,14 +38,16 @@ import java.util.Objects;
  */
 public final class OperationInput {
 
-    private static final OperationInput NONE = new OperationInput(null, List.of(), List.of());
+    private static final OperationInput NONE = new OperationInput(null, Map.of(), List.of(), List.of());
 
     private final Path directory;
+    private final Map<String, Path> directories;
     private final List<Path> files;
     private final List<SchemaSource> sources;
 
-    private OperationInput(Path directory, List<Path> files, List<SchemaSource> sources) {
+    private OperationInput(Path directory, Map<String, Path> directories, List<Path> files, List<SchemaSource> sources) {
         this.directory = directory;
+        this.directories = directories;
         this.files = files;
         this.sources = sources;
     }
@@ -64,7 +69,24 @@ public final class OperationInput {
      * @return the input
      */
     public static OperationInput directory(Path directory) {
-        return new OperationInput(Objects.requireNonNull(directory, "directory"), List.of(), List.of());
+        return new OperationInput(Objects.requireNonNull(directory, "directory"), Map.of(), List.of(), List.of());
+    }
+
+    /**
+     * The documents under several directories, for example a directory of the module and a directory of another project, selected in
+     * each by the options {@code operationIncludes} and {@code operationExcludes}. The path of a document in the IR and in the
+     * diagnostics is its label, {@code /} and its path relative to its directory (just the relative path for an empty label), so the
+     * two files of two operations that have one name are told apart. A file that two directories reach is read once. A directory that
+     * selects no document is no problem when another one does; a directory that does not exist is an error.
+     *
+     * @param directories the directories by label, in any order: the documents are read in the order of their paths
+     * @return the input
+     */
+    public static OperationInput directories(Map<String, Path> directories) {
+        Map<String, Path> copy = new LinkedHashMap<>();
+        directories.forEach((label, directory) -> copy.put(Objects.requireNonNull(label, "label"),
+                Objects.requireNonNull(directory, "directory")));
+        return new OperationInput(null, Collections.unmodifiableMap(copy), List.of(), List.of());
     }
 
     /**
@@ -75,7 +97,7 @@ public final class OperationInput {
      * @return the input
      */
     public static OperationInput files(Collection<Path> files) {
-        return new OperationInput(null, List.copyOf(files), List.of());
+        return new OperationInput(null, Map.of(), List.copyOf(files), List.of());
     }
 
     /**
@@ -85,12 +107,16 @@ public final class OperationInput {
      * @return the input
      */
     public static OperationInput sources(Collection<SchemaSource> sources) {
-        return new OperationInput(null, List.of(), List.copyOf(sources));
+        return new OperationInput(null, Map.of(), List.of(), List.copyOf(sources));
     }
 
     List<SchemaSource> read(Options options, List<Diagnostic> diagnostics) {
         if (directory != null) {
             return SchemaFiles.readDirectory(SchemaFiles.Kind.OPERATION, directory, options.operationIncludes(),
+                    options.operationExcludes(), diagnostics);
+        }
+        if (!directories.isEmpty()) {
+            return SchemaFiles.readDirectories(SchemaFiles.Kind.OPERATION, directories, options.operationIncludes(),
                     options.operationExcludes(), diagnostics);
         }
         if (!files.isEmpty()) {

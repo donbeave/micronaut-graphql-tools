@@ -1,0 +1,6 @@
+query ListBooks($genre: Genre, $limit: Int) {
+  books(genre: $genre, limit: $limit) {
+    id
+    title
+  }
+}

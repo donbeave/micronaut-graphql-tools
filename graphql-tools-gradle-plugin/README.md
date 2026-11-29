@@ -35,8 +35,17 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 a
   and the string form the record has (`Property<String>` for strings and enums, `Property<Boolean>`, `ListProperty<String>`,
   `MapProperty<String, String>`); an option that is not set has the default of the generator. A spec test reads the
   `Options` record and fails when a component has no property or a property has no component. The spec also has
-  `schemaDirs` (default `graphqlTools.schemaDirs`, which defaults to `src/main/resources/graphql`), `outputDirectory`
-  (default `build/generated/sources/graphqlTools/<name>`) and `resourcesDirectory`.
+  `schemaDirs` (default `graphqlTools.schemaDirs`, which defaults to `src/main/resources/graphql`), `operationDirs` (client mode: the
+  directories of the operation documents, which may be outside the project; empty means `schemaDirs`; the property is no option), `outputDirectory`
+  (default `build/generated/sources/graphqlTools/<name>`), `resourcesDirectory`, `enabled` (default `true`; a disabled spec skips its task and
+  adds no source directory, resource and dependency, so a build with only named specs sets `codegen { enabled = false }` for `main`) and
+  `publishTypeMappings` (default `true`; `false` keeps the mappings file out of the resources; when two enabled specs publish it the build fails
+  with their names).
+- Client mode: the task has `operationDirectories` as a second input (relative path sensitivity, empty directories ignored; empty in server mode,
+  so a server spec has the inputs it had) and the worker gives them to the generator with `withOperationDirectories`, labelled by the path relative to the
+  project directory (a diagnostic of two operations of one name shows `src/main/graphql/Books.graphql` and `../shared-operations/Books.graphql`).
+  The project directory is a worker parameter and no input, because it only names files in a diagnostic. The cache key does not hold the
+  location of a directory.
 - `GenerateGraphQLTask`: `@CacheableTask`. Its inputs are the schema directories (relative path sensitivity; the worker selects the files with the
   generator's `SchemaFileSelector`, so `includes` and `excludes` follow the generator's globs), the options in their string form and the generator class path; its output is the output directory. It
   deletes and recreates the output directory before every run, so a type that the schema no longer has leaves no stale source.
@@ -55,7 +64,7 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 a
 - The mappings file of the module is written to `resourcesDirectory` (default `build/generated/resources/graphqlTools/<name>`, a
   second `@OutputDirectory`, recreated on every run), which the plugin adds to the resources of the main source set, so
   `processResources` puts it in the jar. It exists only when the module generates or maps a type. Two specs of one project write
-  the same path, so only one of them should map types.
+  the same path, so the plugin fails the build with their names when two enabled specs publish it, and `publishTypeMappings = false` on all but one fixes it.
 - Micronaut's processors run on the generated Java through the processor of the project's language: `annotationProcessor("io.micronaut:micronaut-inject-java")`
   (Java), `ksp("io.micronaut:micronaut-inject-kotlin")` or `kapt("io.micronaut:micronaut-inject-java")` (Kotlin; both read the generated
   Java, so `annotationProcessor` next to them writes each introspection twice), and `compileOnly("io.micronaut:micronaut-inject-groovy")`
@@ -93,7 +102,16 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 a
   none), and the compile-time wiring for javac,
   Groovy, KSP and kapt, and the source set wiring (`GeneratedSourceSetsFunctionalSpec`: Java, Kotlin plus KSP, Kotlin plus kapt and
   Groovy projects build with the language compile task alone, each compiles its own source against the generated enum, records and sealed interfaces, Micronaut introspects them, and `sourcesJar` carries the
-  generated files). Gradle 8.14 does not run on JDK 25 or newer, so on those JDKs its scenarios use a JDK 21 for the
+  generated files), and the incrementality matrix (`GenerateMatrixFunctionalSpec`: for Java, Kotlin plus KSP, Kotlin plus kapt and Groovy projects, an unchanged build is
+  `UP-TO-DATE`, a clean build is `FROM-CACHE`, `--configuration-cache` is stored and then reused with no violation (also across a schema project and a consuming project), and an
+  edit of an unrelated source does not run the generator; for Java, a one-line edit of an unrelated file rewrites exactly one class file, a removed schema file, a removed type
+  and a renamed type leave no stale source or class, and a changed option regenerates and comes back from the cache when it is reverted). The scenarios run one at a time
+  (`maxParallelForks = 1`, each with a project and a build cache of its own), and the client mode scenarios (`ClientModeFunctionalSpec`: split schema files, include and exclude rules, operation roots
+  outside the module, the same output for any order of files, roots and schema files, one diagnostic for two operations of one name, up to date, build cache,
+  configuration cache and the regeneration of the files of one changed document; `ClientLayoutsFunctionalSpec`: canonical sources read by two projects and
+  separate generation units, one spec for each client; `ClientSourceSetsFunctionalSpec`: the generated client compiles in Java, Kotlin plus KSP, Kotlin plus kapt
+  and Groovy projects, is reused from the build and configuration caches and recompiles only the classes of a changed operation).
+  Gradle 8.14 does not run on JDK 25 or newer, so on those JDKs its scenarios use a JDK 21 for the
   daemon (`JAVA_HOME_21_X64` or a toolchain) and are skipped when there is none.
 
 ## Who uses it

@@ -107,3 +107,41 @@ dependencies {
 Declare the lines of your build only: a Kotlin project that adds `annotationProcessor` next to `ksp` or `kapt` writes every introspection twice, and its `jar` task fails on the duplicate entry.
 
 The `GeneratedSourceSetsFunctionalSpec` scenarios build a Java, a Kotlin plus KSP, a Kotlin plus kapt and a Groovy project this way. Each project compiles a source file of its own against the enum, the records and the sealed interfaces that the generator wrote for a schema with an interface and a union, and the scenarios check that Micronaut writes the introspection of the generated records and of the generated interface in each.
+
+
+[[codegenGradlePluginCaches]]
+== Up-to-date checks, the build cache and the configuration cache
+
+The generation task is cacheable and compatible with the configuration cache. Its inputs are the schema directories (compared by relative path, so a moved project directory keeps the cache key), the options, the class path of the generator and, when `typeMappingsFromDependencies` is on, the class path of the dependencies:
+
+* A second run with nothing changed is `UP-TO-DATE`, and so are the compile tasks that read its output. An edit of an unrelated source file runs no generation.
+* After `clean`, the output comes back as `FROM-CACHE`. Reverting an option to an earlier value comes back from the cache too.
+* `--configuration-cache` stores an entry on the first run and reuses it on the next ones, with no violation. A schema edit does not invalidate the entry: the schema files are task inputs, read when the task runs, so the reused entry reruns the generation.
+* The task recreates its output directories before every run. A schema file or a type that is gone, or a renamed type, leaves neither a generated source nor a compiled class behind.
+* In a build with several projects, the project that holds the schema generates once, and the projects that depend on it compile against the result.
+
+The `GenerateMatrixFunctionalSpec` scenarios run each of these on Gradle 8.14 and on the current Gradle, for a Java, a Kotlin plus KSP, a Kotlin plus kapt and a Groovy project, and for a build with a schema project and a consuming project.
+
+[[codegenGradlePluginClient]]
+== Client mode
+
+A spec with `mode = "CLIENT"` generates the client models from its schema directories and its operation documents. The documents are read from `operationDirs`, which can hold directories outside the project, or from `schemaDirs` when `operationDirs` is empty. The task of a client spec has both as inputs by relative path and content (a server spec's task has only the schema directories), so an edit of one document reruns the generation, a clean build restores it from the build cache and the configuration cache reuses it. The generated Java is in the Java source set, which the Kotlin and Groovy compilers read, so `compileJava`, `kspKotlin`, `kaptGenerateStubsKotlin`, `compileGroovy` and `sourcesJar` run the generation first. The plugin adds `micronaut-graphql-tools-client` to `implementation`; add `micronaut-serde-jackson` and the processors of Micronaut Serialization to the processor configuration of your language for the generated records:
+
+[source,kotlin]
+----
+graphqlTools {
+    codegen {
+        mode = "CLIENT"
+        packageName = "example.library"
+        schemaDirs.from("src/main/graphql/schema")
+        operationDirs.from("src/main/graphql/operations", "../shared-operations")
+        operationExcludes = listOf("**/drafts/**")
+    }
+}
+dependencies {
+    implementation("io.micronaut.serde:micronaut-serde-jackson")
+    annotationProcessor("io.micronaut.serde:micronaut-serde-processor")   // ksp(...) or kapt(...) in Kotlin
+}
+----
+
+Two properties of a spec exist for builds with several clients. `enabled = false` turns a spec off: the spec `main` is in every build, so a build with only named specs disables it, and a disabled spec skips its task, adds no source directory and no dependency, and needs no package. `publishTypeMappings = false` keeps the type mappings file of a spec out of the resources of the module; a module has one such file, so when two enabled specs publish it the build fails with their names, and all but one set it to `false`. The guide page on code generation shows the two layouts, one canonical schema and set of operations for several modules and one spec for each client in one module. `ClientModeFunctionalSpec`, `ClientLayoutsFunctionalSpec` and `ClientSourceSetsFunctionalSpec` run them on Gradle 8.14 and the current Gradle.

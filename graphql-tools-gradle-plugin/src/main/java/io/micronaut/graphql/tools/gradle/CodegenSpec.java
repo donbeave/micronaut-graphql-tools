@@ -57,11 +57,42 @@ public abstract class CodegenSpec implements Named {
     }
 
     /**
+     * Whether the spec generates. The default is {@code true}. A build that has only named specs, for example one per client, sets
+     * {@code codegen { enabled = false }} for {@code main}: a disabled spec skips its task, adds no source directory and no runtime
+     * dependency, and needs no package name.
+     *
+     * @return the property
+     */
+    public abstract Property<Boolean> getEnabled();
+
+    /**
+     * Whether the type mappings file of this spec is added to the resources of the main source set, so that it is in the jar and
+     * the modules that depend on this one read it. The default is {@code true}. A module has one mappings file, so when several
+     * enabled specs publish it, the build fails with the names of the specs: set {@code false} on all but one, for example on the
+     * clients of a module that generates one client for each schema.
+     *
+     * @return the property
+     */
+    public abstract Property<Boolean> getPublishTypeMappings();
+
+    /**
      * The directories that hold the schema files of this spec. The default is {@code graphqlTools.schemaDirs}.
      *
      * @return the directories
      */
     public abstract ConfigurableFileCollection getSchemaDirs();
+
+    /**
+     * The directories that hold the operation documents of client mode. A directory can be outside the project, for example a
+     * directory that several clients share. The documents are the files that match {@code operationIncludes} and not
+     * {@code operationExcludes}, relative to their directory; the order of the directories and of the files does not change the
+     * generated sources. With no directory the task reads the documents from {@code schemaDirs}, so a client whose schema and operations share a directory
+     * sets nothing. A directory that is set replaces that default.
+     * Server mode does not read them, and they are no input of its task.
+     *
+     * @return the directories
+     */
+    public abstract ConfigurableFileCollection getOperationDirs();
 
     /**
      * The directory that the task writes the generated sources to, and that is added to the main source set. The task recreates it

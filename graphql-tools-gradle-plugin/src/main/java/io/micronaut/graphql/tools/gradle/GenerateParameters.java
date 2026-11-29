@@ -34,6 +34,21 @@ public interface GenerateParameters extends WorkParameters {
     ConfigurableFileCollection getSchemaDirectories();
 
     /**
+     * The operation directories of client mode, in a stable order; empty in server mode.
+     *
+     * @return the operation directories
+     */
+    ConfigurableFileCollection getOperationDirectories();
+
+    /**
+     * The directory that the paths of the operation directories in the diagnostics are relative to, so that two documents of one
+     * operation name are told apart by a path that is short. It does not change the generated sources.
+     *
+     * @return the project directory
+     */
+    DirectoryProperty getProjectDirectory();
+
+    /**
      * The jars and class directories whose type mappings file the generator reads.
      *
      * @return the dependencies

@@ -288,8 +288,12 @@ custom scalars that an operation reaches (through its variables and the fields i
 needs no mapping; it has no resolver contract and no name constants. The Java emitter writes these nodes as the client models, described under "Client models" below.
 
 **Operation documents.** The documents come from a directory (`withOperationDirectory`, or, without any operation input, the schema
-directory, where the compile-time checks look for them), from files (`withOperationFiles`) or from text (`withOperationSources`, or the
-`OperationInput` argument of `IrBuilder`); the three are alternatives. The files of a directory are those whose path relative to it matches
+directory, where the compile-time checks look for them), from several directories (`withOperationDirectories`, or `OperationInput.directories`:
+a map from a label to a directory, so that a directory of the module and one of another project can be read together), from files
+(`withOperationFiles`) or from text (`withOperationSources`, or the `OperationInput` argument of `IrBuilder`); the four are alternatives.
+The path of a document of several directories is its label, `/` and its path relative to its directory, so the one diagnostic of two operations of
+one name names both files; a file that two directories reach is read once, a directory that selects nothing is no problem while another one
+selects a document, and a directory that does not exist is an error. The files of a directory are those whose path relative to it matches
 a glob of `operationIncludes` (default `**/*.graphql`) and no glob of `operationExcludes`, with the globs of `includes` and `excludes`.
 Files and text are used as given. Every form reads the documents in the order of their relative paths in UTF-8 bytes, an operation is
 in the order of its document, and the same documents in any order give the same IR. An operation needs a name, which names its request
