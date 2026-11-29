@@ -38,6 +38,11 @@ final class ScalarCodecs {
     private static final ClassName DECODER = ClassName.get("io.micronaut.serde", "Decoder");
     private static final ClassName SINGLETON = ClassName.get("jakarta.inject", "Singleton");
     private static final ClassName FORMATTER = ClassName.get("java.time.format", "DateTimeFormatter");
+    private static final ClassName TEMPORAL = ClassName.get("java.time.temporal", "TemporalAccessor");
+    private static final ClassName OFFSET_DATE_TIME = ClassName.get("java.time", "OffsetDateTime");
+    private static final ClassName ZONED_DATE_TIME = ClassName.get("java.time", "ZonedDateTime");
+    private static final ClassName LOCAL_DATE_TIME = ClassName.get("java.time", "LocalDateTime");
+    private static final ClassName ZONE_OFFSET = ClassName.get("java.time", "ZoneOffset");
     private static final String SAFE = "9007199254740991L";
 
     private static final Map<String, String> ISO_FORMATTERS = Map.of(
@@ -51,7 +56,22 @@ final class ScalarCodecs {
     private ScalarCodecs() {
     }
 
+    // the bean of a scalarCodecs class: a subclass of it, so that the class needs no annotation of its own and Micronaut Serialization finds
+    // a bean without reflection
+    static TypeSpec.Builder userCodec(ScalarType scalar, Options options) {
+        TypeSpec.Builder spec = TypeSpec.classBuilder(scalar.codecName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
+        spec.addJavadoc("Reads and writes the scalar {@code $L} with the class {@code $L} of the option {@code scalarCodecs}.\n",
+                scalar.names().sdlName(), scalar.codec());
+        JavaEmitter.generated(spec, options);
+        spec.addAnnotation(SINGLETON);
+        spec.superclass(ClassName.bestGuess(scalar.codec()));
+        return spec;
+    }
+
     static TypeSpec.Builder codec(ScalarType scalar, Options options) {
+        if (scalar.codec() != null) {
+            return userCodec(scalar, options);
+        }
         ClassName type = ClassName.bestGuess(scalar.className());
         ScalarWireForm form = scalar.wire();
         TypeSpec.Builder spec = TypeSpec.classBuilder(scalar.codecName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
@@ -122,6 +142,13 @@ final class ScalarCodecs {
         return code.build();
     }
 
+    // the date-time wire forms read an ISO local date-time (as UTC), an offset date-time and an instant, and normalise to the mapped class
+    private static void lenient(CodeBlock.Builder code, ClassName parsedType, String variable, CodeBlock fromParsed, CodeBlock fromLocal) {
+        code.addStatement("$T parsed = $T.ISO_DATE_TIME.parseBest(decoder.decodeString(), $T::from, $T::from)", TEMPORAL, FORMATTER, parsedType,
+                LOCAL_DATE_TIME);
+        code.addStatement("return parsed instanceof $T $L ? $L : $L", parsedType, variable, fromParsed, fromLocal);
+    }
+
     private static CodeBlock read(String className, ScalarWireForm form) {
         CodeBlock.Builder code = CodeBlock.builder();
         ClassName type = ClassName.bestGuess(className);
@@ -137,6 +164,21 @@ final class ScalarCodecs {
                             code.addStatement("return $T.parse(decoder.decodeString())", type);
                         }
                     }
+                    case "java.time.OffsetDateTime" -> lenient(code, OFFSET_DATE_TIME, "offset", CodeBlock.of("offset"),
+                            CodeBlock.of("(($T) parsed).atOffset($T.UTC)", LOCAL_DATE_TIME, ZONE_OFFSET));
+                    case "java.time.ZonedDateTime" -> lenient(code, ZONED_DATE_TIME, "zoned", CodeBlock.of("zoned"),
+                            CodeBlock.of("(($T) parsed).atZone($T.UTC)", LOCAL_DATE_TIME, ZONE_OFFSET));
+                    case "java.time.Instant" -> {
+                        if (form == ScalarWireForm.STRING) {
+                            lenient(code, OFFSET_DATE_TIME, "offset", CodeBlock.of("offset.toInstant()"),
+                                    CodeBlock.of("(($T) parsed).toInstant($T.UTC)", LOCAL_DATE_TIME, ZONE_OFFSET));
+                        } else {
+                            code.addStatement("return $T.parse(decoder.decodeString())", type);
+                        }
+                    }
+                    case "java.time.LocalDateTime" -> lenient(code, OFFSET_DATE_TIME, "offset",
+                            CodeBlock.of("offset.withOffsetSameInstant($T.UTC).toLocalDateTime()", ZONE_OFFSET),
+                            CodeBlock.of("($T) parsed", LOCAL_DATE_TIME));
                     default -> code.addStatement("return $T.parse(decoder.decodeString())", type);
                 }
             }

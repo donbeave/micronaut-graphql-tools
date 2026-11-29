@@ -40,6 +40,7 @@ import io.micronaut.graphql.tools.codegen.Origin;
 import io.micronaut.graphql.tools.codegen.RootContracts;
 import io.micronaut.graphql.tools.codegen.TypeContracts;
 import io.micronaut.graphql.tools.codegen.ScalarWireForm;
+import io.micronaut.graphql.tools.codegen.UnmappedScalars;
 import io.micronaut.graphql.tools.codegen.SealedAbstractTypes;
 import io.micronaut.graphql.tools.codegen.ir.AbstractType;
 import io.micronaut.graphql.tools.codegen.ir.Argument;
@@ -88,6 +89,7 @@ final class Lowering {
     static final String TYPE_CONSTANT = "TYPE";
 
     private static final int MAX_INPUT_SLOTS = 254;
+    private static final String OBJECT = "java.lang.Object";
 
     private static final Map<String, BuiltinScalar> BUILTIN = Map.of(
             "ID", BuiltinScalar.ID, "String", BuiltinScalar.STRING, "Int", BuiltinScalar.INT, "Float", BuiltinScalar.FLOAT,
@@ -257,6 +259,9 @@ final class Lowering {
             if (type == null || type.kind == Kind.SCALAR) {
                 mapped = ScalarPresets.presets().get(name);
             }
+            if (mapped == null && type != null && type.kind == Kind.SCALAR && options.mode() == Mode.CLIENT && options.unmappedScalars() == UnmappedScalars.OBJECT) {
+                mapped = OBJECT;
+            }
         }
         return mapped;
     }
@@ -269,6 +274,9 @@ final class Lowering {
             return null;
         }
         String named = options.scalarWireForms().get(name);
+        if (options.scalarCodecs().containsKey(name)) {
+            return null;
+        }
         if (named == null) {
             return ScalarWireForm.presetOf(className);
         }
@@ -282,7 +290,7 @@ final class Lowering {
 
     private void checkWireForm(MergedType type, String className) {
         String named = options.scalarWireForms().get(type.name);
-        if (named == null || wireForm(type.name, className) != null) {
+        if (named == null || options.scalarCodecs().containsKey(type.name) || wireForm(type.name, className) != null) {
             return;
         }
         boolean known = Arrays.stream(ScalarWireForm.values()).anyMatch(form -> form.name().equals(named));
@@ -294,6 +302,11 @@ final class Lowering {
                     + ". Map the scalar to a class that supports " + named + " with typeMappings." + type.name + ", or change the wire form.",
                     type.origin);
         }
+    }
+
+    private boolean customScalar(String name) {
+        MergedType type = schema.types.get(name);
+        return options.mode() == Mode.CLIENT && type != null && type.kind == Kind.SCALAR;
     }
 
     private boolean external(String name) {
@@ -540,15 +553,21 @@ final class Lowering {
             return;
         }
         String className = mapping(type.name);
+        if (OBJECT.equals(className) && options.mode() == Mode.CLIENT && options.unmappedScalars() == UnmappedScalars.OBJECT
+                && options.typeMappings().get(type.name) == null && inherited.get(type.name) == null) {
+            diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNMAPPED_SCALAR_OBJECT, "The custom scalar '" + type.name
+                    + "' (" + type.origin + ") has no Java class, so it is java.lang.Object: its value is whatever Micronaut Serialization reads"
+                    + " for the JSON token. Map it with the option typeMappings." + type.name + " to read it as a class.", null, type.origin));
+        }
         reachedScalars.add(type.name);
         checkWireForm(type, className);
         ScalarWireForm wire = wireForm(type.name, className);
         Names scalarNames = names.get(type.name);
-        if (wire != null) {
+        if (wire != null || options.scalarCodecs().containsKey(type.name)) {
             unit(scalarNames.packageName(), scalarNames.simpleName() + ScalarType.CODEC_SUFFIX, "wire codec of the scalar " + type.name, type.origin);
         }
         scalars.add(new ScalarType(scalarNames, text.docs(type.base, description(type), type.directives), className, wire,
-                text.directives(type.directives), type.origin));
+                options.scalarCodecs().get(type.name), text.directives(type.directives), type.origin));
     }
 
     private static Description description(MergedType type) {
@@ -1254,7 +1273,11 @@ final class Lowering {
         }
         if (mapped != null) {
             ScalarWireForm wire = byName ? wireForm(name, mapped) : null;
-            return wire == null ? new TypeRef.Mapped(mapped, nullable) : new TypeRef.Mapped(mapped, nullable, name, wire);
+            if (wire != null) {
+                return new TypeRef.Mapped(mapped, nullable, name, wire);
+            }
+            return byName && customScalar(name) && options.scalarCodecs().containsKey(name) ? new TypeRef.Mapped(mapped, nullable, name, null)
+                    : new TypeRef.Mapped(mapped, nullable);
         }
         BuiltinScalar builtin = BUILTIN.get(name);
         if (builtin != null) {
