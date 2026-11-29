@@ -37,6 +37,7 @@ import io.micronaut.graphql.tools.codegen.Mode;
 import io.micronaut.graphql.tools.codegen.NameConstants;
 import io.micronaut.graphql.tools.codegen.Options;
 import io.micronaut.graphql.tools.codegen.Origin;
+import io.micronaut.graphql.tools.codegen.ScalarWireForm;
 import io.micronaut.graphql.tools.codegen.SealedAbstractTypes;
 import io.micronaut.graphql.tools.codegen.ir.AbstractType;
 import io.micronaut.graphql.tools.codegen.ir.Argument;
@@ -63,6 +64,7 @@ import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 import io.micronaut.graphql.tools.codegen.ir.shared.Wrapper;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -112,6 +114,7 @@ final class Lowering {
     private final Set<String> selectedObjects;
     private final List<Unit> units = new ArrayList<>();
     private final Set<String> usedMappings = new HashSet<>();
+    private final Set<String> reachedScalars = new HashSet<>();
     private final Set<Integer> usedOmissionFields = new HashSet<>();
 
     private final OperationDocuments.Parsed operations;
@@ -244,6 +247,41 @@ final class Lowering {
         return mapped;
     }
 
+    // the wire form of a custom scalar in client mode: the one that scalarWireForms names when its class supports it, else the preset of
+    // the class; a form that the class does not support is reported by scalar()
+    private ScalarWireForm wireForm(String name, String className) {
+        MergedType type = schema.types.get(name);
+        if (options.mode() != Mode.CLIENT || type == null || type.kind != Kind.SCALAR) {
+            return null;
+        }
+        String named = options.scalarWireForms().get(name);
+        if (named == null) {
+            return ScalarWireForm.presetOf(className);
+        }
+        for (ScalarWireForm form : ScalarWireForm.supportedBy(className)) {
+            if (form.name().equals(named)) {
+                return form;
+            }
+        }
+        return null;
+    }
+
+    private void checkWireForm(MergedType type, String className) {
+        String named = options.scalarWireForms().get(type.name);
+        if (named == null || wireForm(type.name, className) != null) {
+            return;
+        }
+        boolean known = Arrays.stream(ScalarWireForm.values()).anyMatch(form -> form.name().equals(named));
+        if (known) {
+            error(Diagnostic.CLIENT_SCALAR_CONFLICT, "The option scalarWireForms." + type.name + "=" + named + " cannot apply to the scalar '"
+                    + type.name + "' (" + type.origin + "): its class " + className + " has "
+                    + (ScalarWireForm.supportedBy(className).isEmpty() ? "no wire form" : "only the wire forms "
+                    + ScalarWireForm.supportedBy(className))
+                    + ". Map the scalar to a class that supports " + named + " with typeMappings." + type.name + ", or change the wire form.",
+                    type.origin);
+        }
+    }
+
     private boolean external(String name) {
         return mapping(name) != null;
     }
@@ -258,6 +296,15 @@ final class Lowering {
                 diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_OMISSION_FIELD,
                         "The option omissionFields." + i + " selects '" + options.omissionFields().get(i)
                         + "', which matches no nullable field of an input type, so it changes nothing.", "omissionFields." + i, null));
+            }
+        }
+        if (options.mode() == Mode.CLIENT) {
+            for (String key : new TreeSet<>(options.scalarWireForms().keySet())) {
+                if (!reachedScalars.contains(key)) {
+                    diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_SCALAR_WIRE_FORM,
+                            "The option scalarWireForms." + key + " names no custom scalar that an operation reaches, so it changes nothing.",
+                            "scalarWireForms." + key, null));
+                }
             }
         }
         for (String key : new TreeSet<>(options.typeMappings().keySet())) {
@@ -452,8 +499,16 @@ final class Lowering {
                     + "=java.time.LocalDate. The generator never falls back to String.", type.origin);
             return;
         }
-        scalars.add(new ScalarType(names.get(type.name), text.docs(type.base, description(type), type.directives),
-                mapping(type.name), text.directives(type.directives), type.origin));
+        String className = mapping(type.name);
+        reachedScalars.add(type.name);
+        checkWireForm(type, className);
+        ScalarWireForm wire = wireForm(type.name, className);
+        Names scalarNames = names.get(type.name);
+        if (wire != null) {
+            unit(scalarNames.packageName(), scalarNames.simpleName() + ScalarType.CODEC_SUFFIX, "wire codec of the scalar " + type.name, type.origin);
+        }
+        scalars.add(new ScalarType(scalarNames, text.docs(type.base, description(type), type.directives), className, wire,
+                text.directives(type.directives), type.origin));
     }
 
     private static Description description(MergedType type) {
@@ -698,7 +753,7 @@ final class Lowering {
         if (declared instanceof TypeRef.Reference reference) {
             return new TypeRef.Reference(reference.target(), nullable);
         } else if (declared instanceof TypeRef.Mapped mapped) {
-            return new TypeRef.Mapped(mapped.className(), nullable);
+            return mapped.withNullable(nullable);
         }
         return own;
     }
@@ -930,16 +985,19 @@ final class Lowering {
         }
         String name = ((TypeName) type).getName();
         String mapped = mappingKey != null ? options.typeMappings().get(mappingKey) : null;
+        boolean byName = false;
         if (mapped != null) {
             usedMappings.add(mappingKey);
         } else {
             mapped = mapping(name);
             if (mapped != null) {
                 usedMappings.add(name);
+                byName = true;
             }
         }
         if (mapped != null) {
-            return new TypeRef.Mapped(mapped, nullable);
+            ScalarWireForm wire = byName ? wireForm(name, mapped) : null;
+            return wire == null ? new TypeRef.Mapped(mapped, nullable) : new TypeRef.Mapped(mapped, nullable, name, wire);
         }
         BuiltinScalar builtin = BUILTIN.get(name);
         if (builtin != null) {

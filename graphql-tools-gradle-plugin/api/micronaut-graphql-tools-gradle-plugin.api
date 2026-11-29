@@ -9,6 +9,7 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getOmissionFields();
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getOperationExcludes();
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getOperationIncludes();
+  public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getScalarWireForms();
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getTypeMappings();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getCommentsAsDescriptions();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getEnabled();

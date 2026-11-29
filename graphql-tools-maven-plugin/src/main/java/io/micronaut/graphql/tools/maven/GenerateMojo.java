@@ -183,6 +183,13 @@ public class GenerateMojo extends AbstractMojo {
     private Map<String, String> typeMappings;
 
     /**
+     * The wire form of a custom scalar in client mode, keyed by the SDL name of the scalar: {@code STRING}, {@code NUMBER},
+     * {@code NUMBER_OR_STRING}, {@code EPOCH_MILLIS} or {@code EPOCH_SECONDS}.
+     */
+    @Parameter
+    private Map<String, String> scalarWireForms;
+
+    /**
      * Whether the type mappings file of each dependency is read. The goal gives the generator the jars and class directories of the
      * compile class path of the project (not the classes of the project itself), so a type that a dependency maps needs no
      * {@code typeMappings} entry.
@@ -419,6 +426,9 @@ public class GenerateMojo extends AbstractMojo {
             typeMappings.forEach((key, value) -> map.put("typeMappings." + key, value));
         }
         map.put("typeMappingsFromDependencies", Boolean.toString(typeMappingsFromDependencies));
+        if (scalarWireForms != null) {
+            scalarWireForms.forEach((key, value) -> map.put("scalarWireForms." + key, value));
+        }
         put(map, "nameConstants", nameConstants);
         putList(map, "includes", includes);
         putList(map, "excludes", excludes);
