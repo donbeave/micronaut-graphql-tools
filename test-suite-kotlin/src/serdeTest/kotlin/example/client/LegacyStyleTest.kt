@@ -60,6 +60,7 @@ class LegacyStyleTest(
         val payload = response.data.signUp
         val error = assertInstanceOf(SignUpMutation.AsValidationError::class.java, payload.error)
         assertEquals(ValidationErrorCode.DUPLICATE, error.validationCode)
+        assertEquals("User with username test already exists.", error.message)
         assertEquals("ValidationError", error.__typename)
         assertNull(response.errors)
         // end::sign-up[]

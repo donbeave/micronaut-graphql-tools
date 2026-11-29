@@ -59,6 +59,7 @@ class LegacyStyleTest extends Specification {
         def payload = response.data.signUp()
         payload.error() instanceof SignUpMutation.AsValidationError
         ((SignUpMutation.AsValidationError) payload.error()).validationCode() == ValidationErrorCode.DUPLICATE
+        payload.error().message() == 'User with username test already exists.'
         payload.error().__typename() == 'ValidationError'
         response.getErrors() == null
         // end::sign-up[]

@@ -68,6 +68,7 @@ class LegacyStyleTest {
         SignUpMutation.SignUp payload = response.data().signUp();
         SignUpMutation.AsValidationError error = assertInstanceOf(SignUpMutation.AsValidationError.class, payload.error());
         assertEquals(ValidationErrorCode.DUPLICATE, error.validationCode());
+        assertEquals("User with username test already exists.", error.message());
         assertEquals("ValidationError", error.__typename());
         assertNull(response.getErrors());
         // end::sign-up[]

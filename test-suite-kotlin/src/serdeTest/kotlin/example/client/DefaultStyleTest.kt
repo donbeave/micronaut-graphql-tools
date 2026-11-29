@@ -44,6 +44,7 @@ class DefaultStyleTest(@GraphQLClient("/") private val http: GraphQLHttpClient) 
         val payload = response.dataOrThrow()
         val error = assertInstanceOf(SignUpSignUpErrorValidationError::class.java, payload.error)
         assertEquals(ValidationErrorCode.DUPLICATE, error.validationCode)
+        assertEquals("User with username test already exists.", error.message)
         assertEquals("ValidationError", error.__typename)
         // end::sign-up[]
     }

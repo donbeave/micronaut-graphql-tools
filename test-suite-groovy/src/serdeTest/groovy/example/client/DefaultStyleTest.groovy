@@ -47,6 +47,7 @@ class DefaultStyleTest extends Specification {
         def payload = response.dataOrThrow()
         payload.error() instanceof SignUpSignUpErrorValidationError
         ((SignUpSignUpErrorValidationError) payload.error()).validationCode() == ValidationErrorCode.DUPLICATE
+        payload.error().message() == 'User with username test already exists.'
         payload.error().__typename() == 'ValidationError'
         // end::sign-up[]
     }

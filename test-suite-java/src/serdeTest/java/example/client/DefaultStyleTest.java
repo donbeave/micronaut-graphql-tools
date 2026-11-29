@@ -56,6 +56,7 @@ class DefaultStyleTest {
         SignUpSignUp payload = response.dataOrThrow();
         SignUpSignUpErrorValidationError error = assertInstanceOf(SignUpSignUpErrorValidationError.class, payload.error());
         assertEquals(ValidationErrorCode.DUPLICATE, error.validationCode());
+        assertEquals("User with username test already exists.", error.message());
         assertEquals("ValidationError", error.__typename());
         // end::sign-up[]
     }
