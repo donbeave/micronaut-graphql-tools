@@ -26,6 +26,7 @@ import io.micronaut.graphql.tools.codegen.SealedAbstractTypes
 import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.codegen.RootContracts
 import io.micronaut.graphql.tools.codegen.TypeContracts
+import io.micronaut.graphql.tools.codegen.UnmappedScalars
 import org.apache.maven.plugin.MojoFailureException
 import org.apache.maven.plugin.testing.MojoRule
 import org.junit.Rule
@@ -176,6 +177,20 @@ class GenerateMojoSpec extends Specification {
         then:
         built.mojo.options().scalarWireForms() == [Big: 'STRING', Moment: 'EPOCH_MILLIS']
         built.mojo.options().toMap()['scalarWireForms.Moment'] == 'EPOCH_MILLIS'
+    }
+
+    def "unmappedScalars and scalarCodecs are the unmapped scalar rule and the codec classes of a client"() {
+        when:
+        def built = MojoProject.create(rule, dir, '''
+            <mode>CLIENT</mode><packageName>example.api</packageName>
+            <unmappedScalars>OBJECT</unmappedScalars>
+            <scalarCodecs><Color>example.ColorCodec</Color></scalarCodecs>
+        ''')
+
+        then:
+        built.mojo.options().unmappedScalars() == UnmappedScalars.OBJECT
+        built.mojo.options().scalarCodecs() == [Color: 'example.ColorCodec']
+        built.mojo.options().toMap()['scalarCodecs.Color'] == 'example.ColorCodec'
     }
 
     def "an empty element is an absent value, so none stands for no annotation"() {

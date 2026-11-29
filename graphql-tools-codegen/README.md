@@ -83,6 +83,8 @@ reference; this is the summary.
 | `typeMappings` | map from an SDL name or `Type.field` to a class | empty, plus the scalar presets below |
 | `typeMappingsFromDependencies` | `true` or `false` | `true`; reads the mappings of the dependency jars the caller gives the generator |
 | `scalarWireForms` | map from an SDL scalar name to `STRING`, `NUMBER`, `NUMBER_OR_STRING`, `EPOCH_MILLIS` or `EPOCH_SECONDS` | empty, plus the wire form presets below; client mode only |
+| `unmappedScalars` | `ERROR` or `OBJECT` | `ERROR`; client mode only: `OBJECT` makes an unmapped custom scalar `Object` and the error a warning |
+| `scalarCodecs` | map from an SDL scalar name to the class of a `ScalarCodec` subclass | empty; client mode only: replaces the generated wire codec of the scalar |
 | `nameConstants` | `NONE`, `TYPES` or `FIELDS` | `FIELDS` |
 | `includes`, `excludes` | list of globs | `**/*.graphqls` and `**/*.graphql`; none |
 | `commentsAsDescriptions` | `true` or `false` | `false`; must match the runtime setting |
@@ -92,7 +94,7 @@ reference; this is the summary.
 | `clientInterface` | simple Java name | `Client` |
 | `clientId`, `clientSchema` | string | empty: the `id` and `schema` members of `@GraphQLClient` are left out |
 
-An unmapped custom scalar is always a diagnostic, never an option: there is no silent fallback to `String`.
+An unmapped custom scalar is a diagnostic: there is no silent fallback to `String`. Client mode alone has the explicit choice `unmappedScalars` `OBJECT` (below).
 
 ## Type mappings
 
@@ -141,6 +143,20 @@ A class without a preset keeps the form of Micronaut Serialization until `scalar
 that `ScalarWireForm.presetOf(className)` returns, and an entry of `scalarWireForms` replaces the preset of its scalar. An entry that
 names a form that the class of the scalar does not support is the error `client-scalar-conflict`, which names the option; an entry for
 a scalar that no operation reaches is the warning `unused-scalar-wire-form`, and an entry in server mode is an invalid option combination.
+
+A date-time form (`STRING` of `OffsetDateTime`, `ZonedDateTime`, `LocalDateTime` or `Instant`) reads an ISO local date-time such as
+`2020-01-02T03:04:05` (as UTC), an offset date-time such as `2020-01-02T03:04:05+02:00` and an instant such as `2020-01-02T01:04:05Z`, and
+normalises the value to the mapped class (`LocalDateTime` and `Instant` hold the UTC time of an offset value). Writing stays strict: the ISO
+text of the class. A value of no form fails with the Micronaut Serialization error that names the class and the text.
+
+**Unmapped scalars and codec classes of a client.** With `unmappedScalars` `OBJECT` a custom scalar that no mapping gives a class is
+`java.lang.Object` in the generated Java, the `unmapped-scalar` error becomes the warning `unmapped-scalar-object` that names the scalar, and
+its value is whatever Micronaut Serialization reads for the JSON token (a string, a number, a boolean, a list or a map), never a Jackson tree
+type. An entry of `scalarCodecs` names a public, non-final `ScalarCodec` subclass with a public constructor without parameters. The generated
+`<Scalar>Wire` class then extends it, as a singleton bean (so the class needs no annotation of its own and no reflection), and the record components
+of the scalar use it for read and write instead of a wire form; it wins over `scalarWireForms`, and the scalar still needs its class in `typeMappings`. The generator checks the class when the dependencies it is given hold it: a class that is not a `ScalarCodec`, or
+has no public constructor without parameters, is the error `invalid-scalar-codec` that names the option. A class of the module being built
+is checked by the compiler, which rejects a final class. Both options apply to every style and leave the output unchanged by default.
 
 **Mappings between modules.** The generator writes `META-INF/micronaut-graphql-tools/type-mappings.properties` for its own output:
 one `SdlName=qualified.ClassName` line for each type it generates and each custom scalar it maps, sorted by name, with no date, so
@@ -281,6 +297,8 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `client-name-collision` | error | Client mode with `clientStyle` `APOLLO_LEGACY`: a request class has the name of a schema type or of another request class, or a selection needs a nested name that its request class reserves (`Data`, `Variables`, `Builder` and the name of the request class) |
 | `client-scalar-conflict` | error | Client mode: the class of a custom scalar does not support the wire form that `scalarWireForms` names for it |
 | `unused-scalar-wire-form` | warning | Client mode: a `scalarWireForms` entry names no custom scalar that an operation reaches |
+| `unmapped-scalar-object` | warning | Client mode with `unmappedScalars` `OBJECT`: a custom scalar has no class, so it is `Object` |
+| `invalid-scalar-codec` | error | Client mode: a `scalarCodecs` class is not a public, non-final `ScalarCodec` subclass or has no public constructor without parameters |
 | `unused-interface-type` | warning | An `interfaceTypes` entry names no object type of the schema, or names a directive that no object type applies |
 | `unused-resolver-field` | warning | A `resolverFields` entry matches no field of a generated object or interface type |
 | `unused-async-resolver-field` | warning | An `asyncResolverFields` entry matches no method of a resolver contract |
