@@ -219,6 +219,7 @@ NOTE: The library features that a migrating service also needs are not part of t
 
 The preset is a bridge. Once the implementations compile against the generated contracts, take the options out of the preset one at a time and fix the implementations that the compiler flags: remove `throwsException` (the implementations drop `throws Exception`), then `environmentParameter` (they read the environment with a parameter of the library when they need it), then `resolverReturnType` (they return the value, and an operation that is asynchronous says so with `asyncResolverFields`), and last `modelStyle` (the records replace the setters with constructors). Each step is one explicit option set to its default, and the build stays green in between. When all four are explicit, delete `compatibility`.
 
+[[codegenClientModels]]
 == Client models
 
 With `mode` set to `CLIENT` the generator reads the operation documents of the client as well as its schema, and writes Java sources that Java, Kotlin and Groovy callers use: for each operation a request class, a record of its variables and the records of its result, and the enums and input records that the operations reach. They are in one package, `modelPackage`, with a `package-info.java` that is null-marked when the nullable annotation is JSpecify, which is the default in this mode.
@@ -254,6 +255,47 @@ A generation is one client with its own package, so the style belongs to the cli
 * A selection that spreads fragments has a `fragments()` accessor with one accessor for each spread fragment, `book.fragments().bookDetails()`, next to the fields of the selection, which stay accessors of the record. The fragment is a nested record of the request class named like the fragment (one for each fragment of an operation, so a fragment that two selections spread is one type), and it implements the interface of the fragment, which the record implements too when it can. A fragment on a union member is held by the `As` record of the member. `fragments` is not in the reply: a record that has fragments is read by a deserializer of its own that decodes the record and each fragment from the same JSON object, and `fragments` is left out when the record is written. A selection with the response key `fragments` fails with `client-name-collision`; give it an alias.
 * A request class that has the name of a schema type, of an enum, of an input type or of another request class fails with `client-name-collision`, and so does a selection that needs a reserved nested name (`Data`, `Variables`, `Builder` or the name of the request class); give the field an alias.
 
+The shapes side by side:
+
+[cols="2,3,3", options="header"]
+|===
+| Shape | `DEFAULT` | `APOLLO_LEGACY`
+
+| Request construction
+| `new GetUser(new GetUserVariables(id))`, with the variables record as the only parameter.
+| `GetUserQuery.builder().id(id).build()`, and the constructor with the nested `Variables` record stays.
+
+| Input values
+| A record, built with its constructor.
+| A record with a `builder()`; a nested input is built with its own builder.
+
+| Result shape
+| One top-level record for each selection, named after the operation and the path. The payload is the root field.
+| Nested records of the request class named after the response keys; `GraphQLResponse<Data>` has the whole `data`.
+
+| Reading a result
+| Accessors of the record, `user.name()`; properties in Kotlin.
+| The same, and `__typename` on every record. `response.data` and `response.errors` read the getters in Kotlin and Groovy.
+
+| Union and interface members
+| A record for each type that the selection names, and `Other`.
+| `As<Type>` records, and `As<AbstractType>` for the others.
+
+| Enum with an unknown value
+| `UNKNOWN__`
+| `$UNKNOWN`, with `rawValue()` and `safeValueOf`.
+
+| Fragments
+| An interface for each named fragment, implemented by the records that spread it.
+| The same interface, and a `fragments()` holder on each record that spreads one.
+
+| Omitted, null and present
+| A component of type `InputValue`.
+| A builder that starts omitted: `limit(2)`, `limit(null)` and `limitInput(InputValue.omitted())`.
+|===
+
+The page <<fromGeneratedClient,Migrating from a generated-types client>> maps the concepts of such a client to these shapes, shows one test in both styles with a Java, a Kotlin and a Groovy tab, and lists the known gaps of the legacy style.
+
 It combines with `generateInterface`, `scalarWireForms`, `typeMappings` and `nullableAnnotation`.
 
 [source,kotlin]
@@ -279,7 +321,7 @@ The three example suites call their own server with generated client models, on 
 
 * *The current client* reads the schema of the server and has a generated `@GraphQLClient` interface, which the compile-time checks verify against that schema. Its tests cover the three states of a variable (omitted, explicit `null` and a value, on a variable with a default in the schema), a generated descriptor that `GraphQLHttpClient` executes without the interface, a generated input record and a union result.
 * *The older client* reads a schema that lacks one enum constant, one union member and one error type of the server, so a reply of the real server holds an enum value that the generated enum does not know, which reads as `UNKNOWN__`, and an object type that the generated union does not know, which reads as the `Other` record with its `__typename`.
-* *The legacy clients.* The same server is called by two clients in the style `APOLLO_LEGACY`, one from its own schema (with a generated interface) and one from the older schema. Their tests read the nested result types through accessors, test a union member with `instanceof` (and an exhaustive `switch` in Java and `when` in Kotlin), read `__typename` of every record, read an unknown enum value as `$UNKNOWN` and an unknown type as the `As` record of the union, read the fragments of a selection through `fragments()` (one fragment, two fragments, a fragment that two selections share and a fragment on a union member), and decode a reply that holds partial data with errors.
+* *The legacy clients.* The same server is called by two clients in the style `APOLLO_LEGACY`, one from its own schema (with a generated interface) and one from the older schema. Their tests read the nested result types through accessors, test a union member with `instanceof` (and an exhaustive `switch` in Java and `when` in Kotlin), read `__typename` of every record, read an unknown enum value as `$UNKNOWN` and an unknown type as the `As` record of the union, read the fragments of a selection through `fragments()` (one fragment, two fragments, a fragment that two selections share and a fragment on a union member), and decode a reply that holds partial data with errors. The legacy client also builds its requests and its input record with builders and covers the three states of a variable that may be left out, a scalar that is read and written by a `scalarCodecs` class of the build, and the `data` and `errors` of the envelope, with a wrapper over `GraphQLSession` that keeps headers and cookies and maps errors (see <<migrationBeforeAfter,the before and after example>>).
 * *The manifest of the models.* Every suite compares the introspections of the generated types (the components and their types, the constants of the enums) with one golden file, so the generated models are the same in the three suites, and the text is the same on the JVM and in a native image.
 
 The native runs are `:test-suite-java:nativeSerdeTest` and `:test-suite-kotlin:nativeSerdeTest`, and the generated cases are part of the client smoke test that `:test-suite-groovy:nativeSmokeTest` runs.

@@ -74,6 +74,7 @@ migration:
   title: Migration
   fromSnapshot: Migrating from 1.0.0-SNAPSHOT
   fromGraphqlJavaTools: Migrating from graphql-java-tools
+  fromGeneratedClient: Migrating from a generated-types client
 publicApi: Public API
 compatibility: Compatibility
 repository: Repository
