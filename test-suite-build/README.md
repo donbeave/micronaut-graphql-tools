@@ -116,6 +116,19 @@ snippets that the compile-time guide page (#12) includes, so a documented snippe
   against 737 ms is one), and a later failed run on a pull request measured 1279 ms against 952 ms (a ratio of 1.34, +327 ms), still within
   the range of the other samples. The slack is the maximum, 393 ms, plus a margin of about a quarter. A real regression exceeds both limits:
   a clean build of 3000 ms against 1000 ms fails, and the absolute budget of each sample (`compile-time-budget.properties`) still holds.
+- `profiler/generation.scenarios` and `samples/generation-perf`: the generation profile (#130). The sample applies the Gradle plugin by its marker
+  to a Java project whose schema is not checked in: `SyntheticSchema` writes it (1,000 types, 20,000 fields: the root type, 849 object types of 20 fields,
+  100 input types of 30 fields and 50 enums) into the copy that the scenarios run on. Five scenarios, each with the build time from gradle-profiler and
+  the outcome, the task time and the action time of `generateGraphQL` and `compileJava` from `generation.init.gradle.kts`: `generate-cold` (a new daemon
+  for every build, a clean output), `generate-warm` (a warm daemon, so the worker class loader is reused, a clean output), `noop` (nothing changed),
+  `sdl-edit` (one field added to one object type) and `java-edit` (one unrelated class edited).
+  `./gradlew :test-suite-build:generationPerf -PgradleProfiler=<path to gradle-profiler>` runs them and writes `build/reports/generation-perf/report.md`: the
+  table with the JVM, the Gradle version and the machine (`GenerationPerf`). It fails when `noop` or `java-edit` runs the generator, when `generate-*` or
+  `sdl-edit` does not, or when a median exceeds `profiler/generation-budget.properties` (`<scenario>.generate` is the median action time of the generator,
+  `<scenario>.build` the median build time). `-Pprofiler.warmups` and `-Pprofiler.iterations` set the number of builds. `GenerationPerfTest` runs in
+  `buildToolsTest`: a one-field edit rewrites the generated files of that type only, and the compiler rewrites that type and the types that refer
+  to it; an edit of an unrelated class rewrites one class file, as it does in a copy of the sample without the plugin; an unchanged build is `UP_TO_DATE`.
+  The nightly workflow runs the profile in its `compile-time` job.
 - `profiler/large-schema/`: the large-schema spike (#665), a standalone Gradle build that is not part of `buildToolsTest`. `probe` holds one
   workload (a generated schema of 2,000 types and 250 operation documents; graphql-java parses and builds the schema, then parses and validates
   the documents) and three hosts for it: a javac processor, a KSP processor provider and a Groovy global AST transformation. `javac`, `ksp` and
