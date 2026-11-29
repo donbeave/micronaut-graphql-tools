@@ -109,6 +109,8 @@ final class ClientLowering {
     private final List<AbstractType> abstractTypes = new ArrayList<>();
     private final Set<String> reached = new HashSet<>();
     private final boolean nesting;
+    // the styles in which every result record has the field __typename, which the document always selects
+    private final boolean typenames;
     // the request classes of the nested styles, by simple name: the types of an operation are nested in its request class
     private final Map<String, String> requestClasses = new HashMap<>();
     // the nested types of the operation that is lowered: its request class and the names that it holds; null outside such an operation
@@ -122,6 +124,7 @@ final class ClientLowering {
         this.modelPackage = options.effectiveModelPackage();
         // the styles that nest the types of an operation in its request class and read the whole data object
         this.nesting = options.clientStyle() == ClientStyle.APOLLO_LEGACY;
+        this.typenames = options.clientStyle() != ClientStyle.DEFAULT;
     }
 
     Result lower(OperationDocuments.Parsed parsed) {
@@ -130,7 +133,7 @@ final class ClientLowering {
             diagnostics.add(built.diagnostic());
             return result();
         }
-        OperationAssembler assembler = new OperationAssembler(built.schema());
+        OperationAssembler assembler = new OperationAssembler(built.schema(), typenames);
         Map<OperationDefinition, OperationAssembler.Assembled> assembled = new LinkedHashMap<>();
         for (OperationDefinition operation : parsed.operations()) {
             OperationAssembler.Assembled one = assembler.assemble(operation, parsed.fragments(), diagnostics);
@@ -189,6 +192,9 @@ final class ClientLowering {
         String root = rootType(kind);
         io.micronaut.graphql.tools.codegen.ir.client.SelectionSet selection = selection(assembled.operation().getSelectionSet(), root, origin);
         Flat flat = flatten(List.of(new Sub(assembled.operation().getSelectionSet(), false)), root);
+        if (typenames && kind == Operation.SUBSCRIPTION) {
+            subscriptionTypename(flat);
+        }
         for (Group group : flat.groups.values()) {
             if (group.fieldName.equals(SCHEMA_FIELD) || group.fieldName.equals(TYPE_FIELD)) {
                 diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.OPERATION_INVALID, "The operation '" + name
@@ -212,6 +218,18 @@ final class ClientLowering {
         }
         operations.add(new OperationDocument(request, kind, variables, variablesType, payload, result, selection,
                 assembled.text(), assembled.hash(), new ArrayList<>(assembled.fragments().keySet()), origin));
+    }
+
+    // the root of a subscription cannot select __typename, so its data record has the component and the reply leaves it null
+    private static void subscriptionTypename(Flat flat) {
+        Map<String, Group> groups = new LinkedHashMap<>();
+        Group typename = new Group(OperationAssembler.TYPENAME, OperationAssembler.TYPENAME);
+        typename.nodes.add(Field.newField(OperationAssembler.TYPENAME).build());
+        typename.removable.add(true);
+        groups.put(typename.key, typename);
+        groups.putAll(flat.groups);
+        flat.groups.clear();
+        flat.groups.putAll(groups);
     }
 
     // the request class of a nested style: the operation name with the suffix of its kind unless it already ends with it
