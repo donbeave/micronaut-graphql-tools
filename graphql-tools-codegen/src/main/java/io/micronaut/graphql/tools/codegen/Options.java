@@ -146,6 +146,9 @@ import java.util.Objects;
  * @param operationExcludes      the globs that remove operation documents from the selection. Default empty.
  * @param generateInterface      whether client mode also generates a {@code @GraphQLClient} interface with one method for each
  *                               operation, in {@code packageName}. Default {@code false}; it needs mode {@code CLIENT}.
+ * @param clientStyle            the shapes of the generated client: {@code DEFAULT} (the default) writes the record style, and
+ *                               {@code APOLLO_LEGACY} writes the request class names, the nested layout and the data envelope of
+ *                               the older generated-types client libraries. It needs mode {@code CLIENT}.
  * @param clientInterface        the simple name of the generated interface. Default {@code Client}.
  * @param clientId               the {@code id} of the {@code @GraphQLClient} annotation of the generated interface: the service id or
  *                               the URL of the server. Default is the empty string, which leaves the member out.
@@ -197,6 +200,7 @@ public record Options(
         List<String> operationIncludes,
         List<String> operationExcludes,
         boolean generateInterface,
+        ClientStyle clientStyle,
         String clientInterface,
         String clientId,
         String clientSchema) {
@@ -256,6 +260,7 @@ public record Options(
         Objects.requireNonNull(subscriptionReturnType, "subscriptionReturnType");
         Objects.requireNonNull(resolverReturnType, "resolverReturnType");
         Objects.requireNonNull(nameConstants, "nameConstants");
+        Objects.requireNonNull(clientStyle, "clientStyle");
         Objects.requireNonNull(clientInterface, "clientInterface");
         Objects.requireNonNull(clientId, "clientId");
         Objects.requireNonNull(clientSchema, "clientSchema");
@@ -331,7 +336,7 @@ public record Options(
                 .nameConstants(nameConstants)
                 .includes(includes).excludes(excludes).commentsAsDescriptions(commentsAsDescriptions)
                 .operationIncludes(operationIncludes).operationExcludes(operationExcludes)
-                .generateInterface(generateInterface).clientInterface(clientInterface).clientId(clientId)
+                .generateInterface(generateInterface).clientStyle(clientStyle).clientInterface(clientInterface).clientId(clientId)
                 .clientSchema(clientSchema);
     }
 
@@ -442,6 +447,7 @@ public record Options(
         private List<String> operationIncludes = DEFAULT_OPERATION_INCLUDES;
         private List<String> operationExcludes = List.of();
         private boolean generateInterface;
+        private ClientStyle clientStyle = ClientStyle.DEFAULT;
         private String clientInterface = DEFAULT_CLIENT_INTERFACE;
         private String clientId = "";
         private String clientSchema = "";
@@ -935,6 +941,17 @@ public record Options(
         }
 
         /**
+         * Sets {@code clientStyle}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder clientStyle(ClientStyle value) {
+            this.clientStyle = value;
+            return this;
+        }
+
+        /**
          * Sets {@code clientInterface}.
          *
          * @param value the value
@@ -987,7 +1004,7 @@ public record Options(
                     dataFetcherResultFields, directiveAnnotations, contractAnnotations, modelAnnotations, typeContracts, resolverFields, parameterizedFieldResolvers, interfaceContracts, typeMappings,
                     typeMappingsFromDependencies, scalarWireForms, nameConstants,
                     includes, excludes, commentsAsDescriptions, operationIncludes, operationExcludes,
-                    generateInterface, clientInterface, clientId, clientSchema);
+                    generateInterface, clientStyle, clientInterface, clientId, clientSchema);
         }
     }
 }

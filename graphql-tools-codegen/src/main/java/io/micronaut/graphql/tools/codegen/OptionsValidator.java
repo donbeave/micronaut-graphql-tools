@@ -127,6 +127,10 @@ final class OptionsValidator {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "generateInterface",
                     "The option generateInterface generates a client, so it needs mode CLIENT, not " + options.mode() + "."));
         }
+        if (options.clientStyle() != ClientStyle.DEFAULT && options.mode() != Mode.CLIENT) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "clientStyle",
+                    "The option clientStyle " + options.clientStyle() + " shapes a client, so it needs mode CLIENT, not " + options.mode() + "."));
+        }
         if (options.kotlinSuspend() && options.language() != Language.KOTLIN) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "kotlinSuspend",
                     "The option kotlinSuspend needs language KOTLIN, not " + options.language() + "."));

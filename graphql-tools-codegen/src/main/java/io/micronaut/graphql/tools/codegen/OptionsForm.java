@@ -86,6 +86,7 @@ final class OptionsForm {
         putList(map, "operationIncludes", o.operationIncludes(), defaults.operationIncludes());
         putList(map, "operationExcludes", o.operationExcludes(), defaults.operationExcludes());
         put(map, "generateInterface", o.generateInterface(), defaults.generateInterface());
+        put(map, "clientStyle", o.clientStyle(), defaults.clientStyle());
         put(map, "clientInterface", o.clientInterface(), defaults.clientInterface());
         put(map, "clientId", o.clientId(), defaults.clientId());
         put(map, "clientSchema", o.clientSchema(), defaults.clientSchema());
@@ -155,6 +156,7 @@ final class OptionsForm {
         reader.list("operationIncludes", b::operationIncludes);
         reader.list("operationExcludes", b::operationExcludes);
         reader.bool("generateInterface", b::generateInterface);
+        reader.enumValue("clientStyle", ClientStyle.values(), b::clientStyle);
         reader.string("clientInterface", b::clientInterface);
         reader.string("clientId", b::clientId);
         reader.string("clientSchema", b::clientSchema);
@@ -218,7 +220,7 @@ final class OptionsForm {
                 return;
             }
             for (E candidate : values) {
-                if (candidate.name().equals(value)) {
+                if (candidate.name().equalsIgnoreCase(value)) {
                     sink.accept(candidate);
                     return;
                 }

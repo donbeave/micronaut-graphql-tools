@@ -31,6 +31,7 @@ import graphql.language.SelectionSet;
 import graphql.language.Type;
 import graphql.language.TypeName;
 import graphql.language.VariableDefinition;
+import io.micronaut.graphql.tools.codegen.ClientStyle;
 import io.micronaut.graphql.tools.codegen.Diagnostic;
 import io.micronaut.graphql.tools.codegen.Options;
 import io.micronaut.graphql.tools.codegen.Origin;
@@ -88,6 +89,7 @@ final class ClientLowering {
     private static final String OTHER = "Other";
     private static final String DATA = "Data";
     private static final String VARIABLES = "Variables";
+    private static final String BUILDER = "Builder";
 
     private final Lowering lowering;
     private final MergedSchema schema;
@@ -104,6 +106,11 @@ final class ClientLowering {
     private final List<ModelType> models = new ArrayList<>();
     private final List<AbstractType> abstractTypes = new ArrayList<>();
     private final Set<String> reached = new HashSet<>();
+    private final boolean nesting;
+    // the request classes of the nested styles, by simple name: the types of an operation are nested in its request class
+    private final Map<String, String> requestClasses = new HashMap<>();
+    // the nested types of the operation that is lowered: its request class and the names that it holds; null outside such an operation
+    private Scope scope;
 
     ClientLowering(Lowering lowering, MergedSchema schema, List<Diagnostic> diagnostics) {
         this.lowering = lowering;
@@ -111,6 +118,8 @@ final class ClientLowering {
         this.diagnostics = diagnostics;
         this.options = lowering.options();
         this.modelPackage = options.effectiveModelPackage();
+        // the styles that nest the types of an operation in its request class and read the whole data object
+        this.nesting = options.clientStyle() == ClientStyle.APOLLO_LEGACY;
     }
 
     Result lower(OperationDocuments.Parsed parsed) {
@@ -145,8 +154,18 @@ final class ClientLowering {
         String base = capitalize(name);
         Origin origin = SchemaLoader.origin(operation);
         Operation kind = Operation.valueOf(operation.getOperation().name());
-        Names request = named(name, base);
+        Names request = nesting ? requestClass(name, base, kind, origin) : named(name, base);
         register(request, "request class of the operation '" + name + "'", origin);
+        scope = nesting ? new Scope(base, request, origin, new HashSet<>()) : null;
+        try {
+            operation(operation, assembled, name, base, origin, kind, request);
+        } finally {
+            scope = null;
+        }
+    }
+
+    private void operation(OperationDefinition operation, OperationAssembler.Assembled assembled, String name, String base, Origin origin,
+                           Operation kind, Names request) {
         Names variablesType = named(name, base + VARIABLES);
         register(variablesType, "variables type of the operation '" + name + "'", origin);
         List<Variable> variables = new ArrayList<>();
@@ -174,7 +193,8 @@ final class ClientLowering {
             }
         }
         TypeRef result;
-        if (assembled.payload() == Payload.DATA) {
+        Payload payload = nesting ? Payload.DATA : assembled.payload();
+        if (payload == Payload.DATA) {
             Names data = named(root, base + DATA);
             record(base + DATA, base, root, flat, data, null, null, false, origin);
             result = new TypeRef.Reference(data, false);
@@ -184,8 +204,31 @@ final class ClientLowering {
         for (String fragment : assembled.fragments().keySet()) {
             fragmentInterface(fragment);
         }
-        operations.add(new OperationDocument(request, kind, variables, variablesType, assembled.payload(), result, selection,
+        operations.add(new OperationDocument(request, kind, variables, variablesType, payload, result, selection,
                 assembled.text(), assembled.hash(), new ArrayList<>(assembled.fragments().keySet()), origin));
+    }
+
+    // the request class of a nested style: the operation name with the suffix of its kind unless it already ends with it
+    private Names requestClass(String name, String base, Operation kind, Origin origin) {
+        String suffix = kind.name().charAt(0) + kind.name().substring(1).toLowerCase(java.util.Locale.ROOT);
+        Names request = named(name, base.endsWith(suffix) ? base : base + suffix);
+        String clash = requestClasses.putIfAbsent(request.simpleName(), name);
+        if (clash != null) {
+            collision("The operations '" + clash + "' and '" + name + "' both generate the request class " + request.qualifiedName()
+                    + ". Rename one of them.", origin);
+        }
+        for (String type : schema.types.keySet()) {
+            Names generated = lowering.namesOf(type);
+            if (type.equals(request.simpleName()) || generated != null && generated.qualifiedName().equals(request.qualifiedName())) {
+                collision("The request class " + request.qualifiedName() + " of the operation '" + name + "' has the name of the schema type '"
+                        + type + "'. Rename the operation or the type, or set typeNamePrefix or typeNameSuffix.", origin);
+            }
+        }
+        return request;
+    }
+
+    private void collision(String message, Origin origin) {
+        diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.CLIENT_NAME_COLLISION, message, null, origin));
     }
 
     // an operation that selects one root field returns that field's value
@@ -434,6 +477,16 @@ final class ClientLowering {
         if (known != null) {
             return known;
         }
+        Scope outer = scope;
+        scope = null;
+        try {
+            return newFragmentInterface(name);
+        } finally {
+            scope = outer;
+        }
+    }
+
+    private Interface newFragmentInterface(String name) {
         FragmentDefinition fragment = canonical.get(name);
         io.micronaut.graphql.tools.codegen.ir.client.FragmentDefinition node = fragmentNode(name);
         fragmentNodes.put(name, node);
@@ -674,7 +727,23 @@ final class ClientLowering {
     // ----- names
 
     private Names named(String sdlName, String path) {
+        if (scope != null && path.startsWith(scope.base())) {
+            return nestedName(sdlName, path.substring(scope.base().length()));
+        }
         return new Names(sdlName, modelPackage, options.typeNamePrefix() + path + options.typeNameSuffix());
+    }
+
+    // a type of the operation in a nested style: a nested type of the request class, which reserves the names Data, Variables and Builder
+    // for itself and has no nested type with its own name
+    private Names nestedName(String sdlName, String simple) {
+        Names request = scope.request();
+        boolean reserved = simple.equals(BUILDER) || simple.equals(request.simpleName());
+        if (reserved || !scope.taken().add(simple)) {
+            collision("The selection '" + Character.toLowerCase(simple.charAt(0)) + simple.substring(1) + "' of the operation '"
+                    + request.sdlName() + "' needs the nested type " + simple + " of " + request.simpleName() + ", which "
+                    + (reserved ? "is reserved" : "is already taken") + ". Give the field an alias.", scope.origin());
+        }
+        return new Names(sdlName, request.packageName(), request.simpleName() + "." + simple);
     }
 
     private void register(Names names, String description, Origin origin) {
@@ -735,6 +804,9 @@ final class ClientLowering {
     }
 
     private record Interface(Names names, Map<String, Entry> keys) {
+    }
+
+    private record Scope(String base, Names request, Origin origin, Set<String> taken) {
     }
 
     private record Pending(Names names, String path, String typeName, List<Sub> sets, Origin origin) {
