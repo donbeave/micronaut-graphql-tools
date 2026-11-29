@@ -40,7 +40,7 @@ snippets that the compile-time guide page (#12) includes, so a documented snippe
   directory in the same phase, before the goal, and `Main` uses it: the build proves that the registered source root is compiled. `MavenPluginSampleContract`
   asserts the goal runs at `generate-sources`, an unchanged run is skipped and a changed schema runs again, `-Dmicronaut.graphql.tools.codegen.package.name`
   and `.skip` bind, a missing option and a syntax error fail with their diagnostics; the Groovy sample shows that GMavenPlus ignores the
-  compile source roots (the `sources` snippet is required), and the Kotlin sample records that the Kotlin plugin reads them even with `sourceDirs`.
+  compile source roots (the `sources` snippet is required), and the Kotlin sample records that the Kotlin plugin reads them even with `sourceDirs`. The Java sample also asserts that a schema edit rewrites only the affected file (the log counts and the modification times of the others), the Kotlin sample that `kotlin-maven-plugin` compiled the project and the generated directory into Kotlin classes and that an edit runs the goal again, and the Groovy sample that GMavenPlus compiled them into Groovy classes.
 - `samples/maven-plugin-client`: a Maven project with two executions of the `generate` goal in client mode, a catalog client (its schema
   and operations in one directory, one more directory of operations beside the project, the draft operations excluded) and an inventory
   client (another schema, package and output directory, no mappings file of its own); the tagged `client-executions` snippet is in the guide.
