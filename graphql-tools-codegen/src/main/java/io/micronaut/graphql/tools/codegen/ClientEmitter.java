@@ -133,7 +133,7 @@ final class ClientEmitter implements Emitter {
             }
             for (ScalarType scalar : ir.scalars()) {
                 codecs.put(scalar.names().sdlName(), scalar);
-                if (scalar.wire() != null) {
+                if (scalar.hasCodec()) {
                     add(new Names(scalar.names().sdlName(), scalar.names().packageName(), scalar.codecName()), ScalarCodecs.codec(scalar, options));
                 }
             }
@@ -229,7 +229,7 @@ final class ClientEmitter implements Emitter {
             while (leaf instanceof TypeRef.ListOf list) {
                 leaf = list.element();
             }
-            if (leaf instanceof TypeRef.Mapped mapped && mapped.wire() != null) {
+            if (leaf instanceof TypeRef.Mapped mapped && mapped.scalar() != null) {
                 ScalarType scalar = codecs.get(mapped.scalar());
                 ClassName codec = ClassName.get(scalar.names().packageName(), scalar.codecName());
                 component.addAnnotation(AnnotationSpec.builder(SERIALIZABLE).addMember("using", "$T.class", codec).build());

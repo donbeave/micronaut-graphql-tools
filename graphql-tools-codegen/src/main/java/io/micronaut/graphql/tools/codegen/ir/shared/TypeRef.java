@@ -64,8 +64,9 @@ public sealed interface TypeRef permits TypeRef.Builtin, TypeRef.Mapped, TypeRef
      *
      * @param className the qualified name of the class
      * @param nullable  whether it accepts {@code null}
-     * @param scalar    the SDL name of the custom scalar whose wire form is not that of Micronaut Serialization, or {@code null}
-     * @param wire      the wire form of that scalar in mode {@code CLIENT}, or {@code null} when it has none
+     * @param scalar    the SDL name of the custom scalar that a codec reads and writes in mode {@code CLIENT}, or {@code null}
+     * @param wire      the wire form of that scalar, or {@code null} when it has none (a scalar that a {@code scalarCodecs} class reads
+     *                  and writes, or no scalar)
      */
     record Mapped(String className, boolean nullable, String scalar, ScalarWireForm wire) implements TypeRef {
 
@@ -74,8 +75,8 @@ public sealed interface TypeRef permits TypeRef.Builtin, TypeRef.Mapped, TypeRef
          */
         public Mapped {
             Objects.requireNonNull(className, "className");
-            if ((scalar == null) != (wire == null)) {
-                throw new IllegalArgumentException("scalar and wire are both set or both null");
+            if (scalar == null && wire != null) {
+                throw new IllegalArgumentException("wire needs scalar");
             }
         }
 

@@ -375,6 +375,22 @@ public abstract class CodegenSpec implements Named {
     public abstract MapProperty<String, String> getScalarWireForms();
 
     /**
+     * What client mode does with a custom scalar that has no Java class: {@code ERROR} (the default) or {@code OBJECT}, which makes it
+     * {@code Object} with a warning.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getUnmappedScalars();
+
+    /**
+     * The codec class of a custom scalar in client mode, keyed by the SDL name of the scalar: the qualified name of a
+     * {@code ScalarCodec} subclass with a public constructor without parameters. It replaces the generated wire codec. Empty by default.
+     *
+     * @return the property
+     */
+    public abstract MapProperty<String, String> getScalarCodecs();
+
+    /**
      * {@code NONE}, {@code TYPES} or {@code FIELDS} (the default).
      *
      * @return the property
@@ -498,6 +514,8 @@ public abstract class CodegenSpec implements Named {
         getTypeMappings().getOrElse(Map.of()).forEach((key, value) -> map.put("typeMappings." + key, value));
         put(map, "typeMappingsFromDependencies", getTypeMappingsFromDependencies());
         getScalarWireForms().getOrElse(Map.of()).forEach((key, value) -> map.put("scalarWireForms." + key, value));
+        put(map, "unmappedScalars", getUnmappedScalars());
+        getScalarCodecs().getOrElse(Map.of()).forEach((key, value) -> map.put("scalarCodecs." + key, value));
         put(map, "nameConstants", getNameConstants());
         putList(map, "includes", getIncludes());
         putList(map, "excludes", getExcludes());

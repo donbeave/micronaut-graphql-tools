@@ -134,6 +134,14 @@ import java.util.Objects;
  *                               {@link ScalarWireForm#presetOf(String)}, which an entry replaces. The class that
  *                               {@code typeMappings} gives the scalar must support the form, or the scalar is a
  *                               {@code client-scalar-conflict} diagnostic. Setting it needs the mode {@code CLIENT}.
+ * @param unmappedScalars        what mode {@code CLIENT} does with a custom scalar that no mapping gives a class: {@code ERROR} (the
+ *                               {@code unmapped-scalar} error) or {@code OBJECT} (the class {@code Object}, whose value is whatever Micronaut
+ *                               Serialization reads for the JSON token, and the warning {@code unmapped-scalar-object}). Default
+ *                               {@code ERROR}. Setting {@code OBJECT} needs the mode {@code CLIENT}.
+ * @param scalarCodecs           the codec class of a custom scalar in mode {@code CLIENT}, keyed by the SDL name of the scalar, with the
+ *                               qualified name of a public, non-final {@code ScalarCodec} subclass that has a public constructor without parameters
+ *                               as the value. The generated codec bean of the scalar extends the class instead of using a wire form, and wins over {@code scalarWireForms}. Default
+ *                               empty. The class that {@code typeMappings} gives the scalar is still needed. Setting it needs the mode {@code CLIENT}.
  * @param nameConstants          which name constants are generated. Default {@code FIELDS}.
  * @param includes               the globs that select the schema files, relative to the schema root. Default
  *                               {@code **}{@code /*.graphqls} and {@code **}{@code /*.graphql}.
@@ -190,6 +198,8 @@ public record Options(
         Map<String, String> typeMappings,
         boolean typeMappingsFromDependencies,
         Map<String, String> scalarWireForms,
+        UnmappedScalars unmappedScalars,
+        Map<String, String> scalarCodecs,
         NameConstants nameConstants,
         List<String> includes,
         List<String> excludes,
@@ -281,6 +291,12 @@ public record Options(
             Objects.requireNonNull(key, "scalarWireForms key");
             Objects.requireNonNull(value, "scalarWireForms value");
         });
+        Objects.requireNonNull(unmappedScalars, "unmappedScalars");
+        scalarCodecs = Collections.unmodifiableMap(new LinkedHashMap<>(scalarCodecs));
+        scalarCodecs.forEach((key, value) -> {
+            Objects.requireNonNull(key, "scalarCodecs key");
+            Objects.requireNonNull(value, "scalarCodecs value");
+        });
         typeMappings.forEach((key, value) -> {
             Objects.requireNonNull(key, "typeMappings key");
             Objects.requireNonNull(value, "typeMappings value");
@@ -328,6 +344,7 @@ public record Options(
                 .resolverFields(resolverFields).parameterizedFieldResolvers(parameterizedFieldResolvers)
                 .interfaceContracts(interfaceContracts).typeMappings(typeMappings)
                 .typeMappingsFromDependencies(typeMappingsFromDependencies).scalarWireForms(scalarWireForms)
+                .unmappedScalars(unmappedScalars).scalarCodecs(scalarCodecs)
                 .nameConstants(nameConstants)
                 .includes(includes).excludes(excludes).commentsAsDescriptions(commentsAsDescriptions)
                 .operationIncludes(operationIncludes).operationExcludes(operationExcludes)
@@ -435,6 +452,8 @@ public record Options(
         private Map<String, String> typeMappings = Map.of();
         private boolean typeMappingsFromDependencies = true;
         private Map<String, String> scalarWireForms = Map.of();
+        private UnmappedScalars unmappedScalars = UnmappedScalars.ERROR;
+        private Map<String, String> scalarCodecs = Map.of();
         private NameConstants nameConstants = NameConstants.FIELDS;
         private List<String> includes = DEFAULT_INCLUDES;
         private List<String> excludes = List.of();
@@ -858,6 +877,28 @@ public record Options(
         }
 
         /**
+         * Sets {@code unmappedScalars}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder unmappedScalars(UnmappedScalars value) {
+            this.unmappedScalars = Objects.requireNonNull(value, "unmappedScalars");
+            return this;
+        }
+
+        /**
+         * Sets {@code scalarCodecs}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder scalarCodecs(Map<String, String> value) {
+            this.scalarCodecs = new LinkedHashMap<>(value);
+            return this;
+        }
+
+        /**
          * Sets {@code nameConstants}.
          *
          * @param value the value
@@ -985,7 +1026,7 @@ public record Options(
                     contractNameTemplate, typeContractNameTemplate, kotlinSuspend, subscriptionReturnType,
                     returned, asyncResolverFields, environment, throwing, optionalForNullable,
                     dataFetcherResultFields, directiveAnnotations, contractAnnotations, modelAnnotations, typeContracts, resolverFields, parameterizedFieldResolvers, interfaceContracts, typeMappings,
-                    typeMappingsFromDependencies, scalarWireForms, nameConstants,
+                    typeMappingsFromDependencies, scalarWireForms, unmappedScalars, scalarCodecs, nameConstants,
                     includes, excludes, commentsAsDescriptions, operationIncludes, operationExcludes,
                     generateInterface, clientInterface, clientId, clientSchema);
         }

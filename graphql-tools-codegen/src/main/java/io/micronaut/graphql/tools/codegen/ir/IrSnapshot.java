@@ -149,7 +149,7 @@ public final class IrSnapshot {
 
     private static void scalar(StringBuilder out, ScalarType scalar) {
         out.append("scalar ").append(scalar.names().sdlName()).append(" -> ").append(scalar.className())
-                .append(scalar.wire() == null ? "" : " as " + scalar.wire()).append(" @ ")
+                .append(scalar.codec() != null ? " via " + scalar.codec() : scalar.wire() == null ? "" : " as " + scalar.wire()).append(" @ ")
                 .append(scalar.origin()).append('\n');
         details(out, "  ", scalar.docs(), scalar.directives());
     }
@@ -291,7 +291,8 @@ public final class IrSnapshot {
                 case BOOLEAN -> "Boolean";
             };
         } else if (type instanceof TypeRef.Mapped mapped) {
-            text = "mapped(" + mapped.className() + (mapped.wire() == null ? "" : ", " + mapped.wire()) + ")";
+            text = "mapped(" + mapped.className() + (mapped.wire() == null ? "" : ", " + mapped.wire())
+                    + (mapped.wire() == null && mapped.scalar() != null ? ", codec" : "") + ")";
         } else if (type instanceof TypeRef.Reference reference) {
             text = name(reference.target().sdlName(), reference.target().simpleName());
         } else {
