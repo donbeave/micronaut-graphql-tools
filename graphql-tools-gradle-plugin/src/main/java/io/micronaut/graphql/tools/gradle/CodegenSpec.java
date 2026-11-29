@@ -234,6 +234,13 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getContractNameTemplate();
 
     /**
+     * The name of a type resolver contract, with placeholders; see the generator's {@code Options}.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getTypeContractNameTemplate();
+
+    /**
      * Whether the Kotlin contracts use {@code suspend} functions.
      *
      * @return the property
@@ -463,6 +470,7 @@ public abstract class CodegenSpec implements Named {
         put(map, "nullableAnnotation", getNullableAnnotation());
         put(map, "rootContracts", getRootContracts());
         put(map, "contractNameTemplate", getContractNameTemplate());
+        put(map, "typeContractNameTemplate", getTypeContractNameTemplate());
         put(map, "kotlinSuspend", getKotlinSuspend());
         put(map, "subscriptionReturnType", getSubscriptionReturnType());
         put(map, "resolverReturnType", getResolverReturnType());

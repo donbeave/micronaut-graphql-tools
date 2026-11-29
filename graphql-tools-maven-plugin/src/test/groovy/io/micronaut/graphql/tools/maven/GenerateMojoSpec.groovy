@@ -80,6 +80,7 @@ class GenerateMojoSpec extends Specification {
             <nullableAnnotation>example.Nullable</nullableAnnotation>
             <rootContracts>NONE</rootContracts>
             <contractNameTemplate>{Operation}{Field}</contractNameTemplate>
+            <typeContractNameTemplate>{Type}Contract</typeContractNameTemplate>
             <kotlinSuspend>true</kotlinSuspend>
             <subscriptionReturnType>kotlinx.coroutines.flow.Flow</subscriptionReturnType>
             <resolverReturnType>java.util.concurrent.CompletableFuture</resolverReturnType>
@@ -114,7 +115,7 @@ class GenerateMojoSpec extends Specification {
                 .resolverPackage('example.r').namesPackage('example.n').generatedAnnotation('jakarta.annotation.Generated')
                 .modelStyle(ModelStyle.BEAN).interfaceTypes(['Node', 'Entity']).sealedAbstractTypes(SealedAbstractTypes.NEVER).inputOmission(InputOmission.ARGUMENT_VALUE)
                 .omissionFields(['BookInput.*', '*.note']).typeNamePrefix('Gql').typeNameSuffix('Dto')
-                .nullableAnnotation('example.Nullable').rootContracts(RootContracts.NONE).contractNameTemplate('{Operation}{Field}')
+                .nullableAnnotation('example.Nullable').rootContracts(RootContracts.NONE).contractNameTemplate('{Operation}{Field}').typeContractNameTemplate('{Type}Contract')
                 .kotlinSuspend(true).subscriptionReturnType('kotlinx.coroutines.flow.Flow')
                 .resolverReturnType('java.util.concurrent.CompletableFuture').asyncResolverFields(['Query'])
                 .environmentParameter(true).throwsException(true).optionalForNullable(true)

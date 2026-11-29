@@ -1032,17 +1032,25 @@ final class Lowering {
             }
             String kind = type.kind == Kind.INTERFACE ? "interface type" : "object type";
             if (options.typeContracts() == TypeContracts.PER_TYPE) {
-                result.add(contract(null, sourceClass, type.name, type.name + TYPE_CONTRACT_SUFFIX, methods, fields.get(0).origin(),
+                result.add(contract(null, sourceClass, type.name, typeContractName(type.name, null), methods, fields.get(0).origin(),
                         "the resolver contract of the " + kind + " '" + type.name + "'", "The " + kind + " names "));
             } else {
                 for (ContractMethod method : methods) {
                     result.add(contract(null, sourceClass, type.name + "." + method.coordinate().fieldName(),
-                            type.name + capitalize(method.name()) + TYPE_CONTRACT_SUFFIX, List.of(method), method.origin(),
+                            typeContractName(type.name, method.name()), List.of(method), method.origin(),
                             "the resolver contract of the field '" + method.coordinate() + "'", "The field names "));
                 }
             }
         }
         return result;
+    }
+
+    private String typeContractName(String type, String field) {
+        String template = options.typeContractNameTemplate();
+        if (template.isEmpty()) {
+            return field == null ? type + TYPE_CONTRACT_SUFFIX : type + capitalize(field) + TYPE_CONTRACT_SUFFIX;
+        }
+        return template.replace("{Type}", type).replace("{Field}", field == null ? "" : capitalize(field));
     }
 
     // an argument with a default value may be left out, so its parameter is nullable

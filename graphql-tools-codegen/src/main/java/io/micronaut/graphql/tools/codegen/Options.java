@@ -74,6 +74,10 @@ import java.util.Objects;
  *                               capital first letter) and {@code {Operation}} (the root type name). Default
  *                               {@code {Field}{Operation}Resolver}. A {@code PER_TYPE} contract is named by the root type name and
  *                               {@code Contract}.
+ * @param typeContractNameTemplate the name of a type resolver contract, with the placeholders {@code {Type}} (the SDL name of the type)
+ *                               and, for {@code typeContracts} {@code PER_FIELD}, {@code {Field}} (the field name with a capital first
+ *                               letter). Empty (the default) means {@code {Type}Resolver}, or {@code {Type}{Field}Resolver} for
+ *                               {@code PER_FIELD}.
  * @param typeContracts          how the resolver contracts of the object types are grouped: {@code PER_TYPE} (the default) is one
  *                               contract for each object type that has resolver fields, {@code PER_FIELD} one for each such field
  *                               and {@code NONE} none. A contract is named {@code {Type}Resolver}, or {@code {Type}{Field}Resolver}
@@ -162,6 +166,7 @@ public record Options(
         String nullableAnnotation,
         RootContracts rootContracts,
         String contractNameTemplate,
+        String typeContractNameTemplate,
         boolean kotlinSuspend,
         String subscriptionReturnType,
         String resolverReturnType,
@@ -241,6 +246,7 @@ public record Options(
         Objects.requireNonNull(typeNameSuffix, "typeNameSuffix");
         Objects.requireNonNull(nullableAnnotation, "nullableAnnotation");
         Objects.requireNonNull(contractNameTemplate, "contractNameTemplate");
+        Objects.requireNonNull(typeContractNameTemplate, "typeContractNameTemplate");
         Objects.requireNonNull(subscriptionReturnType, "subscriptionReturnType");
         Objects.requireNonNull(resolverReturnType, "resolverReturnType");
         Objects.requireNonNull(nameConstants, "nameConstants");
@@ -306,7 +312,8 @@ public record Options(
                 .modelStyle(modelStyle).interfaceTypes(interfaceTypes).sealedAbstractTypes(sealedAbstractTypes)
                 .inputOmission(inputOmission).omissionFields(omissionFields).typeNamePrefix(typeNamePrefix)
                 .typeNameSuffix(typeNameSuffix).nullableAnnotation(nullableAnnotation).rootContracts(rootContracts)
-                .contractNameTemplate(contractNameTemplate).kotlinSuspend(kotlinSuspend)
+                .contractNameTemplate(contractNameTemplate).typeContractNameTemplate(typeContractNameTemplate)
+                .kotlinSuspend(kotlinSuspend)
                 .subscriptionReturnType(subscriptionReturnType).resolverReturnType(resolverReturnType)
                 .asyncResolverFields(asyncResolverFields).environmentParameter(environmentParameter)
                 .throwsException(throwsException).optionalForNullable(optionalForNullable)
@@ -402,6 +409,7 @@ public record Options(
         private String nullableAnnotation;
         private RootContracts rootContracts = RootContracts.PER_FIELD;
         private String contractNameTemplate = DEFAULT_CONTRACT_NAME_TEMPLATE;
+        private String typeContractNameTemplate = "";
         private boolean kotlinSuspend;
         private String subscriptionReturnType = DEFAULT_SUBSCRIPTION_RETURN_TYPE;
         private String resolverReturnType = RESOLVER_RETURN_PLAIN;
@@ -618,6 +626,17 @@ public record Options(
          */
         public Builder contractNameTemplate(String value) {
             this.contractNameTemplate = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code typeContractNameTemplate}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder typeContractNameTemplate(String value) {
+            this.typeContractNameTemplate = value;
             return this;
         }
 
@@ -938,7 +957,7 @@ public record Options(
             String nullable = nullableAnnotation != null ? nullableAnnotation : defaultNullableAnnotation(mode);
             return new Options(language, mode, packageName, modelPackage, resolverPackage, namesPackage, generatedAnnotation,
                     modelStyle, interfaceTypes, sealedAbstractTypes, inputOmission, omissionFields, typeNamePrefix, typeNameSuffix, nullable, rootContracts,
-                    contractNameTemplate, kotlinSuspend, subscriptionReturnType,
+                    contractNameTemplate, typeContractNameTemplate, kotlinSuspend, subscriptionReturnType,
                     resolverReturnType, asyncResolverFields, environmentParameter, throwsException, optionalForNullable,
                     dataFetcherResultFields, directiveAnnotations, contractAnnotations, modelAnnotations, typeContracts, resolverFields, parameterizedFieldResolvers, interfaceContracts, typeMappings,
                     typeMappingsFromDependencies, scalarWireForms, nameConstants,
