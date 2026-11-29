@@ -47,6 +47,7 @@ class GeneratedManifestTest {
         String update = System.getProperty("manifest.update");
         if (update != null) {
             Files.writeString(Path.of(update).resolve("binding-manifest.txt"), actual);
+            return;
         }
         try (InputStream in = GeneratedManifestTest.class.getClassLoader().getResourceAsStream(GOLDEN)) {
             assertTrue(in != null, "missing " + GOLDEN);
