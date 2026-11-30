@@ -158,14 +158,17 @@ class CompileTimeWiringFunctionalSpec extends PluginFunctionalSpec {
         schema()
         write('build.gradle.kts', """
             import io.micronaut.graphql.tools.gradle.options.*
-import io.micronaut.graphql.tools.gradle.options.client.*
+            import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 id("org.jetbrains.kotlin.jvm") version "${System.getProperty('plugin.kotlin')}"
                 id("io.micronaut.graphql.tools")
             }
             repositories { mavenCentral() }
-            graphqlTools { addRuntimeDependency = false }
+            graphqlTools {
+                addRuntimeDependency = false
+                codegen { }
+            }
             tasks.register("report") {
                 val language = graphqlTools.codegenSpecs.getByName("main").language
                 val kotlinDirs = kotlin.sourceSets.getByName("main").kotlin.srcDirs
@@ -180,8 +183,7 @@ import io.micronaut.graphql.tools.gradle.options.client.*
 
         when:
         def defaults = build(CURRENT, 'report').output
-        write('build.gradle.kts', project.resolve('build.gradle.kts').text.replace('graphqlTools { addRuntimeDependency = false }',
-                'graphqlTools {\n addRuntimeDependency = false\n codegen { language = Language.KOTLIN }\n}'))
+        write('build.gradle.kts', project.resolve('build.gradle.kts').text.replace('codegen { }', 'codegen { language = Language.KOTLIN }'))
         def explicit = build(CURRENT, 'report').output
 
         then:

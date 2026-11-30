@@ -56,7 +56,7 @@ class PublishingFunctionalSpec extends PluginFunctionalSpec {
         schema(SCHEMA + GENRE)
         write('build.gradle.kts', """
             import io.micronaut.graphql.tools.gradle.options.*
-import io.micronaut.graphql.tools.gradle.options.client.*
+            import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 java
@@ -92,7 +92,7 @@ import io.micronaut.graphql.tools.gradle.options.client.*
         schema(SCHEMA + GENRE)
         write('build.gradle.kts', """
             import io.micronaut.graphql.tools.gradle.options.*
-import io.micronaut.graphql.tools.gradle.options.client.*
+            import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 java
@@ -130,7 +130,7 @@ import io.micronaut.graphql.tools.gradle.options.client.*
         schema(SCHEMA + GENRE)
         write('build.gradle.kts', """
             import io.micronaut.graphql.tools.gradle.options.*
-import io.micronaut.graphql.tools.gradle.options.client.*
+            import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 java

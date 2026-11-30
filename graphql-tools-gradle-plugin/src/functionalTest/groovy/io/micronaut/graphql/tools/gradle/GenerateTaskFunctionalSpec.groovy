@@ -46,7 +46,7 @@ class GenerateTaskFunctionalSpec extends PluginFunctionalSpec {
         schema()
         write('build.gradle', """
             import io.micronaut.graphql.tools.gradle.options.*
-import io.micronaut.graphql.tools.gradle.options.client.*
+            import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 id 'java'
@@ -170,7 +170,7 @@ import io.micronaut.graphql.tools.gradle.options.client.*
         settings()
         write('build.gradle.kts', """
             import io.micronaut.graphql.tools.gradle.options.*
-import io.micronaut.graphql.tools.gradle.options.client.*
+            import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 java
@@ -189,7 +189,7 @@ import io.micronaut.graphql.tools.gradle.options.client.*
         def output = build(gradle, 'report').output
 
         then:
-        output.contains("DECLARED=[micronaut-graphql-tools-client:${VERSION}, micronaut-graphql-tools:${VERSION}]")
+        output.contains("DECLARED=[micronaut-graphql-tools-client:${VERSION}]")
 
         where:
         gradle << GRADLE_VERSIONS

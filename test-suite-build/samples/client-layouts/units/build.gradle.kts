@@ -4,7 +4,6 @@ import io.micronaut.graphql.tools.gradle.options.Mode
 
 // tag::units[]
 graphqlTools {
-    codegen { enabled = false }
     codegen("catalog") {
         mode = Mode.CLIENT
         packageName = "example.catalog"

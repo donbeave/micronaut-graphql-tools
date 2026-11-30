@@ -7,7 +7,6 @@ import io.micronaut.graphql.tools.gradle.options.client.OperationPackages
 
 // tag::packages[]
 graphqlTools {
-    codegen { enabled = false }
     codegen("flat") {
         mode = Mode.CLIENT
         clientStyle = ClientStyle.APOLLO_LEGACY

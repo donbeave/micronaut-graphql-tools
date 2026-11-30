@@ -74,7 +74,7 @@ class TypedEnumOptionsFunctionalSpec extends ClientProjectsFunctionalSpec {
         sources()
         write('build.gradle', """
             import io.micronaut.graphql.tools.gradle.options.*
-import io.micronaut.graphql.tools.gradle.options.client.*
+            import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 id 'java'

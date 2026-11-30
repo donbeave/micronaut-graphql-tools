@@ -5,7 +5,6 @@ import io.micronaut.graphql.tools.gradle.options.client.ClientStyle
 
 // tag::styles[]
 graphqlTools {
-    codegen { enabled = false }
     codegen("legacy") {
         mode = Mode.CLIENT
         clientStyle = ClientStyle.APOLLO_LEGACY
