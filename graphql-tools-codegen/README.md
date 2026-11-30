@@ -7,7 +7,7 @@ Gradle project `:micronaut-graphql-tools-codegen`, folder `graphql-tools-codegen
 
 The code generator of the library, as a plain Java library: the Gradle plugin and the Maven plugin map their configuration one
 to one onto it and add only wiring. This module holds the entry point, the options model, the diagnostics, the schema loader and
-the intermediate representation (IR), including the operation IR of client mode. The Java emitter (`JavaEmitter`, behind the package-private `Emitter` interface) writes the
+the intermediate representation (IR), including the operation IR of client mode. The Java emitter (`JavaEmitter`, behind the public `Emitter` interface) writes the
 enums, the unions and interfaces (sealed interfaces), the object models (records, or mutable beans for `modelStyle` `BEAN`) and the input types (records) and the name constants of the IR; in client mode `ClientEmitter` writes the client models (see "Client models"). The other languages produce no source file yet. The type mappings file is written for every run that has no errors: it checks the options, loads the schema files,
 builds the IR and reports what is wrong.
 Each package that holds a generated type gets a `package-info.java`.
@@ -39,6 +39,20 @@ Each package that holds a generated type gets a `package-info.java`.
   kotlinc). `./gradlew :micronaut-graphql-tools-codegen:test -PupdateGolden` rewrites the snapshots; review the diff and commit it.
   Keep the 1k-type compile out of the unit suites.
 
+
+## Adding an emitter
+
+An emitter implements `Emitter` (`getLanguage()` and `emit(Ir, Options)`): the input is the IR and the options that concern
+emission, the output is `GeneratedFile`s (a path with `/` separators and the text), and no type of a source language appears in
+the signature. An emitter writes the syntax of the IR nodes and makes no naming or mapping decision; the rules decided those
+while lowering the schema. To add one for a language:
+
+1. Write the class next to `JavaEmitter`, return its language from `getLanguage()` and sort the files by path.
+2. Register it in `Emitters.forLanguage`; `GraphQLCodeGenerator` picks the emitter of the `language` option and writes no
+   source file for a language without one.
+3. Test it with the golden harness: `GoldenFiles.assertEmits(case, emitter, ir, options)` compares its files with
+   `src/test/resources/golden/<case>/`, and the `InMemoryCompiler` of the language compiles them. The Java golden files stay
+   as they are.
 
 Not in this module: the Gradle plugin and the Maven plugin (`graphql-tools-maven-plugin`), and the emitters.
 
