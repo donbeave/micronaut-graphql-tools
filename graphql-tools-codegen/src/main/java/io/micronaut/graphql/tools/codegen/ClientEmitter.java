@@ -132,6 +132,7 @@ final class ClientEmitter implements Emitter {
         private final List<GeneratedFile> files = new ArrayList<>();
         private final Set<String> packages = new TreeSet<>();
         private final Set<String> permitted = new HashSet<>();
+        private final Set<String> interfaces = new HashSet<>();
         private final Set<String> others = new HashSet<>();
         private final Map<String, FragmentDefinition> fragments = new TreeMap<>();
         private final Map<String, ScalarType> codecs = new TreeMap<>();
@@ -173,6 +174,12 @@ final class ClientEmitter implements Emitter {
                     }
                 }
             }
+            // a fragment on an abstract type is a sealed interface, and its members read the same object as the selection that spreads it
+            for (AbstractType type : ir.abstractTypes()) {
+                if (fragmentRecords.contains(type.names().qualifiedName())) {
+                    type.members().forEach(member -> fragmentRecords.add(member.qualifiedName()));
+                }
+            }
             for (ScalarType scalar : ir.scalars()) {
                 codecs.put(scalar.names().sdlName(), scalar);
                 if (scalar.hasCodec()) {
@@ -207,6 +214,10 @@ final class ClientEmitter implements Emitter {
             for (Declared nested : nestedTypes) {
                 String simple = nested.names().simpleName();
                 Declared parent = specs.get(JavaTypes.qualify(nested.names().packageName(), simple.substring(0, simple.lastIndexOf('.'))));
+                // a type that an interface declares is public and static
+                if (interfaces.contains(parent.names().qualifiedName()) && !nested.spec().modifiers.contains(Modifier.STATIC)) {
+                    nested.spec().addModifiers(Modifier.STATIC);
+                }
                 parent.spec().addType(nested.spec().build());
             }
             for (Declared declared : specs.values()) {
@@ -492,16 +503,18 @@ final class ClientEmitter implements Emitter {
             TypeSpec.Builder spec = TypeSpec.interfaceBuilder(JavaTypes.className(names).simpleName()).addModifiers(Modifier.PUBLIC);
             if (type.sealed()) {
                 spec.addModifiers(Modifier.SEALED);
-                for (Names member : type.members()) {
-                    spec.addPermittedSubclass(JavaTypes.className(member));
-                }
+                // a member that several object types are read as is listed once
+                Map<String, Names> distinct = new LinkedHashMap<>();
+                type.members().forEach(member -> distinct.putIfAbsent(member.qualifiedName(), member));
+                distinct.values().forEach(member -> spec.addPermittedSubclass(JavaTypes.className(member)));
             } else if (permitted.contains(names.qualifiedName())) {
                 spec.addModifiers(Modifier.NON_SEALED);
             }
             JavaEmitter.documentation(spec, type.docs());
             JavaEmitter.generated(spec, options);
             if (!type.members().isEmpty()) {
-                polymorphic(spec, type, type.sealed() && type.members().stream().anyMatch(member -> readers.contains(member.qualifiedName())));
+                polymorphic(spec, type, type.sealed() && (type.members().stream().anyMatch(member -> readers.contains(member.qualifiedName()))
+                        || type.members().stream().map(Names::qualifiedName).distinct().count() < type.members().size()));
             }
             for (Names implemented : type.implemented()) {
                 spec.addSuperinterface(JavaTypes.className(implemented));
@@ -512,6 +525,7 @@ final class ClientEmitter implements Emitter {
                             .returns(types.component(field)).build());
                 }
             }
+            interfaces.add(names.qualifiedName());
             add(names, spec);
         }
 

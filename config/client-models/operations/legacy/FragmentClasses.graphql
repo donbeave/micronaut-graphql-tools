@@ -28,6 +28,15 @@ fragment SignInResult on SignInPayload {
   }
 }
 
+fragment ErrorDetails on Error {
+  ... on SecurityError {
+    securityCode: code
+  }
+  ... on ValidationError {
+    validationCode: code
+  }
+}
+
 query FragmentClassBooks {
   allBooks {
     ...BookWithSellers
@@ -50,5 +59,13 @@ query FragmentClassCards {
 mutation FragmentClassSignIn($username: String!, $password: String!) {
   signIn(username: $username, password: $password) {
     ...SignInResult
+  }
+}
+
+mutation FragmentAbstractSignIn($username: String!, $password: String!) {
+  signIn(username: $username, password: $password) {
+    error {
+      ...ErrorDetails
+    }
   }
 }
