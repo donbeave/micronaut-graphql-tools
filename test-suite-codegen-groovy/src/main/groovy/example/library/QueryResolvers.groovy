@@ -21,12 +21,14 @@ import example.generated.model.Citation
 import example.generated.model.Node
 import example.generated.model.Note
 import example.generated.model.SearchResult
+import example.generated.model.Shelf
 import example.generated.resolver.BookQueryResolver
 import example.generated.resolver.BooksQueryResolver
 import example.generated.resolver.CitationsQueryResolver
 import example.generated.resolver.NodeQueryResolver
 import example.generated.resolver.NotesQueryResolver
 import example.generated.resolver.SearchQueryResolver
+import example.generated.resolver.ShelfQueryResolver
 import example.generated.resolver.StartedQueryResolver
 import groovy.transform.CompileStatic
 import io.micronaut.core.annotation.Nullable
@@ -144,6 +146,15 @@ class QueryResolvers {
         @Override
         Instant started() {
             Library.STARTED
+        }
+    }
+
+    @Singleton
+    static class ShelfQuery implements ShelfQueryResolver {
+
+        @Override
+        @Nullable Shelf shelf(String id) {
+            id == 's1' ? new Shelf('s1', true, 'Atlas') : null
         }
     }
 }
