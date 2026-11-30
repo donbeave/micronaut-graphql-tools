@@ -238,9 +238,6 @@ public record Options(
     /** The default of {@code contractNameTemplate}. */
     public static final String DEFAULT_CONTRACT_NAME_TEMPLATE = "{Field}{Operation}Resolver";
 
-    /** The {@code subscriptionReturnType} of a Kotlin subscription that returns a coroutine flow. */
-    static final String KOTLIN_FLOW = "kotlinx.coroutines.flow.Flow";
-
     /** The default of {@code subscriptionReturnType}. */
     public static final String DEFAULT_SUBSCRIPTION_RETURN_TYPE = "org.reactivestreams.Publisher";
 
@@ -258,6 +255,9 @@ public record Options(
 
     /** The default of {@code operationIncludes}. */
     public static final List<String> DEFAULT_OPERATION_INCLUDES = List.of("**/*.graphql");
+
+    /** The {@code subscriptionReturnType} of a Kotlin subscription that returns a coroutine flow. */
+    static final String KOTLIN_FLOW = "kotlinx.coroutines.flow.Flow";
 
     /**
      * Creates the options, keeping immutable copies of the lists and the map.
