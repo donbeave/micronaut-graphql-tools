@@ -47,6 +47,8 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
 
     private void kotlinDsl(String specs) {
         write('build.gradle.kts', """
+            import io.micronaut.graphql.tools.gradle.options.*
+
             plugins {
                 java
                 id("io.micronaut.graphql.tools")
@@ -56,7 +58,7 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
                 mavenCentral()
             }
             graphqlTools {
-                codegenSpecs.configureEach { rootContracts.convention("NONE") }
+                codegenSpecs.configureEach { rootContracts.convention(RootContracts.NONE) }
                 $specs
             }
             dependencies {
@@ -69,6 +71,8 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
 
     private void groovyDsl(String specs) {
         write('build.gradle', """
+            import io.micronaut.graphql.tools.gradle.options.*
+
             plugins {
                 id 'java'
                 id 'io.micronaut.graphql.tools'
@@ -78,7 +82,7 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
                 mavenCentral()
             }
             graphqlTools {
-                codegenSpecs.configureEach { rootContracts.convention('NONE') }
+                codegenSpecs.configureEach { rootContracts.convention(RootContracts.NONE) }
                 $specs
             }
             dependencies {
@@ -91,7 +95,7 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
 
     private static final String ONE_KTS = '''
         codegen("client") {
-            mode = "CLIENT"
+            mode = Mode.CLIENT
             packageName = "example.client"
             schemaDirs.from("src/main/graphql/schema")
             operationDirs.from("src/main/graphql/catalog")
@@ -100,13 +104,13 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
 
     private static final String TWO_KTS = '''
         codegen("catalog") {
-            mode = "CLIENT"
+            mode = Mode.CLIENT
             packageName = "example.catalog"
             schemaDirs.from("src/main/graphql/schema")
             operationDirs.from("src/main/graphql/catalog")
         }
         codegen("inventory") {
-            mode = "CLIENT"
+            mode = Mode.CLIENT
             packageName = "example.inventory"
             publishTypeMappings = false
             schemaDirs.from("src/main/graphql/schema")
@@ -116,7 +120,7 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
 
     private static final String ONE_GROOVY = '''
         codegen('client') {
-            mode = 'CLIENT'
+            mode = Mode.CLIENT
             packageName = 'example.client'
             schemaDirs.from('src/main/graphql/schema')
             operationDirs.from('src/main/graphql/catalog')
@@ -125,13 +129,13 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
 
     private static final String TWO_GROOVY = '''
         codegen('catalog') {
-            mode = 'CLIENT'
+            mode = Mode.CLIENT
             packageName = 'example.catalog'
             schemaDirs.from('src/main/graphql/schema')
             operationDirs.from('src/main/graphql/catalog')
         }
         codegen('inventory') {
-            mode = 'CLIENT'
+            mode = Mode.CLIENT
             packageName = 'example.inventory'
             publishTypeMappings = false
             schemaDirs.from('src/main/graphql/schema')
@@ -218,7 +222,7 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
         documents()
         kotlinDsl('''
             codegen {
-                mode = "CLIENT"
+                mode = Mode.CLIENT
                 packageName = "example.main"
                 schemaDirs.from("src/main/graphql/schema")
                 operationDirs.from("src/main/graphql/catalog")

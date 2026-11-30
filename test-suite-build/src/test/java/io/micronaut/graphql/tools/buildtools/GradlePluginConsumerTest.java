@@ -87,7 +87,8 @@ class GradlePluginConsumerTest {
 
         assertTrue(failed.getOutput().contains("[duplicate-definition]"), failed.getOutput());
 
-        Files.replace(sample.file("build.gradle.kts"), "        mode = \"CLIENT\"", "        mode = \"CLIENT\"\n        duplicateTypes = \"MERGE\"");
+        Files.replace(sample.file("build.gradle.kts"), "        mode = Mode.CLIENT",
+                "        mode = Mode.CLIENT\n        duplicateTypes = io.micronaut.graphql.tools.gradle.options.DuplicateTypes.MERGE");
         BuildResult built = sample.build(":compileJava");
 
         assertTrue(ranOrRestored(GradleSample.outcome(built, ":generateGraphQL")), built.getOutput());

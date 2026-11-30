@@ -1,3 +1,8 @@
+// tag::imports[]
+import io.micronaut.graphql.tools.gradle.options.Mode
+import io.micronaut.graphql.tools.gradle.options.client.ClientStyle
+// end::imports[]
+
 plugins {
     java
     id("io.micronaut.graphql.tools")
@@ -32,7 +37,7 @@ dependencies {
 // tag::client-spec[]
 graphqlTools {
     codegen {
-        mode = "CLIENT"
+        mode = Mode.CLIENT
         packageName = "example.catalog"
         schemaDirs.setFrom("src/main/graphql/catalog")
     }
@@ -43,8 +48,8 @@ graphqlTools {
 // A second client of the same schema in the legacy style: its own package, its own output directory.
 graphqlTools {
     codegen("legacy") {
-        mode = "CLIENT"
-        clientStyle = "APOLLO_LEGACY"
+        mode = Mode.CLIENT
+        clientStyle = ClientStyle.APOLLO_LEGACY
         packageName = "example.legacy"
         schemaDirs.setFrom("src/main/graphql/catalog")
     }
