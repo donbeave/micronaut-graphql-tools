@@ -500,7 +500,7 @@ transport code. The names are the ones that the IR gives, so `typeNamePrefix` an
 | Operation | The request class `<Operation>` and the record `<Operation>Variables` |
 | Selection set on an object type | A record with a component for each response key (an alias is the component name), in the order of the selection; `__typename` is a component of the records of an abstract selection |
 | Selection on an interface or union | A `sealed interface` that `permits` the records, with `@JsonTypeInfo(use = NAME, property = "__typename", visible = true, defaultImpl = <Other record>)` and `@JsonSubTypes` naming each object type, and a record `<path>Other` for the types that the selection does not name; a response with a type that the client does not know is read as that record, which keeps `__typename` |
-| Fragment | An interface with the accessors of its fields, implemented by every record that spreads it (and the warning `fragment-interface-skipped` when a record cannot). The legacy style writes a record of the fragment package instead (see below) |
+| Fragment | An interface with the accessors of its fields, implemented by every record that spreads it (and the warning `fragment-interface-skipped` when a record cannot). The legacy style writes a record of the fragment package instead, or a sealed interface with `As` members for a fragment on an abstract type with type-specific selections (see below) |
 | Input object | A record with a component for each field; a nullable field, and a non-null field with a default, is a reference type annotated as nullable, left out of the request when it is `null` |
 | Enum | An enum with the constants of the schema and one more, `UNKNOWN__`, marked `@JsonEnumDefaultValue`; a nested `Fallback` deserializer reads a name that no constant has as `UNKNOWN__`, because Micronaut Serialization has no default constant of its own. The name is `UNKNOWN__` followed by underscores until it is not a value of the schema |
 
@@ -582,9 +582,24 @@ fragment), so `fragment ShelfParts on Shelf { items { id owner { name } ...ItemP
 fragment, has its own `Fragments` holder (`ShelfParts.Item.Fragments`), and an abstract selection below the fragment is a nested sealed interface with
 `As` members, as in a request class. A field of a selection that selects exactly what the fragment selects has the nested type of the fragment, so a
 helper typed `ShelfParts.Item` takes the value of every operation that spreads the fragment; a selection that merges other fields into it gets nested
-types of its own in the request class. A fragment on an interface or a union is a class of the fields that every type of the fragment has (#985 is
-about the type-specific selections). Two fragments whose names have one capitalised form, or a fragment whose class has the name of another type of
+types of its own in the request class. A fragment on an interface or a union without a type-specific selection is a class of the fields that every type of the fragment has. Two fragments whose names have one capitalised form, or a fragment whose class has the name of another type of
 its package, fail with `name-collision` and name the package; a fragment can never collide with a result type, because those are nested.
+
+**Fragments on an abstract type (legacy style).** A fragment on an interface or a union whose selection has a type condition (an inline fragment, or a
+spread of a fragment on another type) is not a record but a `sealed interface` of the fragment package, named like the fragment, that declares the common
+fields (the fields with a scalar type, and `__typename`) and `permits` its nested members. There is one member for each type condition in the order of
+the document, named `As` and the type of the condition (`SearchDetails.AsBook`, and `TitledDetails.AsTitled` for a condition on an interface), and one
+named `As` and the type of the fragment for the other types (`SearchDetails.AsSearchResult`), as the legacy generator names them; the type below a field
+of the fragment is nested in the interface (`NodeDetails.Author`) and named by the algorithm above, each member having the types of its own fields. The
+value that `fragments()` returns is read through `__typename`: an object type is read as the member of its own condition, else as the first condition
+that names it (the member of a condition on an interface is read for every object type of it that has no condition of its own), and every other type as
+the member of the fragment's own type, so a caller casts the value to a member, or tests it with a pattern, to read the type-specific fields. A member
+ignores the properties that it does not have, like the root of any fragment class, and a member whose selection spreads fragments has a holder and a
+decoder of its own. The fields that a second, overlapping interface condition selects for an object type are not in the member that reads that type; the
+member of the selection that spreads the fragment has them. A fragment on an abstract type with no type condition stays a class. The default style makes the
+interface of a fragment as before. `LegacyFragmentAbstractSpec` covers it: a golden snapshot, the member names against the legacy generator for a union,
+an interface and a condition on an interface, and the decode of the replies of an embedded server.
+
 The component `fragments` is not part of the reply and is left out when a record is written. In the IR the component is a `Field` of the type of the holder
 record, `ModelType.fragments()` names that record, and the fragment classes and the holders are ordinary models, and the nested types of a fragment class have the class as their enclosing type.
 
