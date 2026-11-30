@@ -1,0 +1,51 @@
+fragment SearchDetails on SearchResult {
+  ... on Book {
+    title
+  }
+}
+
+fragment NodeDetails on Node {
+  id
+  ... on Book {
+    title
+    author {
+      name
+    }
+  }
+  ... on Author {
+    name
+  }
+}
+
+fragment TitledDetails on Node {
+  ... on Titled {
+    title
+  }
+  ... on Magazine {
+    issue
+  }
+}
+
+fragment NodeId on Node {
+  id
+}
+
+fragment LibraryParts on Library {
+  name
+  featured {
+    ... on Book {
+      pages
+    }
+  }
+}
+
+fragment BookBits on Book {
+  pages
+}
+
+fragment WithSpread on Node {
+  id
+  ... on Book {
+    ...BookBits
+  }
+}

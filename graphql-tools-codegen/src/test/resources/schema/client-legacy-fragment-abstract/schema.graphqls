@@ -1,0 +1,39 @@
+type Query {
+  search(text: String!): [SearchResult!]!
+  node(id: ID!): Node
+  titled(id: ID!): Titled
+  library: Library!
+}
+
+type Library {
+  name: String!
+  featured: SearchResult
+}
+
+union SearchResult = Book | Author | Magazine
+
+interface Node {
+  id: ID!
+}
+
+interface Titled {
+  title: String!
+}
+
+type Book implements Node & Titled {
+  id: ID!
+  title: String!
+  pages: Int!
+  author: Author!
+}
+
+type Magazine implements Node & Titled {
+  id: ID!
+  title: String!
+  issue: Int!
+}
+
+type Author implements Node {
+  id: ID!
+  name: String!
+}

@@ -19,7 +19,9 @@ import example.codegen.LocaleTagCodec
 import example.codegen.legacy.model.AllBooksQuery
 import example.codegen.legacy.model.BookWithSellers
 import example.codegen.legacy.model.EchoLocaleQuery
+import example.codegen.legacy.model.ErrorDetails
 import example.codegen.legacy.model.FragmentBooksQuery
+import example.codegen.legacy.model.FragmentAbstractSignInMutation
 import example.codegen.legacy.model.FragmentClassBooksQuery
 import example.codegen.legacy.model.LocaleWire
 import example.codegen.legacy.model.RecentBooksQuery
@@ -130,6 +132,18 @@ class LegacyStyleTest(
         assertEquals(book.title, shared.title)
         assertEquals(seller.name, seller.fragments.sellerParts.name)
         // end::fragment-class[]
+    }
+
+    @Test
+    fun aFragmentOnAnAbstractTypeIsASealedInterfaceAndTheValueCanBeCastToItsMembers() {
+        // tag::fragment-abstract[]
+        val data = http.executeBlocking(FragmentAbstractSignInMutation(FragmentAbstractSignInMutation.Variables("test", "wrong"))).dataOrThrow()
+
+        val member = assertInstanceOf(FragmentAbstractSignInMutation.AsSecurityError::class.java, data.signIn.error)
+        val details: ErrorDetails = member.fragments.errorDetails
+        val security = assertInstanceOf(ErrorDetails.AsSecurityError::class.java, details)
+        assertEquals("INCORRECT_CREDENTIALS", security.securityCode.rawValue())
+        // end::fragment-abstract[]
     }
 
     @Test
