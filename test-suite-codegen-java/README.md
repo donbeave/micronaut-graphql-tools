@@ -37,5 +37,5 @@ generator (the `serverCodegen` configuration and the regeneration test).
 
 ## Build and test
 
-`./gradlew :test-suite-codegen-java:test`. The module runs in every leg of `./gradlew build`, so it runs on both graphql-java legs.
+`./gradlew :test-suite-codegen-java:test` and `./gradlew :test-suite-codegen-java:nativeTest` (Oracle GraalVM 25, about 5 GB; the `native` job of CI runs it). `RegenerationTest` is skipped in the native image. The module runs in every leg of `./gradlew build`, so it runs on both graphql-java legs.
 `-Pmanifest.update` rewrites the golden binding manifest.

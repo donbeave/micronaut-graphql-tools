@@ -37,4 +37,4 @@ for the generator (the `serverCodegen` configuration).
 
 ## Build and test
 
-`./gradlew :test-suite-codegen-kotlin:test`. `-Pmanifest.update` rewrites the golden binding manifest.
+`./gradlew :test-suite-codegen-kotlin:test` and `./gradlew :test-suite-codegen-kotlin:nativeTest` (Oracle GraalVM 25, about 5 GB; the `native` job of CI runs it). `-Pmanifest.update` rewrites the golden binding manifest.

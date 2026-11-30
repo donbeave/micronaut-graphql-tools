@@ -11,7 +11,7 @@ repositories {
 
 // The proof that generated code binds with no hand-written glue (#213): the sources of the application's contracts and models are the
 // output of the code generator, written by an internal build task (the way the generator test suites of Micronaut run their generators,
-// not the published plugin) and compiled with this module. Same schema as test-suite-codegen-java, with modelStyle BEAN: the models are mutable beans. The resolvers in `example` only implement the generated contracts.
+// not the published plugin) and compiled with this module. Same schema as test-suite-codegen-java, with modelStyle BEAN (the models are mutable beans), rootContracts PER_TYPE and typeContracts PER_FIELD (the other grouping of the contracts). The resolvers in `example` only implement the generated contracts.
 dependencies {
     implementation(projects.micronautGraphqlTools)
     implementation(projects.micronautGraphqlToolsScalars)
@@ -57,7 +57,7 @@ val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode"
     description = "Generates the contracts and models of the application from its schema."
     schemaDirectory.set(layout.projectDirectory.dir("src/main/resources/graphql"))
     generatorOptions.set(listOf(
-        "packageName=example.generated", "modelStyle=BEAN",
+        "packageName=example.generated", "modelStyle=BEAN", "rootContracts=PER_TYPE", "typeContracts=PER_FIELD",
         "interfaceTypes.size=1", "interfaceTypes.0=@open",
         "inputOmission=ARGUMENT_VALUE",
         "resolverFields.size=1", "resolverFields.0=Book.summary"))
