@@ -46,7 +46,7 @@ A caller always receives generated records, sealed interfaces and enums, never a
 | <<codegenClientModels,Client models>>
 
 | Custom scalar adapters
-| `typeMappings` names the class, `scalarWireForms` picks how the JSON value is written and read, and `scalarCodecs` names a subclass of `ScalarCodec` of your own. Each client has its own mappings.
+| A `scalars` entry names the class (`type`), picks how the JSON value is written and read (`wireForm`) and names a subclass of `ScalarCodec` of your own (`codec`); the options are `typeMappings`, `scalarWireForms` and `scalarCodecs`. Each client has its own mappings.
 | <<codegenClientScalars,Custom scalars>>
 
 | HTTP client and interceptors
@@ -165,7 +165,7 @@ A scalar adapter becomes a `ScalarCodec` that you write once and name in the opt
 include::{suites}/codegen/LocaleTagCodec.java[tags=codec]
 ----
 
-The unit names it, next to the class of the scalar (`typeMappings.Locale=java.util.Locale` and `scalarCodecs.Locale=example.codegen.LocaleTagCodec` in the string form of the options). The generated `LocaleWire` is a singleton bean that extends the class, so it needs no annotation and no reflection, which is why it works in a native image. The call needs no more than the value:
+The unit names it, next to the class of the scalar (`typeMappings.Locale=java.util.Locale` and `scalarCodecs.Locale=example.codegen.LocaleTagCodec` in the string form of the options, and `register("Locale") { type = "java.util.Locale"; codec = "example.codegen.LocaleTagCodec" }` in the `scalars` block of the Gradle plugin). The generated `LocaleWire` is a singleton bean that extends the class, so it needs no annotation and no reflection, which is why it works in a native image. The call needs no more than the value:
 
 snippet::example.client.LegacyStyleTest[project-base="test-suite", source="serdeTest", tags="scalar-codec", indent="0"]
 

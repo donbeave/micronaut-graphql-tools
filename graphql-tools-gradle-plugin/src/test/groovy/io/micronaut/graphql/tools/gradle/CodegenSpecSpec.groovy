@@ -31,6 +31,7 @@ import io.micronaut.graphql.tools.codegen.SealedAbstractTypes
 import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.codegen.RootContracts
 import io.micronaut.graphql.tools.codegen.TypeContracts
+import io.micronaut.graphql.tools.codegen.ScalarWireForm
 import io.micronaut.graphql.tools.codegen.UnmappedScalars
 import io.micronaut.graphql.tools.gradle.options.Compatibility as PluginCompatibility
 import io.micronaut.graphql.tools.gradle.options.DuplicateTypes as PluginDuplicateTypes
@@ -47,7 +48,9 @@ import io.micronaut.graphql.tools.gradle.options.client.ClientStyle as PluginCli
 import io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs as PluginDeprecatedRequiredInputs
 import io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations as PluginDuplicateOperations
 import io.micronaut.graphql.tools.gradle.options.client.OperationPackages as PluginOperationPackages
+import io.micronaut.graphql.tools.gradle.options.client.ScalarWireForm as PluginScalarWireForm
 import io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars as PluginUnmappedScalars
+import org.gradle.api.GradleException
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
@@ -59,7 +62,10 @@ import java.lang.reflect.Method
 class CodegenSpecSpec extends Specification {
 
     /** The getters of the spec that are not options: the plugin's own paths and flags, and the name. */
-    private static final Set<String> NOT_OPTIONS = ['Name', 'SchemaDirs', 'OperationDirs', 'Enabled', 'PublishTypeMappings', 'OutputDirectory', 'ResourcesDirectory', 'Class'] as Set
+    private static final Set<String> NOT_OPTIONS = ['Name', 'SchemaDirs', 'OperationDirs', 'Enabled', 'PublishTypeMappings', 'OutputDirectory', 'ResourcesDirectory', 'Class', 'Scalars'] as Set
+
+    /** The options that the spec sets through a container instead of a property of the same name, with the group that sets each. */
+    private static final Map<String, String> GROUPED = [scalarWireForms: 'scalars', scalarCodecs: 'scalars'].asImmutable()
 
     def "the spec has one property for each component of the Options record, and nothing else"() {
         given:
@@ -67,19 +73,29 @@ class CodegenSpecSpec extends Specification {
         def properties = optionGetters().collect { name(it) } as Set
 
         expect:
-        (components - properties) == [] as Set
+        ((components - GROUPED.keySet()) - properties) == [] as Set
         (properties - components) == [] as Set
+        GROUPED.keySet().every { it in components && !(it in properties) }
+        GROUPED.values().every { group -> CodegenSpec.methods.any { it.name == 'get' + group.capitalize() } }
+    }
+
+    def "the scalar wire form of the plugin has the constants of the generator in the same order"() {
+        expect:
+        PluginScalarWireForm.enumConstants*.name() == ScalarWireForm.enumConstants*.name()
     }
 
     def "the type of each property is the string form of the component, and the plugin enum of an enum component"() {
         expect:
         Options.recordComponents.every { component ->
             def getter = optionGetters().find { name(it) == component.name }
+            if (getter == null) {
+                return component.name in GROUPED.keySet()
+            }
             def type = component.type
             if (List.isAssignableFrom(type)) {
                 ListProperty.isAssignableFrom(getter.returnType)
             } else if (Map.isAssignableFrom(type)) {
-                MapProperty.isAssignableFrom(getter.returnType)
+                component.name in GROUPED.keySet() || MapProperty.isAssignableFrom(getter.returnType)
             } else {
                 Property.isAssignableFrom(getter.returnType) && getter.genericReturnType.actualTypeArguments[0] ==
                         (type == boolean ? Boolean : type.enum ? pluginEnum(type) : String)
@@ -172,7 +188,9 @@ class CodegenSpecSpec extends Specification {
         spec.resolverFields.set(['Book.author', '@lazy'])
         spec.parameterizedFieldResolvers.set(false)
         spec.interfaceContracts.set(true)
-        spec.typeMappings.set([DateTime: 'java.time.Instant', Url: 'java.net.URI'])
+        spec.typeMappings.set(['Book.price': 'java.math.BigDecimal'])
+        spec.scalars.register('DateTime') { it.type.set('java.time.Instant'); it.wireForm.set(PluginScalarWireForm.EPOCH_SECONDS) }
+        spec.scalars.register('Url') { it.type.set('java.net.URI'); it.codec.set('com.example.UrlCodec') }
         spec.nameConstants.set(PluginNameConstants.TYPES)
         spec.includes.set(['**/*.graphqls'])
         spec.excludes.set(['**/internal/**'])
@@ -213,7 +231,8 @@ class CodegenSpecSpec extends Specification {
                 .modelAnnotations(['com.example.Documented'])
                 .typeContracts(TypeContracts.PER_FIELD).resolverFields(['Book.author', '@lazy']).parameterizedFieldResolvers(false)
                 .interfaceContracts(true)
-                .typeMappings([DateTime: 'java.time.Instant', Url: 'java.net.URI']).nameConstants(NameConstants.TYPES)
+                .typeMappings(['Book.price': 'java.math.BigDecimal', DateTime: 'java.time.Instant', Url: 'java.net.URI'])
+                .scalarWireForms([DateTime: 'EPOCH_SECONDS']).scalarCodecs([Url: 'com.example.UrlCodec']).nameConstants(NameConstants.TYPES)
                 .includes(['**/*.graphqls']).excludes(['**/internal/**']).commentsAsDescriptions(true)
                 .operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
                 .typeMappingsFromDependencies(false)
@@ -223,12 +242,13 @@ class CodegenSpecSpec extends Specification {
                 .deprecatedRequiredInputs(DeprecatedRequiredInputs.ALLOW).build()
     }
 
-    def "scalarWireForms is the wire form of the custom scalars of a client"() {
+    def "a scalar wireForm is the wire form of the custom scalars of a client"() {
         given:
         def spec = newSpec()
         spec.packageName.set('com.example')
         spec.mode.set(PluginMode.CLIENT)
-        spec.scalarWireForms.set([Big: 'STRING', Moment: 'EPOCH_SECONDS'])
+        spec.scalars.register('Big') { it.wireForm.set(PluginScalarWireForm.STRING) }
+        spec.scalars.register('Moment') { it.wireForm.set(PluginScalarWireForm.EPOCH_SECONDS) }
 
         when:
         def result = Options.fromMap(spec.toOptionMap())
@@ -238,13 +258,13 @@ class CodegenSpecSpec extends Specification {
         result.options().scalarWireForms() == [Big: 'STRING', Moment: 'EPOCH_SECONDS']
     }
 
-    def "unmappedScalars and scalarCodecs are the unmapped scalar rule and the codec classes of a client"() {
+    def "unmappedScalars and a scalar codec are the unmapped scalar rule and the codec classes of a client"() {
         given:
         def spec = newSpec()
         spec.packageName.set('com.example')
         spec.mode.set(PluginMode.CLIENT)
         spec.unmappedScalars.set(PluginUnmappedScalars.OBJECT)
-        spec.scalarCodecs.set([Color: 'com.example.ColorCodec'])
+        spec.scalars.register('Color') { it.codec.set('com.example.ColorCodec') }
 
         when:
         def result = Options.fromMap(spec.toOptionMap())
@@ -253,6 +273,52 @@ class CodegenSpecSpec extends Specification {
         result.diagnostics().empty
         result.options().unmappedScalars() == UnmappedScalars.OBJECT
         result.options().scalarCodecs() == [Color: 'com.example.ColorCodec']
+    }
+
+    def "the container form of a scalar is the same option map as the flat form, so the cache key does not move"() {
+        given:
+        def container = newSpec()
+        container.packageName.set('com.example')
+        container.mode.set(PluginMode.CLIENT)
+        container.typeMappings.put('Book.price', 'java.math.BigDecimal')
+        container.scalars.register('Big') {
+            it.type.set('java.lang.Long')
+            it.wireForm.set(PluginScalarWireForm.STRING)
+        }
+        container.scalars.register('Money') {
+            it.type.set('example.Money')
+            it.codec.set('example.MoneyCodec')
+        }
+        container.scalars.register('Moment') { it.wireForm.set(PluginScalarWireForm.EPOCH_MILLIS) }
+        def expected = [
+                packageName: 'com.example', mode: 'CLIENT',
+                'typeMappings.Book.price': 'java.math.BigDecimal',
+                'typeMappings.Big': 'java.lang.Long', 'scalarWireForms.Big': 'STRING',
+                'typeMappings.Money': 'example.Money', 'scalarCodecs.Money': 'example.MoneyCodec',
+                'scalarWireForms.Moment': 'EPOCH_MILLIS']
+
+        expect:
+        container.toOptionMap() == expected
+        container.toOptionMap().keySet() as List == expected.keySet().sort() as List
+        Options.fromMap(container.toOptionMap()).diagnostics().empty
+    }
+
+    def "a scalar name in typeMappings fails with a message that names scalars and the key, and a field coordinate works"() {
+        given:
+        def spec = newSpec()
+        spec.typeMappings.put('Book.price', 'java.math.BigDecimal')
+
+        expect:
+        spec.toOptionMap() == ['typeMappings.Book.price': 'java.math.BigDecimal']
+
+        when:
+        spec.typeMappings.put('Big', 'java.lang.Long')
+        spec.toOptionMap()
+
+        then:
+        def error = thrown(GradleException)
+        error.message.contains("'Big'")
+        error.message.contains('scalars { register("Big")')
     }
 
     def "an empty list option is the default of the generator"() {
