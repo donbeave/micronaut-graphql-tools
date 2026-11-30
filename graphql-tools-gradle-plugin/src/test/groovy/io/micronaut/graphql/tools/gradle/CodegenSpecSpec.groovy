@@ -49,7 +49,8 @@ class CodegenSpecSpec extends Specification {
         def properties = optionGetters().collect { name(it) } as Set
 
         expect:
-        properties == components
+        (components - properties) == [] as Set
+        (properties - components) == [] as Set
     }
 
     def "the type of each property is the string form of the component"() {
