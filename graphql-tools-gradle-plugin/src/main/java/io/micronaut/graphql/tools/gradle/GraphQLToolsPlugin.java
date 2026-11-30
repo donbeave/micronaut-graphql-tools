@@ -106,7 +106,7 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
     }
 
     private static void configure(Project project, GraphQLToolsExtension extension, CodegenSpec spec) {
-        // The generator emits Java only, so a Kotlin or Groovy project compiles the Java output (mixed compilation).
+        // The default is Java, also in a Kotlin or Groovy project, which compiles the Java output together with its own sources (mixed compilation).
         spec.getEnabled().convention(true);
         spec.getPublishTypeMappings().convention(true);
         spec.getLanguage().convention(JAVA);
