@@ -129,4 +129,9 @@ class GeneratedBindingSpec extends Specification {
         (data('{ citations { __typename ... on Book { title } ... on Review { stars } } }').citations as List)
                 .collect { (it as Map).__typename }.unique().sort() == ['Book', 'Review']
     }
+
+    def 'a boolean field whose name starts with is binds under its schema name'() {
+        expect:
+        data('{ shelf(id: "s1") { id isOpen label } }') == [shelf: [id: 's1', isOpen: true, label: 'Atlas']]
+    }
 }
