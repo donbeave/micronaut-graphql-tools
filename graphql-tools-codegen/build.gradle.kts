@@ -8,14 +8,17 @@ plugins {
 // The code generator (#193): a plain Java library that the Gradle and Maven plugins call. It runs on the build's class path, never
 // on an application's, and compiles with --release 17 like the other modules, because the plugins run on JDK 17. graphql-java is
 // the parser only. The sourcegen generator is declared non-transitive: only its JavaPoet fork is used, and the fork runs with the
-// JDK alone. The Micronaut platform manages the versions of the sourcegen generator and KotlinPoet.
+// JDK alone. The Micronaut platform manages the version of the sourcegen generator and, for KotlinPoet, of the artifact that Gradle resolves (libs.versions.toml has the JVM artifact).
 dependencies {
     implementation(platform(libs.micronaut.platform))
     api(mnGraphql.graphql.java)
     implementation("io.micronaut.sourcegen:micronaut-sourcegen-generator-java") {
         isTransitive = false
     }
-    implementation("com.squareup:kotlinpoet")
+    implementation(libs.kotlinpoet.jvm)
+    // KotlinPoet needs the Kotlin 2.0 library, and the Micronaut BOM, which the published POM imports, pins 1.9: a Maven consumer would get
+    // the pin, so the library is declared here and the published POM carries the resolved version.
+    implementation("org.jetbrains.kotlin:kotlin-stdlib")
 
     testImplementation(mnTest.micronaut.test.spock)
     // ScalarPresetsSpec compares the presets with the runtime catalog and the standard scalars.

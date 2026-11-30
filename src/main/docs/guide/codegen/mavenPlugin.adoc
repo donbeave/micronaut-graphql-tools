@@ -152,6 +152,15 @@ include::{samples}/maven-plugin-kotlin/pom.xml[tags=kotlin-source-dirs]
 
 On the Kotlin version of the sample the build passes without the second entry too, because its `compile` goal also reads the compile source roots; the test records that outcome.
 
+The Kotlin sample has the two schema files of the Java sample and compiles what the goal writes for them: the enum, a `data class` for each object type, a `sealed interface` for the interface and for the union, and the name `object`s (<<codegenKotlin,Kotlin output>>). It declares the same dependencies, and its code uses them: a `when` over the sealed union has no `else` branch, so the build fails when a new member of the union appears in the schema.
+
+[source,kotlin]
+----
+include::{samples}/maven-plugin-kotlin/src/main/kotlin/example/Main.kt[tags=use]
+----
+
+The test {tests}/KotlinMavenPluginSampleTest.java[KotlinMavenPluginSampleTest] asserts the generated sources and the compiled classes, and that a type that is removed from the schema leaves no stale source. Micronaut's own processor runs on Kotlin sources through kapt or KSP, which the page about the compile-time checks sets up for the project.
+
 == Groovy
 
 Set `language` to `GROOVY`. GMavenPlus compiles the `sources` of its own configuration and does not read the compile source roots, so the generated directory must be a source of it. Without it the build fails with `package placed does not exist` (the sample class that uses a generated type), which the test asserts:
