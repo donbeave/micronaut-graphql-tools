@@ -24,6 +24,8 @@ import io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException;
 import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec;
 import io.micronaut.http.HttpResponse;
 
+import java.nio.charset.StandardCharsets;
+
 /**
  * Decides, from the status and the body, whether an HTTP response is a GraphQL response or a transport failure.
  */
@@ -41,10 +43,10 @@ final class ResponseClassifier {
         boolean success = status >= 200 && status < 300;
         boolean failure = status >= 400 && status < 600 && status != 404;
         if (!(success || failure)) {
-            throw notGraphQL(http, status == 404 ? "404 means that the endpoint does not exist" : "this status never carries a GraphQL response", null);
+            throw notGraphQL(http, body, status == 404 ? "404 means that the endpoint does not exist" : "this status never carries a GraphQL response", null);
         }
         if (!startsObject(body)) {
-            throw notGraphQL(http, "the body is not a GraphQL response", null);
+            throw notGraphQL(http, body, "the body is not a GraphQL response", null);
         }
         GraphQLResponse<?> response;
         try {
@@ -53,10 +55,10 @@ final class ResponseClassifier {
             if (success) {
                 throw e;
             }
-            throw notGraphQL(http, "the body is not a GraphQL response", e);
+            throw notGraphQL(http, body, "the body is not a GraphQL response", e);
         }
         if (!response.hasData() && response.errors().isEmpty()) {
-            throw notGraphQL(http, "the body has neither data nor errors", null);
+            throw notGraphQL(http, body, "the body has neither data nor errors", null);
         }
         return response.withHttpResponse(http);
     }
@@ -75,8 +77,17 @@ final class ResponseClassifier {
                 GraphQLTransportException.NO_STATUS, null, timeout, failure);
     }
 
-    private static GraphQLTransportException notGraphQL(HttpResponse<?> http, String reason, @Nullable Throwable cause) {
-        return new GraphQLTransportException("The server answered " + http.code() + ": " + reason, http.code(), http.getHeaders(), false, cause);
+    private static GraphQLTransportException notGraphQL(HttpResponse<?> http, @Nullable byte[] body, String reason, @Nullable Throwable cause) {
+        return new GraphQLTransportException("The server answered " + http.code() + ": " + reason, http.code(), http.getHeaders(), prefix(body), false,
+                cause);
+    }
+
+    private static @Nullable String prefix(@Nullable byte[] body) {
+        if (body == null) {
+            return null;
+        }
+        int length = Math.min(body.length, GraphQLTransportException.MAX_BODY_LENGTH * 4);
+        return new String(body, 0, length, StandardCharsets.UTF_8);
     }
 
     private static boolean startsObject(@Nullable byte[] body) {

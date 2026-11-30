@@ -36,9 +36,13 @@ public class GraphQLTransportException extends GraphQLClientException {
     /** The value of {@link #getStatus()} when no HTTP response was received. */
     public static final int NO_STATUS = -1;
 
+    /** The most characters of the response body that {@link #getBody()} holds. */
+    public static final int MAX_BODY_LENGTH = 1024;
+
     private static final long serialVersionUID = 1L;
 
     private final int status;
+    private final String body;
     private final transient HttpHeaders headers;
     private final boolean timeout;
 
@@ -52,7 +56,23 @@ public class GraphQLTransportException extends GraphQLClientException {
      * @param cause   the cause, or {@code null}
      */
     public GraphQLTransportException(String message, int status, @Nullable HttpHeaders headers, boolean timeout, @Nullable Throwable cause) {
+        this(message, status, headers, null, timeout, cause);
+    }
+
+    /**
+     * Creates an exception that carries the body of the HTTP response.
+     *
+     * @param message the message, without the code
+     * @param status  the HTTP status, or {@link #NO_STATUS}
+     * @param headers the headers of the HTTP response, or {@code null} when there is none
+     * @param body    the body of the HTTP response, or {@code null} when there is none; only its first {@link #MAX_BODY_LENGTH} characters are kept
+     * @param timeout whether the call timed out
+     * @param cause   the cause, or {@code null}
+     */
+    public GraphQLTransportException(String message, int status, @Nullable HttpHeaders headers, @Nullable String body, boolean timeout,
+                                     @Nullable Throwable cause) {
         super(timeout ? TIMEOUT_CODE : CODE, message, cause);
+        this.body = body == null ? "" : body.length() > MAX_BODY_LENGTH ? body.substring(0, MAX_BODY_LENGTH) : body;
         this.status = status;
         this.headers = headers == null ? new SimpleHttpHeaders(ConversionService.SHARED) : headers;
         this.timeout = timeout;
@@ -74,6 +94,15 @@ public class GraphQLTransportException extends GraphQLClientException {
      */
     public HttpHeaders getHeaders() {
         return headers;
+    }
+
+    /**
+     * Returns the start of the body of the HTTP response, which is the raw text when the body is not a GraphQL response.
+     *
+     * @return at most {@link #MAX_BODY_LENGTH} characters of the body, empty when there is no body
+     */
+    public String getBody() {
+        return body;
     }
 
     /**
