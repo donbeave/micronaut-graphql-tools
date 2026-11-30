@@ -54,6 +54,7 @@ include::{samples}/maven-plugin-client/pom.xml[tags=dependencies]
 
 Two operations with one name in two files fail the build with one `[duplicate-operation]` error that names both files, whether or not their selections or arguments differ, and the generated sources do not depend on the order of the files and the directories. {tests}/MavenPluginClientSampleTest.java[MavenPluginClientSampleTest] builds the sample with each of these cases.
 
+[[codegenMavenPluginParameters]]
 == Parameters
 
 A parameter is a component of `Options` of the generator, with the same name and default (the Javadoc of `Options` is the reference for the meaning), and its value is the string form of the option: an enum is its constant name, a list is a list of child elements, a map is child elements named by key. Five parameters belong to the plugin: `skip`, `schemaDirectory`, `operationDirectories`, `publishTypeMappings` and `outputDirectory`.
@@ -122,22 +123,7 @@ A parameter is a component of `Options` of the generator, with the same name and
 | `deprecatedRequiredInputs` | `micronaut.graphql.tools.codegen.deprecated.required.inputs` | `ERROR`
 |===
 
-`includes` and `excludes` are globs relative to `schemaDirectory`; the selected files are read in the order of their relative path. `operationIncludes` and `operationExcludes` select the operation documents of client mode in the same way, from each of the `operationDirectories`. An empty element is an absent value in Maven, which has the default, so the options that name a class and are empty for none (`generatedAnnotation` and `nullableAnnotation`) take the word `none` for no annotation. A list is written as child elements, a map by key:
-
-[source,xml]
-----
-<configuration>
-  <packageName>example.api</packageName>
-  <generatedAnnotation>none</generatedAnnotation>
-  <typeMappings>
-    <Date>java.time.LocalDate</Date>
-    <Book.title>example.Title</Book.title>
-  </typeMappings>
-  <excludes>
-    <exclude>**/draft/**</exclude>
-  </excludes>
-</configuration>
-----
+`includes` and `excludes` are globs relative to `schemaDirectory`; the selected files are read in the order of their relative path. `operationIncludes` and `operationExcludes` select the operation documents of client mode in the same way, from each of the `operationDirectories`. An empty element is an absent value in Maven, which has the default, so the options that name a class and are empty for none (`generatedAnnotation` and `nullableAnnotation`) take the word `none` for no annotation. A list is written as child elements and a map by key: `<excludes><exclude>**/draft/**</exclude></excludes>` is a list of one glob, `<typeMappings><Date>java.time.LocalDate</Date></typeMappings>` is a map of one entry, and `<generatedAnnotation>none</generatedAnnotation>` writes no `@Generated`.
 
 An invalid value or combination, an unreadable schema file or a syntax error fails the build with the code, the option or the file and line, for example `[missing-option]` when `packageName` is not set, or `[schema-syntax-error]` with the schema location. Nothing is written when the generation fails.
 

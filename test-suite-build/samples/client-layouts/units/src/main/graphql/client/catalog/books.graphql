@@ -1,0 +1,6 @@
+query CatalogBooks {
+  books {
+    id
+    title
+  }
+}
