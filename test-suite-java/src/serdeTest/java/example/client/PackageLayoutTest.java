@@ -50,7 +50,7 @@ class PackageLayoutTest {
 
         LayoutBookParts parts = book.fragments().layoutBookParts();
         assertEquals(book.title(), parts.title());
-        assertInstanceOf(LayoutBookParts.class, book);
+        assertEquals(book.year(), parts.year());
         // end::query[]
     }
 

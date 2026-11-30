@@ -123,7 +123,8 @@ class ClientPackageLayoutSpec extends Specification {
 
         then:
         errors*.code() == ['name-collision']
-        errors[0].message().contains('example.fragment.product') && errors[0].message().contains('example.fragment.Product')
+        errors[0].message().contains('example.fragment.Product') && errors[0].message().contains("fragment 'product'") &&
+                errors[0].message().contains("fragment 'Product'")
     }
 
     def "a directory that is not a package name fails naming the document and the segment"() {

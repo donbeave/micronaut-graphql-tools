@@ -1,0 +1,46 @@
+fragment ShelfParts on Shelf {
+  id
+  items {
+    id
+    owner {
+      name
+    }
+    ...ItemParts
+  }
+  owner {
+    name
+  }
+  nodes {
+    id
+    next {
+      id
+    }
+  }
+  node {
+    id
+  }
+  featured {
+    ... on Item {
+      id
+      ...ItemParts
+    }
+    ... on Shelf {
+      name
+    }
+  }
+}
+
+fragment ItemParts on Item {
+  name
+  next {
+    id
+  }
+  tags {
+    label
+  }
+}
+
+fragment ShelfDetails on Shelf {
+  name
+  ...ShelfParts
+}

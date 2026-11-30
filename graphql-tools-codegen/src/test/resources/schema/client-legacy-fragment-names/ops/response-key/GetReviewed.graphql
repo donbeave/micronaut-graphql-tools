@@ -1,0 +1,22 @@
+fragment Details on Book {
+  id
+}
+
+fragment Review on Book {
+  review {
+    text
+  }
+}
+
+query GetReviewed($id: ID!) {
+  book(id: $id) {
+    details {
+      title
+    }
+    review {
+      text
+    }
+    ...Details
+    ...Review
+  }
+}

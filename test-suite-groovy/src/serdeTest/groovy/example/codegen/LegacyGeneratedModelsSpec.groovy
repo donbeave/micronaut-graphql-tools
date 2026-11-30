@@ -16,12 +16,20 @@
 package example.codegen
 
 import example.codegen.legacy.LegacyClient
+import example.codegen.legacy.model.BookBasics
+import example.codegen.legacy.model.BookCard
+import example.codegen.legacy.model.BookWithSellers
 import example.codegen.legacy.model.FragmentBooksQuery
+import example.codegen.legacy.model.FragmentClassBooksQuery
+import example.codegen.legacy.model.FragmentClassCardsQuery
+import example.codegen.legacy.model.FragmentClassRecentQuery
+import example.codegen.legacy.model.FragmentClassSignInMutation
 import example.codegen.legacy.model.FragmentOneBookQuery
 import example.codegen.legacy.model.FragmentSignInMutation
 import example.codegen.legacy.model.PartialQuery
 import example.codegen.legacy.model.SecurityErrorCode
 import example.codegen.legacy.model.SignInMutation
+import example.codegen.legacy.model.SignInResult
 import example.codegen.legacyolder.model.SignUpMutation
 import example.codegen.legacyolder.model.ValidationErrorCode
 import io.micronaut.graphql.tools.client.GraphQLHttpClient
@@ -108,10 +116,60 @@ class LegacyGeneratedModelsSpec extends Specification {
         first.fragments().bookSellers().sellers().size() == first.sellers().size()
         first.fragments().bookSellers().sellers()[0].name() == first.sellers()[0].name()
         data.recentBooks().size() == 2
-        shared instanceof FragmentBooksQuery.BookBasics
+        shared instanceof BookBasics
         first.fragments().bookBasics().class == shared.class
+        shared.class == BookBasics
         data.recentBooks()[0].title() == shared.title()
-        first instanceof example.codegen.legacy.model.BookBasics
+    }
+
+    private static String describe(BookWithSellers.Seller seller) {
+        "${seller.name()}:${seller.price()}"
+    }
+
+    def 'two operations that spread one fragment return one class and one helper takes the value of both'() {
+        when:
+        def books = http.executeBlocking(new FragmentClassBooksQuery(new FragmentClassBooksQuery.Variables())).dataOrThrow()
+        def recent = http.executeBlocking(new FragmentClassRecentQuery(new FragmentClassRecentQuery.Variables())).dataOrThrow()
+        def one = books.allBooks()[0]
+        def two = recent.recentBooks()[0]
+        BookWithSellers.Seller fromOne = one.sellers()[0]
+        BookWithSellers.Seller fromTwo = two.sellers()[0]
+
+        then:
+        one.fragments().bookWithSellers().class == BookWithSellers
+        two.fragments().bookWithSellers().class == BookWithSellers
+        describe(fromOne) == describe(one.fragments().bookWithSellers().sellers()[0])
+        describe(fromTwo) == describe(two.fragments().bookWithSellers().sellers()[0])
+        one.fragments().bookWithSellers().title() == one.title()
+        !two.label().empty
+    }
+
+    def 'a fragment spread inside a fragment and inside a list is read from the same object'() {
+        when:
+        def book = http.executeBlocking(new FragmentClassCardsQuery(new FragmentClassCardsQuery.Variables())).dataOrThrow().recentBooks()[0]
+        BookCard card = book.fragments().bookCard()
+        BookWithSellers inner = card.fragments().bookWithSellers()
+        def seller = inner.sellers()[0]
+
+        then:
+        card.year() == book.year()
+        inner.title() == book.title()
+        seller.fragments().sellerParts().name() == seller.name()
+        seller.fragments().sellerParts().price() == seller.price()
+        book.sellers()[0].fragments().sellerParts() == seller.fragments().sellerParts()
+    }
+
+    def 'a fragment spread inside an abstract selection of a fragment is read by the member'() {
+        when:
+        def data = http.executeBlocking(new FragmentClassSignInMutation(new FragmentClassSignInMutation.Variables('test', 'wrong'))).dataOrThrow()
+        SignInResult result = data.signIn().fragments().signInResult()
+        def error = result.error()
+
+        then:
+        error instanceof SignInResult.AsSecurityError
+        error.fragments().securityBits().message() == error.message()
+        error.fragments().securityBits().securityCode().rawValue() == 'INCORRECT_CREDENTIALS'
+        data.signIn().error().class == SignInResult.AsSecurityError
     }
 
     def 'a fragment on a union member is held by the record of the member'() {

@@ -17,8 +17,10 @@ package example.client
 
 import example.codegen.LocaleTagCodec
 import example.codegen.legacy.model.AllBooksQuery
+import example.codegen.legacy.model.BookWithSellers
 import example.codegen.legacy.model.EchoLocaleQuery
 import example.codegen.legacy.model.FragmentBooksQuery
+import example.codegen.legacy.model.FragmentClassBooksQuery
 import example.codegen.legacy.model.LocaleWire
 import example.codegen.legacy.model.RecentBooksQuery
 import example.codegen.legacy.model.SignInMutation
@@ -128,6 +130,18 @@ class LegacyStyleTest extends Specification {
         book.fragments().bookBasics().title() == book.title()
         book.fragments().bookSellers().sellers().size() == book.sellers().size()
         // end::fragments[]
+    }
+
+    def 'a fragment is one class of the fragment package for every operation that spreads it'() {
+        expect:
+        // tag::fragment-class[]
+        def book = http.executeBlocking(FragmentClassBooksQuery.builder().build()).dataOrThrow().allBooks()[0]
+
+        BookWithSellers shared = book.fragments().bookWithSellers()
+        BookWithSellers.Seller seller = book.sellers()[0]
+        shared.title() == book.title()
+        seller.fragments().sellerParts().name() == seller.name()
+        // end::fragment-class[]
     }
 
     def 'a scalar codec of the build reads and writes the scalar'() {

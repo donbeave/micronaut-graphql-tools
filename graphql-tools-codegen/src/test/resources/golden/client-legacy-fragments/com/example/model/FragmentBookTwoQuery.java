@@ -1,7 +1,6 @@
 package com.example.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
@@ -188,9 +187,9 @@ public final class FragmentBookTwoQuery implements OperationDescriptor<FragmentB
             String id,
             String title,
             Genre genre,
-            BookAuthorAuthor author,
+            BookAuthor.Author author,
             @JsonIgnore Book.Fragments fragments
-    ) implements com.example.model.BookTitle, com.example.model.BookAuthor {
+    ) {
         @Generated("io.micronaut.graphql.tools.codegen")
         @Serdeable.Deserializable
         record Wire(
@@ -198,7 +197,7 @@ public final class FragmentBookTwoQuery implements OperationDescriptor<FragmentB
                 String id,
                 String title,
                 Genre genre,
-                BookAuthorAuthor author
+                BookAuthor.Author author
         ) {
         }
 
@@ -214,9 +213,9 @@ public final class FragmentBookTwoQuery implements OperationDescriptor<FragmentB
             public Book deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Book> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                BookTitle bookTitle = mapper.readValueFromTree(node, Argument.of(BookTitle.class));
-                BookAuthor bookAuthor = mapper.readValueFromTree(node, Argument.of(BookAuthor.class));
-                return new Book(wire.__typename(), wire.id(), wire.title(), wire.genre(), wire.author(), new Fragments(bookTitle, bookAuthor));
+                BookTitle fragment0 = mapper.readValueFromTree(node, Argument.of(BookTitle.class));
+                BookAuthor fragment1 = mapper.readValueFromTree(node, Argument.of(BookAuthor.class));
+                return new Book(wire.__typename(), wire.id(), wire.title(), wire.genre(), wire.author(), new Fragments(fragment0, fragment1));
             }
         }
 
@@ -229,33 +228,6 @@ public final class FragmentBookTwoQuery implements OperationDescriptor<FragmentB
                 BookAuthor bookAuthor
         ) {
         }
-    }
-
-    /**
-     * A fragment as the selections that spread it read it.
-     */
-    @Generated("io.micronaut.graphql.tools.codegen")
-    @Serdeable
-    @JsonIgnoreProperties(
-            ignoreUnknown = true
-    )
-    public record BookTitle(
-            String title,
-            Genre genre
-    ) implements com.example.model.BookTitle {
-    }
-
-    /**
-     * A fragment as the selections that spread it read it.
-     */
-    @Generated("io.micronaut.graphql.tools.codegen")
-    @Serdeable
-    @JsonIgnoreProperties(
-            ignoreUnknown = true
-    )
-    public record BookAuthor(
-            BookAuthorAuthor author
-    ) implements com.example.model.BookAuthor {
     }
 
     /**

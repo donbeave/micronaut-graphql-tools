@@ -1,0 +1,25 @@
+fragment Author on Book {
+  author {
+    name
+  }
+}
+
+fragment BookDetails on BookDetails {
+  title
+}
+
+fragment Review on Review {
+  text
+}
+
+query GetBook($id: ID!) {
+  book(id: $id) {
+    ...Author
+    details {
+      ...BookDetails
+    }
+    review {
+      ...Review
+    }
+  }
+}

@@ -1,0 +1,79 @@
+fragment RepeatedOwners on Shelf {
+  owner {
+    name
+  }
+  items {
+    owner {
+      name
+    }
+    tags {
+      label
+      owner {
+        name
+      }
+    }
+  }
+  nodes {
+    owner {
+      name
+    }
+  }
+  lead: owner {
+    name
+  }
+}
+
+fragment Aliased on Shelf {
+  first: items {
+    id
+  }
+  second: items {
+    id
+  }
+  node {
+    id
+  }
+  nodes {
+    id
+  }
+}
+
+fragment Owner on Shelf {
+  owner {
+    name
+  }
+  items {
+    owner {
+      name
+    }
+  }
+}
+
+fragment Item on Shelf {
+  items {
+    id
+  }
+}
+
+fragment shelfBasics on Shelf {
+  id
+}
+
+fragment Wrapper on Shelf {
+  ...Aliased
+  ...Item
+  items {
+    name
+  }
+}
+
+query GetRepeats($id: ID!) {
+  shelf(id: $id) {
+    ...RepeatedOwners
+    ...Aliased
+    ...Owner
+    ...Item
+    ...Wrapper
+    ...shelfBasics
+  }
+}
