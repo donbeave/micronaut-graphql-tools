@@ -30,6 +30,10 @@ final class Emitters {
      * @return the emitter, or {@code null} when the language has none yet
      */
     static Emitter forLanguage(Language language) {
-        return language == Language.JAVA ? new JavaEmitter() : null;
+        return switch (language) {
+            case JAVA -> new JavaEmitter();
+            case GROOVY -> new JavaEmitter(true);
+            default -> null;
+        };
     }
 }

@@ -15,12 +15,33 @@
  */
 package example
 
+import example.api.model.Color
+import example.api.model.Folder
+import example.api.model.Product
+import example.api.model.SearchResult
+import example.api.names.QueryNames
 import groovy.transform.CompileStatic
-import placed.Placed
 
 @CompileStatic
-class Main {
-    static String greeting() {
-        Placed.value()
+final class Main {
+
+    private Main() {
     }
+
+    static String greeting() {
+        QueryNames.HELLO + ':' + Color.RED
+    }
+
+    // tag::use[]
+    static String describe(SearchResult result) {
+        if (result instanceof Product) {
+            return 'product ' + result.name + ' ' + result.tags
+        }
+        'folder ' + ((Folder) result).title
+    }
+
+    static List<String> describeAll() {
+        [describe(new Product('1', 'pen', null, ['office'])), describe(new Folder('2', 'stationery'))]
+    }
+    // end::use[]
 }

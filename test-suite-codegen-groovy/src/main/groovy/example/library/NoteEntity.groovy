@@ -13,13 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package placed
+package example.library
 
+import example.generated.model.Note
 import groovy.transform.CompileStatic
+import groovy.transform.Immutable
 
+@Immutable
 @CompileStatic
-class Placed {
-    static String value() {
-        'placed'
-    }
+class NoteEntity implements Note {
+
+    String id
+    String text
 }
