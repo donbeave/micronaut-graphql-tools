@@ -23,14 +23,7 @@ import example.generated.model.Note;
 import example.generated.model.SearchResult;
 import example.generated.model.Shelf;
 import example.generated.model.BookFilter;
-import example.generated.resolver.BookQueryResolver;
-import example.generated.resolver.BooksQueryResolver;
-import example.generated.resolver.CitationsQueryResolver;
-import example.generated.resolver.NodeQueryResolver;
-import example.generated.resolver.NotesQueryResolver;
-import example.generated.resolver.SearchQueryResolver;
-import example.generated.resolver.ShelfQueryResolver;
-import example.generated.resolver.StartedQueryResolver;
+import example.generated.resolver.QueryContract;
 import io.micronaut.core.annotation.Nullable;
 import jakarta.inject.Singleton;
 
@@ -45,15 +38,12 @@ public final class QueryResolvers {
     }
 
     @Singleton
-    public record BookQuery(Library library) implements BookQueryResolver {
+    public record Queries(Library library) implements QueryContract {
         @Override
         public @Nullable Book book(String id) {
             return library.book(id).orElse(null);
         }
-    }
 
-    @Singleton
-    public record BooksQuery(Library library) implements BooksQueryResolver {
         @Override
         public List<Book> books(@Nullable BookFilter filter) {
             return library.books().stream()
@@ -62,10 +52,7 @@ public final class QueryResolvers {
                     .filter(book -> filter == null || filter.minYear().asOptional().map(year -> book.getYear() >= year).orElse(true))
                     .toList();
         }
-    }
 
-    @Singleton
-    public record NodeQuery(Library library) implements NodeQueryResolver {
         @Override
         public @Nullable Node node(String id) {
             Node book = library.book(id).orElse(null);
@@ -75,10 +62,7 @@ public final class QueryResolvers {
             return library.author(id).<Node>map(author -> author).orElseGet(() ->
                     library.allReviews().stream().filter(review -> review.getId().equals(id)).findFirst().orElse(null));
         }
-    }
 
-    @Singleton
-    public record SearchQuery(Library library) implements SearchQueryResolver {
         @Override
         public List<SearchResult> search(String text) {
             List<SearchResult> found = new ArrayList<>();
@@ -86,36 +70,24 @@ public final class QueryResolvers {
             library.authors().stream().filter(author -> author.getName().contains(text)).forEach(found::add);
             return found;
         }
-    }
 
-    @Singleton
-    public record CitationsQuery(Library library) implements CitationsQueryResolver {
         @Override
         public List<Citation> citations() {
             List<Citation> found = new ArrayList<>(library.books());
             found.addAll(library.allReviews());
             return found;
         }
-    }
 
-    @Singleton
-    public record NotesQuery() implements NotesQueryResolver {
         @Override
         public List<Note> notes() {
             return List.of(new NoteEntity("n1", "first"), new NoteEntity("n2", "second"));
         }
-    }
 
-    @Singleton
-    public record StartedQuery() implements StartedQueryResolver {
         @Override
         public Instant started() {
             return Library.STARTED;
         }
-    }
 
-    @Singleton
-    public record ShelfQuery() implements ShelfQueryResolver {
         @Override
         public @Nullable Shelf shelf(String id) {
             if (!"s1".equals(id)) {

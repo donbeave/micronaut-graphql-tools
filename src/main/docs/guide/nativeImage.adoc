@@ -65,6 +65,9 @@ On Oracle GraalVM 25.0.5, each command below was run with `--no-parallel` and fi
 |`:test-suite-java:nativeSerdeTest` |35 tests, 0 failures, 0 errors, 0 skipped |The GraphQL client of the library against the Java example application, on the Micronaut Serialization stack.
 |`:test-suite-kotlin:nativeTest` |251 tests, 0 failures, 0 errors, 10 skipped |The JUnit 5 tests of the Kotlin example suite.
 |`:test-suite-kotlin:nativeSerdeTest` |13 tests, 0 failures, 0 errors, 0 skipped |The GraphQL client of the library against the Kotlin example application, on the Micronaut Serialization stack.
+|`:test-suite-codegen-java:nativeTest` |13 tests, 0 failures, 0 errors, 3 skipped |The Java output of the code generator (see <<nativeGeneratedCode,Generated code>>).
+|`:test-suite-codegen-java-bean:nativeTest` |14 tests, 0 failures, 0 errors, 0 skipped |The Java output with `modelStyle` `BEAN`, `rootContracts` `PER_TYPE` and `typeContracts` `PER_FIELD`.
+|`:test-suite-codegen-kotlin:nativeTest` |14 tests, 0 failures, 0 errors, 1 skipped |The Kotlin output of the code generator.
 |`:test-suite-serde:nativeTest` |21 tests, 0 failures, 0 errors, 0 skipped |The Micronaut Serialization stack as a native binary.
 |`:test-suite-groovy:nativeSmokeTest` |`BUILD SUCCESSFUL` |The Groovy example's native executable answers the queries of the smoke test, and the native client smoke test asserts the results of the client's calls to it.
 |===
@@ -75,8 +78,27 @@ The commands below are shell commands, not build settings. A native test build n
 
 [source,bash]
 ----
-./gradlew :test-suite-java:nativeTest :test-suite-java:nativeSerdeTest :test-suite-serde:nativeTest :test-suite-kotlin:nativeTest :test-suite-kotlin:nativeSerdeTest --no-parallel
+./gradlew :test-suite-java:nativeTest :test-suite-java:nativeSerdeTest :test-suite-serde:nativeTest :test-suite-kotlin:nativeTest :test-suite-kotlin:nativeSerdeTest :test-suite-codegen-java:nativeTest :test-suite-codegen-java-bean:nativeTest :test-suite-codegen-kotlin:nativeTest --no-parallel
 ./gradlew :test-suite-groovy:nativeSmokeTest --no-parallel
 ----
 
 `:test-suite-serde:nativeTest` runs the Java tests of the Micronaut Serialization stack as a native binary. Add `-PgraphqlJavaLeg=ceiling` to run on the newest tested graphql-java version.
+
+[[nativeGeneratedCode]]
+== Generated code
+
+The contracts and models that the code generator writes are compiled and run as native tests in three suites. Their application has no reflection of its own: the Micronaut annotation processor writes the metadata of the generated classes, and the library binds them from it. Generated Groovy runs on the JVM only (Spock does not run natively), and the Groovy example keeps its native smoke test.
+
+[cols="2,3,3", options="header"]
+|===
+|Feature category |Native test (Java, Java beans and Kotlin suites) |Suite that covers the shape
+|Records, beans and data classes as models |`aQueryOver...ReturnsItsData` |All three; beans in `test-suite-codegen-java-bean`
+|Sealed interfaces and unions, a type in two unions |`aGeneratedSealedInterfaceResolvesEveryMember`, `aGeneratedSealedUnionResolvesEveryMember`, `aTypeThatBelongsToTwoUnionsResolvesInBoth` |All three
+|Interface models served by a hand-written class |`aGeneratedInterfaceTypeIsServedByAHandWrittenClass` |All three
+|Inputs with omission |`anInputThatTracksOmissionTellsOmittedFromNull` |All three
+|Root contracts: one per field, and one per root type |`aMutationOver...` and the query tests |`PER_FIELD` in the Java and Kotlin suites, `PER_TYPE` in the beans suite
+|Type contracts: one per object type, and one per field |`aTypeContractServesAFieldWithArguments`, `aTypeContractServesAFieldThatIsAbsentFrom...` |`PER_TYPE` in the Java and Kotlin suites, `PER_FIELD` in the beans suite
+|The dictionary and the scalar mappings |`aCustomScalarAndAnEnumBind`, `GeneratedManifestTest` |All three
+|===
+
+The suites name the schema file in `micronaut.graphql.tools.schema.locations`, because a native image cannot list the classpath for the default wildcard location. `RegenerationTest` runs the generator, a build-time tool, and is skipped in the native image.
