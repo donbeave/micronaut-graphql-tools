@@ -54,6 +54,8 @@ public abstract class GenerateAction implements WorkAction<GenerateParameters> {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GenerateAction.class);
 
+    private static final Pattern SCALAR_DECLARATION = Pattern.compile("(?m)^\\s*(?:extend\\s+)?scalar\\s+([_A-Za-z][_0-9A-Za-z]*)");
+
     @Override
     public void execute() {
         GenerateParameters parameters = getParameters();
@@ -92,8 +94,6 @@ public abstract class GenerateAction implements WorkAction<GenerateParameters> {
      * that names two documents of one operation names two paths that the build file also shows. Without an operation directory the
      * schema directories are read, as the generator does.
      */
-    private static final Pattern SCALAR_DECLARATION = Pattern.compile("(?m)^\\s*(?:extend\\s+)?scalar\\s+([_A-Za-z][_0-9A-Za-z]*)");
-
     private static void rejectScalarTypeMappings(Set<String> keys, List<Path> schemaFiles) {
         if (keys.stream().noneMatch(key -> !key.contains("."))) {
             return;
