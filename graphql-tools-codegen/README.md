@@ -578,7 +578,7 @@ letter, generated once for the whole client: the holder of every selection of ev
 selection implements it (the interface of the default style cannot keep the name of the class). Its nested types are static nested types named by the
 algorithm above with the counter of the fragment class (the name of the class is taken from the start, and the order is the document order of the
 fragment), so `fragment ShelfParts on Shelf { items { id owner { name } ...ItemParts } owner { name } nodes { id next { id } } }` has the nested
-`Item`, `Owner`, `Owner1`, `Node` and `Next`. A nested type of the fragment that spreads fragments, and the fragment itself when it spreads another
+`Item`, `Owner`, `Owner1`, `Node` and `Next`. A fragment class that spreads fragments is also a reader, so `Wire`, `Reader` and `Fragments` are taken in it as well, and a selection with one of these keys gets a counter. A nested type of the fragment that spreads fragments, and the fragment itself when it spreads another
 fragment, has its own `Fragments` holder (`ShelfParts.Item.Fragments`), and an abstract selection below the fragment is a nested sealed interface with
 `As` members, as in a request class. A field of a selection that selects exactly what the fragment selects has the nested type of the fragment, so a
 helper typed `ShelfParts.Item` takes the value of every operation that spreads the fragment; a selection that merges other fields into it gets nested

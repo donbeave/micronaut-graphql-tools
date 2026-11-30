@@ -288,6 +288,21 @@ class LegacyFragmentClassesSpec extends Specification {
         !mapper.writeValueAsString(run('GetShelf', ['s1']).shelf().items()[0]).contains('fragments')
     }
 
+    def "a fragment that spreads a fragment keeps the names of its decoder and holder for itself, and the selections that want them get a counter"() {
+        when:
+        def result = generateCase('''
+            fragment Basics on Shelf { id }
+            fragment Parts on Shelf { ...Basics wire: owner { name } reader: owner { name } items { fragments: owner { name } } }
+            query Shelves($id: ID!) { shelf(id: $id) { ...Parts } }
+        ''')
+        def source = result.files().find { it.path() == 'com/example/model/Parts.java' }.content()
+
+        then:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.isEmpty()
+        ['Wire1', 'Reader1', 'Fragments1'].every { source.contains("public record $it(") }
+        ClientCompilation.plain(Files.createTempDirectory('legacy-fragment-classes-helpers'), result.files()).success
+    }
+
     def "two fragments with one capitalised name in one package are a name collision that names the package and both fragments"() {
         when:
         def result = generateCase('''

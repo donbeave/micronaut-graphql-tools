@@ -699,8 +699,14 @@ final class ClientLowering {
         io.micronaut.graphql.tools.codegen.ir.client.FragmentDefinition node = fragmentNode(name);
         fragmentNodes.put(name, node);
         Names names = node.names();
-        scope = new Scope(names, new HashSet<>(List.of(names.simpleName())));
         Flat flat = flatten(List.of(new Sub(fragment.getSelectionSet(), false)), node.typeCondition());
+        // a fragment that spreads fragments is a record with the nested types of its holder and decoder, which the types of its selections
+        // share the class with, so their names are taken
+        Set<String> taken = new HashSet<>(List.of(names.simpleName()));
+        if (!flat.direct.isEmpty()) {
+            taken.addAll(READER_TYPES);
+        }
+        scope = new Scope(names, taken);
         ModelType model = record(name, name, node.typeCondition(), flat, names, null, null, false, node.origin());
         ModelType documented = new ModelType(names, new Docs(FRAGMENT_CLASS_DOCS, null), model.fields(), model.memberOf(), model.implemented(),
                 model.directives(), model.origin(), model.fragments());
