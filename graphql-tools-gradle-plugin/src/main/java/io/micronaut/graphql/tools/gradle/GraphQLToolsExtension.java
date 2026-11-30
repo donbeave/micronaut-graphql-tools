@@ -51,13 +51,6 @@ public abstract class GraphQLToolsExtension {
     }
 
     /**
-     * The version of the generator and of the runtime dependency. Its convention is the version of this plugin.
-     *
-     * @return the version property
-     */
-    public abstract Property<String> getVersion();
-
-    /**
      * Whether the plugin adds the library that the generated code uses to {@code implementation}: {@code micronaut-graphql-tools}
      * for the mode {@code SERVER}, {@code micronaut-graphql-tools-client} for {@code CLIENT}. The default is {@code true}.
      *

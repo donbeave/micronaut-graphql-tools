@@ -99,23 +99,150 @@ class GradlePluginConsumerTest {
     }
 
     @Test
-    void anArtifactOfAnotherVersionFailsWithBothVersions() {
-        Path repository = Environment.WORK.resolve("gradle").resolve(SAMPLE).resolve("other-version-repository");
-        Files.deleteTree(repository);
-        publishEmptyArtifact(repository, "micronaut-graphql-tools-client", OTHER_VERSION);
-        GradleSample sample = GradleSample.copyOf(SAMPLE, "mismatch").withArguments("-PextraRepository=" + repository.toUri());
+    void kotlinDslClientOfAnotherVersionFailsOnTheCompileClasspath() {
+        GradleSample sample = consumerWithOtherVersionOf("kotlin-client", "micronaut-graphql-tools-client");
         Files.replace(sample.file("build.gradle.kts"), "    implementation(\"io.micronaut.serde:micronaut-serde-jackson\")",
                 "    implementation(\"io.micronaut.serde:micronaut-serde-jackson\")\n"
                         + "    implementation(\"io.micronaut.graphql.tools:micronaut-graphql-tools-client:" + OTHER_VERSION + "\")");
 
-        BuildResult failed = sample.buildAndFail(":compileJava");
+        assertMismatch(sample.buildAndFail(":compileJava"), "compileClasspath", "micronaut-graphql-tools-client");
+    }
 
+    @Test
+    void kotlinDslProcessorOfAnotherVersionFailsOnTheAnnotationProcessorPath() {
+        GradleSample sample = consumerWithOtherVersionOf("kotlin-processor", "micronaut-graphql-tools-processor");
+        Files.replace(sample.file("build.gradle.kts"), "    annotationProcessor(\"io.micronaut.graphql.tools:micronaut-graphql-tools-processor\")",
+                "    annotationProcessor(\"io.micronaut.graphql.tools:micronaut-graphql-tools-processor:" + OTHER_VERSION + "\")");
+
+        assertMismatch(sample.buildAndFail(":compileJava"), "annotationProcessor", "micronaut-graphql-tools-processor");
+    }
+
+    @Test
+    void groovyDslClientOfAnotherVersionFailsOnTheCompileClasspath() {
+        GradleSample sample = consumerWithOtherVersionOf("groovy-client", "micronaut-graphql-tools-client");
+        writeGroovyConsumer(sample, "",
+                "    implementation 'io.micronaut.graphql.tools:micronaut-graphql-tools-client:" + OTHER_VERSION + "'");
+
+        assertMismatch(sample.buildAndFail(":compileJava"), "compileClasspath", "micronaut-graphql-tools-client");
+    }
+
+    @Test
+    void groovyDslProcessorOfAnotherVersionFailsOnTheAnnotationProcessorPath() {
+        GradleSample sample = consumerWithOtherVersionOf("groovy-processor", "micronaut-graphql-tools-processor");
+        writeGroovyConsumer(sample, ":" + OTHER_VERSION, "");
+
+        assertMismatch(sample.buildAndFail(":compileJava"), "annotationProcessor", "micronaut-graphql-tools-processor");
+    }
+
+    /** The consumer, built with a repository that holds the other version of one artifact and nothing else. */
+    private static GradleSample consumerWithOtherVersionOf(String scenario, String artifact) {
+        Path repository = Environment.WORK.resolve("gradle").resolve(SAMPLE).resolve(scenario + "-repository");
+        Files.deleteTree(repository);
+        publishEmptyArtifact(repository, artifact, OTHER_VERSION);
+        return GradleSample.copyOf(SAMPLE, scenario).withArguments("-PextraRepository=" + repository.toUri());
+    }
+
+    /** The same consumer in the Groovy DSL: the build and the settings scripts of the Kotlin sample are replaced. */
+    private static void writeGroovyConsumer(GradleSample sample, String processorVersionSuffix, String clientLine) {
+        try {
+            java.nio.file.Files.delete(sample.file("build.gradle.kts"));
+            java.nio.file.Files.delete(sample.file("settings.gradle.kts"));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        Files.write(sample.file("settings.gradle"), GROOVY_SETTINGS);
+        Files.write(sample.file("build.gradle"), GROOVY_BUILD.formatted(processorVersionSuffix, clientLine));
+    }
+
+    private static void assertMismatch(BuildResult failed, String configuration, String artifact) {
         assertEquals(TaskOutcome.FAILED, GradleSample.outcome(failed, ":generateGraphQL"));
         String output = failed.getOutput();
-        assertTrue(output.contains("do not have one version"), output);
-        assertTrue(output.contains("is " + Environment.GRAPHQL_TOOLS_VERSION), "the message names the version of the plugin: " + output);
-        assertTrue(output.contains("micronaut-graphql-tools-client " + OTHER_VERSION), "the message names the other artifact and version: " + output);
+        assertTrue(output.contains("do not have one version. The plugin io.micronaut.graphql.tools is " + Environment.GRAPHQL_TOOLS_VERSION + ", but"),
+                "the message names the version of the plugin: " + output);
+        assertTrue(output.contains("\n  " + configuration + ": " + artifact + " " + OTHER_VERSION + "\nresolves to another version."),
+                "the message names the configuration, the artifact and its version: " + output);
+        assertTrue(output.contains("Find the declaration with: gradle dependencyInsight --configuration " + configuration + " --dependency " + artifact),
+                "the message gives the command that finds the declaration: " + output);
     }
+
+    private static final String GROOVY_SETTINGS = """
+            def extraRepository = providers.gradleProperty('extraRepository').orNull
+
+            pluginManagement {
+                repositories {
+                    maven { url = providers.gradleProperty('graphqlToolsRepository').get() }
+                    gradlePluginPortal()
+                    mavenCentral()
+                }
+                plugins {
+                    id 'io.micronaut.graphql.tools' version providers.gradleProperty('graphqlToolsVersion').get()
+                }
+            }
+
+            dependencyResolutionManagement {
+                repositories {
+                    maven { url = providers.gradleProperty('graphqlToolsRepository').get() }
+                    if (extraRepository) {
+                        maven { url = extraRepository }
+                    }
+                    mavenCentral()
+                }
+            }
+
+            rootProject.name = 'gradle-plugin-client'
+            """;
+
+    private static final String GROOVY_BUILD = """
+            plugins {
+                id 'java'
+                id 'io.micronaut.graphql.tools'
+            }
+
+            java {
+                sourceCompatibility = JavaVersion.toVersion('21')
+                targetCompatibility = JavaVersion.toVersion('21')
+            }
+
+            dependencies {
+                implementation platform("io.micronaut.platform:micronaut-platform:${micronautPlatformVersion}")
+                implementation platform("io.micronaut.graphql.tools:micronaut-graphql-tools-bom:${graphqlToolsVersion}")
+                annotationProcessor platform("io.micronaut.platform:micronaut-platform:${micronautPlatformVersion}")
+                annotationProcessor platform("io.micronaut.graphql.tools:micronaut-graphql-tools-bom:${graphqlToolsVersion}")
+                implementation 'io.micronaut.graphql.tools:micronaut-graphql-tools'
+                annotationProcessor 'io.micronaut.graphql.tools:micronaut-graphql-tools-processor%s'
+                annotationProcessor 'io.micronaut:micronaut-inject-java'
+                annotationProcessor 'io.micronaut.serde:micronaut-serde-processor'
+                implementation 'io.micronaut.serde:micronaut-serde-jackson'
+            %s
+            }
+
+            graphqlTools {
+                codegen {
+                    mode = 'CLIENT'
+                    packageName = 'example.catalog'
+                    schemaDirs.setFrom('src/main/graphql/catalog')
+                }
+                codegen('legacy') {
+                    mode = 'CLIENT'
+                    clientStyle = 'APOLLO_LEGACY'
+                    packageName = 'example.legacy'
+                    schemaDirs.setFrom('src/main/graphql/catalog')
+                }
+            }
+
+            // Prints the version of every GraphQL tools artifact that the build resolves, for the test to read.
+            tasks.register('toolsVersions') {
+                def resolved = ['graphqlToolsCodegenClasspath', 'compileClasspath', 'annotationProcessor']
+                        .collect { project.configurations.getByName(it) }
+                doLast {
+                    resolved.each { configuration ->
+                        configuration.incoming.resolutionResult.allComponents.collect { it.moduleVersion }
+                                .findAll { it != null && it.group == 'io.micronaut.graphql.tools' }
+                                .each { println "TOOLS ${configuration.name} ${it.name} ${it.version}" }
+                    }
+                }
+            }
+            """;
 
     private static void publishEmptyArtifact(Path repository, String artifact, String version) {
         Path directory = repository.resolve(GROUP_PATH).resolve(artifact).resolve(version);
