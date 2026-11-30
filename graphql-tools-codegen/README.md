@@ -583,7 +583,7 @@ fragment, has its own `Fragments` holder (`ShelfParts.Item.Fragments`), and an a
 `As` members, as in a request class. A field of a selection that selects exactly what the fragment selects has the nested type of the fragment, so a
 helper typed `ShelfParts.Item` takes the value of every operation that spreads the fragment; a selection that merges other fields into it gets nested
 types of its own in the request class. A fragment on an interface or a union is a class of the fields that every type of the fragment has (#985 is
-about the type-specific selections). Two fragments whose names have one capitalised form, or a fragment whose class has the name of another type of
+about the type-specific selections). The first letter of the class of a fragment, an input, an enum or an operation is capitalised in this style, and the document keeps the spelling of the schema (`bookDetails` is the class `BookDetails`). Two fragments whose names have one capitalised form, or a fragment whose class has the name of another type of
 its package, fail with `name-collision` and name the package; a fragment can never collide with a result type, because those are nested.
 The component `fragments` is not part of the reply and is left out when a record is written. In the IR the component is a `Field` of the type of the holder
 record, `ModelType.fragments()` names that record, and the fragment classes and the holders are ordinary models, and the nested types of a fragment class have the class as their enclosing type.
