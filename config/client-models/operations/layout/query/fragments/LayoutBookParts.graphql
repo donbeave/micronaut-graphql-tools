@@ -1,0 +1,4 @@
+fragment LayoutBookParts on Book {
+  title
+  year
+}

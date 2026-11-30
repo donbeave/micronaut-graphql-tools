@@ -185,6 +185,9 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of a result model that cannot implement the interface of a fragment it spreads, so it does not. A warning. */
     public static final String FRAGMENT_INTERFACE_SKIPPED = "fragment-interface-skipped";
 
+    /** The code of an operation document whose directory has a segment that is not a Java package name, with {@code operationPackages} {@code SOURCE}. An error. */
+    public static final String INVALID_OPERATION_PACKAGE = "invalid-operation-package";
+
     /**
      * Creates a diagnostic.
      */

@@ -317,8 +317,8 @@ A generation is one client with its own package, so the style belongs to the cli
 
 `APOLLO_LEGACY` moves a project that uses a generated-types client with few rewrites:
 
-* The request class is named `<Operation>Query`, `<Operation>Mutation` or `<Operation>Subscription` and is in `modelPackage`. The kind is appended only when the operation name does not already end with it, so `LibraryCreateBook` gives `LibraryCreateBookMutation` and `GetOrdersByQuery` stays `GetOrdersByQuery`.
-* The variables record (`Variables`), the data record (`Data`) and the result types of the operation are static nested types of the request class. Input types and enums stay top-level types of `modelPackage` with the names of the schema.
+* The request class is named `<Operation>Query`, `<Operation>Mutation` or `<Operation>Subscription` and is in `modelPackage` (or in the package of its document directory with <<codegenClientPackages,`operationPackages`>>). The kind is appended only when the operation name does not already end with it, so `LibraryCreateBook` gives `LibraryCreateBookMutation` and `GetOrdersByQuery` stays `GetOrdersByQuery`.
+* The variables record (`Variables`), the data record (`Data`) and the result types of the operation are static nested types of the request class. Input types and enums stay top-level types with the names of the schema, in `modelPackage` (or in `typePackage` with `clientPackageLayout` `SPLIT`).
 * The request always reads the whole `data` object: `GraphQLHttpClient.executeBlocking(request)` returns a `GraphQLResponse<Data>`, and `response.data()` has one accessor for each root field, such as `data.createBook()`. A generated interface takes the variables of the request and returns the `Data` record; its methods say so with `@GraphQLOperation(payload = DATA)`.
 * `GraphQLResponse` also has the JavaBean getters `getData()` and `getErrors()`, so a caller in Kotlin or Groovy can write `response.data`. `getErrors()` is `null` when the response has no errors, and `errors()` keeps returning a list that is never `null`. Groovy reads the components of a record for the property syntax, so there `response.errors` is the list of `errors()` (empty without errors) and `response.getErrors()` is the getter.
 * The request class and every input record have a static `builder()` and a nested `Builder` with one fluent setter for each variable or field, named like it, and `build()` returns the request class or the record (the constructors stay). A position that may be left out starts omitted, so no key is sent. Its plain setter takes the value type: `year(1999)` sends the value and `year(null)` sends an explicit `null`, with no cast in Java, Kotlin or Groovy. Its `Input` variant takes an `InputValue`: `yearInput(InputValue.omitted())`, `yearInput(InputValue.nullValue())` and `yearInput(InputValue.of(1999))` set the three states, and `omitted()` clears an earlier value. A required position (a non-null type without a default) has the plain setter only, and `build()` throws `IllegalStateException` naming `<Type>.<field>` when it was never set or was set to `null`; the constructor is the compile-time checked form. Lists take `List<T>`, and nested inputs are built with their own builders. A builder is reusable and not thread-safe, and `build()` does not reset it. The default style has no builders.
@@ -374,6 +374,43 @@ It combines with `generateInterface`, `scalarWireForms`, `typeMappings` and `nul
 [source,kotlin]
 ----
 include::{samples}/client-layouts/styles/build.gradle.kts[tags=styles]
+----
+
+[[codegenClientPackages]]
+=== Package layout of the legacy style
+
+A project that was written against a generated-types client usually imports the request classes from one root package, the input types and the enums from a `type` package and the fragments from a `fragment` package, and some projects also put the request classes in packages that follow the directories of the operation documents. `clientStyle` `APOLLO_LEGACY` writes one package by default, so the imports of such a project need one of two options. Both need the style, and any other style, or `mode = SERVER`, fails with `invalid-option-combination`.
+
+* `clientPackageLayout` is `FLAT` (the default) or `SPLIT`. `SPLIT` keeps the request classes in `modelPackage` and writes the input types, the enums and the scalar codec classes to `typePackage` (default `<modelPackage>.type`) and the fragments to `fragmentPackage` (default `<modelPackage>.fragment`). The types that the selections of a fragment need are in the fragment package, and the types of an operation stay nested in its request class. `typePackage` and `fragmentPackage` need `SPLIT`.
+* `operationPackages` is `MODEL` (the default) or `SOURCE`. `SOURCE` writes a request class to `modelPackage` followed by the dotted directory of its document, relative to its operation directory, so `query/FindBook.graphql` gives `<modelPackage>.query` and a document at the root stays in `modelPackage`. A directory name that is not a Java package name, such as a keyword, fails with `invalid-operation-package` and names the document and the segment. The directories of the fragments do not matter: a fragment is in the fragment package.
+
+For the documents `query/FindBook.graphql`, `mutation/CreateBook.graphql` and `query/fragments/BookParts.graphql`, the input `BookInput`, the enum `Genre` and `modelPackage = example`, the three layouts write:
+
+[cols="2,3,3,3"]
+|===
+| Layout | Request classes | Inputs and enums | Fragments
+
+| `FLAT`
+| `example.FindBookQuery`, `example.CreateBookMutation`
+| `example.BookInput`, `example.Genre`
+| `example.BookParts`
+
+| `SPLIT`
+| `example.FindBookQuery`, `example.CreateBookMutation`
+| `example.type.BookInput`, `example.type.Genre`
+| `example.fragment.BookParts`
+
+| `SPLIT` with `SOURCE`
+| `example.query.FindBookQuery`, `example.mutation.CreateBookMutation`
+| `example.type.BookInput`, `example.type.Genre`
+| `example.fragment.BookParts`
+|===
+
+The check of the generated names runs for each package and names it, so an operation and a fragment of one simple name are two classes in `SPLIT`, and `FLAT` fails with `name-collision`; two fragments whose names differ only in case still collide in the fragment package. Every generated package has a `package-info.java`. One project can keep two clients of one schema in two units, one `FLAT` and one `SPLIT`, as long as their packages differ:
+
+[source,kotlin]
+----
+include::{samples}/client-layouts/packages/build.gradle.kts[tags=packages]
 ----
 
 [[codegenClientVerified]]

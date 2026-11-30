@@ -105,6 +105,9 @@ reference; this is the summary.
 | `operationIncludes`, `operationExcludes` | list of globs | `**/*.graphql`; none. Client mode only: the operation documents of a directory |
 | `generateInterface` | `true` or `false` | `false`; client mode only: also writes a `@GraphQLClient` interface with one method for each operation, in `packageName` |
 | `clientStyle` | `DEFAULT` or `APOLLO_LEGACY` | `DEFAULT`; client mode only: `APOLLO_LEGACY` names the request classes `<Operation>Query`, `<Operation>Mutation` or `<Operation>Subscription` and nests `Variables`, `Data` and the result types in them (see below); read in any case |
+| `clientPackageLayout` | `FLAT` or `SPLIT` | `FLAT`; `clientStyle` `APOLLO_LEGACY` only: `SPLIT` keeps the request classes in `modelPackage` and writes the inputs, the enums and the scalar codecs to `typePackage` and the fragments to `fragmentPackage` (see the package layout of the legacy style) |
+| `operationPackages` | `MODEL` or `SOURCE` | `MODEL`; `clientStyle` `APOLLO_LEGACY` only: `SOURCE` writes a request class to `modelPackage` and the dotted directory of its document, relative to its operation directory |
+| `typePackage`, `fragmentPackage` | package names | `<modelPackage>.type` and `<modelPackage>.fragment`; `clientPackageLayout` `SPLIT` only |
 | `clientInterface` | simple Java name | `Client` |
 | `clientId`, `clientSchema` | string | empty: the `id` and `schema` members of `@GraphQLClient` are left out |
 | `duplicateTypes` | `ERROR` or `MERGE` | `ERROR`; `MERGE` merges identical definitions of one type across schema files, and a definition that differs is still an error naming both files |
@@ -311,6 +314,7 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `interface-field-conflict` | error | Two interfaces that a type implements declare one field with a different list element type, or one as a primitive-capable non-null scalar and the other as a nullable scalar, so no single Java type implements both |
 | `dependency-type-mappings` | warning | The mappings of a dependency conflict with another's, are unreadable or are not class names |
 | `unused-type-mapping` | warning | A `typeMappings` entry names no type or field of the schema |
+| `invalid-operation-package` | error | Client mode with `operationPackages` `SOURCE`: the directory of an operation document has a segment that is not a Java package name, such as a keyword or a name with a hyphen; the message names the document and the segment |
 | `client-name-collision` | error | Client mode: two field names of a result model, input type or fragment interface, or two variables of an operation, become the same Java name after the identifier rules, such as `Class` and `class` or `OrderId` and `orderId`; with `clientStyle` `APOLLO_LEGACY` also a request class that has the name of a schema type or of another request class |
 | `client-scalar-conflict` | error | Client mode: the class of a custom scalar does not support the wire form that `scalarWireForms` names for it |
 | `unused-scalar-wire-form` | warning | Client mode: a `scalarWireForms` entry names no custom scalar that an operation reaches |
@@ -534,6 +538,16 @@ descriptor has `Data` as its result type and no root field, so the response hold
 mode `CLIENT` (`invalid-option-combination` otherwise). The request class and every input record also get a static `builder()` and a nested `Builder` (`ClientBuilders`): a plain setter for each position (`null` is an explicit null), an `Input` setter that takes an `InputValue` for a position that may be left out (it starts omitted), and a `build()` that throws `IllegalStateException` for a required position that was not set or is `null`; `ClientBuildersSpec` covers it from Java, Kotlin and Groovy. The emitter keeps the lowering of the selections, the presence wrappers, the scalar codecs and the
 descriptor for every style; a style decides the names, the nesting and the payload, which the IR carries (a nested type has the names of its enclosing types
 joined with dots in its simple name).
+
+**Package layout of the legacy style.** `clientPackageLayout` and `operationPackages` (both need `clientStyle` `APOLLO_LEGACY`, and `invalid-option-combination` otherwise) choose
+the packages of the generated types. `FLAT`, the default, writes every top-level type to `modelPackage`. `SPLIT` writes the request classes to `modelPackage`, the inputs, the
+enums and the scalar codec classes to `typePackage` (default `<modelPackage>.type`) and the fragments to `fragmentPackage` (default `<modelPackage>.fragment`); the types that a
+fragment's selections need follow the fragment, and the types nested in a request class follow the request class. `operationPackages` `SOURCE` moves a request class to `<modelPackage>`
+followed by the dotted directory of its document relative to its operation directory (`query/FindBook.graphql` gives `<modelPackage>.query`; a document at the root stays in `modelPackage`;
+with several operation directories the label of the directory is the first segment). A directory segment that is not a Java package name fails with `invalid-operation-package`. The
+collision check of the generated names runs for each package and names it, so an operation and a fragment of one simple name coexist in `SPLIT` and fail with `name-collision` in `FLAT`.
+Every generated package has its `package-info.java`, and no package-private member of a generated type is used from another package. `ClientPackageLayoutSpec` covers it, and
+`LegacyPackagesSpec` compares the package of every top-level type with the legacy generator.
 
 **Nested type names of the legacy style.** The name of a nested result type is the name that the legacy generator gives it for the same document, because callers
 refer to these types by name. The name is the response key of the selection (the alias when there is one), singularised when the selection is a list (`books`

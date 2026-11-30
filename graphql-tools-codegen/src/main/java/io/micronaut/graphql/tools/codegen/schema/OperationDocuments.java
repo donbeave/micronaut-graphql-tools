@@ -55,6 +55,7 @@ final class OperationDocuments {
         List<OperationDefinition> operations = new ArrayList<>();
         Map<String, FragmentDefinition> fragments = new LinkedHashMap<>();
         Map<String, OperationDefinition> byName = new LinkedHashMap<>();
+        Map<String, String> relative = new LinkedHashMap<>();
         Map<String, SchemaSource> byPath = new LinkedHashMap<>();
         Set<String> conflicting = new HashSet<>();
         for (SchemaSource source : sources) {
@@ -72,6 +73,7 @@ final class OperationDocuments {
             if (document == null) {
                 continue;
             }
+            relative.put(source.path(), source.relativePath());
             for (Definition<?> definition : document.getDefinitions()) {
                 if (definition instanceof OperationDefinition operation) {
                     defined++;
@@ -90,7 +92,7 @@ final class OperationDocuments {
                     : "The operation documents " + byPath.keySet() + " define no operation, so client mode has nothing to generate.",
                     null, null));
         }
-        return new Parsed(operations, fragments);
+        return new Parsed(operations, fragments, relative);
     }
 
     private static void addOperation(OperationDefinition operation, List<OperationDefinition> operations,
@@ -147,7 +149,8 @@ final class OperationDocuments {
      *
      * @param operations the operations in the order of the documents
      * @param fragments  the fragments by name, in the order of the documents
+     * @param relative   the path of each document relative to its own directory, by the path that is its origin
      */
-    record Parsed(List<OperationDefinition> operations, Map<String, FragmentDefinition> fragments) {
+    record Parsed(List<OperationDefinition> operations, Map<String, FragmentDefinition> fragments, Map<String, String> relative) {
     }
 }

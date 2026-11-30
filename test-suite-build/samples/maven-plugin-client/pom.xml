@@ -105,7 +105,7 @@
             </configuration>
           </execution>
           <execution>
-            <!-- the inventory schema again as a client in the legacy style: its own package and its own output directory -->
+            <!-- the inventory schema again as a client in the legacy style, with the enums and inputs in a type package: its own packages and its own output directory -->
             <id>inventory-legacy</id>
             <goals>
               <goal>generate</goal>
@@ -113,6 +113,7 @@
             <configuration>
               <mode>CLIENT</mode>
               <clientStyle>APOLLO_LEGACY</clientStyle>
+              <clientPackageLayout>SPLIT</clientPackageLayout>
               <packageName>example.legacy</packageName>
               <schemaDirectory>${project.basedir}/src/main/graphql/inventory</schemaDirectory>
               <outputDirectory>${project.build.directory}/generated-sources/legacy</outputDirectory>

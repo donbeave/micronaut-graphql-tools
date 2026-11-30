@@ -99,7 +99,7 @@ final class SchemaFiles {
             for (Path file : files) {
                 if (seen.add(canonical(file))) {
                     String relative = relative(directory, file);
-                    read(kind, file, label.isEmpty() ? relative : label + "/" + relative, sources, diagnostics);
+                    read(kind, file, label.isEmpty() ? relative : label + "/" + relative, relative, sources, diagnostics);
                 }
             }
         });
@@ -138,9 +138,14 @@ final class SchemaFiles {
     }
 
     private static void read(Kind kind, Path file, String relative, List<SchemaSource> sources, List<Diagnostic> diagnostics) {
+        read(kind, file, relative, relative, sources, diagnostics);
+    }
+
+    private static void read(Kind kind, Path file, String relative, String inDirectory, List<SchemaSource> sources,
+                             List<Diagnostic> diagnostics) {
         try {
             String text = Files.readString(file, StandardCharsets.UTF_8);
-            sources.add(new SchemaSource(relative, text));
+            sources.add(new SchemaSource(relative, text, inDirectory));
         } catch (IOException | RuntimeException e) {
             diagnostics.add(fileProblem(kind.unreadable(), relative,
                     "The " + kind.what() + " file " + relative + " cannot be read: " + e.getMessage()));

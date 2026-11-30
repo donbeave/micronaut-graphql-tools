@@ -1,0 +1,6 @@
+query LayoutBooks {
+  recentBooks(limit: 2) {
+    id
+    ...LayoutBookParts
+  }
+}

@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The layouts of the client generation that the guide shows with Gradle, built as written: one canonical schema and set of operations
- * for several modules, several generation units in one module, two styles of one client, and a custom scalar that the build maps.
+ * for several modules, several generation units in one module, two styles of one client, the flat and the split package layout of one legacy client, and a custom scalar that the build maps.
  */
 class ClientLayoutsSampleTest {
 
@@ -42,6 +42,15 @@ class ClientLayoutsSampleTest {
         assertCompiled(sample, "styles", "example/legacy/model/BooksQuery");
         assertCompiled(sample, "styles", "example/records/model/Books");
         assertCompiled(sample, "scalars", "example/books/model/Total");
+        assertCompiled(sample, "packages", "example/flat/FindBookQuery");
+        assertCompiled(sample, "packages", "example/flat/BookInput");
+        assertCompiled(sample, "packages", "example/flat/BookParts");
+        assertCompiled(sample, "packages", "example/split/query/FindBookQuery");
+        assertCompiled(sample, "packages", "example/split/mutation/CreateBookMutation");
+        assertCompiled(sample, "packages", "example/split/VersionQuery");
+        assertCompiled(sample, "packages", "example/split/type/BookInput");
+        assertCompiled(sample, "packages", "example/split/type/Genre");
+        assertCompiled(sample, "packages", "example/split/fragment/BookParts");
         assertTrue(java.nio.file.Files.exists(sample.file("units/build/generated/sources/graphqlTools/catalog/example/catalog/model/CatalogBooks.java")),
                 "each unit has its own output directory:\n" + built.getOutput());
         Report.record("client-layouts builds the canonical, the several-unit, the style and the scalar layouts of the guide");

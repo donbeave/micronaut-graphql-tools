@@ -302,6 +302,22 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "client.style", defaultValue = "DEFAULT")
     private String clientStyle;
 
+    /** Where the generated types of an {@code APOLLO_LEGACY} client are written: {@code FLAT} or {@code SPLIT}. */
+    @Parameter(property = PROPERTY + "client.package.layout", defaultValue = "FLAT")
+    private String clientPackageLayout;
+
+    /** The package of the request classes of an {@code APOLLO_LEGACY} client: {@code MODEL} or {@code SOURCE}. */
+    @Parameter(property = PROPERTY + "operation.packages", defaultValue = "MODEL")
+    private String operationPackages;
+
+    /** The package of the inputs, enums and scalar codecs of a {@code SPLIT} client. The default is {@code <modelPackage>.type}. */
+    @Parameter(property = PROPERTY + "type.package")
+    private String typePackage;
+
+    /** The package of the fragments of a {@code SPLIT} client. The default is {@code <modelPackage>.fragment}. */
+    @Parameter(property = PROPERTY + "fragment.package")
+    private String fragmentPackage;
+
     /** The simple name of the generated interface. */
     @Parameter(property = PROPERTY + "client.interface", defaultValue = Options.DEFAULT_CLIENT_INTERFACE)
     private String clientInterface;
@@ -546,6 +562,10 @@ public class GenerateMojo extends AbstractMojo {
         putList(map, "operationExcludes", operationExcludes);
         map.put("generateInterface", Boolean.toString(generateInterface));
         put(map, "clientStyle", clientStyle);
+        put(map, "clientPackageLayout", clientPackageLayout);
+        put(map, "operationPackages", operationPackages);
+        put(map, "typePackage", typePackage);
+        put(map, "fragmentPackage", fragmentPackage);
         put(map, "clientInterface", clientInterface);
         put(map, "clientId", clientId);
         put(map, "clientSchema", clientSchema);

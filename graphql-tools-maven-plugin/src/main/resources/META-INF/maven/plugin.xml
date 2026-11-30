@@ -410,6 +410,34 @@
           <description>The shapes of the generated client: DEFAULT or APOLLO_LEGACY. Client mode only.</description>
         </parameter>
         <parameter>
+          <name>clientPackageLayout</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Where the generated types of an APOLLO_LEGACY client are written: FLAT or SPLIT.</description>
+        </parameter>
+        <parameter>
+          <name>operationPackages</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The package of the request classes of an APOLLO_LEGACY client: MODEL or SOURCE.</description>
+        </parameter>
+        <parameter>
+          <name>typePackage</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The package of the inputs, enums and scalar codecs of a SPLIT client. The default is modelPackage.type.</description>
+        </parameter>
+        <parameter>
+          <name>fragmentPackage</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The package of the fragments of a SPLIT client. The default is modelPackage.fragment.</description>
+        </parameter>
+        <parameter>
           <name>clientInterface</name>
           <type>java.lang.String</type>
           <required>false</required>
@@ -508,6 +536,10 @@
         <operationExcludes implementation="java.util.List">${micronaut.graphql.tools.codegen.operation.excludes}</operationExcludes>
         <generateInterface implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.generate.interface}</generateInterface>
         <clientStyle implementation="java.lang.String" default-value="DEFAULT">${micronaut.graphql.tools.codegen.client.style}</clientStyle>
+        <clientPackageLayout implementation="java.lang.String" default-value="FLAT">${micronaut.graphql.tools.codegen.client.package.layout}</clientPackageLayout>
+        <operationPackages implementation="java.lang.String" default-value="MODEL">${micronaut.graphql.tools.codegen.operation.packages}</operationPackages>
+        <typePackage implementation="java.lang.String">${micronaut.graphql.tools.codegen.type.package}</typePackage>
+        <fragmentPackage implementation="java.lang.String">${micronaut.graphql.tools.codegen.fragment.package}</fragmentPackage>
         <clientInterface implementation="java.lang.String" default-value="Client">${micronaut.graphql.tools.codegen.client.interface}</clientInterface>
         <clientId implementation="java.lang.String">${micronaut.graphql.tools.codegen.client.id}</clientId>
         <clientSchema implementation="java.lang.String">${micronaut.graphql.tools.codegen.client.schema}</clientSchema>

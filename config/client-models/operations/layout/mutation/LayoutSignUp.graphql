@@ -1,0 +1,10 @@
+mutation LayoutSignUp($input: SignUpInput!) {
+  signUp(input: $input) {
+    error {
+      ... on ValidationError {
+        message
+        validationCode: code
+      }
+    }
+  }
+}

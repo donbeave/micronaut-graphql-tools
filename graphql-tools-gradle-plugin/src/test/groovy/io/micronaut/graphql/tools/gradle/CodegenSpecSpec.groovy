@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.gradle
 
+import io.micronaut.graphql.tools.codegen.ClientPackageLayout
 import io.micronaut.graphql.tools.codegen.ClientStyle
 import io.micronaut.graphql.tools.codegen.Compatibility
 import io.micronaut.graphql.tools.codegen.DeprecatedRequiredInputs
@@ -25,6 +26,7 @@ import io.micronaut.graphql.tools.codegen.Language
 import io.micronaut.graphql.tools.codegen.Mode
 import io.micronaut.graphql.tools.codegen.ModelStyle
 import io.micronaut.graphql.tools.codegen.NameConstants
+import io.micronaut.graphql.tools.codegen.OperationPackages
 import io.micronaut.graphql.tools.codegen.SealedAbstractTypes
 import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.codegen.RootContracts
@@ -140,6 +142,10 @@ class CodegenSpecSpec extends Specification {
         spec.operationExcludes.set(['**/draft/**'])
         spec.generateInterface.set(true)
         spec.clientStyle.set('APOLLO_LEGACY')
+        spec.clientPackageLayout.set('SPLIT')
+        spec.operationPackages.set('SOURCE')
+        spec.typePackage.set('example.types')
+        spec.fragmentPackage.set('example.parts')
         spec.clientInterface.set('BookClient')
         spec.clientId.set('books')
         spec.clientSchema.set('books-schema')
@@ -171,7 +177,8 @@ class CodegenSpecSpec extends Specification {
                 .includes(['**/*.graphqls']).excludes(['**/internal/**']).commentsAsDescriptions(true)
                 .operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
                 .typeMappingsFromDependencies(false)
-                .generateInterface(true).clientStyle(ClientStyle.APOLLO_LEGACY).clientInterface('BookClient').clientId('books').clientSchema('books-schema')
+                .generateInterface(true).clientStyle(ClientStyle.APOLLO_LEGACY).clientPackageLayout(ClientPackageLayout.SPLIT)
+                .operationPackages(OperationPackages.SOURCE).typePackage('example.types').fragmentPackage('example.parts').clientInterface('BookClient').clientId('books').clientSchema('books-schema')
                 .duplicateTypes(DuplicateTypes.MERGE).duplicateOperations(DuplicateOperations.DEDUPLICATE)
                 .deprecatedRequiredInputs(DeprecatedRequiredInputs.ALLOW).build()
     }
