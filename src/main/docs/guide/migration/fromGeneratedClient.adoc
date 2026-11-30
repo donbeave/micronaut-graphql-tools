@@ -173,17 +173,7 @@ A client that sent a `Long` as a JSON number, as a generated-types client does, 
 
 [source,kotlin]
 ----
-graphqlTools {
-    codegen {
-        mode = Mode.CLIENT
-        scalars {
-            register("Long") {
-                type = "java.lang.Long"
-                wireForm = ScalarWireForm.NUMBER
-            }
-        }
-    }
-}
+include::{samples}/client-layouts/scalars/long-number.gradle.kts[tags=imports;long-number]
 ----
 
 [[migrationEnvelope]]
