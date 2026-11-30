@@ -28,7 +28,7 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
 ## Responsibility
 
 - `GraphQLToolsPlugin`: adds the extension, the configurations, one task per spec and the source set wiring.
-- `GraphQLToolsExtension`: `graphqlTools { }` with `version`, `addRuntimeDependency`, `schemaDirs` and the named specs.
+- `GraphQLToolsExtension`: `graphqlTools { }` with `addRuntimeDependency`, `schemaDirs` and the named specs.
   `codegen { }` creates and configures the spec `main`, which does not exist until a build calls it; `codegen("client") { }` creates or configures another spec, which has its own task
   `generateClientGraphQL` and its own output directory. The task of `main` is `generateGraphQL`.
 - `CodegenSpec`: the options of one generation. Each option has the name of a component of the generator's `Options` record
@@ -53,8 +53,9 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
   The project directory is a worker parameter and no input, because it only names files in a diagnostic. The cache key does not hold the
   location of a directory.
 - `VersionAlignment`: the generation task fails, before it runs the generator, when a GraphQL tools artifact that the generator class path, the compile
-  class path or the annotation processor path resolves to has another version than the plugin; the message names both versions.
-  The resolved `name:version` list and the plugin version are inputs of the task. `GradlePluginConsumerTest` of `test-suite-build` proves it.
+  class path or the annotation processor path resolves to has another version than the plugin; the message names the configuration, the artifact
+  and its version, and the `gradle dependencyInsight` command that finds the declaration.
+  The resolved `configuration:name:version` list and the plugin version are inputs of the task. `GradlePluginConsumerTest` of `test-suite-build` proves it.
 - `GenerateGraphQLTask`: `@CacheableTask`. Its inputs are the schema directories (relative path sensitivity; the worker selects the files with the
   generator's `SchemaFileSelector`, so `includes` and `excludes` follow the generator's globs), the options in their string form and the generator class path; its output is the output directory. It
   deletes and recreates the output directory before every run, so a type that the schema no longer has leaves no stale source.
@@ -93,10 +94,10 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
 
 - The module declares the generator `compileOnly`, so the plugin's jar and its published metadata do not bring it.
 - The configurations `graphqlToolsCodegen` (a bucket) and `graphqlToolsCodegenClasspath` (resolvable) hold it. The coordinate
-  `io.micronaut.graphql.tools:micronaut-graphql-tools-codegen:<version>` is added lazily from `graphqlTools.version`.
+  `io.micronaut.graphql.tools:micronaut-graphql-tools-codegen:<version>` is added at the version of the plugin.
 - The worker loads the generator and its dependencies from `graphqlToolsCodegenClasspath` in a class loader of its own.
   An application's `compileClasspath` and `runtimeClasspath` never hold it.
-- `graphqlTools.version` defaults to the version of the plugin, which is written to a resource at build time. With
+- The generator has the version of the plugin, which is written to a resource at build time. With
   `addRuntimeDependency` (default `true`) the plugin adds `micronaut-graphql-tools` (mode `SERVER`) or
   `micronaut-graphql-tools-client` (mode `CLIENT`) of that version to `implementation`.
 
@@ -107,7 +108,7 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
 - `src/functionalTest`: Gradle TestKit scenarios on the lowest supported Gradle (8.14) and the current one
   (`./gradlew :micronaut-graphql-tools-gradle-plugin:functionalTest`; it publishes the generator to `build/repo` and needs the
   network; the CI job `build tools` runs it, `check` does not). They cover the Kotlin and Groovy DSL, the generator being absent
-  from the build-script and application class paths, the default version, up-to-date and build-cache behavior (second run
+  from the build-script and application class paths, the version of the generator, up-to-date and build-cache behavior (second run
   `UP-TO-DATE`, edit reruns, clean build `FROM-CACHE`), the stale output, the diagnostics, the type mappings of a dependency jar and of a project dependency (and that the option off reads
   none), and the compile-time wiring for javac,
   Groovy, KSP and kapt, and the source set wiring (`GeneratedSourceSetsFunctionalSpec`: Java, Kotlin plus KSP, Kotlin plus kapt and

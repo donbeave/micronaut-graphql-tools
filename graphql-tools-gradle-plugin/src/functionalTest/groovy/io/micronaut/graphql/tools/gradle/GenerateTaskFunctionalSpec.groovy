@@ -139,15 +139,13 @@ class GenerateTaskFunctionalSpec extends PluginFunctionalSpec {
     }
 
     @Unroll
-    def "the default version of the generator is the version of the plugin on Gradle #gradle"() {
+    def "the generator is declared at the version of the plugin on Gradle #gradle"() {
         given:
         settings()
         write('build.gradle.kts', kotlinBuild() + '''
             tasks.register("report") {
-                val version = graphqlTools.version
                 val declared = configurations.named("graphqlToolsCodegen")
                 doLast {
-                    println("VERSION=" + version.get())
                     println("DECLARED=" + declared.get().dependencies.map { "${it.group}:${it.name}:${it.version}" })
                 }
             }
@@ -157,7 +155,6 @@ class GenerateTaskFunctionalSpec extends PluginFunctionalSpec {
         def output = build(gradle, 'report').output
 
         then:
-        output.contains("VERSION=${VERSION}")
         output.contains("DECLARED=[io.micronaut.graphql.tools:micronaut-graphql-tools-codegen:${VERSION}]")
 
         where:

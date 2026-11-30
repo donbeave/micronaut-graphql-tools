@@ -23,6 +23,7 @@ import org.gradle.api.artifacts.result.ResolvedComponentResult;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 /**
  * The rule that the plugin and every GraphQL tools artifact that the build resolves (the generator, the runtime and client libraries,
@@ -38,21 +39,21 @@ final class VersionAlignment {
     }
 
     /**
-     * The {@code name:version} of every GraphQL tools component that the configurations of the project resolve, sorted.
+     * The {@code configuration:name:version} of every GraphQL tools component that the configurations of the project resolve, sorted.
      *
      * @param project the project
      * @return the resolved components
      */
     static List<String> resolved(Project project) {
         Set<String> components = new TreeSet<>();
-        for (String name : CONFIGURATIONS) {
-            Configuration configuration = project.getConfigurations().findByName(name);
+        for (String configurationName : CONFIGURATIONS) {
+            Configuration configuration = project.getConfigurations().findByName(configurationName);
             if (configuration == null || !configuration.isCanBeResolved()) {
                 continue;
             }
             for (ResolvedComponentResult component : configuration.getIncoming().getResolutionResult().getAllComponents()) {
                 if (component.getModuleVersion() != null && GROUP.equals(component.getModuleVersion().getGroup())) {
-                    components.add(component.getModuleVersion().getName() + ":" + component.getModuleVersion().getVersion());
+                    components.add(configurationName + ":" + component.getModuleVersion().getName() + ":" + component.getModuleVersion().getVersion());
                 }
             }
         }
@@ -60,12 +61,19 @@ final class VersionAlignment {
     }
 
     static void verify(String pluginVersion, List<String> resolved) {
-        List<String> mismatched = resolved.stream().filter(artifact -> !artifact.endsWith(":" + pluginVersion)).toList();
-        if (!mismatched.isEmpty()) {
-            throw new GradleException("The GraphQL tools artifacts of this build do not have one version: the plugin " + GraphQLToolsPlugin.PLUGIN_ID
-                    + " is " + pluginVersion + " but " + String.join(", ", mismatched.stream().map(a -> a.replace(':', ' ')).toList()) + " resolve to other versions. Import"
-                    + " io.micronaut.graphql.tools:micronaut-graphql-tools-bom:" + pluginVersion + " and drop the explicit versions,"
-                    + " or use the plugin of the version of the other artifacts.");
+        List<String[]> stale = resolved.stream().map(entry -> entry.split(":", 3)).filter(parts -> !pluginVersion.equals(parts[2])).toList();
+        if (stale.isEmpty()) {
+            return;
         }
+        boolean one = stale.size() == 1;
+        String lines = stale.stream().map(parts -> "\n  " + parts[0] + ": " + parts[1] + " " + parts[2]).collect(Collectors.joining());
+        String commands = stale.stream().map(parts -> "gradle dependencyInsight --configuration " + parts[0] + " --dependency " + parts[1])
+                .collect(Collectors.joining("; "));
+        throw new GradleException("The GraphQL tools artifacts of this build do not have one version. The plugin " + GraphQLToolsPlugin.PLUGIN_ID
+                + " is " + pluginVersion + ", but" + lines + "\n"
+                + (one ? "resolves to another version" : "resolve to other versions")
+                + ". Import io.micronaut.graphql.tools:micronaut-graphql-tools-bom:" + pluginVersion + " and drop the explicit versions, or use"
+                + " the plugin of the version of " + (one ? "that artifact" : "those artifacts") + ". Find the "
+                + (one ? "declaration" : "declarations") + " with: " + commands);
     }
 }
