@@ -206,6 +206,25 @@ class ClientPackageLayoutSpec extends Specification {
         ClientCompilation.plain(Files.createTempDirectory('layout'), files).success
     }
 
+    def "two request classes of one simple name are two classes in the packages of SOURCE and collide in one package"() {
+        given:
+        def work = collisionWork('query Items { product { id } }')
+        Files.createDirectories(work.resolve('ops/first'))
+        Files.createDirectories(work.resolve('ops/second'))
+        Files.writeString(work.resolve('ops/first/FindBook.graphql'), 'query FindBook { product { id } }')
+        Files.writeString(work.resolve('ops/second/FindBook.graphql'), 'query FindBookQuery { product { name } }')
+
+        when:
+        def source = run(options(ClientPackageLayout.SPLIT, OperationPackages.SOURCE), work.resolve('schema'), work.resolve('ops'))
+        def model = run(options(ClientPackageLayout.SPLIT, OperationPackages.MODEL), work.resolve('schema'), work.resolve('ops'))
+
+        then:
+        source.diagnostics().findAll { it.isError() }.isEmpty()
+        paths(source.files()) == ['example/ItemsQuery.java', 'example/first/FindBookQuery.java', 'example/second/FindBookQuery.java']
+        model.diagnostics().findAll { it.isError() }*.code().contains('client-name-collision')
+        model.diagnostics().findAll { it.isError() }.every { it.message().contains('example.FindBookQuery') }
+    }
+
     private static Path collisionWork(String document) {
         def work = Files.createTempDirectory('layout')
         Files.createDirectories(work.resolve('schema'))

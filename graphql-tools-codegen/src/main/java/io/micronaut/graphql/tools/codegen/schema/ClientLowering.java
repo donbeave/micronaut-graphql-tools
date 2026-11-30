@@ -127,7 +127,7 @@ final class ClientLowering {
     private final boolean nesting;
     // the styles in which every result record has the field __typename, which the document always selects
     private final boolean typenames;
-    // the request classes of the nested styles, by simple name: the types of an operation are nested in its request class
+    // the request classes of the nested styles, by qualified name: the types of an operation are nested in its request class
     private final Map<String, String> requestClasses = new HashMap<>();
     // the nested types of the operation that is lowered: its request class and the names that it holds; null outside such an operation
     private Scope scope;
@@ -256,7 +256,7 @@ final class ClientLowering {
     private Names requestClass(String name, String base, Operation kind, Origin origin) {
         String suffix = kind.name().charAt(0) + kind.name().substring(1).toLowerCase(java.util.Locale.ROOT);
         Names request = named(name, base.endsWith(suffix) ? base : base + suffix, operationPackage(name, origin));
-        String clash = requestClasses.putIfAbsent(request.simpleName(), name);
+        String clash = requestClasses.putIfAbsent(request.qualifiedName(), name);
         if (clash != null) {
             collision("The operations '" + clash + "' and '" + name + "' both generate the request class " + request.qualifiedName()
                     + ". Rename one of them.", origin);
