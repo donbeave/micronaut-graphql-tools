@@ -21,6 +21,7 @@ import example.generated.model.Citation;
 import example.generated.model.Node;
 import example.generated.model.Note;
 import example.generated.model.SearchResult;
+import example.generated.model.Shelf;
 import example.generated.model.BookFilter;
 import example.generated.resolver.QueryContract;
 import io.micronaut.core.annotation.Nullable;
@@ -85,6 +86,18 @@ public final class QueryResolvers {
         @Override
         public Instant started() {
             return Library.STARTED;
+        }
+
+        @Override
+        public @Nullable Shelf shelf(String id) {
+            if (!"s1".equals(id)) {
+                return null;
+            }
+            Shelf shelf = new Shelf();
+            shelf.setId("s1");
+            shelf.setIsOpen(true);
+            shelf.setLabel("Atlas");
+            return shelf;
         }
     }
 }

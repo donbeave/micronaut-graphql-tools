@@ -11,6 +11,10 @@ repositories {
     mavenCentral()
 }
 
+// One schema for every language suite (#188); the suites differ only in the language, the model style and the generator options.
+val sharedSchemaRoot = rootProject.layout.projectDirectory.dir("config/codegen-suites/resources")
+val sharedSchema = sharedSchemaRoot.dir("graphql")
+
 // The Kotlin counterpart of test-suite-codegen-java (#187): the sources of the application's contracts and models are the Kotlin output of
 // the code generator, written by an internal build task and compiled with this module by Kotlin with KSP2, whose Micronaut processor and the
 // compile-time checks of the library run over them like over any source. The resolvers in `example` only implement the generated contracts.
@@ -77,7 +81,7 @@ dependencies {
 
 val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode") {
     description = "Generates the Kotlin contracts and models of the application from its schema."
-    schemaDirectory.set(layout.projectDirectory.dir("src/main/resources/graphql"))
+    schemaDirectory.set(sharedSchema)
     generatorOptions.set(listOf(
         "language=KOTLIN",
         "packageName=example.generated",
@@ -95,10 +99,11 @@ kotlin.sourceSets.main {
 }
 sourceSets.main {
     resources.srcDir(generateServerCode.flatMap { it.resourcesDirectory })
+    resources.srcDir(sharedSchemaRoot)
 }
 
 // The directory that the checks read the schema from; KSP does not track the schema files by itself.
-val graphqlSchemaDirs = files("src/main/resources/graphql")
+val graphqlSchemaDirs = files(sharedSchema)
 ksp {
     arg("micronaut.graphql.tools.processor.schema.dirs", graphqlSchemaDirs.files.joinToString(File.pathSeparator) { it.absolutePath })
     arg("micronaut.graphql.tools.processor.module.dir", layout.projectDirectory.asFile.absolutePath)

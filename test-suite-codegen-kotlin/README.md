@@ -11,7 +11,7 @@ the generated sources like over any other source file of the module.
 
 ## Responsibility
 
-- `src/main/resources/graphql/schema.graphqls`: the sample schema, the same file as the one of `test-suite-codegen-java`.
+- `config/codegen-suites/resources/graphql/schema.graphqls`: the sample schema, the same file as the one of `test-suite-codegen-java`.
 - `src/main/kotlin/example/library`: the application. It only implements the generated contracts (one class for each contract, no annotation of
   the library) and one hand-written data class for the interface type. `application.properties` lists the marker directive in
   `micronaut.graphql.tools.allow.inert-directives`.

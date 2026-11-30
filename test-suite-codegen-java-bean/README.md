@@ -11,7 +11,7 @@ the inputs stay records.
 
 ## Responsibility
 
-- `src/main/resources/graphql/schema.graphqls`: the sample schema of `test-suite-codegen-java` (an object, an interface, two unions, an enum,
+- `config/codegen-suites/resources/graphql/schema.graphqls`: the sample schema of `test-suite-codegen-java` (an object, an interface, two unions, an enum,
   inputs, a resolver field, a field with arguments, a custom scalar, a marker directive that selects an open interface type, a subscription).
 - `src/main/java/example/library`: the application. It only implements the generated contracts, builds and reads the models through their
   setters and getters, and has one hand-written class (`NoteEntity`) that implements the open interface type through `getX()` accessors.
