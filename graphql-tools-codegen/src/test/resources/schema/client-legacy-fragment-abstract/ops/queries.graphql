@@ -1,0 +1,30 @@
+query Search($text: String!) {
+  search(text: $text) {
+    ...SearchDetails
+  }
+}
+
+query FindNode($id: ID!) {
+  node(id: $id) {
+    ...NodeDetails
+    ...NodeId
+  }
+}
+
+query FindTitled($id: ID!) {
+  node(id: $id) {
+    ...TitledDetails
+  }
+}
+
+query GetLibrary {
+  library {
+    ...LibraryParts
+  }
+}
+
+query FindSpread($id: ID!) {
+  node(id: $id) {
+    ...WithSpread
+  }
+}
