@@ -1,4 +1,5 @@
 :samples: {sourcedir}/test-suite-build/samples
+:callers: {sourcedir}/graphql-tools-codegen/src/test/resources
 :golden: {sourcedir}/graphql-tools-codegen/src/test/resources/golden
 
 The code generator turns a GraphQL schema into Java, Kotlin or Groovy sources in the application's own source set. It is one library, `micronaut-graphql-tools-codegen`, and the build plugins map their configuration onto its options one to one and add only wiring. The generator runs on the build's class path, never on the application's, and it uses no Jackson.
@@ -155,21 +156,14 @@ For the schema
 
 [source,graphql]
 ----
-directive @auth(role: String!) on FIELD_DEFINITION
-
-type Query {
-  secret: String @auth(role: "ADMIN")
-}
+include::{callers}/schema/directive-annotations.graphqls[]
 ----
 
-the option `directiveAnnotations.auth` set to `com.example.Secured("{{role}}")` generates
+the option `directiveAnnotations.auth` set to `com.example.Secured("{{role}}")` generates, for the field `Query.book`,
 
 [source,java]
 ----
-public interface SecretQueryResolver extends QueryResolver {
-    @Secured("ADMIN")
-    @Nullable String secret();
-}
+include::{golden}/annotation-options-directive/com/example/resolver/BookQueryResolver.java[]
 ----
 
 In Maven a placeholder in `pom.xml` is written inside the `directiveAnnotations` element, named by the directive: `<auth>com.example.Secured("{{role}}")</auth>`.
@@ -239,17 +233,7 @@ The preset produces implementations that look like this, and the generator's own
 
 [source,java]
 ----
-@Singleton
-public class Shelf implements BookQueryResolver {
-
-    @Override
-    public CompletionStage<Book> book(String id, DataFetchingEnvironment environment) throws Exception {
-        Book book = new Book();
-        book.setId(id);
-        book.setTitle("Title");
-        return CompletableFuture.completedFuture(book);
-    }
-}
+include::{callers}/third-party-callers/Shelf.java[tags=shelf]
 ----
 
 === Option by option

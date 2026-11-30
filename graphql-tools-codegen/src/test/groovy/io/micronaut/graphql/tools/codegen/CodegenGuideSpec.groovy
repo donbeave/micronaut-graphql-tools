@@ -31,7 +31,7 @@ class CodegenGuideSpec extends Specification {
 
     static final String GUIDE = 'src/main/docs/guide'
     static final List<String> CODE_PAGES = ['codegen/distribution.adoc', 'codegen/gradlePlugin.adoc', 'codegen/mavenPlugin.adoc']
-    static final Pattern INCLUDE = Pattern.compile('^include::\\{(samples|golden)}/(\\S+?)\\[(?:tags=(.*))?]\\s*$')
+    static final Pattern INCLUDE = Pattern.compile('^include::\\{(samples|golden|callers)}/(\\S+?)\\[(?:tags=(.*))?]\\s*$')
 
     @Shared Path root = Paths.get(System.getProperty('codegen.repository'))
 
@@ -51,8 +51,8 @@ class CodegenGuideSpec extends Specification {
     def "the pages that show a build include their code from samples"() {
         given:
         def pasted = []
-        // the overview page shows hand-written and generated Java too, which is not a build; its builds are all included
-        (CODE_PAGES.collect { [it, 'java|kotlin|groovy|xml'] } + [['codegen.adoc', 'kotlin|groovy|xml']]).each { page, languages ->
+        // SDL and shell examples are not code of a build or of the application
+        (CODE_PAGES.collect { [it, 'java|kotlin|groovy|xml'] } + [['codegen.adoc', 'java|kotlin|groovy|xml']]).each { page, languages ->
             def lines = Files.readAllLines(root.resolve("${GUIDE}/${page}"))
             lines.eachWithIndex { line, i ->
                 if (line =~ /^\[source,(${languages})[,\]]/) {
@@ -79,7 +79,8 @@ class CodegenGuideSpec extends Specification {
                     return
                 }
                 checked++
-                def base = m.group(1) == 'samples' ? 'test-suite-build/samples' : 'graphql-tools-codegen/src/test/resources/golden'
+                def base = [samples: 'test-suite-build/samples', golden: 'graphql-tools-codegen/src/test/resources/golden',
+                            callers: 'graphql-tools-codegen/src/test/resources'][m.group(1)]
                 def file = root.resolve(base).resolve(m.group(2))
                 if (!Files.isRegularFile(file)) {
                     problems << "${page}:${i + 1}: no file ${root.relativize(file)}"
