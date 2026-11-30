@@ -56,7 +56,7 @@ class GraphQLToolsPluginSpec extends Specification {
 
         when:
         extension.codegen { it.packageName.set('example') }
-        extension.codegen('client') { it.mode.set('CLIENT') }
+        extension.codegen('client') { it.mode.set(Mode.CLIENT) }
 
         then:
         extension.codegenSpecs.names == ['main', 'client'] as SortedSet
@@ -77,8 +77,8 @@ class GraphQLToolsPluginSpec extends Specification {
         groovy.pluginManager.apply('io.micronaut.graphql.tools')
 
         then:
-        java.extensions.getByType(GraphQLToolsExtension).codegenSpecs.getByName('main').language.get() == 'JAVA'
-        groovy.extensions.getByType(GraphQLToolsExtension).codegenSpecs.getByName('main').language.get() == 'JAVA'
+        java.extensions.getByType(GraphQLToolsExtension).codegenSpecs.getByName('main').language.get() == Language.JAVA
+        groovy.extensions.getByType(GraphQLToolsExtension).codegenSpecs.getByName('main').language.get() == Language.JAVA
     }
 
     def "the language the plugin sets on a spec is the default of Options"() {
@@ -87,7 +87,7 @@ class GraphQLToolsPluginSpec extends Specification {
         project.pluginManager.apply('io.micronaut.graphql.tools')
 
         expect:
-        project.extensions.getByType(GraphQLToolsExtension).codegenSpecs.getByName('main').language.get() ==
+        project.extensions.getByType(GraphQLToolsExtension).codegenSpecs.getByName('main').language.get().name() ==
                 Options.builder().build().language().name()
     }
 
@@ -99,10 +99,10 @@ class GraphQLToolsPluginSpec extends Specification {
         def extension = project.extensions.getByType(GraphQLToolsExtension)
 
         when:
-        extension.codegen('client') { it.mode.set('CLIENT') }
+        extension.codegen('client') { it.mode.set(Mode.CLIENT) }
 
         then:
-        extension.codegenSpecs.getByName('client').language.get() == 'JAVA'
+        extension.codegenSpecs.getByName('client').language.get() == Language.JAVA
     }
 
     def "the operation directories are an input of a client task only, and are empty by default, which reads the schema directories"() {
@@ -114,9 +114,9 @@ class GraphQLToolsPluginSpec extends Specification {
 
         when:
         extension.codegen('server') { it.schemaDirs.from(project.file('sdl')) }
-        extension.codegen('shared') { it.mode.set('CLIENT'); it.schemaDirs.from(project.file('sdl')) }
+        extension.codegen('shared') { it.mode.set(Mode.CLIENT); it.schemaDirs.from(project.file('sdl')) }
         extension.codegen('split') {
-            it.mode.set('CLIENT')
+            it.mode.set(Mode.CLIENT)
             it.schemaDirs.from(project.file('sdl'))
             it.operationDirs.from(operations, project.file('../shared-operations'))
         }
@@ -137,7 +137,7 @@ class GraphQLToolsPluginSpec extends Specification {
 
         when:
         extension.codegen { it.enabled.set(false) }
-        extension.codegen('client') { it.mode.set('CLIENT'); it.packageName.set('example') }
+        extension.codegen('client') { it.mode.set(Mode.CLIENT); it.packageName.set('example') }
         def java = project.extensions.getByType(JavaPluginExtension).sourceSets.getByName('main')
         project.evaluate()
 
@@ -204,7 +204,7 @@ class GraphQLToolsPluginSpec extends Specification {
         def project = ProjectBuilder.builder().build()
         project.pluginManager.apply('groovy')
         project.pluginManager.apply('io.micronaut.graphql.tools')
-        project.extensions.getByType(GraphQLToolsExtension).codegen { it.language.set('GROOVY') }
+        project.extensions.getByType(GraphQLToolsExtension).codegen { it.language.set(Language.GROOVY) }
         project.evaluate()
         def generate = project.tasks.getByName('generateGraphQL')
 

@@ -32,6 +32,22 @@ import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.codegen.RootContracts
 import io.micronaut.graphql.tools.codegen.TypeContracts
 import io.micronaut.graphql.tools.codegen.UnmappedScalars
+import io.micronaut.graphql.tools.gradle.Language as PluginLanguage
+import io.micronaut.graphql.tools.gradle.Compatibility as PluginCompatibility
+import io.micronaut.graphql.tools.gradle.Mode as PluginMode
+import io.micronaut.graphql.tools.gradle.ModelStyle as PluginModelStyle
+import io.micronaut.graphql.tools.gradle.SealedAbstractTypes as PluginSealedAbstractTypes
+import io.micronaut.graphql.tools.gradle.InputOmission as PluginInputOmission
+import io.micronaut.graphql.tools.gradle.RootContracts as PluginRootContracts
+import io.micronaut.graphql.tools.gradle.TypeContracts as PluginTypeContracts
+import io.micronaut.graphql.tools.gradle.UnmappedScalars as PluginUnmappedScalars
+import io.micronaut.graphql.tools.gradle.NameConstants as PluginNameConstants
+import io.micronaut.graphql.tools.gradle.ClientStyle as PluginClientStyle
+import io.micronaut.graphql.tools.gradle.ClientPackageLayout as PluginClientPackageLayout
+import io.micronaut.graphql.tools.gradle.OperationPackages as PluginOperationPackages
+import io.micronaut.graphql.tools.gradle.DuplicateTypes as PluginDuplicateTypes
+import io.micronaut.graphql.tools.gradle.DuplicateOperations as PluginDuplicateOperations
+import io.micronaut.graphql.tools.gradle.DeprecatedRequiredInputs as PluginDeprecatedRequiredInputs
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
@@ -55,7 +71,7 @@ class CodegenSpecSpec extends Specification {
         (properties - components) == [] as Set
     }
 
-    def "the type of each property is the string form of the component"() {
+    def "the type of each property is the string form of the component, and the plugin enum of an enum component"() {
         expect:
         Options.recordComponents.every { component ->
             def getter = optionGetters().find { name(it) == component.name }
@@ -66,7 +82,31 @@ class CodegenSpecSpec extends Specification {
                 MapProperty.isAssignableFrom(getter.returnType)
             } else {
                 Property.isAssignableFrom(getter.returnType) && getter.genericReturnType.actualTypeArguments[0] ==
-                        (type == boolean ? Boolean : String)
+                        (type == boolean ? Boolean : type.enum ? pluginEnum(type) : String)
+            }
+        }
+    }
+
+    def "each enum option of the generator has a plugin enum with the same constants in the same order"() {
+        given:
+        def enumComponents = Options.recordComponents.findAll { it.type.enum }
+
+        expect:
+        !enumComponents.empty
+        enumComponents.every { component ->
+            def mirror = pluginEnum(component.type)
+            mirror.enum && mirror.enumConstants*.name() == component.type.enumConstants*.name()
+        }
+    }
+
+    def "the string form of a plugin enum is the constant name that the generator reads"() {
+        expect:
+        Options.recordComponents.findAll { it.type.enum }.every { component ->
+            def spec = newSpec()
+            pluginEnum(component.type).enumConstants.every { constant ->
+                spec."${component.name}".set(constant)
+                Options.fromMap(spec.toOptionMap() + [packageName: 'com.example']).options()."${component.name}"() ==
+                        component.type.valueOf(constant.name())
             }
         }
     }
@@ -74,7 +114,7 @@ class CodegenSpecSpec extends Specification {
     def "the preset is the string form that gives the preset defaults, and an explicit value wins"() {
         given:
         def spec = newSpec()
-        spec.compatibility.set('THIRD_PARTY_CODEGEN')
+        spec.compatibility.set(PluginCompatibility.THIRD_PARTY_CODEGEN)
         spec.packageName.set('com.example')
 
         expect:
@@ -98,23 +138,23 @@ class CodegenSpecSpec extends Specification {
     def "a fully set spec reads back as the equal Options record"() {
         given:
         def spec = newSpec()
-        spec.language.set('KOTLIN')
-        spec.compatibility.set('THIRD_PARTY_CODEGEN')
-        spec.mode.set('SERVER')
+        spec.language.set(PluginLanguage.KOTLIN)
+        spec.compatibility.set(PluginCompatibility.THIRD_PARTY_CODEGEN)
+        spec.mode.set(PluginMode.SERVER)
         spec.packageName.set('com.example')
         spec.modelPackage.set('com.example.m')
         spec.resolverPackage.set('com.example.r')
         spec.namesPackage.set('com.example.n')
         spec.generatedAnnotation.set('com.example.Gen')
-        spec.modelStyle.set('BEAN')
+        spec.modelStyle.set(PluginModelStyle.BEAN)
         spec.interfaceTypes.set(['Node', 'Entity'])
-        spec.sealedAbstractTypes.set('NEVER')
-        spec.inputOmission.set('ARGUMENT_VALUE')
+        spec.sealedAbstractTypes.set(PluginSealedAbstractTypes.NEVER)
+        spec.inputOmission.set(PluginInputOmission.ARGUMENT_VALUE)
         spec.omissionFields.set(['Pet.*', '*.note'])
         spec.typeNamePrefix.set('Pre')
         spec.typeNameSuffix.set('Suf')
         spec.nullableAnnotation.set('com.example.Nullable')
-        spec.rootContracts.set('NONE')
+        spec.rootContracts.set(PluginRootContracts.NONE)
         spec.contractNameTemplate.set('{Field}Contract')
         spec.typeContractNameTemplate.set('{Type}Contract')
         spec.kotlinSuspend.set(true)
@@ -128,12 +168,12 @@ class CodegenSpecSpec extends Specification {
         spec.directiveAnnotations.set([auth: 'com.example.Secured("{{role}}")'])
         spec.contractAnnotations.set(['com.example.Audited'])
         spec.modelAnnotations.set(['com.example.Documented'])
-        spec.typeContracts.set('PER_FIELD')
+        spec.typeContracts.set(PluginTypeContracts.PER_FIELD)
         spec.resolverFields.set(['Book.author', '@lazy'])
         spec.parameterizedFieldResolvers.set(false)
         spec.interfaceContracts.set(true)
         spec.typeMappings.set([DateTime: 'java.time.Instant', Url: 'java.net.URI'])
-        spec.nameConstants.set('TYPES')
+        spec.nameConstants.set(PluginNameConstants.TYPES)
         spec.includes.set(['**/*.graphqls'])
         spec.excludes.set(['**/internal/**'])
         spec.commentsAsDescriptions.set(true)
@@ -141,17 +181,17 @@ class CodegenSpecSpec extends Specification {
         spec.operationIncludes.set(['ops/**/*.graphql'])
         spec.operationExcludes.set(['**/draft/**'])
         spec.generateInterface.set(true)
-        spec.clientStyle.set('APOLLO_LEGACY')
-        spec.clientPackageLayout.set('SPLIT')
-        spec.operationPackages.set('SOURCE')
+        spec.clientStyle.set(PluginClientStyle.APOLLO_LEGACY)
+        spec.clientPackageLayout.set(PluginClientPackageLayout.SPLIT)
+        spec.operationPackages.set(PluginOperationPackages.SOURCE)
         spec.typePackage.set('example.types')
         spec.fragmentPackage.set('example.parts')
         spec.clientInterface.set('BookClient')
         spec.clientId.set('books')
         spec.clientSchema.set('books-schema')
-        spec.duplicateTypes.set('MERGE')
-        spec.duplicateOperations.set('DEDUPLICATE')
-        spec.deprecatedRequiredInputs.set('ALLOW')
+        spec.duplicateTypes.set(PluginDuplicateTypes.MERGE)
+        spec.duplicateOperations.set(PluginDuplicateOperations.DEDUPLICATE)
+        spec.deprecatedRequiredInputs.set(PluginDeprecatedRequiredInputs.ALLOW)
 
         when:
         def result = Options.fromMap(spec.toOptionMap())
@@ -187,7 +227,7 @@ class CodegenSpecSpec extends Specification {
         given:
         def spec = newSpec()
         spec.packageName.set('com.example')
-        spec.mode.set('CLIENT')
+        spec.mode.set(PluginMode.CLIENT)
         spec.scalarWireForms.set([Big: 'STRING', Moment: 'EPOCH_SECONDS'])
 
         when:
@@ -202,8 +242,8 @@ class CodegenSpecSpec extends Specification {
         given:
         def spec = newSpec()
         spec.packageName.set('com.example')
-        spec.mode.set('CLIENT')
-        spec.unmappedScalars.set('OBJECT')
+        spec.mode.set(PluginMode.CLIENT)
+        spec.unmappedScalars.set(PluginUnmappedScalars.OBJECT)
         spec.scalarCodecs.set([Color: 'com.example.ColorCodec'])
 
         when:
@@ -229,6 +269,10 @@ class CodegenSpecSpec extends Specification {
     def "the default includes are the ones of the generator"() {
         expect:
         CodegenSpec.DEFAULT_INCLUDES == Options.DEFAULT_INCLUDES
+    }
+
+    private static Class<?> pluginEnum(Class<?> generatorEnum) {
+        Class.forName('io.micronaut.graphql.tools.gradle.' + generatorEnum.simpleName)
     }
 
     private static CodegenSpec newSpec() {

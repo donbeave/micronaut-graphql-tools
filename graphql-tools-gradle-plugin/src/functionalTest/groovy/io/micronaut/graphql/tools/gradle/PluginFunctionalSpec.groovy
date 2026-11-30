@@ -65,6 +65,8 @@ type Book {
 
     protected String kotlinBuild(String extension = 'codegen { packageName = "example" }', String plugins = 'java') {
         """
+            import io.micronaut.graphql.tools.gradle.*
+
             plugins {
                 $plugins
                 id("io.micronaut.graphql.tools")
@@ -75,7 +77,7 @@ type Book {
             }
             graphqlTools {
                 addRuntimeDependency = false
-                codegenSpecs.configureEach { rootContracts.convention("NONE") }
+                codegenSpecs.configureEach { rootContracts.convention(RootContracts.NONE) }
                 $extension
             }
         """.stripIndent()

@@ -33,7 +33,7 @@ class ClientModeFunctionalSpec extends ClientProjectsFunctionalSpec {
     private String spec(String extra = '') {
         """
             codegen {
-                mode = "CLIENT"
+                mode = Mode.CLIENT
                 packageName = "example.library"
                 schemaDirs.from("src/main/graphql/schema")
                 operationDirs.from("src/main/graphql/operations", "../shared")
@@ -286,7 +286,7 @@ class ClientModeFunctionalSpec extends ClientProjectsFunctionalSpec {
         def configure = { String operationDirs ->
             write('build.gradle.kts', generationBuild("""
                 codegen {
-                    mode = "CLIENT"
+                    mode = Mode.CLIENT
                     packageName = "example.library"
                     schemaDirs.from("src/main/graphql/schema")
                     $operationDirs

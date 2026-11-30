@@ -45,6 +45,8 @@ class GenerateTaskFunctionalSpec extends PluginFunctionalSpec {
         settings()
         schema()
         write('build.gradle', """
+            import io.micronaut.graphql.tools.gradle.*
+
             plugins {
                 id 'java'
                 id 'io.micronaut.graphql.tools'
@@ -55,7 +57,7 @@ class GenerateTaskFunctionalSpec extends PluginFunctionalSpec {
             }
             graphqlTools {
                 addRuntimeDependency = false
-                codegenSpecs.configureEach { rootContracts.convention("NONE") }
+                codegenSpecs.configureEach { rootContracts.convention(RootContracts.NONE) }
                 codegen {
                     packageName = 'example'
                     typeMappings = [DateTime: 'java.time.Instant']
@@ -122,13 +124,13 @@ class GenerateTaskFunctionalSpec extends PluginFunctionalSpec {
         given:
         settings()
         schema()
-        write('build.gradle.kts', kotlinBuild('codegen { language = "COBOL" }'))
+        write('build.gradle.kts', kotlinBuild('codegen { mode = Mode.CLIENT; language = Language.GROOVY }'))
 
         when:
         def result = buildAndFail(gradle, 'generateGraphQL')
 
         then:
-        result.output.contains('[invalid-option-value]')
+        result.output.contains('[invalid-option-combination]')
         result.output.contains('language')
 
         where:
@@ -166,12 +168,14 @@ class GenerateTaskFunctionalSpec extends PluginFunctionalSpec {
         given:
         settings()
         write('build.gradle.kts', """
+            import io.micronaut.graphql.tools.gradle.*
+
             plugins {
                 java
                 id("io.micronaut.graphql.tools")
             }
             graphqlTools {
-                codegen("client") { mode = "CLIENT" }
+                codegen("client") { mode = Mode.CLIENT }
             }
             tasks.register("report") {
                 val implementation = configurations.named("implementation")

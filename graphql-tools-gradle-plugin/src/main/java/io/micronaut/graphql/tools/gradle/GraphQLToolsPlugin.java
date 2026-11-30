@@ -61,11 +61,6 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
     /** The name of the resolvable configuration that holds the jars of the project's dependencies, whose type mappings the generator reads. */
     public static final String DEPENDENCY_CLASSPATH_CONFIGURATION = "graphqlToolsDependencyClasspath";
 
-    private static final String JAVA = "JAVA";
-    private static final String KOTLIN = "KOTLIN";
-    private static final String GROOVY = "GROOVY";
-    private static final String SERVER = "SERVER";
-    private static final String CLIENT = "CLIENT";
     private static final String GROUP = "io.micronaut.graphql.tools";
     private static final String CODEGEN_ARTIFACT = "micronaut-graphql-tools-codegen";
     private static final String RUNTIME_ARTIFACT = "micronaut-graphql-tools";
@@ -99,17 +94,17 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
             configureDependencyClasspath(project);
             extension.getCodegenSpecs().all(spec -> addRuntimeDependency(project, extension, spec));
             extension.getCodegenSpecs().all(spec -> wireResources(project, extension, spec));
-            wire(project, extension, JAVA, mainSourceSet(project).getJava());
+            wire(project, extension, Language.JAVA, mainSourceSet(project).getJava());
         });
-        project.getPluginManager().withPlugin("groovy", plugin -> wire(project, extension, GROOVY, extensionOf(project, "groovy")));
-        project.getPluginManager().withPlugin("org.jetbrains.kotlin.jvm", plugin -> wire(project, extension, KOTLIN, extensionOf(project, "kotlin")));
+        project.getPluginManager().withPlugin("groovy", plugin -> wire(project, extension, Language.GROOVY, extensionOf(project, "groovy")));
+        project.getPluginManager().withPlugin("org.jetbrains.kotlin.jvm", plugin -> wire(project, extension, Language.KOTLIN, extensionOf(project, "kotlin")));
     }
 
     private static void configure(Project project, GraphQLToolsExtension extension, CodegenSpec spec) {
         // The default is Java in every project: a Kotlin or Groovy project that keeps it compiles the Java output (mixed compilation).
         spec.getEnabled().convention(true);
         spec.getPublishTypeMappings().convention(true);
-        spec.getLanguage().convention(JAVA);
+        spec.getLanguage().convention(Language.JAVA);
         spec.getSchemaDirs().convention(extension.getSchemaDirs());
         spec.getOutputDirectory().convention(project.getLayout().getBuildDirectory().dir("generated/sources/graphqlTools/" + spec.getName()));
         spec.getResourcesDirectory().convention(project.getLayout().getBuildDirectory().dir("generated/resources/graphqlTools/" + spec.getName()));
@@ -119,10 +114,10 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
             Provider<Boolean> enabled = spec.getEnabled();
             task.onlyIf("the spec '" + spec.getName() + "' is enabled", t -> enabled.get());
             task.getSchemaDirectories().from(spec.getSchemaDirs());
-            task.getOperationDirectories().from(spec.getMode().orElse(SERVER).map(mode ->
-                    CLIENT.equals(mode) ? (FileCollection) spec.getOperationDirs() : project.files()));
-            task.getOperationDirectoriesConfigured().set(spec.getMode().orElse(SERVER).zip(spec.getOperationDirs().getElements(),
-                    (mode, directories) -> CLIENT.equals(mode) && !directories.isEmpty()));
+            task.getOperationDirectories().from(spec.getMode().orElse(Mode.SERVER).map(mode ->
+                    mode == Mode.CLIENT ? (FileCollection) spec.getOperationDirs() : project.files()));
+            task.getOperationDirectoriesConfigured().set(spec.getMode().orElse(Mode.SERVER).zip(spec.getOperationDirs().getElements(),
+                    (mode, directories) -> mode == Mode.CLIENT && !directories.isEmpty()));
             task.getOptions().set(project.provider(spec::toOptionMap));
             task.getPluginVersion().set(pluginVersion());
             task.getResolvedToolsArtifacts().set(project.provider(() -> VersionAlignment.resolved(project)));
@@ -182,8 +177,8 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
             if (!add) {
                 return project.getProviders().provider(() -> null);
             }
-            return spec.getMode().orElse(SERVER).zip(extension.getVersion(), (mode, version) ->
-                    coordinate(CLIENT.equals(mode) ? CLIENT_ARTIFACT : RUNTIME_ARTIFACT, version));
+            return spec.getMode().orElse(Mode.SERVER).zip(extension.getVersion(), (mode, version) ->
+                    coordinate(mode == Mode.CLIENT ? CLIENT_ARTIFACT : RUNTIME_ARTIFACT, version));
         });
         project.getDependencies().addProvider("implementation", notation);
     }
@@ -200,14 +195,14 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         return mainSourceSet(project).getExtensions().findByName(name) instanceof SourceDirectorySet set ? set : null;
     }
 
-    private static void wire(Project project, GraphQLToolsExtension extension, String language, SourceDirectorySet target) {
+    private static void wire(Project project, GraphQLToolsExtension extension, Language language, SourceDirectorySet target) {
         if (target == null) {
             return;
         }
         extension.getCodegenSpecs().all(spec -> {
             TaskProvider<?> task = project.getTasks().named(taskName(spec.getName()));
             Provider<Object> selected = spec.getEnabled().zip(spec.getLanguage(), (on, value) ->
-                    on && language.equals(value) ? (Object) spec.getOutputDirectory().get().getAsFile() : List.of());
+                    on && language == value ? (Object) spec.getOutputDirectory().get().getAsFile() : List.of());
             target.srcDir(project.files(selected).builtBy(task));
         });
     }

@@ -55,6 +55,8 @@ class PublishingFunctionalSpec extends PluginFunctionalSpec {
         write('gradle.properties', "org.gradle.vfs.watch=false\n")
         schema(SCHEMA + GENRE)
         write('build.gradle.kts', """
+            import io.micronaut.graphql.tools.gradle.*
+
             plugins {
                 java
                 id("io.micronaut.graphql.tools") version "${VERSION}"
@@ -65,7 +67,7 @@ class PublishingFunctionalSpec extends PluginFunctionalSpec {
             }
             graphqlTools {
                 addRuntimeDependency = false
-                codegenSpecs.configureEach { rootContracts.convention("NONE") }
+                codegenSpecs.configureEach { rootContracts.convention(RootContracts.NONE) }
                 codegen { packageName = "example" }
             }
         """.stripIndent())
@@ -88,6 +90,8 @@ class PublishingFunctionalSpec extends PluginFunctionalSpec {
         write('gradle.properties', "org.gradle.vfs.watch=false\n")
         schema(SCHEMA + GENRE)
         write('build.gradle.kts', """
+            import io.micronaut.graphql.tools.gradle.*
+
             plugins {
                 java
                 id("io.micronaut.graphql.tools") version "${VERSION}"
@@ -98,7 +102,7 @@ class PublishingFunctionalSpec extends PluginFunctionalSpec {
             }
             graphqlTools {
                 addRuntimeDependency = false
-                codegenSpecs.configureEach { rootContracts.convention("NONE") }
+                codegenSpecs.configureEach { rootContracts.convention(RootContracts.NONE) }
                 codegen { packageName = "example" }
             }
         """.stripIndent() + PLUGIN_REPORT)
@@ -123,6 +127,8 @@ class PublishingFunctionalSpec extends PluginFunctionalSpec {
         write('gradle.properties', "org.gradle.vfs.watch=false\n")
         schema(SCHEMA + GENRE)
         write('build.gradle.kts', """
+            import io.micronaut.graphql.tools.gradle.*
+
             plugins {
                 java
                 id("io.micronaut.graphql.tools")
@@ -132,7 +138,7 @@ class PublishingFunctionalSpec extends PluginFunctionalSpec {
             }
             graphqlTools {
                 addRuntimeDependency = false
-                codegenSpecs.configureEach { rootContracts.convention("NONE") }
+                codegenSpecs.configureEach { rootContracts.convention(RootContracts.NONE) }
                 codegen { packageName = "example" }
             }
         """.stripIndent() + PLUGIN_REPORT)

@@ -32,7 +32,7 @@ class ClientSourceSetsFunctionalSpec extends ClientProjectsFunctionalSpec {
 
     private static final String SPEC = '''
         codegen {
-            mode = "CLIENT"
+            mode = Mode.CLIENT
             packageName = "example.library"
             schemaDirs.from("src/main/graphql/schema")
             operationDirs.from("src/main/graphql/operations", "../shared")
@@ -45,6 +45,8 @@ class ClientSourceSetsFunctionalSpec extends ClientProjectsFunctionalSpec {
 
     private String buildScript(String plugins, String dependencies, String extra = '') {
         """
+            import io.micronaut.graphql.tools.gradle.*
+
             plugins {
                 $plugins
                 id("io.micronaut.graphql.tools")
