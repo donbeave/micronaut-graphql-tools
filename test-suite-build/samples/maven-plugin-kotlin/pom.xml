@@ -26,6 +26,14 @@
       <id>central</id>
       <url>https://repo.maven.apache.org/maven2</url>
     </repository>
+    <repository>
+      <!-- the library under test: the test passes its location -->
+      <id>graphql-tools</id>
+      <url>${graphql.tools.repository}</url>
+      <snapshots>
+        <enabled>true</enabled>
+      </snapshots>
+    </repository>
   </repositories>
   <pluginRepositories>
     <pluginRepository>
@@ -43,6 +51,17 @@
   </pluginRepositories>
 
   <dependencies>
+    <!-- tag::dependency[] -->
+    <dependency>
+      <groupId>io.micronaut</groupId>
+      <artifactId>micronaut-inject</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.micronaut.graphql.tools</groupId>
+      <artifactId>micronaut-graphql-tools</artifactId>
+      <version>${micronaut.graphql.tools.version}</version>
+    </dependency>
+    <!-- end::dependency[] -->
     <dependency>
       <groupId>org.jetbrains.kotlin</groupId>
       <artifactId>kotlin-stdlib</artifactId>
@@ -53,27 +72,6 @@
   <build>
     <sourceDirectory>${project.basedir}/src/main/kotlin</sourceDirectory>
     <plugins>
-      <plugin>
-        <!-- stands in for the generator, which emits no file yet: puts a source file of kotlin into the generated directory before the goal runs -->
-        <artifactId>maven-resources-plugin</artifactId>
-        <executions>
-          <execution>
-            <id>place-source</id>
-            <phase>generate-sources</phase>
-            <goals>
-              <goal>copy-resources</goal>
-            </goals>
-            <configuration>
-              <outputDirectory>${project.build.directory}/generated-sources/graphql-tools/kotlin</outputDirectory>
-              <resources>
-                <resource>
-                  <directory>${project.basedir}/src/placed/kotlin</directory>
-                </resource>
-              </resources>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
       <!-- tag::plugin[] -->
       <plugin>
         <groupId>io.micronaut.graphql.tools</groupId>

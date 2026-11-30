@@ -8,14 +8,17 @@ plugins {
 // The code generator (#193): a plain Java library that the Gradle and Maven plugins call. It runs on the build's class path, never
 // on an application's, and compiles with --release 17 like the other modules, because the plugins run on JDK 17. graphql-java is
 // the parser only. The sourcegen generator is declared non-transitive: only its JavaPoet fork is used, and the fork runs with the
-// JDK alone. The Micronaut platform manages the versions of the sourcegen generator and KotlinPoet.
+// JDK alone. The Micronaut platform manages the version of the sourcegen generator and, for KotlinPoet, of the artifact that Gradle resolves (libs.versions.toml has the JVM artifact).
 dependencies {
     implementation(platform(libs.micronaut.platform))
     api(mnGraphql.graphql.java)
     implementation("io.micronaut.sourcegen:micronaut-sourcegen-generator-java") {
         isTransitive = false
     }
-    implementation("com.squareup:kotlinpoet")
+    implementation(libs.kotlinpoet.jvm)
+    // KotlinPoet needs the Kotlin 2.0 library, and the Micronaut BOM, which the published POM imports, pins 1.9: a Maven consumer would get
+    // the pin, so the library is declared here and the published POM carries the resolved version.
+    implementation("org.jetbrains.kotlin:kotlin-stdlib")
 
     testImplementation(mnTest.micronaut.test.spock)
     // ScalarPresetsSpec compares the presets with the runtime catalog and the standard scalars.
@@ -62,6 +65,17 @@ val generatedClientServerClasspath by configurations.creating {
         attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
     }
 }
+// What the generated server sources compile against: the library (the resolver markers, the annotations and ArgumentValue) and what it
+// exposes (graphql-java and the Micronaut annotations), and the reactive streams API for the subscription return type. The Kotlin specs
+// (KotlinInMemoryCompiler) compile the Kotlin output against it with the compiler below.
+val generatedServerClasspath by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_API))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+    }
+}
 // The Kotlin compiler that compiles the Kotlin callers of the generated Java (CodegenKotlinCallerSpec). Its version is the Kotlin of the
 // test suites, which the Micronaut BOM does not manage (it manages 1.9.x); the compiler runs in a process of its own with this class path.
 val kotlinCompiler by configurations.creating {
@@ -91,6 +105,9 @@ dependencies {
     generatedClientServerClasspath(mnGraphql.graphql.java)
     generatedClientServerClasspath(mnLogging.logback.classic)
     kotlinCompiler(libs.kotlin.compiler.embeddable)
+    generatedServerClasspath(platform(libs.micronaut.platform))
+    generatedServerClasspath(projects.micronautGraphqlTools)
+    generatedServerClasspath("org.reactivestreams:reactive-streams")
 }
 
 // The version of this build is the version that the generator stamps on its output (CodegenVersionFile): a build-time resource, so that
@@ -156,6 +173,7 @@ tasks.named<Test>("test") {
     inputs.files(generatedClientClasspath).withPropertyName("generatedClientClasspath")
     inputs.files(generatedClientRuntimeClasspath).withPropertyName("generatedClientRuntimeClasspath")
     inputs.files(kotlinCompiler).withPropertyName("kotlinCompiler")
+    inputs.files(generatedServerClasspath).withPropertyName("generatedServerClasspath")
     inputs.property("legacyCompilerVersion", libs.versions.apollo.legacy.compiler)
     // resolved when the task runs, so that the jar of the client module is built first
     doFirst {
@@ -163,6 +181,7 @@ tasks.named<Test>("test") {
         systemProperty("codegen.client.runtime.classpath", generatedClientRuntimeClasspath.asPath)
         systemProperty("codegen.client.server.classpath", generatedClientServerClasspath.asPath)
         systemProperty("codegen.kotlin.compiler", kotlinCompiler.asPath)
+        systemProperty("codegen.server.classpath", generatedServerClasspath.asPath)
         systemProperty("codegen.legacy.classpath", runCatching { legacyCompiler.resolve().joinToString(File.pathSeparator) }.getOrElse { "" })
     }
     // OptionsDocumentationSpec reads the Javadoc of Options behind Gradle's back.

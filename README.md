@@ -64,6 +64,7 @@ and test it.
 | [`test-suite-codegen-java`](test-suite-codegen-java/README.md) | `:test-suite-codegen-java` | An application whose contracts and models are generated, and the tests that bind them. |
 | [`test-suite-codegen-java-bean`](test-suite-codegen-java-bean/README.md) | `:test-suite-codegen-java-bean` | The same application with mutable bean models, and the tests that bind them. |
 | [`test-suite-codegen-groovy`](test-suite-codegen-groovy/README.md) | `:test-suite-codegen-groovy` | The same application with generated Groovy contracts and models, and the tests that bind them. |
+| [`test-suite-codegen-kotlin`](test-suite-codegen-kotlin/README.md) | `:test-suite-codegen-kotlin` | The same application with Kotlin generated sources, compiled with KSP, and the tests that bind them. |
 | [`test-suite-kotlin`](test-suite-kotlin/README.md) | `:test-suite-kotlin` | The example application in Kotlin, with its tests. |
 | [`test-suite-groovy`](test-suite-groovy/README.md) | `:test-suite-groovy` | The example application in Groovy, with its tests and a native smoke test. |
 | [`test-suite-build`](test-suite-build/README.md) | `:test-suite-build` | Sample projects that apply the compile-time checks the way a consumer's build does, built by Gradle TestKit. |

@@ -11,7 +11,7 @@ with this module. The module is also the Java input of the native-image tests of
 
 ## Responsibility
 
-- `src/main/resources/graphql/schema.graphqls`: the sample schema. It has an object, an interface, two unions (one type belongs to both),
+- `src/main/resources/graphql/schema.graphqls`: the sample schema (`test-suite-codegen-kotlin` has the same file). It has an object, an interface, two unions (one type belongs to both),
   an enum, inputs (two track omission), a resolver field and a field with arguments, a custom scalar, a marker directive (`@open`) that selects an
   interface type, and a subscription.
 - `src/main/java/example/library`: the application. It only implements the generated contracts (one class per contract, no annotation of the
