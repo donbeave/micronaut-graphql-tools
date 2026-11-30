@@ -20,7 +20,7 @@ A response is classified by its status and its body. A body is a GraphQL body wh
 | `GraphQLClientException` with the code `decode-error`.
 
 | Any other answer: 404, a 3xx status, an empty body, a body that is not a GraphQL body (HTML, a JSON array, `{}`, a JSON error of a proxy), or a 4xx or 5xx body that does not decode
-| `GraphQLTransportException` with the status and the headers.
+| `GraphQLTransportException` with the status, the headers and the start of the body.
 
 | A timeout
 | `GraphQLTransportException` with `isTimeout()` set and the code `transport-timeout`.
@@ -29,13 +29,17 @@ A response is classified by its status and its body. A body is a GraphQL body wh
 | `GraphQLTransportException` with the status `-1` and the cause.
 |===
 
-The media type of the response is not checked; the body is.
+The media type of the response is not checked; the body is. A proxy or a gateway that answers 502 with a plain text body and the media type `application/json` is a transport failure like any other: the call ends at once with the exception, and the exception carries what the server sent.
+
+snippet::example.client.UndecodableBodyTest[project-base="test-suite", source="serdeTest", tags="plain-body", indent="0"]
+
+`getBody()` of the exception is the start of the body as text, at most 1024 characters, and empty when the response has no body. A 2xx status with a body that is not JSON at all (a plain text `OK`) is a transport failure with the status and the body. A 2xx status with a body that starts like a GraphQL response and then breaks is the `decode-error` of the table.
 
 == The exceptions
 
 * api:io.micronaut.graphql.tools.client.exceptions.GraphQLClientException[] is the base class, with a `getCode()` (the `code` property in Groovy and Kotlin). It is thrown for a failure of the client itself: `decode-error`, `no-data`, `blocking-on-event-loop`, `missing-operation` and `unsupported-signature`.
 * api:io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException[] (`graphql-errors`) is thrown when the server answered with GraphQL errors and you asked for the data. `getErrors()` lists them and `getResponse()` is the whole response.
-* api:io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException[] (`transport-error` and `transport-timeout`) is thrown when the call failed below GraphQL. `getStatus()` is the HTTP status or `-1`, `getHeaders()` the response headers, `isTimeout()` tells a timeout and `getCause()` is the underlying failure.
+* api:io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException[] (`transport-error` and `transport-timeout`) is thrown when the call failed below GraphQL. `getStatus()` is the HTTP status or `-1`, `getHeaders()` the response headers, `getBody()` the start of the response body, `isTimeout()` tells a timeout and `getCause()` is the underlying failure.
 
 A `GraphQLError` is a record with the message, the locations, the path and the extensions of one error of the response. The `code` that a server puts in `extensions` is data of the application, and the client does not interpret it.
 
