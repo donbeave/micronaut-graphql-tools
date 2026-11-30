@@ -66,6 +66,26 @@ class GraphQLToolsPluginSpec extends Specification {
         project.tasks.getByName('generateClientGraphQL').outputDirectory.get().asFile.path.endsWith('generated/sources/graphqlTools/client')
     }
 
+    def "the container of specs is empty until a build configures one, and codegen of main creates the spec main"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.pluginManager.apply('java')
+        project.pluginManager.apply('io.micronaut.graphql.tools')
+        def extension = project.extensions.getByType(GraphQLToolsExtension)
+
+        expect:
+        extension.codegenSpecs.isEmpty()
+        project.tasks.findByName('generateGraphQL') == null
+        project.configurations.implementation.dependencies.isEmpty()
+
+        when:
+        extension.codegen('main') { it.packageName.set('example') }
+
+        then:
+        extension.codegenSpecs.names == ['main'] as SortedSet
+        project.tasks.findByName('generateGraphQL') instanceof GenerateGraphQLTask
+    }
+
     def "the language is Java, also when the Groovy plugin is applied"() {
         given:
         def java = ProjectBuilder.builder().build()
@@ -75,6 +95,8 @@ class GraphQLToolsPluginSpec extends Specification {
         java.pluginManager.apply('io.micronaut.graphql.tools')
         groovy.pluginManager.apply('groovy')
         groovy.pluginManager.apply('io.micronaut.graphql.tools')
+        java.extensions.getByType(GraphQLToolsExtension).codegen('main') { }
+        groovy.extensions.getByType(GraphQLToolsExtension).codegen('main') { }
 
         then:
         java.extensions.getByType(GraphQLToolsExtension).codegenSpecs.getByName('main').language.get() == 'JAVA'
@@ -85,6 +107,7 @@ class GraphQLToolsPluginSpec extends Specification {
         given:
         def project = ProjectBuilder.builder().build()
         project.pluginManager.apply('io.micronaut.graphql.tools')
+        project.extensions.getByType(GraphQLToolsExtension).codegen('main') { }
 
         expect:
         project.extensions.getByType(GraphQLToolsExtension).codegenSpecs.getByName('main').language.get() ==
@@ -189,6 +212,7 @@ class GraphQLToolsPluginSpec extends Specification {
         project.pluginManager.apply('java')
         project.pluginManager.apply('io.micronaut.graphql.tools')
         project.java.withSourcesJar()
+        project.extensions.getByType(GraphQLToolsExtension).codegen('main') { }
         project.evaluate()
         def generate = project.tasks.getByName('generateGraphQL')
 
