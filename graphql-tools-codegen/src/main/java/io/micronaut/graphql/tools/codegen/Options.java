@@ -158,6 +158,16 @@ import java.util.Objects;
  * @param clientStyle            the shapes of the generated client: {@code DEFAULT} (the default) writes the record style, and
  *                               {@code APOLLO_LEGACY} writes the request class names, the nested layout and the data envelope of
  *                               the older generated-types client libraries. It needs mode {@code CLIENT}.
+ * @param clientPackageLayout    where the generated types of a {@code APOLLO_LEGACY} client are written: {@code FLAT} (the default) is
+ *                               one package, {@code SPLIT} puts the inputs, the enums and the scalar codecs in {@code typePackage}
+ *                               and the fragments in {@code fragmentPackage}. It needs the client style {@code APOLLO_LEGACY}.
+ * @param operationPackages      the package of the request classes of a {@code APOLLO_LEGACY} client: {@code MODEL} (the default) is
+ *                               {@code modelPackage}, {@code SOURCE} adds the dotted directory of the operation document, relative
+ *                               to its operation directory. It needs the client style {@code APOLLO_LEGACY}.
+ * @param typePackage            the package of the inputs, enums and scalar codecs of a {@code SPLIT} client. Default is the empty
+ *                               string, which means {@code <modelPackage>.type}. It needs {@code clientPackageLayout} {@code SPLIT}.
+ * @param fragmentPackage        the package of the fragments of a {@code SPLIT} client. Default is the empty string, which means
+ *                               {@code <modelPackage>.fragment}. It needs {@code clientPackageLayout} {@code SPLIT}.
  * @param clientInterface        the simple name of the generated interface. Default {@code Client}.
  * @param clientId               the {@code id} of the {@code @GraphQLClient} annotation of the generated interface: the service id or
  *                               the URL of the server. Default is the empty string, which leaves the member out.
@@ -219,6 +229,10 @@ public record Options(
         List<String> operationExcludes,
         boolean generateInterface,
         ClientStyle clientStyle,
+        ClientPackageLayout clientPackageLayout,
+        OperationPackages operationPackages,
+        String typePackage,
+        String fragmentPackage,
         String clientInterface,
         String clientId,
         String clientSchema,
@@ -285,6 +299,10 @@ public record Options(
         Objects.requireNonNull(resolverReturnType, "resolverReturnType");
         Objects.requireNonNull(nameConstants, "nameConstants");
         Objects.requireNonNull(clientStyle, "clientStyle");
+        Objects.requireNonNull(clientPackageLayout, "clientPackageLayout");
+        Objects.requireNonNull(operationPackages, "operationPackages");
+        Objects.requireNonNull(typePackage, "typePackage");
+        Objects.requireNonNull(fragmentPackage, "fragmentPackage");
         Objects.requireNonNull(clientInterface, "clientInterface");
         Objects.requireNonNull(clientId, "clientId");
         Objects.requireNonNull(clientSchema, "clientSchema");
@@ -370,7 +388,9 @@ public record Options(
                 .nameConstants(nameConstants)
                 .includes(includes).excludes(excludes).commentsAsDescriptions(commentsAsDescriptions)
                 .operationIncludes(operationIncludes).operationExcludes(operationExcludes)
-                .generateInterface(generateInterface).clientStyle(clientStyle).clientInterface(clientInterface).clientId(clientId)
+                .generateInterface(generateInterface).clientStyle(clientStyle).clientPackageLayout(clientPackageLayout)
+                .operationPackages(operationPackages).typePackage(typePackage).fragmentPackage(fragmentPackage)
+                .clientInterface(clientInterface).clientId(clientId)
                 .clientSchema(clientSchema).duplicateTypes(duplicateTypes).duplicateOperations(duplicateOperations)
                 .deprecatedRequiredInputs(deprecatedRequiredInputs);
     }
@@ -382,6 +402,29 @@ public record Options(
      */
     public String effectiveModelPackage() {
         return modelPackage.isEmpty() ? packageName + ".model" : modelPackage;
+    }
+
+    /**
+     * The package of the inputs, enums and scalar codecs of a client: {@code modelPackage} for the layout {@code FLAT}, and for
+     * {@code SPLIT} {@code typePackage}, or {@code <modelPackage>.type} when it is empty. The other modes and styles write one package,
+     * so it is the model package there.
+     *
+     * @return the package
+     */
+    public String effectiveTypePackage() {
+        return clientPackageLayout == ClientPackageLayout.FLAT ? effectiveModelPackage()
+                : typePackage.isEmpty() ? effectiveModelPackage() + ".type" : typePackage;
+    }
+
+    /**
+     * The package of the fragments of a client: {@code modelPackage} for the layout {@code FLAT}, and for {@code SPLIT}
+     * {@code fragmentPackage}, or {@code <modelPackage>.fragment} when it is empty.
+     *
+     * @return the package
+     */
+    public String effectiveFragmentPackage() {
+        return clientPackageLayout == ClientPackageLayout.FLAT ? effectiveModelPackage()
+                : fragmentPackage.isEmpty() ? effectiveModelPackage() + ".fragment" : fragmentPackage;
     }
 
     /**
@@ -485,6 +528,10 @@ public record Options(
         private List<String> operationExcludes = List.of();
         private boolean generateInterface;
         private ClientStyle clientStyle = ClientStyle.DEFAULT;
+        private ClientPackageLayout clientPackageLayout = ClientPackageLayout.FLAT;
+        private OperationPackages operationPackages = OperationPackages.MODEL;
+        private String typePackage = "";
+        private String fragmentPackage = "";
         private String clientInterface = DEFAULT_CLIENT_INTERFACE;
         private String clientId = "";
         private DuplicateTypes duplicateTypes = DuplicateTypes.ERROR;
@@ -1014,6 +1061,50 @@ public record Options(
         }
 
         /**
+         * Sets {@code clientPackageLayout}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder clientPackageLayout(ClientPackageLayout value) {
+            this.clientPackageLayout = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code operationPackages}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder operationPackages(OperationPackages value) {
+            this.operationPackages = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code typePackage}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder typePackage(String value) {
+            this.typePackage = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code fragmentPackage}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder fragmentPackage(String value) {
+            this.fragmentPackage = value;
+            return this;
+        }
+
+        /**
          * Sets {@code clientInterface}.
          *
          * @param value the value
@@ -1099,7 +1190,8 @@ public record Options(
                     dataFetcherResultFields, directiveAnnotations, contractAnnotations, modelAnnotations, typeContracts, resolverFields, parameterizedFieldResolvers, interfaceContracts, typeMappings,
                     typeMappingsFromDependencies, scalarWireForms, unmappedScalars, scalarCodecs, nameConstants,
                     includes, excludes, commentsAsDescriptions, operationIncludes, operationExcludes,
-                    generateInterface, clientStyle, clientInterface, clientId, clientSchema, duplicateTypes, duplicateOperations,
+                    generateInterface, clientStyle, clientPackageLayout, operationPackages, typePackage, fragmentPackage, clientInterface, clientId,
+                    clientSchema, duplicateTypes, duplicateOperations,
                     deprecatedRequiredInputs);
         }
     }

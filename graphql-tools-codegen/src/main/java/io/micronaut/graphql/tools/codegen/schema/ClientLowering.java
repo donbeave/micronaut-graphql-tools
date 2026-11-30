@@ -33,7 +33,9 @@ import graphql.language.TypeName;
 import graphql.language.VariableDefinition;
 import io.micronaut.graphql.tools.codegen.ClientStyle;
 import io.micronaut.graphql.tools.codegen.Diagnostic;
+import io.micronaut.graphql.tools.codegen.Language;
 import io.micronaut.graphql.tools.codegen.Options;
+import io.micronaut.graphql.tools.codegen.OperationPackages;
 import io.micronaut.graphql.tools.codegen.Origin;
 import io.micronaut.graphql.tools.codegen.ir.AbstractType;
 import io.micronaut.graphql.tools.codegen.ir.ModelType;
@@ -100,10 +102,15 @@ final class ClientLowering {
     private static final Set<String> READER_TYPES = Set.of("Wire", "Reader", FRAGMENTS);
 
     private final Lowering lowering;
+    // the path of each operation document relative to its own directory, by its origin: the directory is the package of a request class
+    private Map<String, String> relativePaths = Map.of();
     private final MergedSchema schema;
     private final List<Diagnostic> diagnostics;
     private final Options options;
     private final String modelPackage;
+    private final String fragmentPackage;
+    // the package of the types that named() makes: the model package, and the fragment package while a fragment is lowered
+    private String home;
     private final Map<String, Set<String>> supertypes = new HashMap<>();
     // the fragments with __typename injected, one instance for each name, so that the selections of two operations that spread a
     // fragment are the same nodes
@@ -120,7 +127,7 @@ final class ClientLowering {
     private final boolean nesting;
     // the styles in which every result record has the field __typename, which the document always selects
     private final boolean typenames;
-    // the request classes of the nested styles, by simple name: the types of an operation are nested in its request class
+    // the request classes of the nested styles, by qualified name: the types of an operation are nested in its request class
     private final Map<String, String> requestClasses = new HashMap<>();
     // the nested types of the operation that is lowered: its request class and the names that it holds; null outside such an operation
     private Scope scope;
@@ -131,12 +138,15 @@ final class ClientLowering {
         this.diagnostics = diagnostics;
         this.options = lowering.options();
         this.modelPackage = options.effectiveModelPackage();
+        this.fragmentPackage = options.effectiveFragmentPackage();
+        this.home = modelPackage;
         // the styles that nest the types of an operation in its request class and read the whole data object
         this.nesting = options.clientStyle() == ClientStyle.APOLLO_LEGACY;
         this.typenames = options.clientStyle() != ClientStyle.DEFAULT;
     }
 
     Result lower(OperationDocuments.Parsed parsed) {
+        relativePaths = parsed.relative();
         ClientSchema.Built built = ClientSchema.build(schema, options.deprecatedRequiredInputs(), diagnostics);
         if (built.schema() == null) {
             diagnostics.add(built.diagnostic());
@@ -245,20 +255,50 @@ final class ClientLowering {
     // the request class of a nested style: the operation name with the suffix of its kind unless it already ends with it
     private Names requestClass(String name, String base, Operation kind, Origin origin) {
         String suffix = kind.name().charAt(0) + kind.name().substring(1).toLowerCase(java.util.Locale.ROOT);
-        Names request = named(name, base.endsWith(suffix) ? base : base + suffix);
-        String clash = requestClasses.putIfAbsent(request.simpleName(), name);
+        Names request = named(name, base.endsWith(suffix) ? base : base + suffix, operationPackage(name, origin));
+        String clash = requestClasses.putIfAbsent(request.qualifiedName(), name);
         if (clash != null) {
             collision("The operations '" + clash + "' and '" + name + "' both generate the request class " + request.qualifiedName()
                     + ". Rename one of them.", origin);
         }
         for (String type : schema.types.keySet()) {
             Names generated = lowering.namesOf(type);
-            if (type.equals(request.simpleName()) || generated != null && generated.qualifiedName().equals(request.qualifiedName())) {
+            boolean samePackage = generated == null || generated.packageName().equals(request.packageName());
+            if (type.equals(request.simpleName()) && samePackage || generated != null && generated.qualifiedName().equals(request.qualifiedName())) {
                 collision("The request class " + request.qualifiedName() + " of the operation '" + name + "' has the name of the schema type '"
                         + type + "'. Rename the operation or the type, or set typeNamePrefix or typeNameSuffix.", origin);
             }
         }
         return request;
+    }
+
+    // the package of a request class: the model package, and with the operation packages of the source the dotted directory of its document
+    private String operationPackage(String name, Origin origin) {
+        if (options.operationPackages() != OperationPackages.SOURCE) {
+            return modelPackage;
+        }
+        String relative = relativePaths.getOrDefault(origin.path(), origin.path());
+        int slash = relative.lastIndexOf('/');
+        if (slash <= 0) {
+            return modelPackage;
+        }
+        StringBuilder packageName = new StringBuilder(modelPackage);
+        for (String segment : relative.substring(0, slash).split("/")) {
+            if (!isPackageSegment(segment)) {
+                diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.INVALID_OPERATION_PACKAGE, "The document "
+                        + origin.path() + " of the operation '" + name + "' is in a directory with the segment '" + segment
+                        + "', which is not a Java package name, and operationPackages SOURCE makes the package of the request class from it."
+                        + " Rename the directory, or use operationPackages MODEL.", null, origin));
+                return modelPackage;
+            }
+            packageName.append('.').append(segment);
+        }
+        return packageName.toString();
+    }
+
+    private static boolean isPackageSegment(String segment) {
+        return !segment.isEmpty() && Character.isJavaIdentifierStart(segment.codePointAt(0))
+                && segment.codePoints().allMatch(Character::isJavaIdentifierPart) && ReservedNames.languageOf(Language.JAVA, segment) == null;
     }
 
     private void collision(String message, Origin origin) {
@@ -649,11 +689,14 @@ final class ClientLowering {
             return known;
         }
         Scope outer = scope;
+        String outerHome = home;
         scope = null;
+        home = fragmentPackage;
         try {
             return newFragmentInterface(name);
         } finally {
             scope = outer;
+            home = outerHome;
         }
     }
 
@@ -902,7 +945,11 @@ final class ClientLowering {
     // ----- names
 
     private Names named(String sdlName, String path) {
-        return new Names(sdlName, modelPackage, options.typeNamePrefix() + path + options.typeNameSuffix());
+        return named(sdlName, path, home);
+    }
+
+    private Names named(String sdlName, String path, String packageName) {
+        return new Names(sdlName, packageName, options.typeNamePrefix() + path + options.typeNameSuffix());
     }
 
     // a type of the operation in a nested style: a nested type of the request class

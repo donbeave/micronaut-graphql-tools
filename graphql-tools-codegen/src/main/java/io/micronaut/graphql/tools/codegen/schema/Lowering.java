@@ -473,7 +473,7 @@ final class Lowering {
     }
 
     private void nameTypes() {
-        String modelPackage = options.effectiveModelPackage();
+        String typePackage = options.effectiveTypePackage();
         for (MergedType type : schema.types.values()) {
             boolean generated;
             if (type.kind == Kind.SCALAR) {
@@ -482,7 +482,7 @@ final class Lowering {
                 generated = !isRoot(type) && !external(type.name);
             }
             if (generated) {
-                names.put(type.name, new Names(type.name, modelPackage,
+                names.put(type.name, new Names(type.name, typePackage,
                         options.typeNamePrefix() + type.name + options.typeNameSuffix()));
             }
         }

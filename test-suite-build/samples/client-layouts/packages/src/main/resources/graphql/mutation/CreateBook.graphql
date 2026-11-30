@@ -1,0 +1,7 @@
+mutation CreateBook($input: BookInput!) {
+  createBook(input: $input) {
+    id
+    title
+    genre
+  }
+}

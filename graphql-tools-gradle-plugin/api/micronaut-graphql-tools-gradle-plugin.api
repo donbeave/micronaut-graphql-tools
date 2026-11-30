@@ -31,6 +31,7 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getTypeMappingsFromDependencies();
   public abstract org.gradle.api.provider.Property<java.lang.String> getClientId();
   public abstract org.gradle.api.provider.Property<java.lang.String> getClientInterface();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getClientPackageLayout();
   public abstract org.gradle.api.provider.Property<java.lang.String> getClientSchema();
   public abstract org.gradle.api.provider.Property<java.lang.String> getClientStyle();
   public abstract org.gradle.api.provider.Property<java.lang.String> getCompatibility();
@@ -38,6 +39,7 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.Property<java.lang.String> getDeprecatedRequiredInputs();
   public abstract org.gradle.api.provider.Property<java.lang.String> getDuplicateOperations();
   public abstract org.gradle.api.provider.Property<java.lang.String> getDuplicateTypes();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getFragmentPackage();
   public abstract org.gradle.api.provider.Property<java.lang.String> getGeneratedAnnotation();
   public abstract org.gradle.api.provider.Property<java.lang.String> getInputOmission();
   public abstract org.gradle.api.provider.Property<java.lang.String> getLanguage();
@@ -47,6 +49,7 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.Property<java.lang.String> getNameConstants();
   public abstract org.gradle.api.provider.Property<java.lang.String> getNamesPackage();
   public abstract org.gradle.api.provider.Property<java.lang.String> getNullableAnnotation();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getOperationPackages();
   public abstract org.gradle.api.provider.Property<java.lang.String> getPackageName();
   public abstract org.gradle.api.provider.Property<java.lang.String> getResolverPackage();
   public abstract org.gradle.api.provider.Property<java.lang.String> getResolverReturnType();
@@ -57,6 +60,7 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.Property<java.lang.String> getTypeContracts();
   public abstract org.gradle.api.provider.Property<java.lang.String> getTypeNamePrefix();
   public abstract org.gradle.api.provider.Property<java.lang.String> getTypeNameSuffix();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getTypePackage();
   public abstract org.gradle.api.provider.Property<java.lang.String> getUnmappedScalars();
   public io.micronaut.graphql.tools.gradle.CodegenSpec(java.lang.String);
   public java.lang.String getName();

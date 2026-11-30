@@ -1,0 +1,30 @@
+type Query {
+  book(id: ID!): Book
+  books(filter: BookFilter): [Book!]!
+  version: String!
+}
+
+type Mutation {
+  createBook(input: BookInput!): Book!
+}
+
+type Book {
+  id: ID!
+  title: String!
+  genre: Genre!
+}
+
+input BookInput {
+  title: String!
+  genre: Genre!
+}
+
+input BookFilter {
+  genre: Genre
+  titleContains: String
+}
+
+enum Genre {
+  FICTION
+  POETRY
+}

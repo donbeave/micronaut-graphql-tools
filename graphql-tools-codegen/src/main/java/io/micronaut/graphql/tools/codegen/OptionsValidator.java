@@ -59,6 +59,8 @@ final class OptionsValidator {
             qualifiedName("packageName", options.packageName());
         }
         optionalQualifiedName("modelPackage", options.modelPackage());
+        optionalQualifiedName("typePackage", options.typePackage());
+        optionalQualifiedName("fragmentPackage", options.fragmentPackage());
         optionalQualifiedName("resolverPackage", options.resolverPackage());
         optionalQualifiedName("namesPackage", options.namesPackage());
         optionalQualifiedName("generatedAnnotation", options.generatedAnnotation());
@@ -142,6 +144,7 @@ final class OptionsValidator {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "clientStyle",
                     "The option clientStyle " + options.clientStyle() + " shapes a client, so it needs mode CLIENT, not " + options.mode() + "."));
         }
+        packageLayout();
         if (options.kotlinSuspend() && options.language() != Language.KOTLIN) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "kotlinSuspend",
                     "The option kotlinSuspend needs language KOTLIN, not " + options.language() + "."));
@@ -170,6 +173,29 @@ final class OptionsValidator {
         if (options.mode() == Mode.CLIENT && options.language() != Language.JAVA) {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "mode",
                     "The option mode CLIENT generates Java only, so language must be JAVA, not " + options.language() + "."));
+        }
+    }
+
+    // the options of the package layout shape the legacy client style, and the packages of a layout that is not split have no use
+    private void packageLayout() {
+        boolean legacy = options.mode() == Mode.CLIENT && options.clientStyle() == ClientStyle.APOLLO_LEGACY;
+        String need = "it needs mode CLIENT and clientStyle APOLLO_LEGACY, not mode " + options.mode() + " and clientStyle "
+                + options.clientStyle() + ".";
+        if (!legacy && options.clientPackageLayout() != ClientPackageLayout.FLAT) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "clientPackageLayout",
+                    "The option clientPackageLayout " + options.clientPackageLayout() + " lays out the legacy client style, so " + need));
+        }
+        if (!legacy && options.operationPackages() != OperationPackages.MODEL) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "operationPackages",
+                    "The option operationPackages " + options.operationPackages() + " lays out the legacy client style, so " + need));
+        }
+        if (options.clientPackageLayout() != ClientPackageLayout.SPLIT) {
+            for (String[] option : new String[][] {{"typePackage", options.typePackage()}, {"fragmentPackage", options.fragmentPackage()}}) {
+                if (!option[1].isEmpty()) {
+                    found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, option[0], "The option " + option[0]
+                            + " is the package of a split client, so it needs clientPackageLayout SPLIT, not " + options.clientPackageLayout() + "."));
+                }
+            }
         }
     }
 

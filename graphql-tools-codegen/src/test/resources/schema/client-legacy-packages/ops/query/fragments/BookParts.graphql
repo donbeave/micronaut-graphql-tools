@@ -1,0 +1,5 @@
+fragment BookParts on Book {
+  id
+  title
+  genre
+}

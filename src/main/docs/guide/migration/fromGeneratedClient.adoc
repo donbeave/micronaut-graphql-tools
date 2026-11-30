@@ -77,7 +77,7 @@ A caller always receives generated records, sealed interfaces and enums, never a
 [[migrationBuild]]
 == The build
 
-Each client is one generation unit with its own package, its own output directory and, in Gradle, its own task. Two clients of one project, or one schema read in two styles, are two units. The styles never mix in one package.
+Each client is one generation unit with its own package (or, with the <<codegenClientPackages,package layout>> of the legacy style, its own packages), its own output directory and, in Gradle, its own task. Two clients of one project, or one schema read in two styles, are two units. The styles never mix in one package.
 
 In Gradle, a spec is a unit. The `main` spec is the one of `graphqlTools { codegen { } }`, and a named spec adds a task and an output directory of its own (the task of the spec `legacy` is `generateLegacyGraphQL`). Here the second unit reads the same schema in the legacy style:
 
@@ -94,6 +94,19 @@ include::{samples}/maven-plugin-client/pom.xml[tags=client-executions]
 ----
 
 Kotlin and Groovy projects compile the generated Java with the settings that the <<codegenGradlePluginClient,Gradle plugin>> and <<codegenMavenPluginClient,Maven plugin>> pages show, so a class of the generated sources cannot refer to a Kotlin or Groovy class of the project. This matters for a scalar codec of your own: it is a Java class, in every project.
+
+[[migrationPackages]]
+=== Packages of the generated types
+
+The legacy style writes every generated type of a client to `modelPackage`, so the import `example.FindBookQuery` and the import `example.type.BookInput` cannot both compile against one value. A client whose callers import the request classes from a root package, the inputs and the enums from a `type` package and the fragments from a `fragment` package sets `clientPackageLayout` to `SPLIT`. A client whose request classes are in packages that follow the directories of the operation documents (`example.query.FindBookQuery` for `query/FindBook.graphql`) also sets `operationPackages` to `SOURCE`. Both options are explained in the <<codegenClientPackages,package layout>> section of the code generation page, and need `clientStyle` `APOLLO_LEGACY`; the statements above that a client is one package and that the inputs and the enums are in `modelPackage` describe the default, `FLAT`.
+
+With both options set, the request classes come from the packages of their document directories, the input and the enum from `type` and the fragment from `fragment`, and a test imports them as the old one did. This query has a fragment:
+
+snippet::example.client.PackageLayoutTest[project-base="test-suite", source="serdeTest", tags="query", indent="0"]
+
+And this mutation takes an input and reads an enum:
+
+snippet::example.client.PackageLayoutTest[project-base="test-suite", source="serdeTest", tags="mutation", indent="0"]
 
 [[migrationBeforeAfter]]
 == A test, before and after
@@ -203,7 +216,7 @@ These are open and tracked. Each has a workaround or a narrow trigger.
 == A procedure that ports one test class at a time
 
 . Add the build unit of the client, in the legacy style when the tests use builders and accessors, and generate. Nothing else of the project changes.
-. Pick a test class. Change its imports to the generated package and the line that executes the request to `GraphQLHttpClient`, or to your wrapper. Keep the assertions.
+. Pick a test class. Change its imports to the generated packages (the request classes, `type` and `fragment` of a legacy client that has the package layout `SPLIT`, and `operationPackages` `SOURCE` when the old classes were in packages that follow the document directories) and the line that executes the request to `GraphQLHttpClient`, or to your wrapper. Keep the assertions.
 . Run the class against the server. A failure of the generation names a name that clashes or a scalar that has no class (`unmapped-scalar`), and `build()` throws for a required position that was never set: fix the document, the mapping or the codec, in that unit only.
 . Move on to the next class. There is no shim between the two clients: a class uses one of them.
 . When the last class is ported, remove the old client from the build. A new test uses the default style.

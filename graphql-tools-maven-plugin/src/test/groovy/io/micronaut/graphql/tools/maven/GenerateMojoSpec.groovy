@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.maven
 
+import io.micronaut.graphql.tools.codegen.ClientPackageLayout
 import io.micronaut.graphql.tools.codegen.ClientStyle
 import io.micronaut.graphql.tools.codegen.Compatibility
 import io.micronaut.graphql.tools.codegen.DeprecatedRequiredInputs
@@ -25,6 +26,7 @@ import io.micronaut.graphql.tools.codegen.Language
 import io.micronaut.graphql.tools.codegen.Mode
 import io.micronaut.graphql.tools.codegen.ModelStyle
 import io.micronaut.graphql.tools.codegen.NameConstants
+import io.micronaut.graphql.tools.codegen.OperationPackages
 import io.micronaut.graphql.tools.codegen.SealedAbstractTypes
 import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.codegen.RootContracts
@@ -130,6 +132,10 @@ class GenerateMojoSpec extends Specification {
             <operationExcludes><operationExclude>**/draft/**</operationExclude></operationExcludes>
             <generateInterface>true</generateInterface>
             <clientStyle>APOLLO_LEGACY</clientStyle>
+            <clientPackageLayout>SPLIT</clientPackageLayout>
+            <operationPackages>SOURCE</operationPackages>
+            <typePackage>example.types</typePackage>
+            <fragmentPackage>example.parts</fragmentPackage>
             <clientInterface>BookClient</clientInterface>
             <clientId>books</clientId>
             <clientSchema>books-schema</clientSchema>
@@ -156,7 +162,8 @@ class GenerateMojoSpec extends Specification {
                 .typeMappings([Date: 'java.time.LocalDate', 'Book.title': 'example.Title'])
                 .nameConstants(NameConstants.TYPES).includes(['**/*.gql']).excludes(['**/draft/**'])
                 .commentsAsDescriptions(true).operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
-                .generateInterface(true).clientStyle(ClientStyle.APOLLO_LEGACY).clientInterface('BookClient').clientId('books').clientSchema('books-schema')
+                .generateInterface(true).clientStyle(ClientStyle.APOLLO_LEGACY).clientPackageLayout(ClientPackageLayout.SPLIT)
+                .operationPackages(OperationPackages.SOURCE).typePackage('example.types').fragmentPackage('example.parts').clientInterface('BookClient').clientId('books').clientSchema('books-schema')
                 .duplicateTypes(DuplicateTypes.MERGE).duplicateOperations(DuplicateOperations.DEDUPLICATE)
                 .deprecatedRequiredInputs(DeprecatedRequiredInputs.ALLOW).build()
     }
