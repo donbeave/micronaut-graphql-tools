@@ -125,7 +125,7 @@ class GenerateTaskFunctionalSpec extends PluginFunctionalSpec {
         given:
         settings()
         schema()
-        write('build.gradle.kts', kotlinBuild('codegen { mode = Mode.CLIENT; language = Language.GROOVY }'))
+        write('build.gradle.kts', kotlinBuild('codegen { mode = Mode.CLIENT; language = Language.GROOVY }', 'java\ngroovy'))
 
         when:
         def result = buildAndFail(gradle, 'generateGraphQL')

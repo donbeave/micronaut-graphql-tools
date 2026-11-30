@@ -31,6 +31,7 @@ import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.IgnoreEmptyDirectories;
 import org.gradle.api.tasks.InputFiles;
+import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
@@ -166,6 +167,30 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
     @OutputDirectory
     public abstract DirectoryProperty getResourcesDirectory();
 
+    /**
+     * The name of the spec, for the messages of the checks that run before the task deletes anything.
+     *
+     * @return the name
+     */
+    @Internal
+    public abstract Property<String> getSpecName();
+
+    /**
+     * The directories that the output and resources directories must not equal or contain, by description.
+     *
+     * @return the directories
+     */
+    @Internal
+    public abstract MapProperty<String, String> getProtectedDirectories();
+
+    /**
+     * The id of the plugin that compiles the language of the spec when it is not applied, empty otherwise.
+     *
+     * @return the plugin id or an empty string
+     */
+    @Internal
+    public abstract Property<String> getMissingLanguagePlugin();
+
     @Inject
     protected abstract WorkerExecutor getWorkerExecutor();
 
@@ -175,12 +200,26 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
     @Inject
     protected abstract ProjectLayout getProjectLayout();
 
+    private void verifyDirectories(File output, File resources) {
+        String spec = getSpecName().get();
+        String projectDirectory = getProjectLayout().getProjectDirectory().getAsFile().getAbsolutePath();
+        String plugin = getMissingLanguagePlugin().getOrElse("");
+        if (!plugin.isEmpty()) {
+            throw new GradleException("The spec '" + spec + "' has language " + getOptions().get().getOrDefault("language", "") + ", but the plugin "
+                    + plugin + " is not applied, so nothing compiles its output.");
+        }
+        PathGuards.verifyOwnDirectories(spec, projectDirectory, output, resources);
+        PathGuards.verifyDirectories(spec, projectDirectory, getProtectedDirectories().get(), "output directory", "outputDirectory", output);
+        PathGuards.verifyDirectories(spec, projectDirectory, getProtectedDirectories().get(), "resources directory", "resourcesDirectory", resources);
+    }
+
     /** Recreates the output directory and runs the generator in an isolated worker. */
     @TaskAction
     public void generate() {
         VersionAlignment.verify(getPluginVersion().get(), getResolvedToolsArtifacts().get());
         File output = getOutputDirectory().get().getAsFile();
         File resources = getResourcesDirectory().get().getAsFile();
+        verifyDirectories(output, resources);
         getFileSystemOperations().delete(spec -> spec.delete(output, resources));
         try {
             Files.createDirectories(output.toPath());
