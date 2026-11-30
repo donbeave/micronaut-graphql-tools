@@ -1,8 +1,12 @@
+// tag::imports[]
+import io.micronaut.graphql.tools.gradle.Mode
+// end::imports[]
+
 // tag::canonical[]
 // client-a/build.gradle.kts, and the same in client-b with another packageName
 graphqlTools {
     codegen {
-        mode = "CLIENT"
+        mode = Mode.CLIENT
         packageName = "example.b"
         schemaDirs.from(rootProject.file("canonical/schema"))
         operationDirs.from(rootProject.file("canonical/operations"))

@@ -1,3 +1,7 @@
+// tag::imports[]
+import io.micronaut.graphql.tools.gradle.Language
+// end::imports[]
+
 plugins {
     id("org.jetbrains.kotlin.jvm")
     id("org.jetbrains.kotlin.kapt")
@@ -39,7 +43,7 @@ dependencies {
 
 graphqlTools {
     codegen {
-        language = "KOTLIN"
+        language = Language.KOTLIN
         packageName = "example.api"
         schemaDirs.setFrom("src/main/resources/graphql")
     }

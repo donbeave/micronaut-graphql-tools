@@ -1,3 +1,7 @@
+// tag::imports[]
+import io.micronaut.graphql.tools.gradle.RootContracts
+// end::imports[]
+
 plugins {
     java
     id("io.micronaut.graphql.tools")
@@ -34,7 +38,7 @@ graphqlTools {
     addRuntimeDependency = false
     codegen {
         packageName = "example"
-        rootContracts = "NONE"
+        rootContracts = RootContracts.NONE
     }
 }
 // end::generation[]

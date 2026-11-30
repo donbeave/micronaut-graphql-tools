@@ -375,7 +375,7 @@ It combines with `generateInterface`, `scalarWireForms`, `typeMappings` and `nul
 
 [source,kotlin]
 ----
-include::{samples}/client-layouts/styles/build.gradle.kts[tags=styles]
+include::{samples}/client-layouts/styles/build.gradle.kts[tags=imports;styles]
 ----
 
 [[codegenClientPackages]]
@@ -412,7 +412,7 @@ The check of the generated names runs for each package and names it, so an opera
 
 [source,kotlin]
 ----
-include::{samples}/client-layouts/packages/build.gradle.kts[tags=packages]
+include::{samples}/client-layouts/packages/build.gradle.kts[tags=imports;packages]
 ----
 
 [[codegenClientVerified]]
@@ -443,7 +443,7 @@ A custom scalar is the Java class that `typeMappings` names for it, and in clien
 
 [source,kotlin]
 ----
-include::{samples}/client-layouts/scalars/build.gradle.kts[tags=scalars]
+include::{samples}/client-layouts/scalars/build.gradle.kts[tags=imports;scalars]
 ----
 
 [[codegenClientBuild]]
@@ -468,14 +468,14 @@ A consumer chooses between two layouts with the options that exist already.
 
 [source,kotlin]
 ----
-include::{samples}/client-layouts/client-a/build.gradle.kts[tags=canonical]
+include::{samples}/client-layouts/client-a/build.gradle.kts[tags=imports;canonical]
 ----
 
 *Separate generation units* are one spec for each client in one module, each with its own schema or operations, package, task and output directory. The spec `main` exists in every build: `enabled = false` turns it off, so that it needs no package and adds no dependency. The type mappings file is one file of a module, so one unit publishes it and the others set `publishTypeMappings = false`; the build fails with the names of the specs when two units publish it:
 
 [source,kotlin]
 ----
-include::{samples}/client-layouts/units/build.gradle.kts[tags=units]
+include::{samples}/client-layouts/units/build.gradle.kts[tags=imports;units]
 ----
 
 Each unit has its own task (`generateCatalogGraphQL`) and output directory (`build/generated/sources/graphqlTools/catalog`), so an edit of one document runs the task of the units that read it and no other. In Maven a unit is an `<execution>` with its own `<id>` and `<outputDirectory>`, which also holds the incremental state of the execution; the <<codegenMavenPluginClient,Maven page>> shows two executions.

@@ -1,7 +1,11 @@
+// tag::imports[]
+import io.micronaut.graphql.tools.gradle.Mode
+// end::imports[]
+
 // tag::scalars[]
 graphqlTools {
     codegen {
-        mode = "CLIENT"
+        mode = Mode.CLIENT
         packageName = "example.books"
         typeMappings.put("Big", "java.lang.Long")
         scalarWireForms.put("Big", "STRING")
