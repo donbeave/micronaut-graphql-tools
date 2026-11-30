@@ -135,6 +135,7 @@ class CrossLanguageManifestTest {
             Matcher implementation = IMPLEMENTATION.matcher(cells[0]);
             assertTrue(implementation.matches(), suite + ": no implementation in " + line);
             cells[0] = "#" + implementation.group(1);
+            cells[1] = cells[1].replace("kotlinx.coroutines.flow.Flow<", "org.reactivestreams.Publisher<");
             out.add(row.group(1) + " -> " + kind + " ; " + String.join(" ; ", cells));
         }
         return out;

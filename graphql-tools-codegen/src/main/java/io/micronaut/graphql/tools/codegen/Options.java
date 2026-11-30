@@ -97,7 +97,8 @@ import java.util.Objects;
  * @param kotlinSuspend          whether a Kotlin contract method is {@code suspend}. Default {@code false}; it needs the language
  *                               {@code KOTLIN}.
  * @param subscriptionReturnType the class name of the type that a subscription method returns. Default
- *                               {@code org.reactivestreams.Publisher}.
+ *                               {@code org.reactivestreams.Publisher}; {@code kotlinx.coroutines.flow.Flow} needs the
+ *                               language {@code KOTLIN}.
  * @param resolverReturnType     what a query, mutation or type contract method returns: {@code PLAIN} (the default, the value itself),
  *                               {@code COMPLETION_STAGE} ({@code java.util.concurrent.CompletionStage<T>}) or the qualified name of a
  *                               generic class with one type argument, a {@code CompletionStage} subtype or a single-value publisher such
@@ -254,6 +255,9 @@ public record Options(
 
     /** The default of {@code operationIncludes}. */
     public static final List<String> DEFAULT_OPERATION_INCLUDES = List.of("**/*.graphql");
+
+    /** The {@code subscriptionReturnType} of a Kotlin subscription that returns a coroutine flow. */
+    static final String KOTLIN_FLOW = "kotlinx.coroutines.flow.Flow";
 
     /**
      * Creates the options, keeping immutable copies of the lists and the map.

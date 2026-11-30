@@ -37,12 +37,12 @@ import java.time.Instant
 
 @Singleton
 class BookQuery(private val library: Library) : BookQueryResolver {
-    override fun book(id: String): Book? = library.book(id)
+    override suspend fun book(id: String): Book? = library.book(id)
 }
 
 @Singleton
 class BooksQuery(private val library: Library) : BooksQueryResolver {
-    override fun books(filter: BookFilter?): List<Book> = library.books()
+    override suspend fun books(filter: BookFilter?): List<Book> = library.books()
         .filter { book -> filter == null || filter.title.asOptional().map { book.title.contains(it) }.orElse(true) }
         .filter { book -> filter == null || filter.genre.asOptional().map { book.genre == it }.orElse(true) }
         .filter { book -> filter == null || filter.minYear.asOptional().map { book.year >= it }.orElse(true) }
@@ -50,32 +50,32 @@ class BooksQuery(private val library: Library) : BooksQueryResolver {
 
 @Singleton
 class NodeQuery(private val library: Library) : NodeQueryResolver {
-    override fun node(id: String): Node? =
+    override suspend fun node(id: String): Node? =
         library.book(id) ?: library.author(id) ?: library.allReviews().firstOrNull { it.id == id }
 }
 
 @Singleton
 class SearchQuery(private val library: Library) : SearchQueryResolver {
-    override fun search(text: String): List<SearchResult> =
+    override suspend fun search(text: String): List<SearchResult> =
         library.books().filter { it.title.contains(text) } + library.authors().filter { it.name.contains(text) }
 }
 
 @Singleton
 class CitationsQuery(private val library: Library) : CitationsQueryResolver {
-    override fun citations(): List<Citation> = library.books() + library.allReviews()
+    override suspend fun citations(): List<Citation> = library.books() + library.allReviews()
 }
 
 @Singleton
 class NotesQuery : NotesQueryResolver {
-    override fun notes(): List<Note> = listOf(NoteEntity("n1", "first"), NoteEntity("n2", "second"))
+    override suspend fun notes(): List<Note> = listOf(NoteEntity("n1", "first"), NoteEntity("n2", "second"))
 }
 
 @Singleton
 class StartedQuery : StartedQueryResolver {
-    override fun started(): Instant = Library.STARTED
+    override suspend fun started(): Instant = Library.STARTED
 }
 
 @Singleton
 class ShelfQuery : ShelfQueryResolver {
-    override fun shelf(id: String): Shelf? = if (id == "s1") Shelf("s1", true, "Atlas") else null
+    override suspend fun shelf(id: String): Shelf? = if (id == "s1") Shelf("s1", true, "Atlas") else null
 }

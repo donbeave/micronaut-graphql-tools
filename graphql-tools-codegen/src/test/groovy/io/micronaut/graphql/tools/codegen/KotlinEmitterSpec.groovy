@@ -278,6 +278,9 @@ type Query {
         'optional'            | contractOptions().optionalForNullable(true).build()
         'data-fetcher-result' | contractOptions().dataFetcherResultFields(['Query.book', 'Query.books[]', 'Book.reviews[]', 'Book.editors[]']).build()
         'suspend'             | contractOptions().kotlinSuspend(true).build()
+        'flow'                | contractOptions().subscriptionReturnType('kotlinx.coroutines.flow.Flow').build()
+        'suspend-flow'        | contractOptions().kotlinSuspend(true).subscriptionReturnType('kotlinx.coroutines.flow.Flow')
+                .environmentParameter(true).throwsException(true).build()
         'combined'            | contractOptions().resolverReturnType('COMPLETION_STAGE').environmentParameter(true).throwsException(true)
                 .optionalForNullable(true).dataFetcherResultFields(['Query.book', 'Query.books[]', 'Book.reviews']).build()
     }

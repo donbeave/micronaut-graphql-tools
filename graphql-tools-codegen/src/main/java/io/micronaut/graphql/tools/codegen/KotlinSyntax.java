@@ -83,14 +83,15 @@ final class KotlinSyntax {
             if (escaped.charAt(i) == '&') {
                 String reference = referenceAt(escaped, i);
                 if (reference != null) {
-                    out.append(switch (reference) {
+                    char decoded = switch (reference) {
                         case "&amp;" -> '&';
                         case "&lt;" -> '<';
                         case "&#64;" -> '@';
                         case "&#92;" -> '\\';
                         case "&#47;" -> '/';
                         default -> '*';
-                    });
+                    };
+                    out.append(decoded);
                     i += reference.length();
                     continue;
                 }
