@@ -1,0 +1,30 @@
+query GetShelf($id: ID!) {
+  shelf(id: $id) {
+    ...ShelfParts
+  }
+}
+
+query GetShelves {
+  shelves {
+    name
+    ...ShelfParts
+  }
+}
+
+query GetDetails($id: ID!) {
+  shelf(id: $id) {
+    ...ShelfDetails
+  }
+}
+
+query FindFound($text: String!) {
+  find(text: $text) {
+    __typename
+    ... on Item {
+      ...ItemParts
+    }
+    ... on Shelf {
+      ...ShelfParts
+    }
+  }
+}

@@ -443,6 +443,9 @@ final class ClientEmitter implements Emitter {
             TypeSpec.Builder spec = TypeSpec.recordBuilder(WIRE);
             JavaEmitter.generated(spec, options);
             spec.addAnnotation(DESERIALIZABLE);
+            if (fragmentRecords.contains(type.names().qualifiedName())) {
+                spec.addAnnotation(AnnotationSpec.builder(JSON_IGNORE_PROPERTIES).addMember("ignoreUnknown", "$L", true).build());
+            }
             for (Field field : components) {
                 if (!holds(type, field)) {
                     spec.addRecordComponent(component(field).build());
@@ -465,7 +468,7 @@ final class ClientEmitter implements Emitter {
             List<CodeBlock> fragmentValues = new ArrayList<>();
             for (Field fragment : held.fields()) {
                 ClassName record = JavaTypes.className(((TypeRef.Reference) fragment.type()).target());
-                String variable = ClientIdentifiers.of(fragment.name());
+                String variable = "fragment" + fragmentValues.size();
                 read.addStatement("$T $L = mapper.readValueFromTree(node, $T.of($T.class))", record, variable, ARGUMENT, record);
                 fragmentValues.add(CodeBlock.of("$L", variable));
             }

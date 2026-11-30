@@ -1,7 +1,6 @@
 package com.example.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
@@ -233,7 +232,7 @@ public final class FragmentSearchQuery implements OperationDescriptor<FragmentSe
             String title,
             Genre genre,
             @JsonIgnore AsBook.Fragments fragments
-    ) implements com.example.model.BookTitle, Search {
+    ) implements Search {
         @Generated("io.micronaut.graphql.tools.codegen")
         @Serdeable.Deserializable
         record Wire(
@@ -255,8 +254,8 @@ public final class FragmentSearchQuery implements OperationDescriptor<FragmentSe
             public AsBook deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsBook> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                BookTitle bookTitle = mapper.readValueFromTree(node, Argument.of(BookTitle.class));
-                return new AsBook(wire.__typename(), wire.title(), wire.genre(), new Fragments(bookTitle));
+                BookTitle fragment0 = mapper.readValueFromTree(node, Argument.of(BookTitle.class));
+                return new AsBook(wire.__typename(), wire.title(), wire.genre(), new Fragments(fragment0));
             }
         }
 
@@ -282,7 +281,7 @@ public final class FragmentSearchQuery implements OperationDescriptor<FragmentSe
             String __typename,
             String name,
             @JsonIgnore AsAuthor.Fragments fragments
-    ) implements com.example.model.AuthorName, Search {
+    ) implements Search {
         @Generated("io.micronaut.graphql.tools.codegen")
         @Serdeable.Deserializable
         record Wire(
@@ -303,8 +302,8 @@ public final class FragmentSearchQuery implements OperationDescriptor<FragmentSe
             public AsAuthor deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsAuthor> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                AuthorName authorName = mapper.readValueFromTree(node, Argument.of(AuthorName.class));
-                return new AsAuthor(wire.__typename(), wire.name(), new Fragments(authorName));
+                AuthorName fragment0 = mapper.readValueFromTree(node, Argument.of(AuthorName.class));
+                return new AsAuthor(wire.__typename(), wire.name(), new Fragments(fragment0));
             }
         }
 
@@ -326,33 +325,6 @@ public final class FragmentSearchQuery implements OperationDescriptor<FragmentSe
     public record AsSearchResult(
             String __typename
     ) implements Search {
-    }
-
-    /**
-     * A fragment as the selections that spread it read it.
-     */
-    @Generated("io.micronaut.graphql.tools.codegen")
-    @Serdeable
-    @JsonIgnoreProperties(
-            ignoreUnknown = true
-    )
-    public record BookTitle(
-            String title,
-            Genre genre
-    ) implements com.example.model.BookTitle {
-    }
-
-    /**
-     * A fragment as the selections that spread it read it.
-     */
-    @Generated("io.micronaut.graphql.tools.codegen")
-    @Serdeable
-    @JsonIgnoreProperties(
-            ignoreUnknown = true
-    )
-    public record AuthorName(
-            String name
-    ) implements com.example.model.AuthorName {
     }
 
     /**

@@ -1,0 +1,40 @@
+type Query {
+  shelf(id: ID!): Shelf
+  shelves: [Shelf!]!
+  find(text: String!): [Found!]!
+}
+
+type Shelf {
+  id: ID!
+  name: String!
+  items: [Item!]!
+  owner: Owner
+  nodes: [Node!]!
+  node: Node
+  featured: Found
+}
+
+type Item {
+  id: ID!
+  name: String!
+  owner: Owner
+  next: Node
+  tags: [Tag!]!
+}
+
+type Owner {
+  name: String!
+}
+
+type Node {
+  id: ID!
+  next: Node
+  owner: Owner
+}
+
+type Tag {
+  label: String!
+  owner: Owner
+}
+
+union Found = Item | Shelf

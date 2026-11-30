@@ -98,7 +98,7 @@ final class ClientLowering {
     private static final String FRAGMENTS_COMPONENT = "fragments";
     private static final String HOLDER_FIELD_DOCS = "The fragments that the selection spreads, each read from the same object as the selection.";
     private static final String HOLDER_DOCS = "The fragments that a selection spreads, each a record that is read from the same object as the selection.";
-    private static final String FRAGMENT_RECORD_DOCS = "A fragment as the selections that spread it read it.";
+    private static final String FRAGMENT_CLASS_DOCS = "A fragment, shared by every operation that spreads it: it is read from the object of the selection that spreads it.";
     private static final Set<String> READER_TYPES = Set.of("Wire", "Reader", FRAGMENTS);
 
     private final Lowering lowering;
@@ -376,16 +376,16 @@ final class ClientLowering {
         FragmentDefinition fragment = canonical.get(name);
         Origin origin = SchemaLoader.origin(fragment);
         String condition = fragment.getTypeCondition().getName();
-        return new io.micronaut.graphql.tools.codegen.ir.client.FragmentDefinition(named(name, name), condition,
+        return new io.micronaut.graphql.tools.codegen.ir.client.FragmentDefinition(named(name, nesting ? capitalize(name) : name), condition,
                 selection(fragment.getSelectionSet(), condition, origin), origin);
     }
 
     // ----- result models
 
     // a record for a selection that is on an object type, or for one object type of an abstract selection
-    private void record(String path, String childPrefix, String scopeType, Flat flat, Names names, Interface sealed, Names sealedNames,
+    private ModelType record(String path, String childPrefix, String scopeType, Flat flat, Names names, Interface sealed, Names sealedNames,
                         boolean union, Origin origin) {
-        register(names, "result model '" + path + "'", origin);
+        register(names, scope != null && names.equals(scope.request()) ? "fragment '" + path + "'" : "result model '" + path + "'", origin);
         // a nested style names a type before the types below it and numbers them in document order, so the types below are made at once
         // and this model keeps its place before them
         int slot = -1;
@@ -406,7 +406,7 @@ final class ClientLowering {
             String problem = conflict(candidate, flat, fixed);
             if (problem == null) {
                 candidate.keys().forEach(fixed::putIfAbsent);
-                if (candidate != sealed) {
+                if (candidate != sealed && !nesting) {
                     implemented.add(candidate.names());
                 }
             } else if (scope == null) {
@@ -455,6 +455,7 @@ final class ClientLowering {
             models.set(slot, model);
         }
         pending.forEach(this::derive);
+        return model;
     }
 
     // the nested record that holds the fragments that a record spreads, with a component of the record for it; null when it spreads none or the
@@ -481,28 +482,15 @@ final class ClientLowering {
         return holder;
     }
 
-    // the records of the fragments that the records of the operation spread, one for each fragment, and the holders that have them. The
-    // fragment records take their names after the selections, so that they never change the name of a selection
+    // the holders of the records of the operation: each has one component for each fragment that its record spreads, and the type of a
+    // component is the class of the fragment, shared by every operation
     private void fragmentRecords() {
-        Map<String, Names> records = new LinkedHashMap<>();
-        for (Holder holder : holders) {
-            for (String fragment : holder.fragments()) {
-                records.computeIfAbsent(fragment, name -> {
-                    Interface shape = fragmentInterfaces.get(name);
-                    Origin at = fragmentNodes.get(name).origin();
-                    Names names = nestedType(name, capitalize(name));
-                    register(names, "record of the fragment '" + name + "'", at);
-                    models.add(new ModelType(names, new Docs(FRAGMENT_RECORD_DOCS, null), shape.fields(), List.of(), List.of(shape.names()), List.of(), at));
-                    return names;
-                });
-            }
-        }
         for (Holder holder : holders) {
             List<io.micronaut.graphql.tools.codegen.ir.Field> fields = new ArrayList<>();
             for (String fragment : holder.fragments()) {
                 String name = Character.toString(Character.toLowerCase(fragment.codePointAt(0))) + fragment.substring(Character.charCount(fragment.codePointAt(0)));
-                fields.add(new io.micronaut.graphql.tools.codegen.ir.Field(fragment, name, new TypeRef.Reference(records.get(fragment), false), false,
-                        List.of(), Docs.NONE, List.of(), holder.origin()));
+                fields.add(new io.micronaut.graphql.tools.codegen.ir.Field(fragment, name,
+                        new TypeRef.Reference(fragmentInterface(fragment).names(), false), false, List.of(), Docs.NONE, List.of(), holder.origin()));
             }
             lowering.checkClientNames("fragments", holder.path(), fields.stream().map(io.micronaut.graphql.tools.codegen.ir.Field::name).toList(),
                     holder.origin());
@@ -682,7 +670,8 @@ final class ClientLowering {
         }
     }
 
-    // the interface of a fragment, made once: its fields with the types that the fragment's own type gives them
+    // the shape of a fragment, made once: its fields with the types that the fragment's own type gives them. A nested style makes the
+    // fragment a class of its own, shared by every operation; the other styles make an interface
     private Interface fragmentInterface(String name) {
         Interface known = fragmentInterfaces.get(name);
         if (known != null) {
@@ -690,14 +679,48 @@ final class ClientLowering {
         }
         Scope outer = scope;
         String outerHome = home;
-        scope = null;
         home = fragmentPackage;
         try {
+            if (nesting) {
+                return newFragmentClass(name);
+            }
+            scope = null;
             return newFragmentInterface(name);
         } finally {
             scope = outer;
             home = outerHome;
         }
+    }
+
+    // a fragment as a class of its own in the fragment package: the record of its selection, with the nested types of the selection named as
+    // those of a request class, and a nested holder where it spreads fragments itself
+    private Interface newFragmentClass(String name) {
+        FragmentDefinition fragment = canonical.get(name);
+        io.micronaut.graphql.tools.codegen.ir.client.FragmentDefinition node = fragmentNode(name);
+        fragmentNodes.put(name, node);
+        Names names = node.names();
+        scope = new Scope(names, new HashSet<>(List.of(names.simpleName())));
+        Flat flat = flatten(List.of(new Sub(fragment.getSelectionSet(), false)), node.typeCondition());
+        ModelType model = record(name, name, node.typeCondition(), flat, names, null, null, false, node.origin());
+        ModelType documented = new ModelType(names, new Docs(FRAGMENT_CLASS_DOCS, null), model.fields(), model.memberOf(), model.implemented(),
+                model.directives(), model.origin(), model.fragments());
+        models.set(models.indexOf(model), documented);
+        Map<String, Entry> keys = new LinkedHashMap<>();
+        int index = 0;
+        for (Group group : flat.groups.values()) {
+            io.micronaut.graphql.tools.codegen.ir.Field field = model.fields().get(index++);
+            FieldDefinition definition = definition(node.typeCondition(), group.fieldName);
+            boolean composite = definition != null && composite(definition.getType());
+            keys.put(group.key, new Entry(field.type(), composite ? child(field.type()) : null, composite ? group.nodes : List.of()));
+        }
+        Interface created = new Interface(names, keys, model.fields());
+        fragmentInterfaces.put(name, created);
+        return created;
+    }
+
+    // the generated type of a selection set that a field type is, or is a list of, or null for a leaf
+    private static Names child(TypeRef type) {
+        return type instanceof TypeRef.ListOf list ? child(list.element()) : type instanceof TypeRef.Reference reference ? reference.target() : null;
     }
 
     private Interface newFragmentInterface(String name) {

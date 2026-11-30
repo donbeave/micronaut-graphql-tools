@@ -144,10 +144,10 @@ class LegacyFragmentsSpec extends Specification {
         book.genre().name() == 'FICTION'
         book.fragments().bookTitle().title() == 'Dune'
         book.fragments().bookTitle().genre().name() == 'FICTION'
-        book.fragments().bookTitle().class.name == 'com.example.model.FragmentBookQuery$BookTitle'
+        book.fragments().bookTitle().class.name == 'com.example.model.BookTitle'
     }
 
-    def "a record with two fragments has one accessor for each, and the fragment interfaces are still implemented"() {
+    def "a record with two fragments has one accessor for each, and a fragment is a class that the record does not implement"() {
         when:
         def book = run('FragmentBookTwo', ['b1']).book()
 
@@ -156,22 +156,24 @@ class LegacyFragmentsSpec extends Specification {
         book.fragments().bookTitle().title() == 'Dune'
         book.fragments().bookAuthor().author().name() == 'Herbert'
         book.author().name() == 'Herbert'
-        loader.loadClass('com.example.model.BookTitle').isInstance(book)
+        !loader.loadClass('com.example.model.BookTitle').isInstance(book)
         loader.loadClass('com.example.model.BookTitle').isInstance(book.fragments().bookTitle())
         loader.loadClass('com.example.model.BookAuthor').isInstance(book.fragments().bookAuthor())
+        loader.loadClass('com.example.model.BookTitle').isRecord()
     }
 
-    def "a fragment that two selections of one operation spread is one nested type"() {
+    def "a fragment that two selections of one operation spread is one class, and no nested type of the request class"() {
         when:
         def shelf = run('FragmentShelf', []).shelf()
 
         then:
-        nested('FragmentShelfQuery').count { it == 'BookTitle' } == 1
-        nested('FragmentShelfQuery').count { it == 'BookAuthor' } == 1
+        !nested('FragmentShelfQuery').contains('BookTitle')
+        !nested('FragmentShelfQuery').contains('BookAuthor')
         shelf.books()*.fragments()*.bookTitle()*.title() == ['Dune', 'Emma']
         shelf.featured().fragments().bookTitle().title() == 'Dune'
         shelf.featured().fragments().bookAuthor().author().name() == 'Herbert'
         shelf.books()[0].fragments().bookTitle().class == shelf.featured().fragments().bookTitle().class
+        shelf.books()[0].fragments().bookTitle().class.name == 'com.example.model.BookTitle'
         shelf.featured().fragments().class.name == 'com.example.model.FragmentShelfQuery$Featured$Fragments'
     }
 
@@ -209,7 +211,7 @@ class LegacyFragmentsSpec extends Specification {
         mapper.writeValueAsString(run('FragmentBook', ['b1']).book()) == '{"__typename":"Book","id":"b1","title":"Dune","genre":"FICTION"}'
     }
 
-    def "a record that cannot implement the interface of a fragment still has the holder, and the style gives no warning"() {
+    def "a record whose selection differs from the fragment still has the holder, and the style gives no warning"() {
         when:
         def result = generate('''
             fragment BookAuthor on Book { author { name } }
@@ -220,8 +222,8 @@ class LegacyFragmentsSpec extends Specification {
         then:
         result.diagnostics().isEmpty()
         source.contains('Fragments fragments')
-        source.contains('record BookAuthor(')
-        !source.contains('implements com.example.model.BookAuthor, ')
+        !source.contains('record BookAuthor(')
+        !source.contains('implements com.example')
     }
 
     def "a selection with the response key fragments, and a record named like a nested helper, are name collisions"() {

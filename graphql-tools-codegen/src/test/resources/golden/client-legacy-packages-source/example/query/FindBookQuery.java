@@ -1,8 +1,8 @@
 package example.query;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import example.fragment.BookParts;
 import example.type.Genre;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
@@ -190,7 +190,7 @@ public final class FindBookQuery implements OperationDescriptor<FindBookQuery.Va
             String title,
             Genre genre,
             @JsonIgnore Book.Fragments fragments
-    ) implements example.fragment.BookParts {
+    ) {
         @Generated("io.micronaut.graphql.tools.codegen")
         @Serdeable.Deserializable
         record Wire(
@@ -213,8 +213,8 @@ public final class FindBookQuery implements OperationDescriptor<FindBookQuery.Va
             public Book deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Book> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                BookParts bookParts = mapper.readValueFromTree(node, Argument.of(BookParts.class));
-                return new Book(wire.__typename(), wire.id(), wire.title(), wire.genre(), new Fragments(bookParts));
+                BookParts fragment0 = mapper.readValueFromTree(node, Argument.of(BookParts.class));
+                return new Book(wire.__typename(), wire.id(), wire.title(), wire.genre(), new Fragments(fragment0));
             }
         }
 
@@ -226,21 +226,6 @@ public final class FindBookQuery implements OperationDescriptor<FindBookQuery.Va
                 BookParts bookParts
         ) {
         }
-    }
-
-    /**
-     * A fragment as the selections that spread it read it.
-     */
-    @Generated("io.micronaut.graphql.tools.codegen")
-    @Serdeable
-    @JsonIgnoreProperties(
-            ignoreUnknown = true
-    )
-    public record BookParts(
-            String id,
-            String title,
-            Genre genre
-    ) implements example.fragment.BookParts {
     }
 
     /**
