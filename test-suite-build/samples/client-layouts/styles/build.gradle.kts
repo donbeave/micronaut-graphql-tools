@@ -1,12 +1,17 @@
+// tag::imports[]
+import io.micronaut.graphql.tools.gradle.options.Mode
+import io.micronaut.graphql.tools.gradle.options.client.ClientStyle
+// end::imports[]
+
 // tag::styles[]
 graphqlTools {
     codegen("legacy") {
-        mode = "CLIENT"
-        clientStyle = "APOLLO_LEGACY"
+        mode = Mode.CLIENT
+        clientStyle = ClientStyle.APOLLO_LEGACY
         packageName = "example.legacy"
     }
     codegen("records") {
-        mode = "CLIENT"
+        mode = Mode.CLIENT
         packageName = "example.records"
         publishTypeMappings = false   // a module has one type mappings file: one spec publishes it
     }
