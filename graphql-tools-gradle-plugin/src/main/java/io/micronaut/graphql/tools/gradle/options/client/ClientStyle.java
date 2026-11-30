@@ -13,15 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
+package io.micronaut.graphql.tools.gradle.options.client;
 
 /**
- * Whether a nullable input field tells a left-out field from an explicit null. The constant names are the values of the generator's option of the same name.
+ * The shape of the generated client. The constant names are the values of the generator's option of the same name.
  */
-public enum InputOmission {
+public enum ClientStyle {
 
-    /** A plain nullable field, the default. */
-    NONE,
-    /** An {@code ArgumentValue} field. */
-    ARGUMENT_VALUE
+    /** The default shape. */
+    DEFAULT,
+    /** The shape of the legacy Apollo client,. */
+    APOLLO_LEGACY
 }

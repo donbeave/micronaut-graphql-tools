@@ -16,6 +16,8 @@
 package io.micronaut.graphql.tools.gradle
 
 import io.micronaut.graphql.tools.codegen.Options
+import io.micronaut.graphql.tools.gradle.options.Language
+import io.micronaut.graphql.tools.gradle.options.Mode
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.testfixtures.ProjectBuilder
 import spock.lang.Specification

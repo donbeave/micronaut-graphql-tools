@@ -13,15 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
+package io.micronaut.graphql.tools.gradle.options;
 
 /**
- * What to do with a deprecated required input field or argument. The constant names are the values of the generator's option of the same name.
+ * Whether a nullable input field tells a left-out field from an explicit null. The constant names are the values of the generator's option of the same name.
  */
-public enum DeprecatedRequiredInputs {
+public enum InputOmission {
 
-    /** Report an error. */
-    ERROR,
-    /** Pass it with a warning. */
-    ALLOW
+    /** A plain nullable field, the default. */
+    NONE,
+    /** An {@code ArgumentValue} field. */
+    ARGUMENT_VALUE
 }

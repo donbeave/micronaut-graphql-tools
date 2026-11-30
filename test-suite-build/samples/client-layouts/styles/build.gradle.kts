@@ -1,6 +1,6 @@
 // tag::imports[]
-import io.micronaut.graphql.tools.gradle.ClientStyle
-import io.micronaut.graphql.tools.gradle.Mode
+import io.micronaut.graphql.tools.gradle.options.Mode
+import io.micronaut.graphql.tools.gradle.options.client.ClientStyle
 // end::imports[]
 
 // tag::styles[]

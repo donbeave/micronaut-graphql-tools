@@ -13,15 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
+package io.micronaut.graphql.tools.gradle.options.client;
 
 /**
- * What the generator emits. The constant names are the values of the generator's option of the same name.
+ * What to do with an operation defined in more than one document. The constant names are the values of the generator's option of the same name.
  */
-public enum Mode {
+public enum DuplicateOperations {
 
-    /** Resolver contracts and models of a server. */
-    SERVER,
-    /** Operation documents, models and the client interface. */
-    CLIENT
+    /** Report an error. */
+    ERROR,
+    /** Drop identical definitions. */
+    DEDUPLICATE
 }

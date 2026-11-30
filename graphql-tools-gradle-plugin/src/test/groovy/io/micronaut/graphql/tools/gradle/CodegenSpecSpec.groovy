@@ -32,22 +32,22 @@ import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.codegen.RootContracts
 import io.micronaut.graphql.tools.codegen.TypeContracts
 import io.micronaut.graphql.tools.codegen.UnmappedScalars
-import io.micronaut.graphql.tools.gradle.Language as PluginLanguage
-import io.micronaut.graphql.tools.gradle.Compatibility as PluginCompatibility
-import io.micronaut.graphql.tools.gradle.Mode as PluginMode
-import io.micronaut.graphql.tools.gradle.ModelStyle as PluginModelStyle
-import io.micronaut.graphql.tools.gradle.SealedAbstractTypes as PluginSealedAbstractTypes
-import io.micronaut.graphql.tools.gradle.InputOmission as PluginInputOmission
-import io.micronaut.graphql.tools.gradle.RootContracts as PluginRootContracts
-import io.micronaut.graphql.tools.gradle.TypeContracts as PluginTypeContracts
-import io.micronaut.graphql.tools.gradle.UnmappedScalars as PluginUnmappedScalars
-import io.micronaut.graphql.tools.gradle.NameConstants as PluginNameConstants
-import io.micronaut.graphql.tools.gradle.ClientStyle as PluginClientStyle
-import io.micronaut.graphql.tools.gradle.ClientPackageLayout as PluginClientPackageLayout
-import io.micronaut.graphql.tools.gradle.OperationPackages as PluginOperationPackages
-import io.micronaut.graphql.tools.gradle.DuplicateTypes as PluginDuplicateTypes
-import io.micronaut.graphql.tools.gradle.DuplicateOperations as PluginDuplicateOperations
-import io.micronaut.graphql.tools.gradle.DeprecatedRequiredInputs as PluginDeprecatedRequiredInputs
+import io.micronaut.graphql.tools.gradle.options.Compatibility as PluginCompatibility
+import io.micronaut.graphql.tools.gradle.options.DuplicateTypes as PluginDuplicateTypes
+import io.micronaut.graphql.tools.gradle.options.InputOmission as PluginInputOmission
+import io.micronaut.graphql.tools.gradle.options.Language as PluginLanguage
+import io.micronaut.graphql.tools.gradle.options.Mode as PluginMode
+import io.micronaut.graphql.tools.gradle.options.ModelStyle as PluginModelStyle
+import io.micronaut.graphql.tools.gradle.options.NameConstants as PluginNameConstants
+import io.micronaut.graphql.tools.gradle.options.RootContracts as PluginRootContracts
+import io.micronaut.graphql.tools.gradle.options.SealedAbstractTypes as PluginSealedAbstractTypes
+import io.micronaut.graphql.tools.gradle.options.TypeContracts as PluginTypeContracts
+import io.micronaut.graphql.tools.gradle.options.client.ClientPackageLayout as PluginClientPackageLayout
+import io.micronaut.graphql.tools.gradle.options.client.ClientStyle as PluginClientStyle
+import io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs as PluginDeprecatedRequiredInputs
+import io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations as PluginDuplicateOperations
+import io.micronaut.graphql.tools.gradle.options.client.OperationPackages as PluginOperationPackages
+import io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars as PluginUnmappedScalars
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
@@ -272,7 +272,9 @@ class CodegenSpecSpec extends Specification {
     }
 
     private static Class<?> pluginEnum(Class<?> generatorEnum) {
-        Class.forName('io.micronaut.graphql.tools.gradle.' + generatorEnum.simpleName)
+        ['io.micronaut.graphql.tools.gradle.options.', 'io.micronaut.graphql.tools.gradle.options.client.'].findResult {
+            try { Class.forName(it + generatorEnum.simpleName) } catch (ClassNotFoundException ignored) { null }
+        } ?: { throw new AssertionError("No plugin enum mirrors ${generatorEnum.name}") }()
     }
 
     private static CodegenSpec newSpec() {

@@ -1,5 +1,5 @@
 // tag::imports[]
-import io.micronaut.graphql.tools.gradle.Language
+import io.micronaut.graphql.tools.gradle.options.Language
 // end::imports[]
 
 plugins {

@@ -1,17 +1,3 @@
-public final class io.micronaut.graphql.tools.gradle.ClientPackageLayout extends java.lang.Enum<io.micronaut.graphql.tools.gradle.ClientPackageLayout> {
-  public static final io.micronaut.graphql.tools.gradle.ClientPackageLayout FLAT;
-  public static final io.micronaut.graphql.tools.gradle.ClientPackageLayout SPLIT;
-  public static io.micronaut.graphql.tools.gradle.ClientPackageLayout valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.ClientPackageLayout[] values();
-}
-
-public final class io.micronaut.graphql.tools.gradle.ClientStyle extends java.lang.Enum<io.micronaut.graphql.tools.gradle.ClientStyle> {
-  public static final io.micronaut.graphql.tools.gradle.ClientStyle DEFAULT;
-  public static final io.micronaut.graphql.tools.gradle.ClientStyle APOLLO_LEGACY;
-  public static io.micronaut.graphql.tools.gradle.ClientStyle valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.ClientStyle[] values();
-}
-
 public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements org.gradle.api.Named {
   public abstract org.gradle.api.file.ConfigurableFileCollection getOperationDirs();
   public abstract org.gradle.api.file.ConfigurableFileCollection getSchemaDirs();
@@ -32,22 +18,22 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getScalarCodecs();
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getScalarWireForms();
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getTypeMappings();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.ClientPackageLayout> getClientPackageLayout();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.ClientStyle> getClientStyle();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.Compatibility> getCompatibility();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.DeprecatedRequiredInputs> getDeprecatedRequiredInputs();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.DuplicateOperations> getDuplicateOperations();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.DuplicateTypes> getDuplicateTypes();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.InputOmission> getInputOmission();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.Language> getLanguage();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.Mode> getMode();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.ModelStyle> getModelStyle();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.NameConstants> getNameConstants();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.OperationPackages> getOperationPackages();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.RootContracts> getRootContracts();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.SealedAbstractTypes> getSealedAbstractTypes();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.TypeContracts> getTypeContracts();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.UnmappedScalars> getUnmappedScalars();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.Compatibility> getCompatibility();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.DuplicateTypes> getDuplicateTypes();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.InputOmission> getInputOmission();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.Language> getLanguage();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.Mode> getMode();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.ModelStyle> getModelStyle();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.NameConstants> getNameConstants();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.RootContracts> getRootContracts();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.SealedAbstractTypes> getSealedAbstractTypes();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.TypeContracts> getTypeContracts();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.ClientPackageLayout> getClientPackageLayout();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.ClientStyle> getClientStyle();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs> getDeprecatedRequiredInputs();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations> getDuplicateOperations();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.OperationPackages> getOperationPackages();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars> getUnmappedScalars();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getCommentsAsDescriptions();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getEnabled();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getEnvironmentParameter();
@@ -79,34 +65,6 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public io.micronaut.graphql.tools.gradle.CodegenSpec(java.lang.String);
   public java.lang.String getName();
   public static final java.lang.String MAIN = "main";
-}
-
-public final class io.micronaut.graphql.tools.gradle.Compatibility extends java.lang.Enum<io.micronaut.graphql.tools.gradle.Compatibility> {
-  public static final io.micronaut.graphql.tools.gradle.Compatibility NONE;
-  public static final io.micronaut.graphql.tools.gradle.Compatibility THIRD_PARTY_CODEGEN;
-  public static io.micronaut.graphql.tools.gradle.Compatibility valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.Compatibility[] values();
-}
-
-public final class io.micronaut.graphql.tools.gradle.DeprecatedRequiredInputs extends java.lang.Enum<io.micronaut.graphql.tools.gradle.DeprecatedRequiredInputs> {
-  public static final io.micronaut.graphql.tools.gradle.DeprecatedRequiredInputs ERROR;
-  public static final io.micronaut.graphql.tools.gradle.DeprecatedRequiredInputs ALLOW;
-  public static io.micronaut.graphql.tools.gradle.DeprecatedRequiredInputs valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.DeprecatedRequiredInputs[] values();
-}
-
-public final class io.micronaut.graphql.tools.gradle.DuplicateOperations extends java.lang.Enum<io.micronaut.graphql.tools.gradle.DuplicateOperations> {
-  public static final io.micronaut.graphql.tools.gradle.DuplicateOperations ERROR;
-  public static final io.micronaut.graphql.tools.gradle.DuplicateOperations DEDUPLICATE;
-  public static io.micronaut.graphql.tools.gradle.DuplicateOperations valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.DuplicateOperations[] values();
-}
-
-public final class io.micronaut.graphql.tools.gradle.DuplicateTypes extends java.lang.Enum<io.micronaut.graphql.tools.gradle.DuplicateTypes> {
-  public static final io.micronaut.graphql.tools.gradle.DuplicateTypes ERROR;
-  public static final io.micronaut.graphql.tools.gradle.DuplicateTypes MERGE;
-  public static io.micronaut.graphql.tools.gradle.DuplicateTypes valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.DuplicateTypes[] values();
 }
 
 public abstract class io.micronaut.graphql.tools.gradle.GenerateAction implements org.gradle.workers.WorkAction<io.micronaut.graphql.tools.gradle.GenerateParameters> {
@@ -164,58 +122,6 @@ public class io.micronaut.graphql.tools.gradle.GraphQLToolsPlugin implements org
   public void apply(org.gradle.api.Project);
 }
 
-public final class io.micronaut.graphql.tools.gradle.InputOmission extends java.lang.Enum<io.micronaut.graphql.tools.gradle.InputOmission> {
-  public static final io.micronaut.graphql.tools.gradle.InputOmission NONE;
-  public static final io.micronaut.graphql.tools.gradle.InputOmission ARGUMENT_VALUE;
-  public static io.micronaut.graphql.tools.gradle.InputOmission valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.InputOmission[] values();
-}
-
-public final class io.micronaut.graphql.tools.gradle.Language extends java.lang.Enum<io.micronaut.graphql.tools.gradle.Language> {
-  public static final io.micronaut.graphql.tools.gradle.Language JAVA;
-  public static final io.micronaut.graphql.tools.gradle.Language KOTLIN;
-  public static final io.micronaut.graphql.tools.gradle.Language GROOVY;
-  public static io.micronaut.graphql.tools.gradle.Language valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.Language[] values();
-}
-
-public final class io.micronaut.graphql.tools.gradle.Mode extends java.lang.Enum<io.micronaut.graphql.tools.gradle.Mode> {
-  public static final io.micronaut.graphql.tools.gradle.Mode SERVER;
-  public static final io.micronaut.graphql.tools.gradle.Mode CLIENT;
-  public static io.micronaut.graphql.tools.gradle.Mode valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.Mode[] values();
-}
-
-public final class io.micronaut.graphql.tools.gradle.ModelStyle extends java.lang.Enum<io.micronaut.graphql.tools.gradle.ModelStyle> {
-  public static final io.micronaut.graphql.tools.gradle.ModelStyle RECORD;
-  public static final io.micronaut.graphql.tools.gradle.ModelStyle BEAN;
-  public static io.micronaut.graphql.tools.gradle.ModelStyle valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.ModelStyle[] values();
-}
-
-public final class io.micronaut.graphql.tools.gradle.NameConstants extends java.lang.Enum<io.micronaut.graphql.tools.gradle.NameConstants> {
-  public static final io.micronaut.graphql.tools.gradle.NameConstants NONE;
-  public static final io.micronaut.graphql.tools.gradle.NameConstants TYPES;
-  public static final io.micronaut.graphql.tools.gradle.NameConstants FIELDS;
-  public static io.micronaut.graphql.tools.gradle.NameConstants valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.NameConstants[] values();
-}
-
-public final class io.micronaut.graphql.tools.gradle.OperationPackages extends java.lang.Enum<io.micronaut.graphql.tools.gradle.OperationPackages> {
-  public static final io.micronaut.graphql.tools.gradle.OperationPackages MODEL;
-  public static final io.micronaut.graphql.tools.gradle.OperationPackages SOURCE;
-  public static io.micronaut.graphql.tools.gradle.OperationPackages valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.OperationPackages[] values();
-}
-
-public final class io.micronaut.graphql.tools.gradle.RootContracts extends java.lang.Enum<io.micronaut.graphql.tools.gradle.RootContracts> {
-  public static final io.micronaut.graphql.tools.gradle.RootContracts PER_FIELD;
-  public static final io.micronaut.graphql.tools.gradle.RootContracts PER_TYPE;
-  public static final io.micronaut.graphql.tools.gradle.RootContracts NONE;
-  public static io.micronaut.graphql.tools.gradle.RootContracts valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.RootContracts[] values();
-}
-
 public abstract class io.micronaut.graphql.tools.gradle.SchemaDirsArguments implements org.gradle.process.CommandLineArgumentProvider {
   public abstract org.gradle.api.file.ConfigurableFileCollection getDirs();
   public abstract org.gradle.api.file.DirectoryProperty getModuleDir();
@@ -223,24 +129,118 @@ public abstract class io.micronaut.graphql.tools.gradle.SchemaDirsArguments impl
   public java.lang.Iterable<java.lang.String> asArguments();
 }
 
-public final class io.micronaut.graphql.tools.gradle.SealedAbstractTypes extends java.lang.Enum<io.micronaut.graphql.tools.gradle.SealedAbstractTypes> {
-  public static final io.micronaut.graphql.tools.gradle.SealedAbstractTypes AUTO;
-  public static final io.micronaut.graphql.tools.gradle.SealedAbstractTypes NEVER;
-  public static io.micronaut.graphql.tools.gradle.SealedAbstractTypes valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.SealedAbstractTypes[] values();
+public final class io.micronaut.graphql.tools.gradle.options.Compatibility extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.Compatibility> {
+  public static final io.micronaut.graphql.tools.gradle.options.Compatibility NONE;
+  public static final io.micronaut.graphql.tools.gradle.options.Compatibility THIRD_PARTY_CODEGEN;
+  public static io.micronaut.graphql.tools.gradle.options.Compatibility valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.Compatibility[] values();
 }
 
-public final class io.micronaut.graphql.tools.gradle.TypeContracts extends java.lang.Enum<io.micronaut.graphql.tools.gradle.TypeContracts> {
-  public static final io.micronaut.graphql.tools.gradle.TypeContracts PER_TYPE;
-  public static final io.micronaut.graphql.tools.gradle.TypeContracts PER_FIELD;
-  public static final io.micronaut.graphql.tools.gradle.TypeContracts NONE;
-  public static io.micronaut.graphql.tools.gradle.TypeContracts valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.TypeContracts[] values();
+public final class io.micronaut.graphql.tools.gradle.options.DuplicateTypes extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.DuplicateTypes> {
+  public static final io.micronaut.graphql.tools.gradle.options.DuplicateTypes ERROR;
+  public static final io.micronaut.graphql.tools.gradle.options.DuplicateTypes MERGE;
+  public static io.micronaut.graphql.tools.gradle.options.DuplicateTypes valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.DuplicateTypes[] values();
 }
 
-public final class io.micronaut.graphql.tools.gradle.UnmappedScalars extends java.lang.Enum<io.micronaut.graphql.tools.gradle.UnmappedScalars> {
-  public static final io.micronaut.graphql.tools.gradle.UnmappedScalars ERROR;
-  public static final io.micronaut.graphql.tools.gradle.UnmappedScalars OBJECT;
-  public static io.micronaut.graphql.tools.gradle.UnmappedScalars valueOf(java.lang.String);
-  public static io.micronaut.graphql.tools.gradle.UnmappedScalars[] values();
+public final class io.micronaut.graphql.tools.gradle.options.InputOmission extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.InputOmission> {
+  public static final io.micronaut.graphql.tools.gradle.options.InputOmission NONE;
+  public static final io.micronaut.graphql.tools.gradle.options.InputOmission ARGUMENT_VALUE;
+  public static io.micronaut.graphql.tools.gradle.options.InputOmission valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.InputOmission[] values();
+}
+
+public final class io.micronaut.graphql.tools.gradle.options.Language extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.Language> {
+  public static final io.micronaut.graphql.tools.gradle.options.Language JAVA;
+  public static final io.micronaut.graphql.tools.gradle.options.Language KOTLIN;
+  public static final io.micronaut.graphql.tools.gradle.options.Language GROOVY;
+  public static io.micronaut.graphql.tools.gradle.options.Language valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.Language[] values();
+}
+
+public final class io.micronaut.graphql.tools.gradle.options.Mode extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.Mode> {
+  public static final io.micronaut.graphql.tools.gradle.options.Mode SERVER;
+  public static final io.micronaut.graphql.tools.gradle.options.Mode CLIENT;
+  public static io.micronaut.graphql.tools.gradle.options.Mode valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.Mode[] values();
+}
+
+public final class io.micronaut.graphql.tools.gradle.options.ModelStyle extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.ModelStyle> {
+  public static final io.micronaut.graphql.tools.gradle.options.ModelStyle RECORD;
+  public static final io.micronaut.graphql.tools.gradle.options.ModelStyle BEAN;
+  public static io.micronaut.graphql.tools.gradle.options.ModelStyle valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.ModelStyle[] values();
+}
+
+public final class io.micronaut.graphql.tools.gradle.options.NameConstants extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.NameConstants> {
+  public static final io.micronaut.graphql.tools.gradle.options.NameConstants NONE;
+  public static final io.micronaut.graphql.tools.gradle.options.NameConstants TYPES;
+  public static final io.micronaut.graphql.tools.gradle.options.NameConstants FIELDS;
+  public static io.micronaut.graphql.tools.gradle.options.NameConstants valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.NameConstants[] values();
+}
+
+public final class io.micronaut.graphql.tools.gradle.options.RootContracts extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.RootContracts> {
+  public static final io.micronaut.graphql.tools.gradle.options.RootContracts PER_FIELD;
+  public static final io.micronaut.graphql.tools.gradle.options.RootContracts PER_TYPE;
+  public static final io.micronaut.graphql.tools.gradle.options.RootContracts NONE;
+  public static io.micronaut.graphql.tools.gradle.options.RootContracts valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.RootContracts[] values();
+}
+
+public final class io.micronaut.graphql.tools.gradle.options.SealedAbstractTypes extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.SealedAbstractTypes> {
+  public static final io.micronaut.graphql.tools.gradle.options.SealedAbstractTypes AUTO;
+  public static final io.micronaut.graphql.tools.gradle.options.SealedAbstractTypes NEVER;
+  public static io.micronaut.graphql.tools.gradle.options.SealedAbstractTypes valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.SealedAbstractTypes[] values();
+}
+
+public final class io.micronaut.graphql.tools.gradle.options.TypeContracts extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.TypeContracts> {
+  public static final io.micronaut.graphql.tools.gradle.options.TypeContracts PER_TYPE;
+  public static final io.micronaut.graphql.tools.gradle.options.TypeContracts PER_FIELD;
+  public static final io.micronaut.graphql.tools.gradle.options.TypeContracts NONE;
+  public static io.micronaut.graphql.tools.gradle.options.TypeContracts valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.TypeContracts[] values();
+}
+
+public final class io.micronaut.graphql.tools.gradle.options.client.ClientPackageLayout extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.client.ClientPackageLayout> {
+  public static final io.micronaut.graphql.tools.gradle.options.client.ClientPackageLayout FLAT;
+  public static final io.micronaut.graphql.tools.gradle.options.client.ClientPackageLayout SPLIT;
+  public static io.micronaut.graphql.tools.gradle.options.client.ClientPackageLayout valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.client.ClientPackageLayout[] values();
+}
+
+public final class io.micronaut.graphql.tools.gradle.options.client.ClientStyle extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.client.ClientStyle> {
+  public static final io.micronaut.graphql.tools.gradle.options.client.ClientStyle DEFAULT;
+  public static final io.micronaut.graphql.tools.gradle.options.client.ClientStyle APOLLO_LEGACY;
+  public static io.micronaut.graphql.tools.gradle.options.client.ClientStyle valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.client.ClientStyle[] values();
+}
+
+public final class io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs> {
+  public static final io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs ERROR;
+  public static final io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs ALLOW;
+  public static io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs[] values();
+}
+
+public final class io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations> {
+  public static final io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations ERROR;
+  public static final io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations DEDUPLICATE;
+  public static io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations[] values();
+}
+
+public final class io.micronaut.graphql.tools.gradle.options.client.OperationPackages extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.client.OperationPackages> {
+  public static final io.micronaut.graphql.tools.gradle.options.client.OperationPackages MODEL;
+  public static final io.micronaut.graphql.tools.gradle.options.client.OperationPackages SOURCE;
+  public static io.micronaut.graphql.tools.gradle.options.client.OperationPackages valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.client.OperationPackages[] values();
+}
+
+public final class io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars> {
+  public static final io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars ERROR;
+  public static final io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars OBJECT;
+  public static io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars[] values();
 }

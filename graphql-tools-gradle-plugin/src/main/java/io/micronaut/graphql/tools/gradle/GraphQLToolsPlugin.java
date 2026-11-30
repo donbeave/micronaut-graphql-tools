@@ -15,6 +15,8 @@
  */
 package io.micronaut.graphql.tools.gradle;
 
+import io.micronaut.graphql.tools.gradle.options.Language;
+import io.micronaut.graphql.tools.gradle.options.Mode;
 import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;

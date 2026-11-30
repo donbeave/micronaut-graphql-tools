@@ -13,17 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
-
 /**
- * How the contracts of the object types are grouped. The constant names are the values of the generator's option of the same name.
+ * The enums of the Gradle plugin for the options that only the client mode of the generator reads: {@code clientStyle},
+ * {@code clientPackageLayout}, {@code operationPackages}, {@code unmappedScalars}, {@code duplicateOperations} and
+ * {@code deprecatedRequiredInputs}. Each has the constants of the generator's enum of the same name.
+ *
+ * <p><b>Audience.</b> Public. A build script imports the enums to set the options of a client spec.</p>
  */
-public enum TypeContracts {
-
-    /** One contract per type. */
-    PER_TYPE,
-    /** One contract per field. */
-    PER_FIELD,
-    /** No contracts. */
-    NONE
-}
+package io.micronaut.graphql.tools.gradle.options.client;

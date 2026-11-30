@@ -55,7 +55,8 @@ class PublishingFunctionalSpec extends PluginFunctionalSpec {
         write('gradle.properties', "org.gradle.vfs.watch=false\n")
         schema(SCHEMA + GENRE)
         write('build.gradle.kts', """
-            import io.micronaut.graphql.tools.gradle.*
+            import io.micronaut.graphql.tools.gradle.options.*
+import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 java
@@ -90,7 +91,8 @@ class PublishingFunctionalSpec extends PluginFunctionalSpec {
         write('gradle.properties', "org.gradle.vfs.watch=false\n")
         schema(SCHEMA + GENRE)
         write('build.gradle.kts', """
-            import io.micronaut.graphql.tools.gradle.*
+            import io.micronaut.graphql.tools.gradle.options.*
+import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 java
@@ -127,7 +129,8 @@ class PublishingFunctionalSpec extends PluginFunctionalSpec {
         write('gradle.properties', "org.gradle.vfs.watch=false\n")
         schema(SCHEMA + GENRE)
         write('build.gradle.kts', """
-            import io.micronaut.graphql.tools.gradle.*
+            import io.micronaut.graphql.tools.gradle.options.*
+import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 java

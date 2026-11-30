@@ -13,15 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
+package io.micronaut.graphql.tools.gradle.options;
 
 /**
- * What to do with a custom scalar that has no mapping. The constant names are the values of the generator's option of the same name.
+ * A preset that changes the defaults of the model style, the resolver return type, the environment parameter and the throws clause. The constant names are the values of the generator's option of the same name.
  */
-public enum UnmappedScalars {
+public enum Compatibility {
 
-    /** Report an error. */
-    ERROR,
-    /** Map the scalar to {@code Object}. */
-    OBJECT
+    /** The defaults of this generator. */
+    NONE,
+    /** The defaults of a third-party codegen. */
+    THIRD_PARTY_CODEGEN
 }

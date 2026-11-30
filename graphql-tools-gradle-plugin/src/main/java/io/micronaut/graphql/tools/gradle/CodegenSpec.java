@@ -15,6 +15,22 @@
  */
 package io.micronaut.graphql.tools.gradle;
 
+import io.micronaut.graphql.tools.gradle.options.Compatibility;
+import io.micronaut.graphql.tools.gradle.options.DuplicateTypes;
+import io.micronaut.graphql.tools.gradle.options.InputOmission;
+import io.micronaut.graphql.tools.gradle.options.Language;
+import io.micronaut.graphql.tools.gradle.options.Mode;
+import io.micronaut.graphql.tools.gradle.options.ModelStyle;
+import io.micronaut.graphql.tools.gradle.options.NameConstants;
+import io.micronaut.graphql.tools.gradle.options.RootContracts;
+import io.micronaut.graphql.tools.gradle.options.SealedAbstractTypes;
+import io.micronaut.graphql.tools.gradle.options.TypeContracts;
+import io.micronaut.graphql.tools.gradle.options.client.ClientPackageLayout;
+import io.micronaut.graphql.tools.gradle.options.client.ClientStyle;
+import io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs;
+import io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations;
+import io.micronaut.graphql.tools.gradle.options.client.OperationPackages;
+import io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars;
 import org.gradle.api.Named;
 import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
@@ -30,7 +46,7 @@ import java.util.TreeMap;
 /**
  * One code generation: the options of the generator, the schema directories and the output directory. Every option has the name
  * of the component of the generator's {@code Options} record; an option that is not set has the default of the generator, and so does a list option that is empty. An enum
- * option is a property of an enum of this package, for example {@code language = Language.KOTLIN}; the Maven parameters and the generator's
+ * option is a property of an enum of {@code io.micronaut.graphql.tools.gradle.options}, for example {@code language = Language.KOTLIN}; the Maven parameters and the generator's
  * option map keep the constant name as a string.
  */
 public abstract class CodegenSpec implements Named {

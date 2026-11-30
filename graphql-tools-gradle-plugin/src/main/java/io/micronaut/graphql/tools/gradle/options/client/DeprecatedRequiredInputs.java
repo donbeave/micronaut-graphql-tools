@@ -13,17 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
+package io.micronaut.graphql.tools.gradle.options.client;
 
 /**
- * The language of the generated sources. The constant names are the values of the generator's option of the same name.
+ * What to do with a deprecated required input field or argument. The constant names are the values of the generator's option of the same name.
  */
-public enum Language {
+public enum DeprecatedRequiredInputs {
 
-    /** Java sources, also in a Kotlin or Groovy project. */
-    JAVA,
-    /** Kotlin sources. */
-    KOTLIN,
-    /** Groovy sources. */
-    GROOVY
+    /** Report an error. */
+    ERROR,
+    /** Pass it with a warning. */
+    ALLOW
 }

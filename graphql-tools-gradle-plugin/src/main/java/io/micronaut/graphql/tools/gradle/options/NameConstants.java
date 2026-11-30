@@ -13,15 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
+package io.micronaut.graphql.tools.gradle.options;
 
 /**
- * The package layout of a generated client. The constant names are the values of the generator's option of the same name.
+ * Which name constants are generated. The constant names are the values of the generator's option of the same name.
  */
-public enum ClientPackageLayout {
+public enum NameConstants {
 
-    /** Everything in the model package, the default. */
-    FLAT,
-    /** Inputs, enums and scalar codecs in the type package, fragments in the fragment package. */
-    SPLIT
+    /** No constants. */
+    NONE,
+    /** Constants for the type names. */
+    TYPES,
+    /** Constants for the type and field names, the default. */
+    FIELDS
 }

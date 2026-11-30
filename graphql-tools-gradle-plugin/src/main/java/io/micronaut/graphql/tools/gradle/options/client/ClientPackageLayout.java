@@ -13,15 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
+package io.micronaut.graphql.tools.gradle.options.client;
 
 /**
- * Where the generated operations are placed. The constant names are the values of the generator's option of the same name.
+ * The package layout of a generated client. The constant names are the values of the generator's option of the same name.
  */
-public enum OperationPackages {
+public enum ClientPackageLayout {
 
-    /** The model package, the default. */
-    MODEL,
-    /** Adds the dotted directory of the operation document, relative to its operation directory. */
-    SOURCE
+    /** Everything in the model package, the default. */
+    FLAT,
+    /** Inputs, enums and scalar codecs in the type package, fragments in the fragment package. */
+    SPLIT
 }

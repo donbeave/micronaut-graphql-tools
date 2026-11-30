@@ -45,7 +45,8 @@ class ClientSourceSetsFunctionalSpec extends ClientProjectsFunctionalSpec {
 
     private String buildScript(String plugins, String dependencies, String extra = '') {
         """
-            import io.micronaut.graphql.tools.gradle.*
+            import io.micronaut.graphql.tools.gradle.options.*
+import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 $plugins

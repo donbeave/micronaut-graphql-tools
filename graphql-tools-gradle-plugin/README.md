@@ -23,7 +23,7 @@ graphqlTools {
 }
 ```
 
-The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option that is an enum takes a constant of an enum of the plugin (`import io.micronaut.graphql.tools.gradle.Mode`, then `mode = Mode.CLIENT`). Gradle 8.14 and the current 9.x are supported.
+The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option that is an enum takes a constant of an enum of the plugin (`import io.micronaut.graphql.tools.gradle.options.Mode`, then `mode = Mode.CLIENT`). Gradle 8.14 and the current 9.x are supported.
 
 ## Responsibility
 
@@ -33,7 +33,7 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
   `generateClientGraphQL` and its own output directory. The task of `main` is `generateGraphQL`.
 - `CodegenSpec`: the options of one generation. Each option has the name of a component of the generator's `Options` record
   and the type the record has: `Property<String>` for free text, `Property<Boolean>`, `ListProperty<String>`, `MapProperty<String, String>`,
-  and `Property<E>` for an enum component, where `E` is the public enum of this package with the same name and constants
+  and `Property<E>` for an enum component, where `E` is the public enum of the package `options` (`options.client` for the options that only the client mode reads) with the same name and constants
   (`Language`, `Mode`, `Compatibility`, `ModelStyle`, `SealedAbstractTypes`, `InputOmission`, `RootContracts`, `TypeContracts`,
   `UnmappedScalars`, `NameConstants`, `ClientStyle`, `ClientPackageLayout`, `OperationPackages`, `DuplicateTypes`, `DuplicateOperations`,
   `DeprecatedRequiredInputs`); the plugin cannot use the generator's enums, which run behind a class loader boundary, so it mirrors them

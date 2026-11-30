@@ -13,15 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
+package io.micronaut.graphql.tools.gradle.options;
 
 /**
- * A preset that changes the defaults of the model style, the resolver return type, the environment parameter and the throws clause. The constant names are the values of the generator's option of the same name.
+ * How the contracts of the object types are grouped. The constant names are the values of the generator's option of the same name.
  */
-public enum Compatibility {
+public enum TypeContracts {
 
-    /** The defaults of this generator. */
-    NONE,
-    /** The defaults of a third-party codegen. */
-    THIRD_PARTY_CODEGEN
+    /** One contract per type. */
+    PER_TYPE,
+    /** One contract per field. */
+    PER_FIELD,
+    /** No contracts. */
+    NONE
 }

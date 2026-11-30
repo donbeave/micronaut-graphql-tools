@@ -13,15 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
+package io.micronaut.graphql.tools.gradle.options;
 
 /**
- * Whether unions and interfaces are sealed interfaces that permit their members. The constant names are the values of the generator's option of the same name.
+ * The shape of the generated model classes. The constant names are the values of the generator's option of the same name.
  */
-public enum SealedAbstractTypes {
+public enum ModelStyle {
 
-    /** Sealed interfaces, the default. */
-    AUTO,
-    /** Plain interfaces. */
-    NEVER
+    /** Java records. */
+    RECORD,
+    /** Mutable beans. */
+    BEAN
 }

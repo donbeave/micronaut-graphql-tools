@@ -13,15 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
+package io.micronaut.graphql.tools.gradle.options;
 
 /**
- * The shape of the generated client. The constant names are the values of the generator's option of the same name.
+ * What the generator emits. The constant names are the values of the generator's option of the same name.
  */
-public enum ClientStyle {
+public enum Mode {
 
-    /** The default shape. */
-    DEFAULT,
-    /** The shape of the legacy Apollo client,. */
-    APOLLO_LEGACY
+    /** Resolver contracts and models of a server. */
+    SERVER,
+    /** Operation documents, models and the client interface. */
+    CLIENT
 }

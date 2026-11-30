@@ -1,5 +1,5 @@
 // tag::imports[]
-import io.micronaut.graphql.tools.gradle.Mode
+import io.micronaut.graphql.tools.gradle.options.Mode
 // end::imports[]
 
 // tag::units[]

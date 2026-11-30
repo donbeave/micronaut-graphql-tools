@@ -13,17 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
+package io.micronaut.graphql.tools.gradle.options.client;
 
 /**
- * Which name constants are generated. The constant names are the values of the generator's option of the same name.
+ * What to do with a custom scalar that has no mapping. The constant names are the values of the generator's option of the same name.
  */
-public enum NameConstants {
+public enum UnmappedScalars {
 
-    /** No constants. */
-    NONE,
-    /** Constants for the type names. */
-    TYPES,
-    /** Constants for the type and field names, the default. */
-    FIELDS
+    /** Report an error. */
+    ERROR,
+    /** Map the scalar to {@code Object}. */
+    OBJECT
 }

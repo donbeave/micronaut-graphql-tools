@@ -13,15 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
+package io.micronaut.graphql.tools.gradle.options;
 
 /**
- * The shape of the generated model classes. The constant names are the values of the generator's option of the same name.
+ * The language of the generated sources. The constant names are the values of the generator's option of the same name.
  */
-public enum ModelStyle {
+public enum Language {
 
-    /** Java records. */
-    RECORD,
-    /** Mutable beans. */
-    BEAN
+    /** Java sources, also in a Kotlin or Groovy project. */
+    JAVA,
+    /** Kotlin sources. */
+    KOTLIN,
+    /** Groovy sources. */
+    GROOVY
 }

@@ -103,7 +103,8 @@ public class App {
         settings()
         schema(MODEL_SCHEMA)
         write('build.gradle.kts', """
-            import io.micronaut.graphql.tools.gradle.*
+            import io.micronaut.graphql.tools.gradle.options.*
+import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 id("org.jetbrains.kotlin.jvm") version "${System.getProperty('plugin.kotlin')}"

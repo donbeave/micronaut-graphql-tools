@@ -1,5 +1,5 @@
 // tag::imports[]
-import io.micronaut.graphql.tools.gradle.RootContracts
+import io.micronaut.graphql.tools.gradle.options.RootContracts
 // end::imports[]
 
 plugins {

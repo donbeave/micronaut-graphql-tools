@@ -13,15 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
+package io.micronaut.graphql.tools.gradle.options.client;
 
 /**
- * What to do with a type defined in more than one schema file. The constant names are the values of the generator's option of the same name.
+ * Where the generated operations are placed. The constant names are the values of the generator's option of the same name.
  */
-public enum DuplicateTypes {
+public enum OperationPackages {
 
-    /** Report an error. */
-    ERROR,
-    /** Merge identical definitions. */
-    MERGE
+    /** The model package, the default. */
+    MODEL,
+    /** Adds the dotted directory of the operation document, relative to its operation directory. */
+    SOURCE
 }

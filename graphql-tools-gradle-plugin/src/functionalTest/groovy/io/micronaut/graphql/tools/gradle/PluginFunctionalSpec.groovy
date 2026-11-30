@@ -65,7 +65,8 @@ type Book {
 
     protected String kotlinBuild(String extension = 'codegen { packageName = "example" }', String plugins = 'java') {
         """
-            import io.micronaut.graphql.tools.gradle.*
+            import io.micronaut.graphql.tools.gradle.options.*
+import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 $plugins

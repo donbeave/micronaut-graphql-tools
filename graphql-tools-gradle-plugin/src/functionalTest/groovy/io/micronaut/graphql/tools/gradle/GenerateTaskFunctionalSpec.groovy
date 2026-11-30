@@ -45,7 +45,8 @@ class GenerateTaskFunctionalSpec extends PluginFunctionalSpec {
         settings()
         schema()
         write('build.gradle', """
-            import io.micronaut.graphql.tools.gradle.*
+            import io.micronaut.graphql.tools.gradle.options.*
+import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 id 'java'
@@ -168,7 +169,8 @@ class GenerateTaskFunctionalSpec extends PluginFunctionalSpec {
         given:
         settings()
         write('build.gradle.kts', """
-            import io.micronaut.graphql.tools.gradle.*
+            import io.micronaut.graphql.tools.gradle.options.*
+import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 java

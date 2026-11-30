@@ -13,17 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.gradle;
+package io.micronaut.graphql.tools.gradle.options;
 
 /**
- * How the contracts of the root operation types are grouped. The constant names are the values of the generator's option of the same name.
+ * What to do with a type defined in more than one schema file. The constant names are the values of the generator's option of the same name.
  */
-public enum RootContracts {
+public enum DuplicateTypes {
 
-    /** One contract per field. */
-    PER_FIELD,
-    /** One contract per root type. */
-    PER_TYPE,
-    /** No contracts. */
-    NONE
+    /** Report an error. */
+    ERROR,
+    /** Merge identical definitions. */
+    MERGE
 }

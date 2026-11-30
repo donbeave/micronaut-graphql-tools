@@ -157,7 +157,8 @@ class CompileTimeWiringFunctionalSpec extends PluginFunctionalSpec {
         settings()
         schema()
         write('build.gradle.kts', """
-            import io.micronaut.graphql.tools.gradle.*
+            import io.micronaut.graphql.tools.gradle.options.*
+import io.micronaut.graphql.tools.gradle.options.client.*
 
             plugins {
                 id("org.jetbrains.kotlin.jvm") version "${System.getProperty('plugin.kotlin')}"
