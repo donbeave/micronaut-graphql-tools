@@ -37,12 +37,11 @@ import java.util.List;
  * Micronaut's Groovy introspection reads the components of a Groovy {@code record} but finds no constructor arguments for it, so
  * an input, which the library builds through the introspection, and a {@code BEAN} model are {@code @Canonical} classes with
  * properties. A property is a field with no modifier: Groovy writes the accessors and {@code @Canonical} the constructors, the
- * equality and the text form.
+ * equality and the text form. {@code @Canonical} has no member: Micronaut's Groovy annotation reader fails on one.
  */
 final class GroovyClasses {
 
     private static final ClassName CANONICAL = ClassName.get("groovy.transform", "Canonical");
-    private static final AnnotationSpec CANONICAL_ANNOTATION = AnnotationSpec.builder(CANONICAL).addMember("includeNames", "$L", "true").build();
 
     private GroovyClasses() {
     }
@@ -56,7 +55,7 @@ final class GroovyClasses {
         if (!names.sdlName().equals(names.simpleName())) {
             spec.addAnnotation(AnnotationSpec.builder(JavaEmitter.GRAPHQL_TYPE).addMember("name", "$S", names.sdlName()).build());
         }
-        spec.addAnnotation(CANONICAL_ANNOTATION);
+        spec.addAnnotation(CANONICAL);
         JavaEmitter.documentation(spec, type.docs());
         for (Names implemented : type.implemented()) {
             spec.addSuperinterface(ClassName.get(implemented.packageName(), implemented.simpleName()));
@@ -79,7 +78,7 @@ final class GroovyClasses {
         JavaEmitter.generated(spec, options);
         spec.addAnnotation(JavaEmitter.INTROSPECTED);
         JavaEmitter.annotateModel(spec, type.directives(), options);
-        spec.addAnnotation(CANONICAL_ANNOTATION);
+        spec.addAnnotation(CANONICAL);
         JavaEmitter.documentation(spec, type.docs());
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
         for (InputField field : type.fields()) {

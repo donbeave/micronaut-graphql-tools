@@ -7,9 +7,7 @@ import javax.annotation.processing.Generated;
 
 @Generated("io.micronaut.graphql.tools.codegen")
 @Introspected
-@Canonical(
-        includeNames = true
-)
+@Canonical
 @CompileStatic
 public final class Review implements Node {
     String id;

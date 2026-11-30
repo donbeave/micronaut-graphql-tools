@@ -188,7 +188,7 @@ type Subscription {
                 book.getDeclaredField('subtitle').isAnnotationPresent(io.micronaut.core.annotation.Nullable)
     }
 
-    def "a model can be built positionally and compared, and its text form names the properties"() {
+    def "a model can be built positionally and compared, and has a text form"() {
         given:
         def loader = load()
         def pet = loader.loadClass('com.example.model.Author').getConstructor(String).newInstance('Ada')
@@ -196,7 +196,7 @@ type Subscription {
         expect:
         pet == loader.loadClass('com.example.model.Author').getConstructor(String).newInstance('Ada')
         pet.hashCode() == loader.loadClass('com.example.model.Author').getConstructor(String).newInstance('Ada').hashCode()
-        pet.toString() == 'com.example.model.Author(name:Ada)'
+        pet.toString() == 'com.example.model.Author(Ada)'
     }
 
     def "an input is a class with writable properties and a constructor without arguments that the introspection uses"() {
