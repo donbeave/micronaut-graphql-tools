@@ -140,6 +140,7 @@ class GenerationPerfTest {
     private static GradleSample control(String scenario) {
         GradleSample sample = GradleSample.copyOf(SAMPLE, scenario).withArguments("--no-build-cache");
         Files.replace(sample.file("build.gradle.kts"), "    id(\"io.micronaut.graphql.tools\")\n", "");
+        Files.removeTagged(sample.file("build.gradle.kts"), "imports");
         Files.removeTagged(sample.file("build.gradle.kts"), "generation");
         return sample;
     }

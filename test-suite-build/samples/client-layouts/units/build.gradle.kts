@@ -1,19 +1,23 @@
+// tag::imports[]
+import io.micronaut.graphql.tools.gradle.options.Mode
+// end::imports[]
+
 // tag::units[]
 graphqlTools {
     codegen("catalog") {
-        mode = "CLIENT"
+        mode = Mode.CLIENT
         packageName = "example.catalog"
         schemaDirs.from("src/main/graphql/shared-schema")
         operationDirs.from("src/main/graphql/client/catalog")
     }
     codegen("inventory") {
-        mode = "CLIENT"
+        mode = Mode.CLIENT
         packageName = "example.inventory"
         schemaDirs.from("src/main/graphql/client/inventory")   // the operations are in the schema directory
         publishTypeMappings = false
     }
     codegen("reports") {
-        mode = "CLIENT"
+        mode = Mode.CLIENT
         packageName = "example.reports"
         schemaDirs.from("src/main/graphql/shared-schema")      // the schema of the catalog, other operations
         operationDirs.from("src/main/graphql/client/reports")
