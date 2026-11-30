@@ -99,6 +99,7 @@ final class ClientLowering {
     private static final String HOLDER_FIELD_DOCS = "The fragments that the selection spreads, each read from the same object as the selection.";
     private static final String HOLDER_DOCS = "The fragments that a selection spreads, each a record that is read from the same object as the selection.";
     private static final String FRAGMENT_CLASS_DOCS = "A fragment, shared by every operation that spreads it: it is read from the object of the selection that spreads it.";
+    private static final String READER = "Reader";
     private static final Set<String> READER_TYPES = Set.of("Wire", "Reader", FRAGMENTS);
 
     private final Lowering lowering;
@@ -131,6 +132,10 @@ final class ClientLowering {
     private final Map<String, String> requestClasses = new HashMap<>();
     // the nested types of the operation that is lowered: its request class and the names that it holds; null outside such an operation
     private Scope scope;
+    // the abstract type of the fragment whose members are made; the fields of that type are known to its members as well
+    private String ambient;
+    // the abstract type of the fragment whose member is walked, for the conditions that apply to every member of it
+    private String rootScope;
 
     ClientLowering(Lowering lowering, MergedSchema schema, List<Diagnostic> diagnostics) {
         this.lowering = lowering;
@@ -599,17 +604,18 @@ final class ClientLowering {
     // an abstract selection below a request class: the interface takes the name of its selection, then come the types of its own fields,
     // one type for each type condition, named As and the type of the condition, in the order of the document, and one named As and the
     // abstract type for the rest. Each of them has the types of its fields of its own, so no field with a selection set is a field of the
-    // interface
-    private void sealedNested(Pending pending) {
+    // interface. A fragment on an abstract type is such an interface itself (fragmentRoot): its members are made for each type condition,
+    // and the object types that a condition names are read through it
+    private Interface sealedNested(Pending pending, boolean fragmentRoot) {
         MergedType type = schema.types.get(pending.typeName());
         boolean union = type.kind == Kind.UNION;
         String path = pending.path();
         Names names = pending.names();
-        register(names, "sealed result model '" + path + "'", pending.origin());
+        register(names, fragmentRoot ? "fragment '" + path + "'" : "sealed result model '" + path + "'", pending.origin());
         int slot = abstractTypes.size();
         abstractTypes.add(null);
         Flat abstractFlat = flatten(pending.sets(), pending.typeName());
-        List<String> variants = inDocumentOrder(variants(pending.typeName(), pending.sets()), pending);
+        List<Member> variants = fragmentRoot ? conditionMembers(pending) : objectMembers(inDocumentOrder(variants(pending.typeName(), pending.sets()), pending));
         Map<String, Entry> keys = new LinkedHashMap<>();
         List<io.micronaut.graphql.tools.codegen.ir.Field> fields = new ArrayList<>();
         for (Group group : abstractFlat.groups.values()) {
@@ -624,18 +630,56 @@ final class ClientLowering {
             keys.put(group.key, new Entry(fieldType, null, List.of()));
             fields.add(field(group, definition, fieldType, at));
         }
-        Interface sealed = new Interface(names, keys, List.of());
+        Interface sealed = new Interface(names, keys, fragmentRoot ? fields : List.of());
         List<Names> members = new ArrayList<>();
-        for (String variant : variants) {
-            Names member = nestedType(variant, AS + variant);
-            members.add(member);
-            record(path + variant, path + variant, variant, flatten(pending.sets(), variant), member, sealed, names, union, pending.origin());
+        String outer = ambient;
+        ambient = fragmentRoot ? pending.typeName() : null;
+        try {
+            for (Member variant : variants) {
+                Names member = nestedType(variant.type(), AS + variant.type());
+                // a name of the reply for each object type that is read as the member: the records that a condition on an interface reads
+                variant.concrete().forEach(concrete -> members.add(new Names(concrete, member.packageName(), member.simpleName())));
+                if (variant.concrete().isEmpty()) {
+                    members.add(member);
+                }
+                Flat memberFlat = flatten(pending.sets(), variant.type(), fragmentRoot ? pending.typeName() : null);
+                record(path + variant.type(), path + variant.type(), variant.type(), memberFlat, member, sealed, names, union, pending.origin());
+            }
+            Names other = nestedType(pending.typeName(), AS + pending.typeName());
+            members.add(other);
+            record(path + OTHER, path + OTHER, pending.typeName(), abstractFlat, other, sealed, names, union, pending.origin());
+        } finally {
+            ambient = outer;
         }
-        Names other = nestedType(pending.typeName(), AS + pending.typeName());
-        members.add(other);
-        record(path + OTHER, path + OTHER, pending.typeName(), abstractFlat, other, sealed, names, union, pending.origin());
-        abstractTypes.set(slot, new AbstractType(union ? AbstractType.Kind.UNION : AbstractType.Kind.INTERFACE, names, Docs.NONE, fields,
-                List.of(), members, true, List.of(), pending.origin()));
+        abstractTypes.set(slot, new AbstractType(union ? AbstractType.Kind.UNION : AbstractType.Kind.INTERFACE, names,
+                fragmentRoot ? new Docs(FRAGMENT_CLASS_DOCS, null) : Docs.NONE, fields, List.of(), members, true, List.of(), pending.origin()));
+        return sealed;
+    }
+
+    private static List<Member> objectMembers(List<String> variants) {
+        return variants.stream().map(variant -> new Member(variant, List.of(variant))).toList();
+    }
+
+    // the members of a fragment on an abstract type: one for each type condition, in the order of the document, as the legacy generator
+    // names them. An object type is read as the member of its own condition, and else as the first condition that names it, so a condition
+    // on an interface is a member of its own for the object types that no condition of theirs singles out
+    private List<Member> conditionMembers(Pending pending) {
+        Set<String> conditions = new LinkedHashSet<>();
+        for (Sub sub : pending.sets()) {
+            conditions(sub.set(), pending.typeName(), conditions, new HashSet<>());
+        }
+        List<String> possible = possible(pending.typeName());
+        conditions.removeIf(condition -> possible(condition).stream().noneMatch(possible::contains));
+        Map<String, List<String>> assigned = new LinkedHashMap<>();
+        conditions.forEach(condition -> assigned.put(condition, new ArrayList<>()));
+        for (String concrete : possible) {
+            String target = conditions.contains(concrete) ? concrete
+                    : conditions.stream().filter(condition -> possible(condition).contains(concrete)).findFirst().orElse(null);
+            if (target != null) {
+                assigned.get(target).add(concrete);
+            }
+        }
+        return assigned.entrySet().stream().map(entry -> new Member(entry.getKey(), entry.getValue())).toList();
     }
 
     // the object types of an abstract selection in the order of the first type condition that singles them out
@@ -664,7 +708,7 @@ final class ClientLowering {
             Flat flat = flatten(pending.sets(), pending.typeName());
             record(pending.path(), pending.path(), pending.typeName(), flat, pending.names(), null, null, false, pending.origin());
         } else if (scope != null) {
-            sealedNested(pending);
+            sealedNested(pending, false);
         } else {
             sealed(pending);
         }
@@ -699,6 +743,11 @@ final class ClientLowering {
         io.micronaut.graphql.tools.codegen.ir.client.FragmentDefinition node = fragmentNode(name);
         fragmentNodes.put(name, node);
         Names names = node.names();
+        MergedType condition = schema.types.get(node.typeCondition());
+        if (condition != null && (condition.kind == Kind.INTERFACE || condition.kind == Kind.UNION)
+                && !variants(node.typeCondition(), List.of(new Sub(fragment.getSelectionSet(), false))).isEmpty()) {
+            return newSealedFragment(name, fragment, node);
+        }
         Flat flat = flatten(List.of(new Sub(fragment.getSelectionSet(), false)), node.typeCondition());
         // a fragment that spreads fragments is a record with the nested types of its holder and decoder, which the types of its selections
         // share the class with, so their names are taken
@@ -720,6 +769,20 @@ final class ClientLowering {
             keys.put(group.key, new Entry(field.type(), composite ? child(field.type()) : null, composite ? group.nodes : List.of()));
         }
         Interface created = new Interface(names, keys, model.fields());
+        fragmentInterfaces.put(name, created);
+        return created;
+    }
+
+    // a fragment on an interface or a union with type-specific selections: a sealed interface of the fragment package that the fragment
+    // name gives, with a member for each type condition, read through __typename
+    private Interface newSealedFragment(String name, FragmentDefinition fragment, io.micronaut.graphql.tools.codegen.ir.client.FragmentDefinition node) {
+        Names root = new Names(node.typeCondition(), node.names().packageName(), node.names().simpleName());
+        Set<String> taken = new HashSet<>(List.of(root.simpleName()));
+        taken.add(READER);
+        taken.add(READER + "1");
+        scope = new Scope(root, taken);
+        Interface created = sealedNested(new Pending(root, name, node.typeCondition(), List.of(new Sub(fragment.getSelectionSet(), false)),
+                node.origin()), true);
         fragmentInterfaces.put(name, created);
         return created;
     }
@@ -765,11 +828,22 @@ final class ClientLowering {
     // ----- walking a selection
 
     private Flat flatten(List<Sub> sets, String scope) {
-        Flat flat = new Flat();
-        for (Sub sub : sets) {
-            walk(sub.set(), scope, sub.conditional(), flat, new HashSet<>(), new HashSet<>());
+        return flatten(sets, scope, null);
+    }
+
+    // root: the abstract type of a fragment whose member is walked; what applies to the root applies to the member, which is a value of it
+    private Flat flatten(List<Sub> sets, String scope, String root) {
+        String outer = rootScope;
+        rootScope = root;
+        try {
+            Flat flat = new Flat();
+            for (Sub sub : sets) {
+                walk(sub.set(), scope, sub.conditional(), flat, new HashSet<>(), new HashSet<>());
+            }
+            return flat;
+        } finally {
+            rootScope = outer;
         }
-        return flat;
     }
 
     private void walk(SelectionSet set, String scope, boolean conditional, Flat flat, Set<String> active, Set<String> expanded) {
@@ -870,7 +944,8 @@ final class ClientLowering {
     // ----- types of the schema
 
     private boolean applies(String condition, String scope) {
-        return condition.equals(scope) || supertypes(scope).contains(condition);
+        return condition.equals(scope) || supertypes(scope).contains(condition)
+                || rootScope != null && (condition.equals(rootScope) || supertypes(rootScope).contains(condition));
     }
 
     // the interfaces that a type implements, directly or through other interfaces, and the unions that list it
@@ -930,7 +1005,8 @@ final class ClientLowering {
                 return field;
             }
         }
-        return null;
+        // a member of a fragment on an abstract type that is made for an interface which does not have a field of the fragment's own type
+        return ambient != null && !ambient.equals(typeName) ? definition(ambient, fieldName) : null;
     }
 
     private boolean isComposite(String typeName) {
@@ -1068,6 +1144,10 @@ final class ClientLowering {
 
     // a record that spreads fragments: the record of its holder, the fragments it holds in the order of the document
     private record Holder(Names names, List<String> fragments, String path, Origin origin) {
+    }
+
+    // one member of an abstract selection: the type of its condition, and the object types that are read as it
+    private record Member(String type, List<String> concrete) {
     }
 
     private record Scope(Names request, Set<String> taken) {
