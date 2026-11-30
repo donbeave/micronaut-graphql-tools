@@ -116,7 +116,6 @@ enum Unit {
                                                     'stock.graphql'  : 'query Stock($warehouse: ID!) { stock(warehouse: $warehouse) { item count unit } }\n'])
         files('src/main/graphql/client/reports', ['AuthorReport.graphql': 'query AuthorReport { authors { name books { title genre } } }\n'])
         write('build.gradle.kts', kotlinBuild("""
-            codegen { enabled = false }
             codegen("catalog") {
                 mode = "CLIENT"
                 packageName = "example.catalog"
@@ -154,7 +153,7 @@ enum Unit {
 
         then:
         UNIT_TASKS.every { outcome(result, it) == TaskOutcome.SUCCESS }
-        outcome(build(gradle, 'generateGraphQL'), ':generateGraphQL') == TaskOutcome.SKIPPED
+        !build(gradle, 'tasks', '--all').output.contains('generateGraphQL')
         !exists(sourcesOf('main'))
         catalog.keySet().contains('example/catalog/model/GetBook.java')
         catalog.keySet().every { it.startsWith('example/catalog/') }

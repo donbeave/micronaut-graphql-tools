@@ -29,7 +29,7 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 a
 
 - `GraphQLToolsPlugin`: adds the extension, the configurations, one task per spec and the source set wiring.
 - `GraphQLToolsExtension`: `graphqlTools { }` with `version`, `addRuntimeDependency`, `schemaDirs` and the named specs.
-  `codegen { }` configures the spec `main`; `codegen("client") { }` creates or configures another spec, which has its own task
+  `codegen { }` creates and configures the spec `main`, which does not exist until a build calls it; `codegen("client") { }` creates or configures another spec, which has its own task
   `generateClientGraphQL` and its own output directory. The task of `main` is `generateGraphQL`.
 - `CodegenSpec`: the options of one generation. Each option has the name of a component of the generator's `Options` record
   and the string form the record has (`Property<String>` for strings and enums, `Property<Boolean>`, `ListProperty<String>`,
@@ -38,7 +38,7 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 a
   `schemaDirs` (default `graphqlTools.schemaDirs`, which defaults to `src/main/resources/graphql`; a directory that is set with `from`, `setFrom` or assignment replaces the default, and the extension and the spec have no convention on the collection), `operationDirs` (client mode: the
   directories of the operation documents, which may be outside the project; empty means `schemaDirs`; the property is no option), `outputDirectory`
   (default `build/generated/sources/graphqlTools/<name>`), `resourcesDirectory`, `enabled` (default `true`; a disabled spec skips its task and
-  adds no source directory, resource and dependency, so a build with only named specs sets `codegen { enabled = false }` for `main`) and
+  adds no source directory, resource and dependency, for switching a spec off, not for an unused `main`, which is not there) and
   `publishTypeMappings` (default `true`; `false` keeps the mappings file out of the resources; when two enabled specs publish it the build fails
   with their names).
 - Client mode: the task has `operationDirectories` as a second input (relative path sensitivity, empty directories ignored; empty in server mode,

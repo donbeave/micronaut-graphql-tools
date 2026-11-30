@@ -57,9 +57,9 @@ public abstract class CodegenSpec implements Named {
     }
 
     /**
-     * Whether the spec generates. The default is {@code true}. A build that has only named specs, for example one per client, sets
-     * {@code codegen { enabled = false }} for {@code main}: a disabled spec skips its task, adds no source directory and no runtime
-     * dependency, and needs no package name.
+     * Whether the spec generates. The default is {@code true}. It switches a spec off, for example by a project property: a disabled
+     * spec skips its task, adds no source directory and no runtime dependency, and needs no package name. A build with only named
+     * specs needs no setting for {@code main}, which exists only when {@code codegen { }} is called.
      *
      * @return the property
      */
