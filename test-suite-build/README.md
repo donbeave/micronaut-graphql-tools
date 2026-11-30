@@ -35,9 +35,10 @@ snippets that the compile-time guide page (#12) includes, so a documented snippe
   module built last: Maven compiles the reactor in one JVM, so without the check that module would pass against the schema of the one before it.
 - `samples/maven-plugin-<language>` (`maven-plugin-java`, `maven-plugin-kotlin`, `maven-plugin-groovy`): Maven projects that declare the
   `generate` goal of `micronaut-graphql-tools-maven-plugin` (the tagged `plugin` snippet of the guide) and compile with their language. The
-  Java and Kotlin samples compile what the goal generated for their two schema files (the enum, the records or data classes, the sealed
-  interfaces and the name constants; a removed schema file or type leaves no stale source), and the Groovy sample copies one source file of its language into the generated
-  directory in the same phase, before the goal, and `Main` uses it: the build proves that the registered source root is compiled. `MavenPluginSampleContract`
+  Java sample compiles the enum, the records, the sealed interfaces and the name constants that the goal
+  generated for its two schema files (and a removed schema file or type leaves no stale source), the Groovy sample compiles the Groovy output
+  of the goal for the same two schema files (the enum, the classes with properties, the sealed interfaces and the name constants, with no stale source
+  or class after a removal), and the Kotlin sample compiles the Kotlin output for the same two schema files (the enum, the data classes, the sealed interfaces and the name objects, with no stale source after a removal). `MavenPluginSampleContract`
   asserts the goal runs at `generate-sources`, an unchanged run is skipped and a changed schema runs again, `-Dmicronaut.graphql.tools.codegen.package.name`
   and `.skip` bind, a missing option and a syntax error fail with their diagnostics; the Groovy sample shows that GMavenPlus ignores the
   compile source roots (the `sources` snippet is required), and the Kotlin sample records that the Kotlin plugin reads them even with `sourceDirs`. The Java sample also asserts that a schema edit rewrites only the affected file (the log counts and the modification times of the others), the Kotlin sample that `kotlin-maven-plugin` compiled the project and the generated directory into Kotlin classes and that an edit runs the goal again, and the Groovy sample that GMavenPlus compiled them into Groovy classes.

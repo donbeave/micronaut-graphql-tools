@@ -23,6 +23,6 @@ public enum Language {
     JAVA,
     /** Kotlin sources: data classes, sealed interfaces. */
     KOTLIN,
-    /** Groovy sources: the Java output with {@code @CompileStatic}. */
+    /** Groovy sources: the Java output with {@code @CompileStatic}, and classes with properties for the models and inputs. */
     GROOVY
 }

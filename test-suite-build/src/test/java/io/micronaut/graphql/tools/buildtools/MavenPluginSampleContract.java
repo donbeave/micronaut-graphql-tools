@@ -30,9 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * compiled with the project, an unchanged run is skipped, a changed input runs again, a plugin property reaches the configuration, and
  * a missing option fails with its diagnostic.
  *
- * <p>The Java and Kotlin samples compile what the goal generated. The Groovy sample puts one source file of its language into the
- * generated directory with the resources plugin before the goal runs, until its emitter exists. The goal leaves it alone (it is not in
- * the manifest) and the compiler has to find it through the registered source root.</p>
+ * <p>The Java, Kotlin and Groovy samples compile what the generator wrote for their schema.</p>
  */
 abstract class MavenPluginSampleContract {
 

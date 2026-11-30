@@ -1,6 +1,6 @@
 The code generator turns a GraphQL schema into Java, Kotlin or Groovy sources in the application's own source set. It is one library, `micronaut-graphql-tools-codegen`, and the build plugins map their configuration onto its options one to one and add only wiring. The generator runs on the build's class path, never on the application's, and it uses no Jackson.
 
-NOTE: This version of the generator checks the options, parses the schema files and reports what is wrong. It emits the enums, the unions and interfaces as sealed interfaces, the object models and the input types as records and the name constants of Java and of Kotlin (<<codegenKotlin,Kotlin output>>), and in client mode the client models (below), and no Groovy source file yet: the Groovy emitter arrives in a later change, and the plugin already writes whatever the generator returns, reconciles the output directory and registers the source roots, so the build wiring below is final.
+NOTE: This version of the generator checks the options, parses the schema files and reports what is wrong. It emits the enums, the unions and interfaces as sealed interfaces, the object models and the input types as records and the name constants of Java, the same as Kotlin sources (<<codegenKotlin,Kotlin output>>) and Groovy sources (<<codegenGroovy,Groovy output>>), and in client mode the client models (below), and no other source file yet: the other emitters arrive in later changes, and the plugin already writes whatever the generator returns, reconciles the output directory and registers the source roots, so the build wiring below is final.
 
 The section has one page so far:
 
@@ -187,6 +187,50 @@ With `language` set to `KOTLIN` the generator writes the same artifacts as for J
 * A name that is a Kotlin keyword fails the generation with `reserved-name`, as a Java keyword does.
 
 Client mode has no Kotlin output in this version: `mode` `CLIENT` with `language` `KOTLIN` is the error `invalid-option-combination`, and the client models are Java. A Kotlin caller reads their JSpecify nullability as Kotlin types (see <<codegenClientModels,Client models>>), so nothing is lost for it. The emitter interface leaves room for a Kotlin client emitter later without a change to the IR.
+
+[[codegenGroovy]]
+== Groovy output
+
+Set `language` to `GROOVY` and the generator writes the same enums, unions, interfaces, models, inputs, resolver contracts and name constants as for Java, as `.groovy` files in the same packages, with `@CompileStatic` on every type. Every option of the server mode applies. Client mode generates Java only, so `mode = CLIENT` with `language = GROOVY` is reported as `invalid-option-combination`. A Groovy project compiles the generated sources with its own, and `compileOnly("io.micronaut:micronaut-inject-groovy")` is what builds the introspections, as for hand-written Groovy classes.
+
+The models are not Groovy records. The test of `micronaut-inject-groovy` (`test-suite-codegen-groovy`, `GeneratedBindingSpec`) showed that Micronaut writes an introspection for a Groovy record, but one with no constructor arguments, which reads each component through a `getX()` method that a Groovy 4 record does not have, so a query over such a record fails with `NoSuchMethodError` and an input cannot be built. So the default form is a class with properties:
+
+* An object type is a `final` class annotated with `@Canonical`, with one read-only (`final`) property for each field in schema order, and `modelStyle = BEAN` writes the same class with mutable properties. Groovy writes the getters, and `@Canonical` the positional constructor, `equals`, `hashCode` and `toString`. The class is `final`, because a sealed interface permits only final, sealed or non-sealed classes. Read a property as `book.title`.
+* An input type is a `final` `@Canonical` class with a writable property for each field, in every case: the library builds it through a constructor without arguments and its setters. With `inputOmission = ARGUMENT_VALUE` the property is an `ArgumentValue`.
+* An interface declares getters (`String getId()`), which a Groovy property implements, and a hand-written Groovy class that implements it declares a property `id`. A union or an interface is `sealed ... permits`, and a member that `interfaceTypes` selects is `non-sealed`, as in Java: groovyc 4 accepts both natively.
+* Resolver contracts and name constants are the Java ones. The nullability annotations, the Javadoc of a field (on its property) and `@Deprecated` are the same.
+
+[source,groovy]
+----
+@Introspected
+@Canonical
+@CompileStatic
+public final class Book implements Node, SearchResult {
+    final String id;
+
+    /**
+     * The title.
+     */
+    final String title;
+
+    final @Nullable String subtitle;
+
+    final int year;
+}
+
+@Introspected
+@Canonical
+@CompileStatic
+public final class BookPatch {
+    ArgumentValue<String> title;
+
+    ArgumentValue<Integer> year;
+}
+----
+
+The texts of `directiveAnnotations`, `contractAnnotations` and `modelAnnotations` are Java annotation syntax in every language. For Groovy output the generator rewrites an array initializer `{"a", "b"}` as the list `["a", "b"]` and escapes a `$` inside a double-quoted string, because Groovy reads `"$name"` as an interpolation.
+
+The Groovy suite runs on the JVM only. `./gradlew :test-suite-codegen-groovy:test` generates the sample schema as Groovy, compiles it with groovyc and the compile-time checks, starts the application in strict mode and runs a query for each artifact kind; its startup binding manifest equals the one of the Java suite except for the names of the implementation classes.
 
 == Migrating from a third-party generator
 

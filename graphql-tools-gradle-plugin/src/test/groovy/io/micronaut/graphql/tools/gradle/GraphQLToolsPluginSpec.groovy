@@ -65,7 +65,7 @@ class GraphQLToolsPluginSpec extends Specification {
         project.tasks.getByName('generateClientGraphQL').outputDirectory.get().asFile.path.endsWith('generated/sources/graphqlTools/client')
     }
 
-    def "the language is Java by default, also when the Groovy plugin is applied"() {
+    def "the language is Java, also when the Groovy plugin is applied"() {
         given:
         def java = ProjectBuilder.builder().build()
         def groovy = ProjectBuilder.builder().build()

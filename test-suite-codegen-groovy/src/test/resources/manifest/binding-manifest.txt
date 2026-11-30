@@ -1,0 +1,65 @@
+Author -> object ; example.generated.model.Author ; - ; -
+Author.born: Instant -> property ; example.generated.model.Author#born ; java.time.Instant ; java.time.Instant
+Author.id: ID! -> property ; example.generated.model.Author#id ; java.lang.String ; java.lang.String
+Author.name: String! -> property ; example.generated.model.Author#name ; java.lang.String ; java.lang.String
+Book -> object ; example.generated.model.Book ; - ; -
+Book.author: Author! -> property ; example.generated.model.Book#author ; example.generated.model.Author ; example.generated.model.Author
+Book.genre: Genre! -> property ; example.generated.model.Book#genre ; example.generated.model.Genre ; example.generated.model.Genre
+Book.id: ID! -> property ; example.generated.model.Book#id ; java.lang.String ; java.lang.String
+Book.reviews(first: Int): [Review!]! -> resolver ; example.library.BookResolvers$BookFields#reviews(example.generated.model.Book, java.lang.Integer) ; java.util.List<example.generated.model.Review> ; java.util.List<example.generated.model.Review>
+Book.subtitle: String -> property ; example.generated.model.Book#subtitle ; java.lang.String ; java.lang.String
+Book.summary: String! -> resolver ; example.library.BookResolvers$BookFields#summary(example.generated.model.Book) ; java.lang.String ; java.lang.String
+Book.title: String! -> property ; example.generated.model.Book#title ; java.lang.String ; java.lang.String
+Book.year: Int! -> property ; example.generated.model.Book#year ; int ; int
+BookFilter -> input ; example.generated.model.BookFilter ; - ; -
+BookFilter.genre: Genre -> inputField ; example.generated.model.BookFilter#genre ; io.micronaut.graphql.tools.input.ArgumentValue<example.generated.model.Genre> ; io.micronaut.graphql.tools.input.ArgumentValue<example.generated.model.Genre>
+BookFilter.minYear: Int -> inputField ; example.generated.model.BookFilter#minYear ; io.micronaut.graphql.tools.input.ArgumentValue<java.lang.Integer> ; io.micronaut.graphql.tools.input.ArgumentValue<java.lang.Integer>
+BookFilter.title: String -> inputField ; example.generated.model.BookFilter#title ; io.micronaut.graphql.tools.input.ArgumentValue<java.lang.String> ; io.micronaut.graphql.tools.input.ArgumentValue<java.lang.String>
+BookInput -> input ; example.generated.model.BookInput ; - ; -
+BookInput.authorId: ID! -> inputField ; example.generated.model.BookInput#authorId ; java.lang.String ; java.lang.String
+BookInput.genre: Genre! -> inputField ; example.generated.model.BookInput#genre ; example.generated.model.Genre ; example.generated.model.Genre
+BookInput.subtitle: String -> inputField ; example.generated.model.BookInput#subtitle ; io.micronaut.graphql.tools.input.ArgumentValue<java.lang.String> ; io.micronaut.graphql.tools.input.ArgumentValue<java.lang.String>
+BookInput.title: String! -> inputField ; example.generated.model.BookInput#title ; java.lang.String ; java.lang.String
+BookInput.year: Int! -> inputField ; example.generated.model.BookInput#year ; int ; int
+BookPatch -> input ; example.generated.model.BookPatch ; - ; -
+BookPatch.subtitle: String -> inputField ; example.generated.model.BookPatch#subtitle ; io.micronaut.graphql.tools.input.ArgumentValue<java.lang.String> ; io.micronaut.graphql.tools.input.ArgumentValue<java.lang.String>
+BookPatch.title: String -> inputField ; example.generated.model.BookPatch#title ; io.micronaut.graphql.tools.input.ArgumentValue<java.lang.String> ; io.micronaut.graphql.tools.input.ArgumentValue<java.lang.String>
+BookPatch.year: Int -> inputField ; example.generated.model.BookPatch#year ; io.micronaut.graphql.tools.input.ArgumentValue<java.lang.Integer> ; io.micronaut.graphql.tools.input.ArgumentValue<java.lang.Integer>
+Citation -> union ; example.generated.model.Citation ; - ; -
+Citation/Book -> resolves ; example.generated.model.Book ; - ; -
+Citation/Review -> resolves ; example.generated.model.Review ; - ; -
+Genre -> enum ; example.generated.model.Genre ; - ; -
+Genre.FICTION -> enumValue ; example.generated.model.Genre#FICTION ; - ; -
+Genre.HISTORY -> enumValue ; example.generated.model.Genre#HISTORY ; - ; -
+Genre.SCIENCE -> enumValue ; example.generated.model.Genre#SCIENCE ; - ; -
+ID -> scalar ; ID ; - ; -
+Instant -> scalar ; Instant ; - ; -
+Int -> scalar ; Int ; - ; -
+Mutation -> object ; - ; - ; -
+Mutation.addBook(input: BookInput!): Book! -> root ; example.library.BookResolvers$AddBook#addBook(example.generated.model.BookInput) ; example.generated.model.Book ; example.generated.model.Book
+Mutation.patchBook(id: ID!, patch: BookPatch!): Book -> root ; example.library.BookResolvers$PatchBook#patchBook(java.lang.String, example.generated.model.BookPatch) ; example.generated.model.Book ; example.generated.model.Book
+Node -> interface ; example.generated.model.Node ; - ; -
+Node/Author -> resolves ; example.generated.model.Author ; - ; -
+Node/Book -> resolves ; example.generated.model.Book ; - ; -
+Node/Review -> resolves ; example.generated.model.Review ; - ; -
+Note -> object ; example.generated.model.Note ; - ; -
+Note.id: ID! -> property ; example.generated.model.Note#id ; java.lang.String ; java.lang.String
+Note.text: String! -> property ; example.generated.model.Note#text ; java.lang.String ; java.lang.String
+Query -> object ; - ; - ; -
+Query.book(id: ID!): Book -> root ; example.library.QueryResolvers$BookQuery#book(java.lang.String) ; example.generated.model.Book ; example.generated.model.Book
+Query.books(filter: BookFilter): [Book!]! -> root ; example.library.QueryResolvers$BooksQuery#books(example.generated.model.BookFilter) ; java.util.List<example.generated.model.Book> ; java.util.List<example.generated.model.Book>
+Query.citations: [Citation!]! -> root ; example.library.QueryResolvers$CitationsQuery#citations() ; java.util.List<example.generated.model.Citation> ; java.util.List<example.generated.model.Citation>
+Query.node(id: ID!): Node -> root ; example.library.QueryResolvers$NodeQuery#node(java.lang.String) ; example.generated.model.Node ; example.generated.model.Node
+Query.notes: [Note!]! -> root ; example.library.QueryResolvers$NotesQuery#notes() ; java.util.List<example.generated.model.Note> ; java.util.List<example.generated.model.Note>
+Query.search(text: String!): [SearchResult!]! -> root ; example.library.QueryResolvers$SearchQuery#search(java.lang.String) ; java.util.List<example.generated.model.SearchResult> ; java.util.List<example.generated.model.SearchResult>
+Query.started: Instant! -> root ; example.library.QueryResolvers$StartedQuery#started() ; java.time.Instant ; java.time.Instant
+Review -> object ; example.generated.model.Review ; - ; -
+Review.id: ID! -> property ; example.generated.model.Review#id ; java.lang.String ; java.lang.String
+Review.stars: Int! -> property ; example.generated.model.Review#stars ; int ; int
+Review.text: String -> property ; example.generated.model.Review#text ; java.lang.String ; java.lang.String
+SearchResult -> union ; example.generated.model.SearchResult ; - ; -
+SearchResult/Author -> resolves ; example.generated.model.Author ; - ; -
+SearchResult/Book -> resolves ; example.generated.model.Book ; - ; -
+String -> scalar ; String ; - ; -
+Subscription -> object ; - ; - ; -
+Subscription.bookAdded: Book! -> root ; example.library.BookResolvers$BookAdded#bookAdded() ; org.reactivestreams.Publisher<example.generated.model.Book> ; example.generated.model.Book

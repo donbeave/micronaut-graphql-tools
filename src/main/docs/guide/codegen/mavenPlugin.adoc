@@ -163,7 +163,7 @@ The test {tests}/KotlinMavenPluginSampleTest.java[KotlinMavenPluginSampleTest] a
 
 == Groovy
 
-Set `language` to `GROOVY`. GMavenPlus compiles the `sources` of its own configuration and does not read the compile source roots, so the generated directory must be a source of it. Without it the build fails with `package placed does not exist` (the sample class that uses a generated type), which the test asserts:
+Set `language` to `GROOVY`. GMavenPlus compiles the `sources` of its own configuration and does not read the compile source roots, so the generated directory must be a source of it. Without it the build fails with `unable to resolve class example.api.model.Color` (the sample class that uses a generated type), which the test asserts. The sample compiles the Groovy classes, the sealed interfaces and the name constants that the goal wrote for its schema, and the generated dependencies (`micronaut-inject` and `micronaut-graphql-tools`) are the ones of the Java sample; the Groovy output is described in <<codegenGroovy,Groovy output>>:
 
 [source,xml]
 ----

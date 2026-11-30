@@ -113,7 +113,7 @@ public abstract class CodegenSpec implements Named {
 
     /**
      * The generated language: {@code JAVA}, {@code KOTLIN} or {@code GROOVY}. The default is {@code JAVA}, also in a Kotlin or Groovy
-     * project, which compiles the Java together with its own sources; set {@code KOTLIN} for Kotlin sources.
+     * project, which compiles the generated Java together with its own sources. {@code KOTLIN} writes Kotlin sources into the Kotlin source set and {@code GROOVY} Groovy sources into the Groovy source set.
      *
      * @return the property
      */
