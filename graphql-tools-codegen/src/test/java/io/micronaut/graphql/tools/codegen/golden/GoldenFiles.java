@@ -15,7 +15,10 @@
  */
 package io.micronaut.graphql.tools.codegen.golden;
 
+import io.micronaut.graphql.tools.codegen.Emitter;
 import io.micronaut.graphql.tools.codegen.GeneratedFile;
+import io.micronaut.graphql.tools.codegen.Options;
+import io.micronaut.graphql.tools.codegen.ir.Ir;
 import io.micronaut.graphql.tools.codegen.schema.CodegenVersionFile;
 
 import java.io.IOException;
@@ -115,6 +118,21 @@ public final class GoldenFiles {
             throw new AssertionError("The output of the case " + caseName + " differs from " + directory
                     + ". Review the diff, then refresh the snapshots with -PupdateGolden.\n" + failure);
         }
+    }
+
+    /**
+     * Runs an emitter on an IR and compares its files with the snapshots of a case. Any {@link Emitter} implementation runs here.
+     *
+     * @param caseName the name of the directory under the snapshot root
+     * @param emitter  the emitter under test
+     * @param ir       the intermediate representation
+     * @param options  the options that concern emission
+     * @return the files of the emitter, to hand to an {@link InMemoryCompiler}
+     */
+    public List<GeneratedFile> assertEmits(String caseName, Emitter emitter, Ir ir, Options options) {
+        List<GeneratedFile> files = emitter.emit(ir, options);
+        assertMatches(caseName, files);
+        return files;
     }
 
     /**

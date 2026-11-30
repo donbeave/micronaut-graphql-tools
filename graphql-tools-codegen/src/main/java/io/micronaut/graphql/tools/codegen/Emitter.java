@@ -21,10 +21,18 @@ import java.util.List;
 
 /**
  * Turns the intermediate representation into the sources of one language. An emitter makes no naming or mapping decision: it
- * only writes the syntax of the IR nodes, and it returns the files in path order. The shared interface is extracted with the
- * other emitters; this one is the seam that the Java emitter is built behind.
+ * only writes the syntax of the IR nodes, and it returns the files in path order. The signature names no type of a source
+ * language: the input is the IR and the options that concern emission, the output is files with a relative path and text.
+ * The generator picks the emitter of the {@code language} option; the golden harness runs any implementation.
  */
-interface Emitter {
+public interface Emitter {
+
+    /**
+     * The language of the sources that this emitter writes.
+     *
+     * @return the language
+     */
+    Language getLanguage();
 
     /**
      * Emits the files of an IR.
