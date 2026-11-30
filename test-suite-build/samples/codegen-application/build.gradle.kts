@@ -1,3 +1,7 @@
+// tag::imports[]
+import io.micronaut.graphql.tools.gradle.options.Language
+// end::imports[]
+
 // tag::plugin[]
 plugins {
     java
@@ -31,6 +35,7 @@ dependencies {
 // tag::codegen[]
 graphqlTools {
     codegen {
+        language = Language.JAVA   // the default; Language.KOTLIN and Language.GROOVY write the other languages
         packageName = "example.generated"
     }
 }

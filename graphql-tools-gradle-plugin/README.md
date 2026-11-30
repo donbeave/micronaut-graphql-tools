@@ -23,7 +23,7 @@ graphqlTools {
 }
 ```
 
-The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 and the current 9.x are supported.
+The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option that is an enum takes a constant of an enum of the plugin (`import io.micronaut.graphql.tools.gradle.options.Mode`, then `mode = Mode.CLIENT`). Gradle 8.14 and the current 9.x are supported.
 
 ## Responsibility
 
@@ -32,9 +32,15 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 a
   `codegen { }` creates and configures the spec `main`, which does not exist until a build calls it; `codegen("client") { }` creates or configures another spec, which has its own task
   `generateClientGraphQL` and its own output directory. The task of `main` is `generateGraphQL`.
 - `CodegenSpec`: the options of one generation. Each option has the name of a component of the generator's `Options` record
-  and the string form the record has (`Property<String>` for strings and enums, `Property<Boolean>`, `ListProperty<String>`,
-  `MapProperty<String, String>`); an option that is not set has the default of the generator. A spec test reads the
-  `Options` record and fails when a component has no property or a property has no component. The spec also has
+  and the type the record has: `Property<String>` for free text, `Property<Boolean>`, `ListProperty<String>`, `MapProperty<String, String>`,
+  and `Property<E>` for an enum component, where `E` is the public enum of the package `options` (`options.client` for the options that only the client mode reads) with the same name and constants
+  (`Language`, `Mode`, `Compatibility`, `ModelStyle`, `SealedAbstractTypes`, `InputOmission`, `RootContracts`, `TypeContracts`,
+  `UnmappedScalars`, `NameConstants`, `ClientStyle`, `ClientPackageLayout`, `OperationPackages`, `DuplicateTypes`, `DuplicateOperations`,
+  `DeprecatedRequiredInputs`); the plugin cannot use the generator's enums, which run behind a class loader boundary, so it mirrors them
+  and converts a constant to its name for the option map of the task. The Kotlin DSL assigns the constant (`clientStyle = ClientStyle.APOLLO_LEGACY`);
+  the Groovy DSL assigns it too, and Gradle also converts the name as a string. An option that is not set has the default of the generator.
+  A spec test reads the `Options` record and fails when a component has no property, a property has no component, or an enum component has
+  no mirror enum with the same constants in the same order. The spec also has
   `schemaDirs` (default `graphqlTools.schemaDirs`, which defaults to `src/main/resources/graphql`), `operationDirs` (client mode: the
   directories of the operation documents, which may be outside the project; empty means `schemaDirs`; the property is no option), `outputDirectory`
   (default `build/generated/sources/graphqlTools/<name>`), `resourcesDirectory`, `enabled` (default `true`; a disabled spec skips its task and
@@ -57,7 +63,7 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 a
   `kaptGenerateStubsKotlin`, `compileGroovy` and `sourcesJar` run the generation first (no `mustRunAfter`), and an IDE sees the
   directory: it is added to the Java source set, the Groovy source set or the Kotlin source set (the one that the Kotlin plugin adds),
   by the `language` of the spec. The default language is `JAVA` in every project; a Kotlin or Groovy project
-  that keeps it compiles the generated Java together with its own sources, `language = "KOTLIN"` writes Kotlin sources into the Kotlin source set, and `language = "GROOVY"` writes Groovy sources into the Groovy source set.
+  that keeps it compiles the generated Java together with its own sources, `language = Language.KOTLIN` writes Kotlin sources into the Kotlin source set, and `language = Language.GROOVY` writes Groovy sources into the Groovy source set.
 - Type mappings of dependencies: the resolvable configuration `graphqlToolsDependencyClasspath` extends `implementation` and `compileOnly`
   and asks for the jar variant (Gradle's `compileClasspath` of a project dependency is a class directory without its resources,
   which would hide a mappings file). The task has it as `@Classpath` input `dependencyClasspath`, resolved when the task runs and

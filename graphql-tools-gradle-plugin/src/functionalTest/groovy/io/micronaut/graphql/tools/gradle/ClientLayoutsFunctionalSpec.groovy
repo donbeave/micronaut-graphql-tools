@@ -44,7 +44,7 @@ enum Unit {
     private void clientProject(String name, String packageName) {
         write("$name/build.gradle.kts", kotlinBuild("""
             codegen {
-                mode = "CLIENT"
+                mode = Mode.CLIENT
                 packageName = "$packageName"
                 schemaDirs.from(rootProject.file("canonical/schema"))
                 operationDirs.from(rootProject.file("canonical/operations"))
@@ -117,19 +117,19 @@ enum Unit {
         files('src/main/graphql/client/reports', ['AuthorReport.graphql': 'query AuthorReport { authors { name books { title genre } } }\n'])
         write('build.gradle.kts', kotlinBuild("""
             codegen("catalog") {
-                mode = "CLIENT"
+                mode = Mode.CLIENT
                 packageName = "example.catalog"
                 schemaDirs.from("src/main/graphql/shared-schema")
                 operationDirs.from("src/main/graphql/client/catalog")
             }
             codegen("inventory") {
-                mode = "CLIENT"
+                mode = Mode.CLIENT
                 packageName = "example.inventory"
                 schemaDirs.from("src/main/graphql/client/inventory")
                 $inventoryOptions
             }
             codegen("reports") {
-                mode = "CLIENT"
+                mode = Mode.CLIENT
                 packageName = "example.reports"
                 schemaDirs.from("src/main/graphql/shared-schema")
                 operationDirs.from("src/main/graphql/client/reports")
