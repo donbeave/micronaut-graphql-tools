@@ -86,7 +86,7 @@ class PathGuardsFunctionalSpec extends PluginFunctionalSpec {
         schema()
         write('build.gradle.kts', kotlinBuild('''
             codegen { packageName = "example"; outputDirectory = layout.buildDirectory.dir("shared") }
-            codegen("other") { packageName = "example.other"; outputDirectory = layout.buildDirectory.dir("shared") }
+            codegen("other") { packageName = "example.other"; outputDirectory = layout.buildDirectory.dir("shared"); publishTypeMappings = false }
         '''))
 
         when:

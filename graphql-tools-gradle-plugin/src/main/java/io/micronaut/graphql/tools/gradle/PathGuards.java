@@ -70,6 +70,10 @@ final class PathGuards {
             generated.add(path(any.getOutputDirectory().get().getAsFile()));
             generated.add(path(any.getResourcesDirectory().get().getAsFile()));
         }
+        for (String conventional : new String[] {"java", "groovy", "kotlin", "resources"}) {
+            File dir = new File(project.getProjectDir(), "src/main/" + conventional);
+            result.put("the source root " + relative(project, dir), path(dir));
+        }
         if (project.getExtensions().findByType(JavaPluginExtension.class) != null) {
             SourceSet main = project.getExtensions().getByType(JavaPluginExtension.class).getSourceSets().getByName(SourceSet.MAIN_SOURCE_SET_NAME);
             addRoots(project, result, generated, main.getAllSource());
@@ -84,7 +88,14 @@ final class PathGuards {
     }
 
     private static void addRoots(Project project, Map<String, String> result, Set<String> generated, SourceDirectorySet set) {
-        for (File dir : set.getSrcDirs()) {
+        Set<File> dirs;
+        try {
+            dirs = set.getSrcDirs();
+        } catch (GradleException e) {
+            // The wiring reports its own configuration errors when the compile tasks resolve the source set.
+            return;
+        }
+        for (File dir : dirs) {
             String path = path(dir);
             if (!generated.contains(path)) {
                 result.put("the source root " + relative(project, dir), path);
