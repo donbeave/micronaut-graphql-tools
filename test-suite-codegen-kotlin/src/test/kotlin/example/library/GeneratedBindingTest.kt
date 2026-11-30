@@ -50,7 +50,7 @@ class GeneratedBindingTest {
     private fun data(query: String): Map<String, Any?> {
         val result = graphQL.execute(query)
         assertTrue(result.errors.isEmpty(), result.errors.toString())
-        return result.getData()
+        return checkNotNull(result.getData<Map<String, Any?>>())
     }
 
     @Test
