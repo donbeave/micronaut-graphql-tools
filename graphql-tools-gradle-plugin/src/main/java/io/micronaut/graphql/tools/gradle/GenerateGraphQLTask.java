@@ -23,10 +23,12 @@ import org.gradle.api.file.FileSystemOperations;
 import org.gradle.api.file.ProjectLayout;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.MapProperty;
+import org.gradle.api.provider.SetProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.CacheableTask;
 import org.gradle.api.tasks.Classpath;
 import org.gradle.api.tasks.Input;
+import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.IgnoreEmptyDirectories;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.OutputDirectory;
@@ -104,6 +106,15 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
      */
     @Input
     public abstract MapProperty<String, String> getOptions();
+
+    /**
+     * The keys of the {@code typeMappings} property of the spec. They are part of {@link #getOptions()} already, so they are no
+     * input of their own; the worker fails the build when a key is a custom scalar of the schema, which {@code scalars} sets.
+     *
+     * @return the keys
+     */
+    @Internal
+    public abstract SetProperty<String> getTypeMappingKeys();
 
     /**
      * The class path of the generator.
@@ -190,6 +201,7 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
             parameters.getResourcesDirectory().set(getResourcesDirectory());
             parameters.getDependencies().setFrom(getDependencyClasspath());
             parameters.getOptions().set(getOptions());
+            parameters.getTypeMappingKeys().set(getTypeMappingKeys());
         });
         queue.await();
     }

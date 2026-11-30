@@ -32,7 +32,6 @@ import io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations;
 import io.micronaut.graphql.tools.gradle.options.client.OperationPackages;
 import io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars;
 import org.gradle.api.Action;
-import org.gradle.api.GradleException;
 import org.gradle.api.Named;
 import org.gradle.api.NamedDomainObjectContainer;
 import org.gradle.api.file.ConfigurableFileCollection;
@@ -595,13 +594,7 @@ public abstract class CodegenSpec implements Named {
         putList(map, "resolverFields", getResolverFields());
         put(map, "parameterizedFieldResolvers", getParameterizedFieldResolvers());
         put(map, "interfaceContracts", getInterfaceContracts());
-        getTypeMappings().getOrElse(Map.of()).forEach((key, value) -> {
-            if (!key.contains(".")) {
-                throw new GradleException("typeMappings has the key '" + key + "', which is not a field coordinate (Type.field). "
-                        + "Set the class of a custom scalar in scalars { register(\"" + key + "\") { type = \"" + value + "\" } }.");
-            }
-            map.put("typeMappings." + key, value);
-        });
+        getTypeMappings().getOrElse(Map.of()).forEach((key, value) -> map.put("typeMappings." + key, value));
         for (ScalarSpec scalar : getScalars()) {
             String scalarName = scalar.getName();
             if (scalar.getType().isPresent()) {

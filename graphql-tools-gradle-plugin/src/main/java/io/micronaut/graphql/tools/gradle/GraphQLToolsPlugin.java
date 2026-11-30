@@ -37,6 +37,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.Locale;
 import java.util.Properties;
 
@@ -121,6 +123,7 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
             task.getOperationDirectoriesConfigured().set(spec.getMode().orElse(Mode.SERVER).zip(spec.getOperationDirs().getElements(),
                     (mode, directories) -> mode == Mode.CLIENT && !directories.isEmpty()));
             task.getOptions().set(project.provider(spec::toOptionMap));
+            task.getTypeMappingKeys().set(spec.getTypeMappings().map(Map::keySet).orElse(Set.of()));
             task.getPluginVersion().set(pluginVersion());
             task.getResolvedToolsArtifacts().set(project.provider(() -> VersionAlignment.resolved(project)));
             task.getGeneratorClasspath().from(project.getConfigurations().named(CODEGEN_CLASSPATH_CONFIGURATION));

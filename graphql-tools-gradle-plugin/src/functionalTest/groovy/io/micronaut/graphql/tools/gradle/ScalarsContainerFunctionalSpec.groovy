@@ -365,6 +365,23 @@ public class MoneyCodec extends ScalarCodec<Money> {
     }
 
     @Unroll
+    def "typeMappings still maps the class of an object type on Gradle #gradle"() {
+        given:
+        settings()
+        schema()
+        write('build.gradle.kts', kotlinBuild('codegen { packageName = "example"; typeMappings.put("Book", "example.Book") }'))
+
+        when:
+        def result = build(gradle, 'generateGraphQL')
+
+        then:
+        outcome(result, ':generateGraphQL') == TaskOutcome.SUCCESS
+
+        where:
+        gradle << GRADLE_VERSIONS
+    }
+
+    @Unroll
     def "a scalar name in typeMappings fails with a message that names scalars and the key, and a field coordinate still works on Gradle #gradle"() {
         given:
         kotlinDsl('typeMappings.put("Big", "java.lang.Long")')

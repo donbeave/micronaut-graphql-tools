@@ -86,6 +86,7 @@ public abstract class io.micronaut.graphql.tools.gradle.GenerateGraphQLTask exte
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getOptions();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getOperationDirectoriesConfigured();
   public abstract org.gradle.api.provider.Property<java.lang.String> getPluginVersion();
+  public abstract org.gradle.api.provider.SetProperty<java.lang.String> getTypeMappingKeys();
   public io.micronaut.graphql.tools.gradle.GenerateGraphQLTask();
   public java.util.List<java.lang.String> getMissingOperationDirectories();
   public void generate();
@@ -99,6 +100,7 @@ public interface io.micronaut.graphql.tools.gradle.GenerateParameters extends or
   public abstract org.gradle.api.file.DirectoryProperty getProjectDirectory();
   public abstract org.gradle.api.file.DirectoryProperty getResourcesDirectory();
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getOptions();
+  public abstract org.gradle.api.provider.SetProperty<java.lang.String> getTypeMappingKeys();
 }
 
 public abstract class io.micronaut.graphql.tools.gradle.GraphQLToolsExtension {

@@ -39,7 +39,10 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -65,6 +68,7 @@ public abstract class GenerateAction implements WorkAction<GenerateParameters> {
             throw new GradleException("No GraphQL schema file found in " + parameters.getSchemaDirectories().getFiles()
                     + " for the includes " + parsed.options().includes() + " and the excludes " + parsed.options().excludes() + ".");
         }
+        rejectScalarTypeMappings(parameters.getTypeMappingKeys().getOrElse(Set.of()), schemaFiles);
         GraphQLCodeGenerator.Builder builder = GraphQLCodeGenerator.builder()
                 .withSchemaFiles(schemaFiles)
                 .withOutputDirectory(parameters.getOutputDirectory().get().getAsFile().toPath())
@@ -88,6 +92,32 @@ public abstract class GenerateAction implements WorkAction<GenerateParameters> {
      * that names two documents of one operation names two paths that the build file also shows. Without an operation directory the
      * schema directories are read, as the generator does.
      */
+    private static final Pattern SCALAR_DECLARATION = Pattern.compile("(?m)^\\s*(?:extend\\s+)?scalar\\s+([_A-Za-z][_0-9A-Za-z]*)");
+
+    private static void rejectScalarTypeMappings(Set<String> keys, List<Path> schemaFiles) {
+        if (keys.stream().noneMatch(key -> !key.contains("."))) {
+            return;
+        }
+        Set<String> scalars = new TreeSet<>();
+        for (Path file : schemaFiles) {
+            try {
+                Matcher matcher = SCALAR_DECLARATION.matcher(Files.readString(file, StandardCharsets.UTF_8));
+                while (matcher.find()) {
+                    scalars.add(matcher.group(1));
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+        for (String key : new TreeSet<>(keys)) {
+            if (scalars.contains(key)) {
+                throw new GradleException("typeMappings has the key '" + key + "', which is a custom scalar of the schema. Set its class in "
+                        + "scalars { register(\"" + key + "\") { type = \"...\" } }; typeMappings is for field coordinates (Type.field) "
+                        + "and the classes of object, enum and input types.");
+            }
+        }
+    }
+
     private static Map<String, Path> operationRoots(GenerateParameters parameters) {
         Path project = parameters.getProjectDirectory().get().getAsFile().toPath().toAbsolutePath().normalize();
         Map<String, Path> roots = new LinkedHashMap<>();

@@ -50,7 +50,6 @@ import io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations as P
 import io.micronaut.graphql.tools.gradle.options.client.OperationPackages as PluginOperationPackages
 import io.micronaut.graphql.tools.gradle.options.client.ScalarWireForm as PluginScalarWireForm
 import io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars as PluginUnmappedScalars
-import org.gradle.api.GradleException
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
@@ -303,22 +302,14 @@ class CodegenSpecSpec extends Specification {
         Options.fromMap(container.toOptionMap()).diagnostics().empty
     }
 
-    def "a scalar name in typeMappings fails with a message that names scalars and the key, and a field coordinate works"() {
+    def "typeMappings keeps field coordinates and the classes of types, which the option map carries unchanged"() {
         given:
         def spec = newSpec()
         spec.typeMappings.put('Book.price', 'java.math.BigDecimal')
+        spec.typeMappings.put('Pet', 'example.Pet')
 
         expect:
-        spec.toOptionMap() == ['typeMappings.Book.price': 'java.math.BigDecimal']
-
-        when:
-        spec.typeMappings.put('Big', 'java.lang.Long')
-        spec.toOptionMap()
-
-        then:
-        def error = thrown(GradleException)
-        error.message.contains("'Big'")
-        error.message.contains('scalars { register("Big")')
+        spec.toOptionMap() == ['typeMappings.Book.price': 'java.math.BigDecimal', 'typeMappings.Pet': 'example.Pet']
     }
 
     def "an empty list option is the default of the generator"() {
