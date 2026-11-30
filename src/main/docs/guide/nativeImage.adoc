@@ -66,7 +66,7 @@ On Oracle GraalVM 25.0.5, each command below was run with `--no-parallel` and fi
 |`:test-suite-kotlin:nativeTest` |251 tests, 0 failures, 0 errors, 10 skipped |The JUnit 5 tests of the Kotlin example suite.
 |`:test-suite-kotlin:nativeSerdeTest` |13 tests, 0 failures, 0 errors, 0 skipped |The GraphQL client of the library against the Kotlin example application, on the Micronaut Serialization stack.
 |`:test-suite-codegen-java:nativeTest` |13 tests, 0 failures, 0 errors, 3 skipped |The Java output of the code generator (see <<nativeGeneratedCode,Generated code>>).
-|`:test-suite-codegen-java-bean:nativeTest` |13 tests, 0 failures, 0 errors, 0 skipped |The Java output with `modelStyle` `BEAN`, `rootContracts` `PER_TYPE` and `typeContracts` `PER_FIELD`.
+|`:test-suite-codegen-java-bean:nativeTest` |14 tests, 0 failures, 0 errors, 0 skipped |The Java output with `modelStyle` `BEAN`, `rootContracts` `PER_TYPE` and `typeContracts` `PER_FIELD`.
 |`:test-suite-codegen-kotlin:nativeTest` |13 tests, 0 failures, 0 errors, 0 skipped |The Kotlin output of the code generator.
 |`:test-suite-serde:nativeTest` |21 tests, 0 failures, 0 errors, 0 skipped |The Micronaut Serialization stack as a native binary.
 |`:test-suite-groovy:nativeSmokeTest` |`BUILD SUCCESSFUL` |The Groovy example's native executable answers the queries of the smoke test, and the native client smoke test asserts the results of the client's calls to it.
