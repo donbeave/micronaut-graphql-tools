@@ -54,6 +54,18 @@ snippets that the compile-time guide page (#12) includes, so a documented snippe
   the Micronaut platform and the library BOM and declares the runtime, the processor and a CLIENT-mode spec. `GradlePluginConsumerTest` builds it: the generator,
   the client library, the runtime, the processor and the BOM resolve at the version of the plugin (`toolsVersions` lists them), the generated client
   model compiles, and an explicit client library of another version (a stub in a second repository) fails the generation task with the message of the plugin that names both versions.
+- `samples/codegen-application`: the sample application of the code generation guide. It applies `io.micronaut.graphql.tools` (the Gradle
+  plugin) and the compile-time processor, declares one package, and implements the generated contracts of a two-field schema in two classes
+  with no other glue. `CodegenApplicationSampleTest` builds and runs it three ways, each with the settings file that the distribution page
+  of the guide shows: from a repository (`settings.gradle.kts`, the GitHub Packages declaration with the repository of this build in its place),
+  from Maven Local (`modes/maven-local.settings.gradle.kts`, a copy of `build/repo` as the local repository) and from an included build
+  (`modes/included-build.settings.gradle.kts`, this checkout), and once more with the Groovy DSL files in `modes/groovy-dsl`. The Groovy DSL files are stored as `build.gradle.groovy` and `settings.gradle.groovy`, because the repository tracks no `*.gradle` file, and the test copies them to the Gradle names. The files carry the
+  placeholder versions of the guide, which the test replaces with the versions of the build.
+- `samples/codegen-application-maven`: the same application with the Maven plugin (`generate` goal and the processor in the compiler plugin), the
+  plugin and the library resolved from `build/repo`; `CodegenApplicationMavenSampleTest` runs it with `compile exec:java`.
+- `samples/client-layouts`: a Gradle build with the client layouts of the code generation guide, each written as the guide shows it: two modules
+  (`client-a`, `client-b`) that generate from one canonical schema and set of operations, a module with three generation units (`units`), a module with
+  one client in each style (`styles`) and a module that maps a custom scalar (`scalars`). `ClientLayoutsSampleTest` compiles all of them.
 - `samples/<name>-maven` (`java-maven`, `kotlin-kapt-maven`, `groovy-maven`): Maven projects with a Micronaut 4 parent.
   Java passes the option as a `-A` compiler argument and puts the processor on `annotationProcessorPaths`; Kotlin passes
   `annotationProcessorArgs` to the `kapt` execution of `kotlin-maven-plugin`; Groovy puts the processor on the `provided`

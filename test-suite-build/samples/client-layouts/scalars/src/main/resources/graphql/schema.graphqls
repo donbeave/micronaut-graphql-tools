@@ -1,0 +1,5 @@
+scalar Big
+
+type Query {
+  total: Big!
+}

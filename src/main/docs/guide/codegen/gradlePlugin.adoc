@@ -1,89 +1,27 @@
+:samples: {sourcedir}/test-suite-build/samples
+
 NOTE: These artifacts are milestone previews from this repository. They are not affiliated with, and not published by, the Micronaut Foundation or the Micronaut team, even though the group id is `io.micronaut.graphql.tools`.
 
-The Gradle plugin has the id `io.micronaut.graphql.tools` and the version of the library. Nothing is published to the Gradle Plugin Portal or to Maven Central, so a build resolves the plugin from a repository that it declares in `pluginManagement`, from Maven Local, or from an included build.
+The Gradle plugin has the id `io.micronaut.graphql.tools` and the version of the library. Nothing is published to the Gradle Plugin Portal or to Maven Central, so a build resolves the plugin from a repository that it declares in `pluginManagement`, from Maven Local, or from an included build (<<distribution,Distribution>>).
 
-[[codegenGradlePluginRepository]]
-== From a repository
+[[codegenGradlePluginSetup]]
+== Apply the plugin
 
-The plugin is published to the same GitHub Packages repository as the library, with its marker artifact. GitHub Packages needs a token with the `read:packages` scope even to download a public package, so the repository carries credentials. Declare it in `settings.gradle.kts` for the plugin and in `build.gradle.kts` for the generator, because the plugin adds the generator to the project's own repositories, not to the plugin repositories. The POM of the plugin imports the Micronaut BOM, so `mavenCentral()` belongs to `pluginManagement` as well:
+Where the plugin and the generator come from (a repository, Maven Local or an included build) is on the <<distribution,Distribution>> page. Once the build can resolve them, apply the plugin, import the Micronaut platform and the BOM of the library so that every artifact has one version, declare the runtime, the processor of the compile-time checks and Micronaut's own processor, and set the one required option, the package. The snippets are the build file of the <<codegenSampleApplication,sample application>> in the two DSLs of Gradle:
 
-[source,kotlin]
+[source,groovy,subs="verbatim,attributes",role="multi-language-sample"]
 ----
-pluginManagement {
-    repositories {
-        maven {
-            url = uri("https://maven.pkg.github.com/donbeave/micronaut-graphql-tools")
-            credentials {
-                username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
-                password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
-            }
-        }
-        mavenCentral()
-    }
-}
+include::{samples}/codegen-application/modes/groovy-dsl/build.gradle.groovy[tags=plugin;dependencies;codegen]
 ----
 
-[source,kotlin]
+[source,kotlin,subs="verbatim,attributes",role="multi-language-sample"]
 ----
-repositories {
-    mavenCentral()
-    maven {
-        url = uri("https://maven.pkg.github.com/donbeave/micronaut-graphql-tools")
-        credentials {
-            username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
-            password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
-        }
-        content { includeGroup("io.micronaut.graphql.tools") }
-    }
-}
+include::{samples}/codegen-application/build.gradle.kts[tags=plugin;dependencies;codegen]
 ----
 
-[[codegenGradlePluginMavenLocal]]
-== From Maven Local
+The `codegen { }` block is the spec `main`. Its properties are the options of the generator with the same names and defaults (<<generatorOptions,Options>>), and its schema directory is `src/main/resources/graphql` unless `schemaDirs` says otherwise. The task `generateGraphQL` runs the generator, and a compile task depends on it.
 
-Run `./gradlew publishToMavenLocal` in a checkout of the library. It publishes the modules of the library, the BOM, the generator, the plugin and its marker, and the Maven plugin to your machine only. Then add Maven Local to the plugin repositories and to the repositories of the project, which resolves the generator:
-
-[source,kotlin]
-----
-pluginManagement {
-    repositories {
-        mavenLocal()
-        mavenCentral()
-    }
-}
-----
-
-[source,kotlin]
-----
-plugins {
-    id("io.micronaut.graphql.tools") version "1.0.0-SNAPSHOT"
-}
-
-repositories {
-    mavenLocal()
-    mavenCentral()
-}
-----
-
-To publish to a repository of your own, pass its location to the build with the system property `io.micronaut.publishing.uri`, and its credentials with `io.micronaut.publishing.username` and `io.micronaut.publishing.password`.
-
-[[codegenGradlePluginIncludedBuild]]
-== From an included build
-
-Include a checkout of the library twice, in `pluginManagement` for the plugin id and as an ordinary included build for the generator:
-
-[source,kotlin]
-----
-pluginManagement {
-    includeBuild("../micronaut-graphql-tools")
-}
-includeBuild("../micronaut-graphql-tools")
-----
-
-The plugin then needs no version. The plugin's default version of the generator is its own version, and Gradle substitutes the included `micronaut-graphql-tools-codegen` project for that dependency, so the generator is built from the same checkout as the plugin and never resolved from a repository.
-
-The TestKit scenarios of the plugin build each of the three ways with a sample project: `PublishingFunctionalSpec`: a repository through its marker, Maven Local filled by `publishToMavenLocal`, and the included build.
-
+The TestKit scenarios of the plugin build each way of getting the plugin with a sample project: `PublishingFunctionalSpec`: a repository through its marker, Maven Local filled by `publishToMavenLocal`, and the included build.
 
 [[codegenGradlePluginSourceSets]]
 == Generated sources and the compilers
@@ -92,17 +30,7 @@ The output directory of each spec is added to the main source set of the languag
 
 The default `language` is `JAVA` in a Java, a Kotlin and a Groovy project. A Kotlin or Groovy project that keeps it compiles the generated Java together with its own sources: the Kotlin compiler reads the generated Java, and `compileJava` runs before `compileGroovy`. A generated Java class cannot refer to a Kotlin or Groovy class of the project. A Groovy project that sets `language = "GROOVY"` gets Groovy sources in the Groovy source set, which `compileGroovy` compiles with the project's own Groovy sources and no `compileJava` of generated code (<<codegenGroovy,Groovy output>>).
 
-Micronaut's processors must run on the generated Java, and the processor of your language does it:
-
-[source,kotlin]
-----
-dependencies {
-    annotationProcessor("io.micronaut:micronaut-inject-java")   // Java, and the generated Java of a Groovy project
-    ksp("io.micronaut:micronaut-inject-kotlin")                  // Kotlin with KSP (it reads the generated Java too)
-    kapt("io.micronaut:micronaut-inject-java")                   // Kotlin with kapt (it reads the generated Java too)
-    compileOnly("io.micronaut:micronaut-inject-groovy")          // Groovy sources
-}
-----
+Micronaut's processors must run on the generated Java, and the processor of your language does it: `annotationProcessor("io.micronaut:micronaut-inject-java")` in Java and for the generated Java of a Groovy project, `ksp("io.micronaut:micronaut-inject-kotlin")` or `kapt("io.micronaut:micronaut-inject-java")` in Kotlin (both read the generated Java too), and `compileOnly("io.micronaut:micronaut-inject-groovy")` for Groovy sources. The Java build of the sample application declares the first, in the `dependencies` snippet above, and the samples of the <<compileTime,compile-time checks>> show the Kotlin and Groovy forms.
 
 Declare the lines of your build only: a Kotlin project that adds `annotationProcessor` next to `ksp` or `kapt` writes every introspection twice, and its `jar` task fails on the duplicate entry.
 
@@ -140,19 +68,14 @@ A spec with `mode = "CLIENT"` generates the client models from its schema direct
 
 [source,kotlin]
 ----
-graphqlTools {
-    codegen {
-        mode = "CLIENT"
-        packageName = "example.library"
-        schemaDirs.from("src/main/graphql/schema")
-        operationDirs.from("src/main/graphql/operations", "../shared-operations")
-        operationExcludes = listOf("**/drafts/**")
-    }
-}
-dependencies {
-    implementation("io.micronaut.serde:micronaut-serde-jackson")
-    annotationProcessor("io.micronaut.serde:micronaut-serde-processor")   // ksp(...) or kapt(...) in Kotlin
-}
+include::{samples}/gradle-plugin-client/build.gradle.kts[tags=client-spec]
 ----
+
+[source,kotlin]
+----
+include::{samples}/gradle-plugin-client/build.gradle.kts[tags=client-dependencies]
+----
+
+A spec can also read operation documents from `operationDirs`, which can hold directories outside the project, and leave some out with `operationExcludes`.
 
 Two properties of a spec exist for builds with several clients. `enabled = false` turns a spec off: the spec `main` is in every build, so a build with only named specs disables it, and a disabled spec skips its task, adds no source directory and no dependency, and needs no package. `publishTypeMappings = false` keeps the type mappings file and the version stamp `codegen.properties` of a spec out of the resources of the module (the client compares the stamp with its own version at startup, see <<clientVersionCheck,Version check>>); a module has one such file, so when two enabled specs publish it the build fails with their names, and all but one set it to `false`. The guide page on code generation shows the two layouts, one canonical schema and set of operations for several modules and one spec for each client in one module. `ClientModeFunctionalSpec`, `ClientLayoutsFunctionalSpec` and `ClientSourceSetsFunctionalSpec` run them on Gradle 8.14 and the current Gradle.

@@ -1,0 +1,24 @@
+// tag::units[]
+graphqlTools {
+    codegen { enabled = false }
+    codegen("catalog") {
+        mode = "CLIENT"
+        packageName = "example.catalog"
+        schemaDirs.from("src/main/graphql/shared-schema")
+        operationDirs.from("src/main/graphql/client/catalog")
+    }
+    codegen("inventory") {
+        mode = "CLIENT"
+        packageName = "example.inventory"
+        schemaDirs.from("src/main/graphql/client/inventory")   // the operations are in the schema directory
+        publishTypeMappings = false
+    }
+    codegen("reports") {
+        mode = "CLIENT"
+        packageName = "example.reports"
+        schemaDirs.from("src/main/graphql/shared-schema")      // the schema of the catalog, other operations
+        operationDirs.from("src/main/graphql/client/reports")
+        publishTypeMappings = false
+    }
+}
+// end::units[]

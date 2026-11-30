@@ -1,0 +1,93 @@
+:repo: https://github.com/{githubSlug}/blob/master
+:samples: {sourcedir}/test-suite-build/samples
+:tests: {repo}/test-suite-build/src/test/java/io/micronaut/graphql/tools/buildtools
+
+NOTE: These artifacts are milestone previews from this repository. They are not affiliated with, and not published by, the Micronaut Foundation or the Micronaut team, even though the group id is `io.micronaut.graphql.tools`.
+
+Nothing is published to the Gradle Plugin Portal or to Maven Central. A build gets the Gradle plugin, the Maven plugin, the generator and the library from one of three places: a repository, Maven Local, or (in Gradle) an included build of a checkout of this repository. The plugins, the generator (`micronaut-graphql-tools-codegen`), the library, the processor and the BOM have one version, and every snippet on this page is a tagged region of the <<codegenSampleApplication,sample application>>, which the build of this repository compiles and runs through each of the three ways, so a documented setting is one that has run.
+
+[[codegenDistributionRepository]]
+== From a repository
+
+The artifacts are published to the GitHub Packages repository of this project, with the marker artifact of the Gradle plugin. GitHub Packages needs a token with the `read:packages` scope even to download a public package, so the repository carries credentials.
+
+In Gradle, declare the repository twice: in `pluginManagement` of `settings.gradle.kts` for the plugin, and in `dependencyResolutionManagement` (or in `repositories` of the project) for the generator and the library, because the plugin adds the generator to the dependencies of the project, not to the plugin repositories. The POM of the plugin imports the Micronaut BOM, so `mavenCentral()` belongs to `pluginManagement` as well. The version of the plugin is the version of the checkout or release that you use; the sample writes the version of a checkout:
+
+[source,kotlin]
+----
+include::{samples}/codegen-application/settings.gradle.kts[tags=repository]
+----
+
+In Maven, declare the repository as a `repository` and as a `pluginRepository`, and give the repository a `server` entry with the same id and the token in your `settings.xml`. The location is a property in the sample, which the test sets to the repository of the build:
+
+[source,xml]
+----
+include::{samples}/codegen-application-maven/pom.xml[tags=repositories]
+----
+
+[[codegenDistributionMavenLocal]]
+== From Maven Local
+
+Run `./gradlew publishToMavenLocal` in a checkout of the library. It publishes the library modules, the BOM, the generator, the Gradle plugin with its marker, and the Maven plugin to the local Maven repository of your machine only, and nothing else leaves it. Maven reads that repository without any declaration. Gradle needs it declared, for the plugin and for the project:
+
+[source,kotlin]
+----
+include::{samples}/codegen-application/modes/maven-local.settings.gradle.kts[tags=maven-local]
+----
+
+To publish to a repository of your own instead, pass its location to the build with the system property `io.micronaut.publishing.uri`, and its credentials with `io.micronaut.publishing.username` and `io.micronaut.publishing.password`.
+
+[[codegenDistributionIncludedBuild]]
+== From an included build
+
+Include a checkout of the library twice, in `pluginManagement` for the plugin id and as an ordinary included build for the generator and the library. Nothing is published, and the plugin needs no version:
+
+[source,kotlin]
+----
+include::{samples}/codegen-application/modes/included-build.settings.gradle.kts[tags=included-build]
+----
+
+The plugin's default version of the generator is its own version, and Gradle substitutes the included projects for the dependencies of the build, so the generator and the library are built from the same checkout as the plugin and never resolved from a repository. The first build compiles the library, which takes longer than a build from a repository.
+
+[[codegenSampleApplication]]
+== The sample application
+
+The sample application is a small server: a schema with a `Query` of two fields, a `Book` type and an enum, the build files below, and two classes that implement the contracts that the generator wrote. {repo}/test-suite-build/samples/codegen-application[codegen-application] is the Gradle build and {repo}/test-suite-build/samples/codegen-application-maven[codegen-application-maven] the Maven build of the same application. The tests {tests}/CodegenApplicationSampleTest.java[CodegenApplicationSampleTest] and {tests}/CodegenApplicationMavenSampleTest.java[CodegenApplicationMavenSampleTest] build and run them with the plugins that the build of this repository publishes to its own repository (`build/repo`): the Gradle sample three times (a repository, Maven Local with a copy of that repository, an included build of this checkout) and once with the Groovy DSL, and the Maven sample from the repository. Each run executes the application, which answers a query through the generated contracts. The build job `build tools` runs them in CI.
+
+The plugin, the dependencies and the generation of the Gradle build, in the two DSLs of Gradle:
+
+[source,groovy,subs="verbatim,attributes",role="multi-language-sample"]
+----
+include::{samples}/codegen-application/modes/groovy-dsl/build.gradle.groovy[tags=plugin;dependencies;codegen]
+----
+
+[source,kotlin,subs="verbatim,attributes",role="multi-language-sample"]
+----
+include::{samples}/codegen-application/build.gradle.kts[tags=plugin;dependencies;codegen]
+----
+
+The settings of the Groovy DSL, for Maven Local:
+
+[source,groovy]
+----
+include::{samples}/codegen-application/modes/groovy-dsl/settings.gradle.groovy[tags=settings]
+----
+
+The same application with Maven declares the `generate` goal, and the processor of the compile-time checks in the compiler plugin:
+
+[source,xml]
+----
+include::{samples}/codegen-application-maven/pom.xml[tags=plugin]
+----
+
+[source,xml]
+----
+include::{samples}/codegen-application-maven/pom.xml[tags=processor]
+----
+
+The classes of the application only implement the generated contracts. They carry no annotation of the library, and the build checks them against the schema:
+
+[source,java]
+----
+include::{samples}/codegen-application/src/main/java/example/library/Resolvers.java[tags=resolvers]
+----
