@@ -310,6 +310,27 @@ type Query { item: Item }
         new GroovyInMemoryCompiler().assertCompiles(files)
     }
 
+    def "groovyc 4 compiles a native record, sealed permits and non-sealed with a type-use annotation and Javadoc, which the emitter does not need for the models"() {
+        given:
+        def files = [
+                new GeneratedFile('com/example/Shape.groovy', 'package com.example\n\nimport groovy.transform.CompileStatic\n\n@CompileStatic\n' +
+                        'sealed interface Shape permits Circle, Square {\n}\n'),
+                new GeneratedFile('com/example/Circle.groovy', 'package com.example\n\nimport groovy.transform.CompileStatic\n' +
+                        'import io.micronaut.core.annotation.Nullable\n\n/**\n * A circle.\n *\n * @param radius The radius.\n */\n@CompileStatic\n' +
+                        'record Circle(@Nullable Double radius, List<@Nullable String> labels) implements Shape {\n}\n'),
+                new GeneratedFile('com/example/Square.groovy', 'package com.example\n\nimport groovy.transform.CompileStatic\n\n@CompileStatic\n' +
+                        'non-sealed interface Square extends Shape {\n}\n')]
+        def loader = new GroovyInMemoryCompiler().load(files)
+        def circle = loader.loadClass('com.example.Circle')
+
+        expect:
+        circle.isRecord()
+        loader.loadClass('com.example.Shape').isSealed()
+        loader.loadClass('com.example.Shape').permittedSubclasses*.simpleName == ['Circle', 'Square']
+        !loader.loadClass('com.example.Square').isSealed()
+        circle.recordComponents[0].annotatedType.isAnnotationPresent(io.micronaut.core.annotation.Nullable)
+    }
+
     def "no Java file is written, and every file is Groovy source of the packages of the options"() {
         given:
         def files = generate(SCHEMA, base().typeMappings([Instant: 'java.time.Instant']).build())

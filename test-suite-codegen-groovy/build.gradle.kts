@@ -22,6 +22,8 @@ dependencies {
     runtimeOnly(mn.micronaut.jackson.databind)
     testImplementation(projects.micronautGraphqlToolsCodegen)
     testImplementation(mnTest.micronaut.test.spock)
+    // GroovyRecordIntrospectionSpec: the Groovy AST transformations that build the introspection of its fixture
+    testCompileOnly(mn.micronaut.inject.groovy)
     runtimeOnly(mnLogging.logback.classic)
 }
 
