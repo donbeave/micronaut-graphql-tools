@@ -1,7 +1,6 @@
 package com.example.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
@@ -229,7 +228,7 @@ public final class FragmentNodeQuery implements OperationDescriptor<FragmentNode
             String title,
             Genre genre,
             @JsonIgnore AsBook.Fragments fragments
-    ) implements Node, com.example.model.BookId, com.example.model.BookTitle {
+    ) implements Node {
         @Generated("io.micronaut.graphql.tools.codegen")
         @Serdeable.Deserializable
         record Wire(
@@ -252,9 +251,9 @@ public final class FragmentNodeQuery implements OperationDescriptor<FragmentNode
             public AsBook deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsBook> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                BookId bookId = mapper.readValueFromTree(node, Argument.of(BookId.class));
-                BookTitle bookTitle = mapper.readValueFromTree(node, Argument.of(BookTitle.class));
-                return new AsBook(wire.__typename(), wire.id(), wire.title(), wire.genre(), new Fragments(bookId, bookTitle));
+                BookId fragment0 = mapper.readValueFromTree(node, Argument.of(BookId.class));
+                BookTitle fragment1 = mapper.readValueFromTree(node, Argument.of(BookTitle.class));
+                return new AsBook(wire.__typename(), wire.id(), wire.title(), wire.genre(), new Fragments(fragment0, fragment1));
             }
         }
 
@@ -282,7 +281,7 @@ public final class FragmentNodeQuery implements OperationDescriptor<FragmentNode
             String __typename,
             String id,
             @JsonIgnore AsNode.Fragments fragments
-    ) implements Node, com.example.model.BookId {
+    ) implements Node {
         @Generated("io.micronaut.graphql.tools.codegen")
         @Serdeable.Deserializable
         record Wire(
@@ -303,8 +302,8 @@ public final class FragmentNodeQuery implements OperationDescriptor<FragmentNode
             public AsNode deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsNode> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                BookId bookId = mapper.readValueFromTree(node, Argument.of(BookId.class));
-                return new AsNode(wire.__typename(), wire.id(), new Fragments(bookId));
+                BookId fragment0 = mapper.readValueFromTree(node, Argument.of(BookId.class));
+                return new AsNode(wire.__typename(), wire.id(), new Fragments(fragment0));
             }
         }
 
@@ -316,34 +315,6 @@ public final class FragmentNodeQuery implements OperationDescriptor<FragmentNode
                 BookId bookId
         ) {
         }
-    }
-
-    /**
-     * A fragment as the selections that spread it read it.
-     */
-    @Generated("io.micronaut.graphql.tools.codegen")
-    @Serdeable
-    @JsonIgnoreProperties(
-            ignoreUnknown = true
-    )
-    public record BookId(
-            String __typename,
-            String id
-    ) implements com.example.model.BookId {
-    }
-
-    /**
-     * A fragment as the selections that spread it read it.
-     */
-    @Generated("io.micronaut.graphql.tools.codegen")
-    @Serdeable
-    @JsonIgnoreProperties(
-            ignoreUnknown = true
-    )
-    public record BookTitle(
-            String title,
-            Genre genre
-    ) implements com.example.model.BookTitle {
     }
 
     /**

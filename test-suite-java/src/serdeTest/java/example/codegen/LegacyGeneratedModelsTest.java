@@ -17,12 +17,20 @@ package example.codegen;
 
 import example.codegen.legacy.LegacyClient;
 import example.codegen.legacy.model.AllBooksQuery;
+import example.codegen.legacy.model.BookBasics;
+import example.codegen.legacy.model.BookCard;
+import example.codegen.legacy.model.BookWithSellers;
 import example.codegen.legacy.model.FragmentBooksQuery;
+import example.codegen.legacy.model.FragmentClassBooksQuery;
+import example.codegen.legacy.model.FragmentClassCardsQuery;
+import example.codegen.legacy.model.FragmentClassRecentQuery;
+import example.codegen.legacy.model.FragmentClassSignInMutation;
 import example.codegen.legacy.model.FragmentOneBookQuery;
 import example.codegen.legacy.model.FragmentSignInMutation;
 import example.codegen.legacy.model.PartialQuery;
 import example.codegen.legacy.model.SecurityErrorCode;
 import example.codegen.legacy.model.SignInMutation;
+import example.codegen.legacy.model.SignInResult;
 import example.codegen.legacyolder.model.SignUpMutation;
 import example.codegen.legacyolder.model.ValidationErrorCode;
 import io.micronaut.graphql.tools.client.GraphQLHttpClient;
@@ -35,6 +43,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -148,11 +157,59 @@ class LegacyGeneratedModelsTest {
         assertEquals(first.sellers().size(), first.fragments().bookSellers().sellers().size());
         assertEquals(first.sellers().get(0).name(), first.fragments().bookSellers().sellers().get(0).name());
         assertEquals(2, data.recentBooks().size());
-        FragmentBooksQuery.BookBasics shared = data.recentBooks().get(0).fragments().bookBasics();
-        assertEquals(first.fragments().bookBasics().getClass(), shared.getClass());
+        BookBasics shared = data.recentBooks().get(0).fragments().bookBasics();
+        assertSame(BookBasics.class, first.fragments().bookBasics().getClass());
+        assertSame(BookBasics.class, shared.getClass());
         assertEquals(data.recentBooks().get(0).title(), shared.title());
-        example.codegen.legacy.model.BookBasics asInterface = first;
-        assertEquals(first.id(), asInterface.id());
+    }
+
+    private static String describe(BookWithSellers.Seller seller) {
+        return seller.name() + ":" + seller.price();
+    }
+
+    @Test
+    void twoOperationsThatSpreadOneFragmentReturnOneClassAndOneHelperTakesTheValueOfBoth() {
+        FragmentClassBooksQuery.Data books = http.executeBlocking(new FragmentClassBooksQuery(new FragmentClassBooksQuery.Variables())).dataOrThrow();
+        FragmentClassRecentQuery.Data recent = http.executeBlocking(new FragmentClassRecentQuery(new FragmentClassRecentQuery.Variables())).dataOrThrow();
+
+        FragmentClassBooksQuery.AllBook one = books.allBooks().get(0);
+        FragmentClassRecentQuery.RecentBook two = recent.recentBooks().get(0);
+        assertSame(BookWithSellers.class, one.fragments().bookWithSellers().getClass());
+        assertSame(BookWithSellers.class, two.fragments().bookWithSellers().getClass());
+        // the plain accessor of each selection has the nested type of the fragment, so the helper takes it from both operations
+        BookWithSellers.Seller fromOne = one.sellers().get(0);
+        BookWithSellers.Seller fromTwo = two.sellers().get(0);
+        assertEquals(describe(fromOne), describe(one.fragments().bookWithSellers().sellers().get(0)));
+        assertEquals(describe(fromTwo), describe(two.fragments().bookWithSellers().sellers().get(0)));
+        assertEquals(one.title(), one.fragments().bookWithSellers().title());
+        assertTrue(two.label().length() > 0);
+    }
+
+    @Test
+    void aFragmentSpreadInsideAFragmentAndInsideAListIsReadFromTheSameObject() {
+        FragmentClassCardsQuery.Data data = http.executeBlocking(new FragmentClassCardsQuery(new FragmentClassCardsQuery.Variables())).dataOrThrow();
+
+        FragmentClassCardsQuery.RecentBook book = data.recentBooks().get(0);
+        BookCard card = book.fragments().bookCard();
+        assertEquals(book.year(), card.year());
+        BookWithSellers inner = card.fragments().bookWithSellers();
+        assertEquals(book.title(), inner.title());
+        BookWithSellers.Seller seller = inner.sellers().get(0);
+        assertEquals(seller.name(), seller.fragments().sellerParts().name());
+        assertEquals(seller.price(), seller.fragments().sellerParts().price());
+        assertEquals(book.sellers().get(0).fragments().sellerParts(), seller.fragments().sellerParts());
+    }
+
+    @Test
+    void aFragmentSpreadInsideAnAbstractSelectionOfAFragmentIsReadByTheMember() {
+        FragmentClassSignInMutation.Data data = http.executeBlocking(
+                new FragmentClassSignInMutation(new FragmentClassSignInMutation.Variables("test", "wrong"))).dataOrThrow();
+
+        SignInResult result = data.signIn().fragments().signInResult();
+        SignInResult.AsSecurityError error = assertInstanceOf(SignInResult.AsSecurityError.class, result.error());
+        assertEquals(error.message(), error.fragments().securityBits().message());
+        assertEquals("INCORRECT_CREDENTIALS", error.fragments().securityBits().securityCode().rawValue());
+        assertSame(SignInResult.AsSecurityError.class, data.signIn().error().getClass());
     }
 
     @Test

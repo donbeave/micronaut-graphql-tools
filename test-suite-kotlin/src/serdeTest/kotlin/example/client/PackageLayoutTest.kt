@@ -43,7 +43,7 @@ class PackageLayoutTest(@GraphQLClient("/") private val http: GraphQLHttpClient)
 
         val parts: LayoutBookParts = book.fragments.layoutBookParts
         assertEquals(book.title, parts.title())
-        assertInstanceOf(LayoutBookParts::class.java, book)
+        assertEquals(book.year, parts.year)
         // end::query[]
     }
 

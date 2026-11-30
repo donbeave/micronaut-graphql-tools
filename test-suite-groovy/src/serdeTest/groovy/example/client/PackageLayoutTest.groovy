@@ -47,7 +47,7 @@ class PackageLayoutTest extends Specification {
 
         then:
         book.title() == parts.title()
-        book instanceof LayoutBookParts
+        book.year() == parts.year()
     }
 
     def 'a mutation with an input and an enum is called from the packages of the layout'() {
