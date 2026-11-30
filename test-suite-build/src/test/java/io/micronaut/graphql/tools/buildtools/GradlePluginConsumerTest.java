@@ -88,10 +88,23 @@ class GradlePluginConsumerTest {
         assertTrue(failed.getOutput().contains("[duplicate-definition]"), failed.getOutput());
 
         Files.replace(sample.file("build.gradle.kts"), "        mode = \"CLIENT\"", "        mode = \"CLIENT\"\n        duplicateTypes = \"MERGE\"");
-        BuildResult built = sample.build(":compileJava");
+        BuildResult built = sample.build(":generateGraphQL");
 
         assertTrue(ranOrRestored(GradleSample.outcome(built, ":generateGraphQL")), built.getOutput());
-        assertTrue(java.nio.file.Files.exists(sample.file("build/classes/java/main/example/catalog/model/Books.class")), built.getOutput());
+        assertTrue(java.nio.file.Files.exists(sample.file("build/generated/sources/graphqlTools/main/example/catalog/model/Books.java")), built.getOutput());
+    }
+
+    @Test
+    void theProcessorReadsTheSchemaDirectoriesOfTheSpecMain() {
+        GradleSample sample = GradleSample.copyOf(SAMPLE, "main-schema-dirs");
+        Files.write(sample.file("src/main/graphql/broken/broken.graphqls"), "type Query {\n  broken: \n");
+        Files.replace(sample.file("build.gradle.kts"), "        packageName = \"example.catalog\"\n        schemaDirs.from(\"src/main/graphql/catalog\")",
+                "        enabled = false\n        packageName = \"example.catalog\"\n        schemaDirs.from(\"src/main/graphql/broken\")");
+
+        BuildResult failed = sample.buildAndFail(":compileJava");
+
+        assertTrue(failed.getOutput().contains("broken.graphqls"), "the diagnostic names the schema of the spec main: " + failed.getOutput());
+        assertTrue(!failed.getOutput().contains("src/main/resources/graphql"), "the default directory is not read: " + failed.getOutput());
     }
 
     private static boolean ranOrRestored(TaskOutcome outcome) {
