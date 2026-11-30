@@ -15,7 +15,10 @@
  */
 package io.micronaut.graphql.tools.codegen;
 
+import io.micronaut.graphql.tools.codegen.ir.ContractMethod;
 import io.micronaut.graphql.tools.codegen.ir.Field;
+import io.micronaut.graphql.tools.codegen.ir.shared.Names;
+import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 import io.micronaut.sourcegen.javapoet.AnnotationSpec;
 import io.micronaut.sourcegen.javapoet.ClassName;
@@ -29,6 +32,8 @@ import io.micronaut.sourcegen.javapoet.TypeName;
  * element.
  */
 final class JavaTypes {
+
+    static final ClassName DATA_FETCHER_RESULT = ClassName.get("graphql.execution", "DataFetcherResult");
 
     private final AnnotationSpec nullable;
 
@@ -64,6 +69,33 @@ final class JavaTypes {
     }
 
     /**
+     * The type that a contract method returns before the wrapper of the method: the nullable type of the field in an
+     * {@code Optional} when the method asks for it, and the value, or each element of a list, in a {@code DataFetcherResult}.
+     * A wrapper keeps the nullable annotation on the type it wraps, and an {@code Optional} replaces it.
+     *
+     * @param method the method
+     * @return the Java type
+     */
+    TypeName returned(ContractMethod method) {
+        TypeRef type = method.returns();
+        TypeName value;
+        if (method.result() == ResultShape.ELEMENTS) {
+            TypeRef.ListOf list = (TypeRef.ListOf) type;
+            value = ParameterizedTypeName.get(ClassName.get(java.util.List.class),
+                    ParameterizedTypeName.get(DATA_FETCHER_RESULT, reference(list.element(), false)));
+            if (type.isNullable() && !method.optional() && nullable != null) {
+                value = value.annotated(nullable);
+            }
+        } else {
+            value = method.optional() ? wrapped(type) : reference(type);
+        }
+        if (method.optional()) {
+            value = ParameterizedTypeName.get(ClassName.get(java.util.Optional.class), value);
+        }
+        return method.result() == ResultShape.VALUE ? ParameterizedTypeName.get(DATA_FETCHER_RESULT, value) : value;
+    }
+
+    /**
      * The type that an {@code InputValue} wraps for a position that may be left out: the type of the value without a nullable annotation
      * on the outermost level, because the wrapper tells the states apart, and with the annotation on every list element that is nullable.
      *
@@ -75,6 +107,17 @@ final class JavaTypes {
             return ParameterizedTypeName.get(ClassName.get(java.util.List.class), reference(list.element(), false));
         }
         return erased(type);
+    }
+
+    /**
+     * The type that a plain builder setter takes for a position that may be left out: the type that an {@code InputValue} wraps, marked
+     * nullable at the outermost level, because {@code null} sends an explicit null.
+     *
+     * @param type the type of the position
+     * @return the Java type
+     */
+    TypeName nullableValue(TypeRef type) {
+        return reference(type, true);
     }
 
     /**
@@ -104,6 +147,21 @@ final class JavaTypes {
         return (forceNullable || type.isNullable()) && nullable != null ? name.annotated(nullable) : name;
     }
 
+    /**
+     * The class of a generated type. A simple name with dots is a nested type: the names of its enclosing types, then its own.
+     *
+     * @param names the names of the type
+     * @return the class
+     */
+    static ClassName className(Names names) {
+        String[] path = names.simpleName().split("\\.");
+        return ClassName.get(names.packageName(), path[0], java.util.Arrays.copyOfRange(path, 1, path.length));
+    }
+
+    static String qualify(String packageName, String simpleName) {
+        return packageName.isEmpty() ? simpleName : packageName + "." + simpleName;
+    }
+
     private static TypeName erased(TypeRef type) {
         if (type instanceof TypeRef.Builtin builtin) {
             return switch (builtin.scalar()) {
@@ -116,6 +174,6 @@ final class JavaTypes {
             return ClassName.bestGuess(mapped.className());
         }
         TypeRef.Reference reference = (TypeRef.Reference) type;
-        return ClassName.get(reference.target().packageName(), reference.target().simpleName());
+        return className(reference.target());
     }
 }

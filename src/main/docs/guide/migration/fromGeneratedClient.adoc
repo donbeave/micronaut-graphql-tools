@@ -1,0 +1,209 @@
+:samples: {sourcedir}/test-suite-build/samples
+:suites: {sourcedir}/test-suite-java/src/serdeTest/java/example
+
+This page is for an application that calls a GraphQL server with a client whose types are generated from the operation documents: a generated class for each query and mutation, models for the data, and variables that tell an absent value from a `null` one. It lists what each of these becomes here, shows one test before and after, and states what is different on purpose and what is still missing. The reference for the generated shapes is the <<codegenClientStyle,client styles>> section of the code generation page, and the generator never imports or implements the types of another client library.
+
+The examples are in Java, Kotlin and Groovy. They are tests of the example suites, they run against the embedded server of the suite, and the Kotlin tab reads the generated records through properties, as Kotlin does for any Java record. The server of the examples is a small synthetic library of books and users.
+
+[[migrationTypedResults]]
+== The rule: typed results
+
+A caller always receives generated records, sealed interfaces and enums, never a tree of untyped JSON values. A union or an interface is a sealed type that you test with `instanceof`, or match with `switch` in Java and `when` in Kotlin, and a value that the generated code does not know decodes to a record or a constant that says so, instead of failing. A call that needs a map of a response that has no generated model uses the dynamic form of the <<clientLowLevel,low-level client>>, and that is a choice of the call, not the shape of a generated result.
+
+[[migrationConcepts]]
+== The concepts side by side
+
+[cols="2,3,3", options="header"]
+|===
+| Generated-types client | Here | More
+
+| Operation document in a `.graphql` file
+| The same file, read from an operation directory by the generator. The request class holds the text as a constant and its hash.
+| <<codegenClientBuild,Client mode in the build plugins>>
+
+| Generated query, mutation or subscription class
+| The request class of the operation. It implements `OperationDescriptor` and sends nothing: `GraphQLHttpClient` executes it. The default name is the operation name, and the style `APOLLO_LEGACY` appends `Query`, `Mutation` or `Subscription`.
+| <<clientLowLevel,Low-level client>>
+
+| A variable that is absent, `null` or present
+| A component of type `InputValue`: `omitted()`, `nullValue()` and `of(value)`. The legacy style adds a builder whose plain setter sends the value, or an explicit `null`, and whose `Input` setter takes an `InputValue`.
+| <<clientDeclarative,Declarative client>>
+
+| Generated data models
+| Records, nested in the request class in the legacy style, and sealed interfaces. Every result record also has `__typename` in the legacy style.
+| <<codegenClientModels,Client models>>
+
+| Fragments
+| A named fragment is an interface that the records which spread it implement. The legacy style adds the `fragments()` accessor with one accessor for each spread fragment.
+| <<codegenClientStyle,Client styles>>
+
+| Enums
+| A Java enum with one more constant for a value that the client does not know: `UNKNOWN__` in the default style, `$UNKNOWN` with `rawValue()` and `safeValueOf` in the legacy style.
+| <<codegenClientStyle,Client styles>>
+
+| Unions and interfaces
+| A sealed interface with a record for each type that the selection names, and one for every other type, read through `__typename`.
+| <<codegenClientModels,Client models>>
+
+| Custom scalar adapters
+| `typeMappings` names the class, `scalarWireForms` picks how the JSON value is written and read, and `scalarCodecs` names a subclass of `ScalarCodec` of your own. Each client has its own mappings.
+| <<codegenClientScalars,Custom scalars>>
+
+| HTTP client and interceptors
+| The Micronaut HTTP client under `GraphQLHttpClient`. A `@ClientFilter` of the service id adds headers, and the settings of the service id apply. A session keeps cookies and fixed headers.
+| <<clientSecurity,Security>>
+
+| The call that executes a request
+| `executeBlocking`, `executeAsync` and `execute` take the request class and return a `GraphQLResponse` of its data. A generated `@GraphQLClient` interface has one method for each operation.
+| <<clientLowLevel,Low-level client>>
+
+| The response with `data` and `errors`
+| `GraphQLResponse`: the data, the errors, the extensions and the HTTP response, with `dataOrThrow()` for a caller that wants an exception.
+| <<clientErrorHandling,Errors>>
+
+| Subscriptions
+| A subscription operation has its request class and result records. The transport is not generated, and the legacy `graphql-ws` subprotocol is not supported (see below).
+| <<migrationSubscriptions,Subscriptions>>
+
+| Normalized cache
+| None.
+| <<migrationDifferences,What is different on purpose>>
+
+| Test doubles for the client
+| An embedded server of the application, a server filter that records what the client sends, and the in-process tester of the server.
+| <<clientTesting,Testing>>
+|===
+
+[[migrationBuild]]
+== The build
+
+Each client is one generation unit with its own package, its own output directory and, in Gradle, its own task. Two clients of one project, or one schema read in two styles, are two units. The styles never mix in one package.
+
+In Gradle, a spec is a unit. The `main` spec is the one of `graphqlTools { codegen { } }`, and a named spec adds a task and an output directory of its own (the task of the spec `legacy` is `generateLegacyGraphQL`). Here the second unit reads the same schema in the legacy style:
+
+[source,kotlin]
+----
+include::{samples}/gradle-plugin-client/build.gradle.kts[tags=consumer]
+----
+
+In Maven, a unit is an `<execution>` with its own `<id>`, package and output directory. Only one execution publishes the type mappings file of the module, so the others set `publishTypeMappings` to `false`. The third execution of this sample is the legacy-style client:
+
+[source,xml]
+----
+include::{samples}/maven-plugin-client/pom.xml[tags=client-executions]
+----
+
+Kotlin and Groovy projects compile the generated Java with the settings that the <<codegenGradlePluginClient,Gradle plugin>> and <<codegenMavenPluginClient,Maven plugin>> pages show, so a class of the generated sources cannot refer to a Kotlin or Groovy class of the project. This matters for a scalar codec of your own: it is a Java class, in every project.
+
+[[migrationBeforeAfter]]
+== A test, before and after
+
+The server of the examples answers `signUp` with a union, and the member is a `ValidationError` when the user name is taken. The test below sends a duplicate user and reads the union member. First in the default style, with the request class built from the variables record:
+
+snippet::example.client.DefaultStyleTest[project-base="test-suite", source="serdeTest", tags="sign-up", indent="0"]
+
+Then with `clientStyle` set to `APOLLO_LEGACY`. The request and the input are built with builders, the whole `data` object is read through accessors named after the response keys, and the envelope has the JavaBean properties `data` and `errors`:
+
+snippet::example.client.LegacyStyleTest[project-base="test-suite", source="serdeTest", tags="sign-up", indent="0"]
+
+A test written for a client that has builders and accessor-style results ports by changing the imports and the line that executes the request: the assertions stay. The Kotlin tab reads `response.data.signUp.error` and `error.validationCode` as properties, and a Groovy caller writes `response.data.signUp()` and the accessor calls of the record.
+
+[[migrationPresence]]
+=== Omitted, null and present
+
+A variable or an input field that may be left out has three states, and the server tells them apart: the schema default of `recentBooks(limit: Int = 3)` applies to a variable that is left out, and an explicit `null` removes the limit. The default style writes the state in the value, with `InputValue`:
+
+snippet::example.client.DefaultStyleTest[project-base="test-suite", source="serdeTest", tags="presence", indent="0"]
+
+The legacy style starts every such position omitted. `limit(2)` sends a value, `limit(null)` sends an explicit `null`, and `limitInput(InputValue.omitted())` sets any of the three states by value, which is what a caller that forwards a state of its own needs:
+
+snippet::example.client.LegacyStyleTest[project-base="test-suite", source="serdeTest", tags="presence", indent="0"]
+
+A required position, a non-null type without a default, has the plain setter only. `build()` throws `IllegalStateException` that names `<Type>.<field>` when it was never set, and the constructor is the form that the compiler checks.
+
+[[migrationUnions]]
+=== Unions, fragments and enums
+
+A union member is tested with `instanceof`, or with an exhaustive `switch`. The `AsError` member is the record for every other type, so a type that the client does not know yet is still a member:
+
+snippet::example.client.LegacyStyleTest[project-base="test-suite", source="serdeTest", tags="union", indent="0"]
+
+A selection that spreads fragments has `fragments()`, and the fields stay accessors of the record:
+
+snippet::example.client.LegacyStyleTest[project-base="test-suite", source="serdeTest", tags="fragments", indent="0"]
+
+[[migrationScalars]]
+=== Custom scalars
+
+A scalar adapter becomes a `ScalarCodec` that you write once and name in the options of the client that needs it. The scalar `Locale` of the example is read and written as its language tag:
+
+[source,java]
+----
+include::{suites}/codegen/LocaleTagCodec.java[tags=codec]
+----
+
+The unit names it, next to the class of the scalar (`typeMappings.Locale=java.util.Locale` and `scalarCodecs.Locale=example.codegen.LocaleTagCodec` in the string form of the options). The generated `LocaleWire` is a singleton bean that extends the class, so it needs no annotation and no reflection, which is why it works in a native image. The call needs no more than the value:
+
+snippet::example.client.LegacyStyleTest[project-base="test-suite", source="serdeTest", tags="scalar-codec", indent="0"]
+
+[[migrationEnvelope]]
+== The envelope and a wrapper that you own
+
+A response has `data` and `errors`, and a response with errors can have partial data. In Kotlin and Groovy `response.data` and `response.errors` read the JavaBean getters: `getErrors()` is `null` when the response has no errors, while `errors()` returns a list that is never `null`. Groovy reads the components of a record for the property syntax, so there `response.errors` is the list of `errors()`, empty without errors, and `response.getErrors()` is the getter that returns `null`.
+
+snippet::example.client.LegacyEnvelopeTest[project-base="test-suite", source="serdeTest", tags="envelope", indent="0"]
+
+The library keeps no cookies and no state of an application in its client, because one client is shared by every caller. What an application adds on top, such as the headers of a tenant, the cookies of a login and the mapping of GraphQL errors to its own exceptions, is a wrapper that the application owns. It holds a `GraphQLSession`, which sends its fixed headers on every call and stores the cookies that the responses set, and it decides what an error becomes:
+
+snippet::example.client.LibraryApi[project-base="test-suite", source="serdeTest", tags="wrapper", indent="0"]
+
+snippet::example.client.LibraryApiException[project-base="test-suite", source="serdeTest", tags="exception", indent="0"]
+
+The test starts the wrapper for a tenant. The header goes on every call, the cookie that the server sets on the first call comes back on the next one, `signOut()` ends the cookie session, and a response with errors is the exception of the application, with the partial data:
+
+snippet::example.client.LegacyEnvelopeTest[project-base="test-suite", source="serdeTest", tags="wrapper-use", indent="0"]
+
+The server of the test sets the cookie with a filter in front of the endpoint:
+
+snippet::example.client.TenantCookieFilter[project-base="test-suite", source="serdeTest", tags="cookie-filter", indent="0"]
+
+The wrapper is the place for a retry policy, a request id and a token that expires too. The behaviour of the status codes and of the failures below GraphQL is on the <<clientErrorHandling,Errors>> page.
+
+[[migrationSubscriptions]]
+== Subscriptions
+
+A subscription operation gets a request class and its result records like any other operation, and `OperationDescriptor` decodes the payloads that a transport delivers. The generated code has no transport, and the legacy `graphql-ws` subprotocol is not supported. Move a subscription in one of two ways: serve it from a server that enables `graphql-transport-ws` (see <<subscriptions,Subscriptions>>), or run the generated descriptor over a transport of your own, which reads the frames and decodes each payload with the descriptor (the <<clientLowLevel,low-level client>> page has an example).
+
+[[migrationDifferences]]
+== What is different on purpose
+
+* *No normalized cache.* A call goes to the server every time. There are no cache policies, no cache keys and no store to read from. A cache of your own is a wrapper like the one above.
+* *Java output in 1.0.* The generator writes Java sources, and Java, Kotlin and Groovy call them. Kotlin reads the nullability of the JSpecify annotations and matches the sealed interfaces exhaustively; there is no Kotlin-only output and no multiplatform output.
+* *No types of another client.* The generated code never imports or implements the type of another client library, so the classes that such a library supplies (an operation interface, an optional wrapper, a response class) have no counterpart. `InputValue` replaces the optional wrapper, and `GraphQLResponse` replaces the response class.
+* *Presence is a value.* An omitted position has no key in the request, and a `null` is sent only when the caller asks for it. The plain setter of the legacy builder takes the value type, so `limit(null)` is an explicit `null`.
+* *The whole `data` in the legacy style.* A request always reads the `data` object, and `response.data` has one accessor for each root field. The default style reads the root field when a generated interface method returns it.
+* *Unknown values are data.* An enum value that the client does not know is `$UNKNOWN` (or `UNKNOWN__`), and a type that it does not know is the record of the abstract type, which keeps `__typename`.
+* *Operation names are unique.* Two operations with one name fail with `duplicate-operation`, as the name is the name of a class. `duplicateOperations`, `duplicateTypes` and `deprecatedRequiredInputs` relax this for a source tree that has such duplicates.
+* *Blocking calls stay off the event loop.* `executeBlocking` called on an event loop thread throws `blocking-on-event-loop`. Use `executeAsync`, or call from a thread that may block.
+* *The server decides the interceptors.* Headers, tokens and logging are Micronaut HTTP client filters of the service id, and the settings of the service id (timeouts, retries, proxies) are the Micronaut ones.
+
+[[migrationGaps]]
+== Known gaps
+
+These are open and tracked. Each has a workaround or a narrow trigger.
+
+* A fragment on an interface or a union has a record of the fields that every type of the fragment has. A type-specific selection inside it is not on the fragment record, and the data is on the member record of the selection that spreads it (#985).
+* A record that spreads fragments reads the object once for each fragment record. The nested records of a fragment do not ignore unknown properties, so with Micronaut Serialization set to reject them, an operation that selects more fields below a fragment than the fragment does fails to decode (#986). The default setting decodes it.
+* The compile-time check of a generated client interface does not yet carry the `deprecatedRequiredInputs` tolerance, so a deprecated required input reports `client-schema-invalid` there even when the generation passes (#979). Until it does, leave `generateInterface` off for that client and execute its request classes with `GraphQLHttpClient`.
+* An input type named `Builder`, or a field `name` next to a field `nameInput`, can clash with the nested `Builder` or with the `Input` setter of the legacy builders (#983 and #984). The generated sources then do not compile: rename the type or the field in the schema of the client, or keep that client in the default style.
+* A list selection whose response key singularises to nothing, and an inline fragment whose condition is an interface or a union, can give an empty or a different nested type name in the legacy style (#980). A longer alias avoids the first.
+* With `modelStyle` set to `BEAN`, a server-mode field whose name starts with a capital letter gets accessors that the introspection reads as a lower-case property (#960). It does not affect client models.
+
+[[migrationProcedure]]
+== A procedure that ports one test class at a time
+
+. Add the build unit of the client, in the legacy style when the tests use builders and accessors, and generate. Nothing else of the project changes.
+. Pick a test class. Change its imports to the generated package and the line that executes the request to `GraphQLHttpClient`, or to your wrapper. Keep the assertions.
+. Run the class against the server. A failure of the generation names a name that clashes or a scalar that has no class (`unmapped-scalar`), and `build()` throws for a required position that was never set: fix the document, the mapping or the codec, in that unit only.
+. Move on to the next class. There is no shim between the two clients: a class uses one of them.
+. When the last class is ported, remove the old client from the build. A new test uses the default style.

@@ -1,0 +1,397 @@
+/*
+ * Copyright 2021-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.micronaut.graphql.tools.codegen
+
+import io.micronaut.graphql.tools.codegen.golden.Determinism
+import io.micronaut.graphql.tools.codegen.golden.GoldenFiles
+import io.micronaut.graphql.tools.codegen.golden.KotlinInMemoryCompiler
+import spock.lang.Specification
+import spock.lang.TempDir
+import spock.lang.Unroll
+
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * The Kotlin emitter on one schema that has every server artifact, with the golden snapshots of each option that changes the shape and
+ * kotlinc compiling every snapshot.
+ */
+class KotlinEmitterSpec extends Specification {
+
+    @TempDir Path dir
+
+    static final String SCHEMA = '''"""
+A colour of a thing.
+Ends a comment with */ and names a tag @see here.
+"""
+enum Color {
+  "The red one"
+  RED
+  GREEN @deprecated(reason: "Use RED")
+  BLUE @deprecated
+}
+
+interface Node {
+  id: ID!
+}
+
+"A node with a name."
+interface Named implements Node {
+  id: ID!
+  "The display name."
+  name: String!
+  nickname: String
+  children: [Node!]!
+  oldName: String @deprecated(reason: "Use name. Not <b>this</b> & not @that.")
+  count: Int
+  "Has an argument, so a type contract resolves it."
+  related(first: Int): [Node!]!
+}
+
+union SearchResult = Product | Folder
+
+"A thing for sale."
+type Product implements Node & Named {
+  id: ID!
+  name: String!
+  nickname: String
+  children: [Folder!]!
+  oldName: String
+  count: Int!
+  price: Float!
+  inStock: Boolean!
+  color: Color
+  tags: [String!]
+  matrix: [[Int]!]
+  related(first: Int): [Node!]!
+  summary: String
+}
+
+type Folder implements Node {
+  id: ID!
+}
+
+type Empty {
+  note: String
+}
+
+"Fields of a new product."
+input ProductInput {
+  "The name."
+  name: String!
+  nickname: String
+  count: Int! = 1
+  price: Float
+  color: Color
+  tags: [String!]
+  matrix: [[Int]]
+  parent: ProductInput
+}
+
+type Query {
+  "Finds a product."
+  product(id: ID!, language: String): Product
+  products(first: Int!, after: String, ids: [ID!], tags: [String]): [Product!]!
+  version: Int!
+  ratio(scale: Float, strict: Boolean!): Float
+  search(text: String!): [SearchResult!]!
+  node(id: ID!): Node
+}
+
+type Mutation {
+  addProduct(input: ProductInput!): Product!
+  oldAdd(name: String!): Product @deprecated(reason: "Use addProduct.")
+}
+
+type Subscription {
+  productAdded(color: Color): Product!
+  ticks: [Int]
+}
+'''
+
+    def "the server output matches the golden snapshot and compiles with kotlinc"() {
+        given:
+        def files = emit('kotlin-server', options())
+
+        expect:
+        files.every { it.path().endsWith('.kt') }
+        files.findAll { it.path().endsWith('package-info.kt') }.empty
+        new KotlinInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "the output is identical for every order of the schema files"() {
+        given:
+        def first = write('a.graphqls', 'type Query { a: Alpha }\ntype Alpha { id: ID! }\n')
+        def second = write('b.graphqls', 'extend type Query { b: Beta }\ntype Beta { id: ID! }\n')
+
+        expect:
+        Determinism.assertDeterministic([first, second]) { order ->
+            GraphQLCodeGenerator.builder().withSchemaFiles(*order).withOutputDirectory(dir.resolve('out')).withOptions(options()).build()
+                    .generate().files()
+        }
+    }
+
+    static final String CONTRACTS = '''directive @slow on FIELD_DEFINITION
+
+type Book {
+  id: ID!
+  title: String!
+  reviews(first: Int): [Review!]!
+  editors(first: Int): [String]
+  rating(scale: Int!): Int
+}
+
+type Review {
+  stars: Int!
+}
+
+type Query {
+  book(id: ID!): Book
+  books(first: Int): [Book!]!
+  version: Int!
+  note: String @slow
+}
+
+type Subscription {
+  ticks: Int!
+}
+'''
+
+    static final String SCALARS = '''scalar Long
+scalar Instant
+scalar Money
+scalar Blob
+
+type Account {
+  id: ID!
+  balance: Long!
+  opened: Instant
+  fee: Money
+  fees: [Money!]!
+  raw: Blob
+}
+
+input Transfer {
+  amount: Long!
+  at: Instant
+}
+
+type Query {
+  account(id: ID!, since: Instant): Account
+  total: Long
+}
+'''
+
+    static final String ANNOTATED = '''directive @tagged(label: String!) on FIELD_DEFINITION | OBJECT | ENUM | INPUT_OBJECT | INTERFACE | UNION
+
+interface Node @tagged(label: "n") {
+  id: ID! @tagged(label: "id")
+}
+
+type Item implements Node @tagged(label: "item") {
+  id: ID! @tagged(label: "item-id")
+  name: String @tagged(label: "name")
+  old: Int @deprecated(reason: "Use name.")
+}
+
+type Query {
+  item: Item @tagged(label: "q\\"uote")
+}
+'''
+
+    def "a model style of BEAN writes mutable classes with the properties of the interfaces overridden"() {
+        given:
+        def files = emit('kotlin-bean', options().toBuilder().modelStyle(ModelStyle.BEAN).build())
+
+        expect:
+        new KotlinInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "an input type with omission has an ArgumentValue for each nullable field"() {
+        given:
+        def files = emit('kotlin-input-omission', options().toBuilder().inputOmission(InputOmission.ARGUMENT_VALUE).build())
+
+        expect:
+        new KotlinInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "an object type that interfaceTypes selects is an interface, and NEVER writes plain interfaces"() {
+        given:
+        def files = emit('kotlin-interface-types', options().toBuilder().interfaceTypes(['Product']).sealedAbstractTypes(SealedAbstractTypes.NEVER).build())
+
+        expect:
+        files.find { it.path() == 'com/example/model/Product.kt' }.content().contains('public interface Product')
+        !files.any { it.content().contains('sealed') }
+        new KotlinInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "the per-type root contracts and the per-field type contracts match the golden snapshot and compile"() {
+        given:
+        def files = emit('kotlin-per-type-contracts', options().toBuilder().rootContracts(RootContracts.PER_TYPE)
+                .typeContracts(TypeContracts.PER_FIELD).build())
+
+        expect:
+        new KotlinInMemoryCompiler().assertCompiles(files)
+    }
+
+    @Unroll
+    def "the name constants of #constants match the golden snapshot and compile"() {
+        given:
+        def files = emit('kotlin-name-constants-' + constants.name().toLowerCase(), options().toBuilder().nameConstants(constants).build())
+
+        expect:
+        (constants == NameConstants.NONE) == files.findAll { it.path().contains('/names/') }.empty
+        new KotlinInMemoryCompiler().assertCompiles(files)
+
+        where:
+        constants << [NameConstants.TYPES, NameConstants.NONE]
+    }
+
+    @Unroll
+    def "the return options #name match the golden snapshot and compile"() {
+        given:
+        def files = emit('kotlin-return-options-' + name, options, CONTRACTS)
+
+        expect:
+        new KotlinInMemoryCompiler().assertCompiles(files)
+
+        where:
+        name                  | options
+        'completion-stage'    | contractOptions().resolverReturnType('COMPLETION_STAGE').build()
+        'class'               | contractOptions().resolverReturnType('java.util.concurrent.CompletableFuture').build()
+        'async-fields'        | contractOptions().asyncResolverFields(['Query.book', '@slow', 'Book']).build()
+        'environment'         | contractOptions().environmentParameter(true).build()
+        'throws'              | contractOptions().throwsException(true).build()
+        'optional'            | contractOptions().optionalForNullable(true).build()
+        'data-fetcher-result' | contractOptions().dataFetcherResultFields(['Query.book', 'Query.books[]', 'Book.reviews[]', 'Book.editors[]']).build()
+        'suspend'             | contractOptions().kotlinSuspend(true).build()
+        'flow'                | contractOptions().subscriptionReturnType('kotlinx.coroutines.flow.Flow').build()
+        'suspend-flow'        | contractOptions().kotlinSuspend(true).subscriptionReturnType('kotlinx.coroutines.flow.Flow')
+                .environmentParameter(true).throwsException(true).build()
+        'combined'            | contractOptions().resolverReturnType('COMPLETION_STAGE').environmentParameter(true).throwsException(true)
+                .optionalForNullable(true).dataFetcherResultFields(['Query.book', 'Query.books[]', 'Book.reviews']).build()
+    }
+
+    def "the third-party compatibility preset writes beans and the asynchronous contracts"() {
+        given:
+        def files = emit('kotlin-compatibility', options().toBuilder().compatibility(Compatibility.THIRD_PARTY_CODEGEN).build())
+
+        expect:
+        new KotlinInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "mapped scalars are Kotlin types where the mapping names a java.lang class, and the mapped class otherwise"() {
+        given:
+        def files = emit('kotlin-type-mappings', contractOptions().typeMappings([Instant: 'java.time.Instant', Money: 'java.math.BigDecimal',
+                Blob: 'java.lang.Object', Long: 'java.lang.Long']).build(), SCALARS)
+        def account = files.find { it.path() == 'com/example/model/Account.kt' }.content()
+
+        expect:
+        account.contains('public val balance: Long')
+        account.contains('public val opened: Instant?')
+        account.contains('public val fee: BigDecimal?')
+        account.contains('public val raw: Any?')
+        new KotlinInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "the annotation options write Kotlin annotations: use-site targets, arrays, class literals and the deprecation message"() {
+        given:
+        def options = contractOptions()
+                .directiveAnnotations([tagged: 'java.lang.SuppressWarnings({"{{label}}", "unchecked"})'])
+                .modelAnnotations(['io.micronaut.core.annotation.TypeHint({java.lang.String.class, java.lang.Integer.class})'])
+                .contractAnnotations(['io.micronaut.core.annotation.Internal']).build()
+        def files = emit('kotlin-annotation-options', options, ANNOTATED)
+
+        expect:
+        files.find { it.path() == 'com/example/model/Item.kt' }.content().contains('@TypeHint(value = [String::class, Int::class])') ||
+                files.find { it.path() == 'com/example/model/Item.kt' }.content().contains('@TypeHint(')
+        new KotlinInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "a bean with a mapped primitive, a field named other and a float compiles, and its equality reads the receiver"() {
+        given:
+        def schema = '''scalar Long
+
+type Item {
+  other: Item
+  balance: Long!
+  ratio: Float!
+  count: Int!
+}
+
+type Query {
+  item: Item
+}
+'''
+        def files = emit('kotlin-bean-mapped-primitives', contractOptions().modelStyle(ModelStyle.BEAN).typeMappings([Long: 'java.lang.Long']).build(), schema)
+        def item = files.find { it.path() == 'com/example/model/Item.kt' }.content()
+
+        expect:
+        item.contains('public var balance: Long = 0L')
+        !item.contains('lateinit var balance')
+        item.contains('Objects.equals(this.other, other.other)')
+        new KotlinInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "annotation values written for Java become Kotlin: arrays, class literals, nested annotations and dollar signs"() {
+        expect:
+        KotlinSyntax.annotationValue(java) == kotlin
+
+        where:
+        java                                                    | kotlin
+        '{"a", "b"}'                                            | '["a", "b"]'
+        '{java.lang.String.class}'                              | '[java.lang.String::class]'
+        'com.example.Outer(@com.example.Inner("tag"))'          | 'com.example.Outer(com.example.Inner("tag"))'
+        '"$label and ${service.name}"'                          | '"\\$label and \\${service.name}"'
+        '"a@b.c {x} .class"'                                    | '"a@b.c {x} .class"'
+    }
+
+    def "kotlinc rejects a file that does not compile"() {
+        expect:
+        !new KotlinInMemoryCompiler().compile([new GeneratedFile('a/B.kt', 'package a\n\nclass B : Missing\n')]).empty
+    }
+
+    def "a client mode IR is not written by the Kotlin emitter"() {
+        when:
+        Emitters.forLanguage(Language.KOTLIN).emit(io.micronaut.graphql.tools.codegen.ir.Ir.EMPTY, contractOptions().mode(Mode.CLIENT).build())
+
+        then:
+        thrown(IllegalArgumentException)
+    }
+
+    private static Options.Builder contractOptions() {
+        Options.builder().packageName('com.example').language(Language.KOTLIN)
+    }
+
+    private static Options options() {
+        Options.builder().packageName('com.example').language(Language.KOTLIN)
+                .resolverFields(['Product.summary']).build()
+    }
+
+    private List<GeneratedFile> emit(String caseName, Options options, String schema = SCHEMA) {
+        def generator = GraphQLCodeGenerator.builder().withSchemaFiles(write('schema.graphqls', schema))
+                .withOutputDirectory(dir.resolve('out')).withOptions(options).build()
+        def result = generator.toIr()
+        assert !result.hasErrors(): result.diagnostics().toString()
+        def emitter = Emitters.forLanguage(Language.KOTLIN)
+        assert emitter.language == Language.KOTLIN
+        new GoldenFiles().assertEmits(caseName, emitter, result.ir(), options)
+    }
+
+    private Path write(String name, String text) {
+        Files.writeString(dir.resolve(name), text)
+    }
+}

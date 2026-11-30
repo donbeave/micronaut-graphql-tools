@@ -58,6 +58,11 @@ class GradlePluginConsumerTest {
         assertTrue(java.nio.file.Files.exists(sample.file("build/classes/java/main/example/catalog/model/Books.class")),
                 "the project compiled the generated client model");
 
+        assertTrue(java.nio.file.Files.exists(sample.file("build/classes/java/main/example/legacy/model/BooksQuery$Data.class")),
+                "the second spec generated the legacy style into its own package, and the project compiled it");
+        assertTrue(java.nio.file.Files.exists(sample.file("build/generated/sources/graphqlTools/legacy/example/legacy/model/BooksQuery.java")),
+                "the legacy spec has its own output directory");
+
         TreeSet<String> resolved = new TreeSet<>();
         Matcher matcher = TOOLS.matcher(built.getOutput());
         while (matcher.find()) {
@@ -70,6 +75,23 @@ class GradlePluginConsumerTest {
                 "annotationProcessor micronaut-graphql-tools-processor");
         assertTrue(resolved.containsAll(expected), "the build resolved the generator, the client library, the runtime and the processor: " + resolved);
         Report.record("gradle-plugin-consumer resolves " + String.join(", ", resolved) + " at " + Environment.GRAPHQL_TOOLS_VERSION);
+    }
+
+    @Test
+    void duplicateTypesMergeLetsIdenticalDefinitionsOfOneTypeAcrossFilesPass() {
+        GradleSample sample = GradleSample.copyOf(SAMPLE, "merge");
+        String schema = Files.read(sample.file("src/main/graphql/catalog/schema.graphqls"));
+        Files.write(sample.file("src/main/graphql/catalog/copy.graphqls"), schema.substring(schema.indexOf("type Book")));
+
+        BuildResult failed = sample.buildAndFail(":generateGraphQL");
+
+        assertTrue(failed.getOutput().contains("[duplicate-definition]"), failed.getOutput());
+
+        Files.replace(sample.file("build.gradle.kts"), "        mode = \"CLIENT\"", "        mode = \"CLIENT\"\n        duplicateTypes = \"MERGE\"");
+        BuildResult built = sample.build(":compileJava");
+
+        assertTrue(ranOrRestored(GradleSample.outcome(built, ":generateGraphQL")), built.getOutput());
+        assertTrue(java.nio.file.Files.exists(sample.file("build/classes/java/main/example/catalog/model/Books.class")), built.getOutput());
     }
 
     private static boolean ranOrRestored(TaskOutcome outcome) {

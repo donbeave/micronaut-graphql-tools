@@ -1,0 +1,108 @@
+Every option of the generator, with its value and its default. The Gradle plugin and the Maven plugin map their configuration onto these options one to one: a name here is the name of the property of a `codegen` spec in Gradle (`graphqlTools { codegen { packageName = "example" } }`) and of the parameter of the `generate` goal in Maven (`<packageName>example</packageName>`). The <<codegenMavenPluginParameters,Maven page>> adds the property that sets each parameter from the command line, and the Javadoc of `Options` describes each one in full.
+
+A list is a list of strings in Gradle (`excludes = listOf("**/draft/**")`) and a set of child elements in Maven, and a map is a map in Gradle and child elements named by key in Maven. A class name option takes the fully qualified name. An option that is only for client mode, or only for server mode, says so in its default, and the generator reports a combination that does not apply.
+
+[[codegenOptionsTable]]
+[cols="3,4,6"]
+|===
+| Option | Value | Default
+
+| `language` | `JAVA`, `KOTLIN` or `GROOVY` | `JAVA`
+
+| `compatibility` | `NONE` or `THIRD_PARTY_CODEGEN` | `NONE`; `THIRD_PARTY_CODEGEN` changes the defaults of `modelStyle` (`BEAN`), `resolverReturnType` (`COMPLETION_STAGE`), `environmentParameter` and `throwsException` (`true`); an explicit option wins; mode `SERVER`
+
+| `mode` | `SERVER` or `CLIENT` | `SERVER`; `CLIENT` generates Java only
+
+| `packageName` | string | required (empty, and `validate()` reports it)
+
+| `modelPackage`, `resolverPackage`, `namesPackage` | string | empty: `<packageName>.model`, `.resolver` and `.names`
+
+| `generatedAnnotation` | class name, empty for none | `javax.annotation.processing.Generated`
+
+| `modelStyle` | `RECORD` or `BEAN` | `RECORD`; `BEAN` with `compatibility` `THIRD_PARTY_CODEGEN`
+
+| `interfaceTypes` | list of selectors: an SDL object type name, or `@directive` for every object type that applies the directive | empty
+
+| `sealedAbstractTypes` | `AUTO` or `NEVER` | `AUTO`; `NEVER` writes plain interfaces
+
+| `inputOmission` | `NONE` or `ARGUMENT_VALUE` | `NONE`; `ARGUMENT_VALUE` writes an `ArgumentValue` component for each selected nullable input field; server mode only
+
+| `omissionFields` | list of `Type.field` selectors, `*` for either part | empty: every nullable field of every input type; needs `inputOmission` `ARGUMENT_VALUE`
+
+| `typeNamePrefix`, `typeNameSuffix` | string | empty; around the name of every generated type (object, interface, input, enum and union types, and in client mode the operation types) and of its `<Type>Names` class; resolver contracts keep their template names
+
+| `nullableAnnotation` | class name, empty for none | `io.micronaut.core.annotation.Nullable`; `org.jspecify.annotations.Nullable` in client mode
+
+| `rootContracts` | `PER_FIELD`, `PER_TYPE` or `NONE` | `PER_FIELD`
+
+| `contractNameTemplate` | string with `{Field}` and `{Operation}` | `{Field}{Operation}Resolver`
+
+| `typeContractNameTemplate` | string with `{Type}`, and `{Field}` for `typeContracts` `PER_FIELD` | empty: `{Type}Resolver`, or `{Type}{Field}Resolver` for `PER_FIELD`
+
+| `kotlinSuspend` | `true` or `false` | `false`; needs `language` `KOTLIN`
+
+| `subscriptionReturnType` | class name | `org.reactivestreams.Publisher`; `kotlinx.coroutines.flow.Flow` needs `language` `KOTLIN`
+
+| `resolverReturnType` | `PLAIN`, `COMPLETION_STAGE` or a class name | `PLAIN`; a class is a generic type with one type argument, a `CompletionStage` subtype or a single-value publisher such as `reactor.core.publisher.Mono`
+
+| `asyncResolverFields` | list of selectors: an SDL type name, `Type.field`, or `@directive` | empty; those methods return `CompletionStage`; needs `resolverReturnType` `PLAIN`
+
+| `environmentParameter` | `true` or `false` | `false`; `true` adds `graphql.schema.DataFetchingEnvironment` as the last parameter of every method
+
+| `throwsException` | `true` or `false` | `false`; `true` adds `throws Exception` to every method
+
+| `optionalForNullable` | `true` or `false` | `false`; `true` returns `Optional` of a nullable type
+
+| `dataFetcherResultFields` | list of `Type.field` or `Type.field[]` | empty; wraps the value, or each element of a list field with `[]`, in `graphql.execution.DataFetcherResult`
+
+| `directiveAnnotations` | map from a directive name (without `@`) to an annotation text, with `{{argument}}` placeholders | empty; mode `SERVER`; adds the annotation where the schema applies the directive
+
+| `contractAnnotations` | list of annotation texts | empty; mode `SERVER`; every generated resolver contract gets them
+
+| `modelAnnotations` | list of annotation texts | empty; mode `SERVER`; every generated enum, interface, union, record and input type gets them
+
+| `typeContracts` | `PER_TYPE`, `PER_FIELD` or `NONE` | `PER_TYPE`
+
+| `resolverFields` | list of selectors: an SDL type name, `Type.field`, or `@directive` for every field that applies the directive | empty; needs `typeContracts` other than `NONE`
+
+| `parameterizedFieldResolvers` | `true` or `false` | `true`; `false` leaves a field with arguments to a hand-written resolver
+
+| `interfaceContracts` | `true` or `false` | `false`; `true` writes the resolver fields of an interface as one contract of the interface
+
+| `typeMappings` | map from an SDL name or `Type.field` to a class | empty, plus the scalar presets below
+
+| `typeMappingsFromDependencies` | `true` or `false` | `true`; reads the mappings of the dependency jars the caller gives the generator
+
+| `scalarWireForms` | map from an SDL scalar name to `STRING`, `NUMBER`, `NUMBER_OR_STRING`, `EPOCH_MILLIS` or `EPOCH_SECONDS` | empty, plus the wire form presets below; client mode only
+
+| `unmappedScalars` | `ERROR` or `OBJECT` | `ERROR`; client mode only: `OBJECT` makes an unmapped custom scalar `Object` and the error a warning
+
+| `scalarCodecs` | map from an SDL scalar name to the class of a `ScalarCodec` subclass | empty; client mode only: replaces the generated wire codec of the scalar
+
+| `nameConstants` | `NONE`, `TYPES` or `FIELDS` | `FIELDS`
+
+| `includes`, `excludes` | list of globs | `**/*.graphqls` and `**/*.graphql`; none
+
+| `commentsAsDescriptions` | `true` or `false` | `false`; must match the runtime setting
+
+| `operationIncludes`, `operationExcludes` | list of globs | `**/*.graphql`; none. Client mode only: the operation documents of a directory
+
+| `generateInterface` | `true` or `false` | `false`; client mode only: also writes a `@GraphQLClient` interface with one method for each operation, in `packageName`
+
+| `clientStyle` | `DEFAULT` or `APOLLO_LEGACY` | `DEFAULT`; client mode only: `APOLLO_LEGACY` names the request classes `<Operation>Query`, `<Operation>Mutation` or `<Operation>Subscription` and nests `Variables`, `Data` and the result types in them (see below); read in any case
+
+| `clientInterface` | simple Java name | `Client`
+
+| `clientId`, `clientSchema` | string | empty: the `id` and `schema` members of `@GraphQLClient` are left out
+
+| `duplicateTypes` | `ERROR` or `MERGE` | `ERROR`; `MERGE` merges identical definitions of one type across schema files, and a definition that differs is still an error naming both files
+
+| `duplicateOperations` | `ERROR` or `DEDUPLICATE` | `ERROR`; client mode only: `DEDUPLICATE` drops identical definitions of one operation or fragment across documents, and one that differs is still an error naming both files
+
+| `deprecatedRequiredInputs` | `ERROR` or `ALLOW` | `ERROR`; client mode only: `ALLOW` passes a deprecated required input field or argument with a `deprecated-required-input` warning that names it
+
+|===
+
+An unmapped custom scalar is a diagnostic: there is no silent fallback to `String`. Client mode alone has the explicit choice `unmappedScalars` set to `OBJECT`.
+
+The option `packageName` is the only one without a usable default, and a build that leaves it out fails with `[missing-option]`. See <<codegenModelStyle,Bean models>> for `modelStyle` and `compatibility`, <<codegenGroovy,Groovy output>> for `language`, and <<codegenClientModels,Client models>> for the options of client mode.

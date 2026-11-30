@@ -105,6 +105,10 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "language", defaultValue = "JAVA")
     private String language;
 
+    /** A preset that changes the defaults of {@code modelStyle}, {@code resolverReturnType}, {@code environmentParameter} and {@code throwsException}: {@code NONE} or {@code THIRD_PARTY_CODEGEN}. */
+    @Parameter(property = PROPERTY + "compatibility", defaultValue = "NONE")
+    private String compatibility;
+
     /** What is generated: {@code SERVER} or {@code CLIENT}. */
     @Parameter(property = PROPERTY + "mode", defaultValue = "SERVER")
     private String mode;
@@ -130,7 +134,7 @@ public class GenerateMojo extends AbstractMojo {
     private String generatedAnnotation;
 
     /** The shape of a model type: {@code RECORD} or {@code BEAN}. */
-    @Parameter(property = PROPERTY + "model.style", defaultValue = "RECORD")
+    @Parameter(property = PROPERTY + "model.style")
     private String modelStyle;
 
     /** The selectors of the object types that are generated as non-sealed interfaces: an SDL type name, or a directive name with a leading @ for every object type that applies it. */
@@ -169,6 +173,10 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "contract.name.template", defaultValue = Options.DEFAULT_CONTRACT_NAME_TEMPLATE)
     private String contractNameTemplate;
 
+    /** The name of a type resolver contract, with the placeholders {@code {Type}} and {@code {Field}}; empty for the default. */
+    @Parameter(property = PROPERTY + "type.contract.name.template")
+    private String typeContractNameTemplate;
+
     /** Whether a Kotlin contract method is {@code suspend}. */
     @Parameter(property = PROPERTY + "kotlin.suspend", defaultValue = "false")
     private boolean kotlinSuspend;
@@ -176,6 +184,42 @@ public class GenerateMojo extends AbstractMojo {
     /** The class name of the type that a subscription method returns. */
     @Parameter(property = PROPERTY + "subscription.return.type", defaultValue = Options.DEFAULT_SUBSCRIPTION_RETURN_TYPE)
     private String subscriptionReturnType;
+
+    /** What a query, mutation or type contract method returns: {@code PLAIN}, {@code COMPLETION_STAGE} or the class name of a generic type. */
+    @Parameter(property = PROPERTY + "resolver.return.type")
+    private String resolverReturnType;
+
+    /** The fields whose method returns a {@code CompletionStage} while {@code resolverReturnType} is {@code PLAIN}. */
+    @Parameter
+    private List<String> asyncResolverFields;
+
+    /** Whether every contract method takes the {@code DataFetchingEnvironment} as its last parameter. */
+    @Parameter(property = PROPERTY + "environment.parameter")
+    private Boolean environmentParameter;
+
+    /** Whether every contract method declares {@code throws Exception}. */
+    @Parameter(property = PROPERTY + "throws.exception")
+    private Boolean throwsException;
+
+    /** Whether a method that returns a nullable type returns an {@code Optional} of it. */
+    @Parameter(property = PROPERTY + "optional.for.nullable", defaultValue = "false")
+    private boolean optionalForNullable;
+
+    /** The fields whose method returns a {@code DataFetcherResult}: {@code Type.field}, or {@code Type.field[]} for each list element. */
+    @Parameter
+    private List<String> dataFetcherResultFields;
+
+    /** The annotation that a directive adds, keyed by the directive name without {@code @}; {@code {{argument}}} is a directive argument. */
+    @Parameter
+    private Map<String, String> directiveAnnotations;
+
+    /** The annotations that every generated resolver contract gets. */
+    @Parameter
+    private List<String> contractAnnotations;
+
+    /** The annotations that every generated enum, interface, union, record and input type gets. */
+    @Parameter
+    private List<String> modelAnnotations;
 
     /** How the resolver contracts of the object types are grouped: {@code PER_TYPE}, {@code PER_FIELD} or {@code NONE}. */
     @Parameter(property = PROPERTY + "type.contracts", defaultValue = "PER_TYPE")
@@ -203,6 +247,20 @@ public class GenerateMojo extends AbstractMojo {
      */
     @Parameter
     private Map<String, String> scalarWireForms;
+
+    /**
+     * What client mode does with a custom scalar that has no Java class: {@code ERROR} (the default) or {@code OBJECT}, which makes it
+     * {@code Object} with a warning.
+     */
+    @Parameter(property = PROPERTY + "unmapped.scalars", defaultValue = "ERROR")
+    private String unmappedScalars;
+
+    /**
+     * The codec class of a custom scalar in client mode, keyed by the SDL name of the scalar: the qualified name of a
+     * {@code ScalarCodec} subclass with a public constructor without parameters. It replaces the generated wire codec.
+     */
+    @Parameter
+    private Map<String, String> scalarCodecs;
 
     /**
      * Whether the type mappings file of each dependency is read. The goal gives the generator the jars and class directories of the
@@ -240,6 +298,10 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "generate.interface", defaultValue = "false")
     private boolean generateInterface;
 
+    /** The shapes of the generated client: {@code DEFAULT} or {@code APOLLO_LEGACY}. Client mode only. */
+    @Parameter(property = PROPERTY + "client.style", defaultValue = "DEFAULT")
+    private String clientStyle;
+
     /** The simple name of the generated interface. */
     @Parameter(property = PROPERTY + "client.interface", defaultValue = Options.DEFAULT_CLIENT_INTERFACE)
     private String clientInterface;
@@ -251,6 +313,18 @@ public class GenerateMojo extends AbstractMojo {
     /** The name of the client schema, the {@code schema} of the annotation of the generated interface. */
     @Parameter(property = PROPERTY + "client.schema")
     private String clientSchema;
+
+    /** What to do with a type defined in more than one schema file: {@code ERROR} or {@code MERGE}. */
+    @Parameter(property = PROPERTY + "duplicate.types", defaultValue = "ERROR")
+    private String duplicateTypes;
+
+    /** What to do with an operation defined in more than one operation document: {@code ERROR} or {@code DEDUPLICATE}. */
+    @Parameter(property = PROPERTY + "duplicate.operations", defaultValue = "ERROR")
+    private String duplicateOperations;
+
+    /** What to do with a deprecated required input: {@code ERROR} or {@code ALLOW}. */
+    @Parameter(property = PROPERTY + "deprecated.required.inputs", defaultValue = "ERROR")
+    private String deprecatedRequiredInputs;
 
     /**
      * Creates the mojo. Maven instantiates it and sets the parameters.
@@ -411,13 +485,14 @@ public class GenerateMojo extends AbstractMojo {
     }
 
     /**
-     * The string form of the option parameters; a parameter that is not set is absent, so the option keeps its default.
+     * The string form of the option parameters; a parameter that is not set is absent, so the option keeps its default, which the preset of {@code compatibility} may set.
      *
      * @return the string form, as {@link Options#fromMap(Map)} reads it
      */
     Map<String, String> optionMap() {
         Map<String, String> map = new LinkedHashMap<>();
         put(map, "language", language);
+        put(map, "compatibility", compatibility);
         put(map, "mode", mode);
         put(map, "packageName", packageName);
         put(map, "modelPackage", modelPackage);
@@ -434,8 +509,20 @@ public class GenerateMojo extends AbstractMojo {
         putClassName(map, "nullableAnnotation", nullableAnnotation);
         put(map, "rootContracts", rootContracts);
         put(map, "contractNameTemplate", contractNameTemplate);
+        put(map, "typeContractNameTemplate", typeContractNameTemplate);
         map.put("kotlinSuspend", Boolean.toString(kotlinSuspend));
         put(map, "subscriptionReturnType", subscriptionReturnType);
+        put(map, "resolverReturnType", resolverReturnType);
+        putList(map, "asyncResolverFields", asyncResolverFields);
+        put(map, "environmentParameter", environmentParameter == null ? null : environmentParameter.toString());
+        put(map, "throwsException", throwsException == null ? null : throwsException.toString());
+        map.put("optionalForNullable", Boolean.toString(optionalForNullable));
+        putList(map, "dataFetcherResultFields", dataFetcherResultFields);
+        if (directiveAnnotations != null) {
+            directiveAnnotations.forEach((key, value) -> map.put("directiveAnnotations." + key, value));
+        }
+        putList(map, "contractAnnotations", contractAnnotations);
+        putList(map, "modelAnnotations", modelAnnotations);
         put(map, "typeContracts", typeContracts);
         putList(map, "resolverFields", resolverFields);
         map.put("parameterizedFieldResolvers", Boolean.toString(parameterizedFieldResolvers));
@@ -447,6 +534,10 @@ public class GenerateMojo extends AbstractMojo {
         if (scalarWireForms != null) {
             scalarWireForms.forEach((key, value) -> map.put("scalarWireForms." + key, value));
         }
+        put(map, "unmappedScalars", unmappedScalars);
+        if (scalarCodecs != null) {
+            scalarCodecs.forEach((key, value) -> map.put("scalarCodecs." + key, value));
+        }
         put(map, "nameConstants", nameConstants);
         putList(map, "includes", includes);
         putList(map, "excludes", excludes);
@@ -454,9 +545,13 @@ public class GenerateMojo extends AbstractMojo {
         putList(map, "operationIncludes", operationIncludes);
         putList(map, "operationExcludes", operationExcludes);
         map.put("generateInterface", Boolean.toString(generateInterface));
+        put(map, "clientStyle", clientStyle);
         put(map, "clientInterface", clientInterface);
         put(map, "clientId", clientId);
         put(map, "clientSchema", clientSchema);
+        put(map, "duplicateTypes", duplicateTypes);
+        put(map, "duplicateOperations", duplicateOperations);
+        put(map, "deprecatedRequiredInputs", deprecatedRequiredInputs);
         return map;
     }
 

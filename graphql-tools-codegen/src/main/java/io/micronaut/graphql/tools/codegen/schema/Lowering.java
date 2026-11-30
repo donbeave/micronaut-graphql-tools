@@ -40,6 +40,7 @@ import io.micronaut.graphql.tools.codegen.Origin;
 import io.micronaut.graphql.tools.codegen.RootContracts;
 import io.micronaut.graphql.tools.codegen.TypeContracts;
 import io.micronaut.graphql.tools.codegen.ScalarWireForm;
+import io.micronaut.graphql.tools.codegen.UnmappedScalars;
 import io.micronaut.graphql.tools.codegen.SealedAbstractTypes;
 import io.micronaut.graphql.tools.codegen.ir.AbstractType;
 import io.micronaut.graphql.tools.codegen.ir.Argument;
@@ -54,6 +55,7 @@ import io.micronaut.graphql.tools.codegen.ir.ModelType;
 import io.micronaut.graphql.tools.codegen.ir.NameClass;
 import io.micronaut.graphql.tools.codegen.ir.NameConstant;
 import io.micronaut.graphql.tools.codegen.ir.ResolverContract;
+import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.ScalarType;
 import io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective;
 import io.micronaut.graphql.tools.codegen.ir.shared.BuiltinScalar;
@@ -87,6 +89,7 @@ final class Lowering {
     static final String TYPE_CONSTANT = "TYPE";
 
     private static final int MAX_INPUT_SLOTS = 254;
+    private static final String OBJECT = "java.lang.Object";
 
     private static final Map<String, BuiltinScalar> BUILTIN = Map.of(
             "ID", BuiltinScalar.ID, "String", BuiltinScalar.STRING, "Int", BuiltinScalar.INT, "Float", BuiltinScalar.FLOAT,
@@ -99,6 +102,7 @@ final class Lowering {
 
     private static final String CONTRACT_SUFFIX = "Contract";
     private static final String TYPE_CONTRACT_SUFFIX = "Resolver";
+    private static final String COMPLETION_STAGE = "java.util.concurrent.CompletionStage";
     private static final String TYPE_RESOLVER = "io.micronaut.graphql.tools.resolver.TypeResolver";
 
     private static final Set<String> ROOT_TYPE_NAMES = Set.of("Query", "Mutation", "Subscription");
@@ -123,6 +127,8 @@ final class Lowering {
     private final Set<String> reachedScalars = new HashSet<>();
     private final Set<Integer> usedOmissionFields = new HashSet<>();
     private final Set<Integer> usedResolverFields = new HashSet<>();
+    private final Set<Integer> usedAsyncFields = new HashSet<>();
+    private final Set<Integer> usedResultFields = new HashSet<>();
     private final Map<String, List<Field>> contracted = new HashMap<>();
 
     private final OperationDocuments.Parsed operations;
@@ -188,6 +194,7 @@ final class Lowering {
         contracts.addAll(typeContracts());
         List<NameClass> nameClasses = nameClasses();
         collisions();
+        DirectiveAnnotationCheck.check(options, enums, inputs, models, abstractTypes, contracts, diagnostics);
         checkOptionEntries();
         return new Ir(enums, inputs, models, abstractTypes, scalars, contracts, nameClasses, List.of(), List.of());
     }
@@ -230,7 +237,7 @@ final class Lowering {
 
     // the name of a generated type of a client operation: a result model, a request class or the variables of an operation
     void unit(String packageName, String simpleName, String description, Origin origin) {
-        String problem = ReservedNames.typeNameProblem(options.language(), simpleName);
+        String problem = ReservedNames.typeNameProblem(options.language(), simpleName.substring(simpleName.lastIndexOf('.') + 1));
         if (problem != null) {
             error(Diagnostic.RESERVED_NAME, "The " + description + " cannot be generated as the class " + simpleName + ": it is a "
                     + problem + ". Rename the operation or the field, or set typeNamePrefix or typeNameSuffix.", origin);
@@ -252,6 +259,9 @@ final class Lowering {
             if (type == null || type.kind == Kind.SCALAR) {
                 mapped = ScalarPresets.presets().get(name);
             }
+            if (mapped == null && type != null && type.kind == Kind.SCALAR && options.mode() == Mode.CLIENT && options.unmappedScalars() == UnmappedScalars.OBJECT) {
+                mapped = OBJECT;
+            }
         }
         return mapped;
     }
@@ -264,6 +274,9 @@ final class Lowering {
             return null;
         }
         String named = options.scalarWireForms().get(name);
+        if (options.scalarCodecs().containsKey(name)) {
+            return null;
+        }
         if (named == null) {
             return ScalarWireForm.presetOf(className);
         }
@@ -277,7 +290,7 @@ final class Lowering {
 
     private void checkWireForm(MergedType type, String className) {
         String named = options.scalarWireForms().get(type.name);
-        if (named == null || wireForm(type.name, className) != null) {
+        if (named == null || options.scalarCodecs().containsKey(type.name) || wireForm(type.name, className) != null) {
             return;
         }
         boolean known = Arrays.stream(ScalarWireForm.values()).anyMatch(form -> form.name().equals(named));
@@ -289,6 +302,11 @@ final class Lowering {
                     + ". Map the scalar to a class that supports " + named + " with typeMappings." + type.name + ", or change the wire form.",
                     type.origin);
         }
+    }
+
+    private boolean customScalar(String name) {
+        MergedType type = schema.types.get(name);
+        return options.mode() == Mode.CLIENT && type != null && type.kind == Kind.SCALAR;
     }
 
     private boolean external(String name) {
@@ -313,6 +331,23 @@ final class Lowering {
                     diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_RESOLVER_FIELD,
                             "The option resolverFields." + i + " selects '" + options.resolverFields().get(i)
                             + "', which matches no field of a generated object type, so it changes nothing.", "resolverFields." + i, null));
+                }
+            }
+        }
+        if (options.mode() != Mode.CLIENT) {
+            for (int i = 0; i < options.asyncResolverFields().size(); i++) {
+                if (!usedAsyncFields.contains(i)) {
+                    diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_ASYNC_RESOLVER_FIELD,
+                            "The option asyncResolverFields." + i + " selects '" + options.asyncResolverFields().get(i)
+                            + "', which matches no method of a resolver contract, so it changes nothing.", "asyncResolverFields." + i, null));
+                }
+            }
+            for (int i = 0; i < options.dataFetcherResultFields().size(); i++) {
+                if (!usedResultFields.contains(i)) {
+                    diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_DATA_FETCHER_RESULT_FIELD,
+                            "The option dataFetcherResultFields." + i + " selects '" + options.dataFetcherResultFields().get(i)
+                            + "', which matches no method of a query, mutation or type resolver contract, so it changes nothing.",
+                            "dataFetcherResultFields." + i, null));
                 }
             }
         }
@@ -518,15 +553,21 @@ final class Lowering {
             return;
         }
         String className = mapping(type.name);
+        if (OBJECT.equals(className) && options.mode() == Mode.CLIENT && options.unmappedScalars() == UnmappedScalars.OBJECT
+                && options.typeMappings().get(type.name) == null && inherited.get(type.name) == null) {
+            diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNMAPPED_SCALAR_OBJECT, "The custom scalar '" + type.name
+                    + "' (" + type.origin + ") has no Java class, so it is java.lang.Object: its value is whatever Micronaut Serialization reads"
+                    + " for the JSON token. Map it with the option typeMappings." + type.name + " to read it as a class.", null, type.origin));
+        }
         reachedScalars.add(type.name);
         checkWireForm(type, className);
         ScalarWireForm wire = wireForm(type.name, className);
         Names scalarNames = names.get(type.name);
-        if (wire != null) {
+        if (wire != null || options.scalarCodecs().containsKey(type.name)) {
             unit(scalarNames.packageName(), scalarNames.simpleName() + ScalarType.CODEC_SUFFIX, "wire codec of the scalar " + type.name, type.origin);
         }
         scalars.add(new ScalarType(scalarNames, text.docs(type.base, description(type), type.directives), className, wire,
-                text.directives(type.directives), type.origin));
+                options.scalarCodecs().get(type.name), text.directives(type.directives), type.origin));
     }
 
     private static Description description(MergedType type) {
@@ -561,6 +602,9 @@ final class Lowering {
             return;
         }
         List<InputField> fields = new ArrayList<>(type.inputFields.size());
+        if (options.mode() == Mode.CLIENT) {
+            checkClientNames("fields", type.name, type.inputFields.stream().map(InputValueDefinition::getName).toList(), type.origin);
+        }
         for (InputValueDefinition field : type.inputFields) {
             Origin origin = SchemaLoader.origin(field);
             checkField("field", type.name, field.getName(), origin);
@@ -846,10 +890,65 @@ final class Lowering {
     }
 
     private ContractMethod method(Operation operation, MergedType type, Field field) {
-        Wrapper wrapper = operation == Operation.SUBSCRIPTION ? Wrapper.generic(options.subscriptionReturnType())
-                : options.kotlinSuspend() ? Wrapper.SUSPEND : Wrapper.PLAIN;
-        return new ContractMethod(field.name(), new Coordinate(type.name, field.sdlName()), field.type(),
-                field.arguments(), wrapper, field.docs(), field.directives(), field.origin());
+        return contractMethod(operation, type.name, field, field.arguments());
+    }
+
+    private ContractMethod contractMethod(Operation operation, String owner, Field field, List<Argument> arguments) {
+        boolean subscription = operation == Operation.SUBSCRIPTION;
+        ResultShape result = subscription ? ResultShape.NONE : resultShape(owner, field);
+        return new ContractMethod(field.name(), new Coordinate(owner, field.sdlName()), field.type(), arguments,
+                wrapper(subscription, owner, field), result, !subscription && options.optionalForNullable() && field.type().isNullable(),
+                options.environmentParameter(), options.throwsException(), field.docs(), field.directives(), field.origin());
+    }
+
+    private Wrapper wrapper(boolean subscription, String owner, Field field) {
+        if (subscription) {
+            return Wrapper.generic(options.subscriptionReturnType());
+        } else if (options.kotlinSuspend()) {
+            return Wrapper.SUSPEND;
+        }
+        String returned = options.resolverReturnType();
+        if (returned.equals(Options.RESOLVER_RETURN_PLAIN)) {
+            return selectedAsync(owner, field) ? Wrapper.generic(COMPLETION_STAGE) : Wrapper.PLAIN;
+        }
+        return Wrapper.generic(returned.equals(Options.RESOLVER_RETURN_COMPLETION_STAGE) ? COMPLETION_STAGE : returned);
+    }
+
+    private boolean selectedAsync(String owner, Field field) {
+        boolean found = false;
+        for (int i = 0; i < options.asyncResolverFields().size(); i++) {
+            String entry = options.asyncResolverFields().get(i);
+            boolean matches = entry.startsWith("@")
+                    ? field.directives().stream().anyMatch(it -> it.name().equals(entry.substring(1)))
+                            || entry.equals("@deprecated") && field.docs().deprecation() != null
+                    : entry.equals(owner) || entry.equals(owner + "." + field.sdlName());
+            if (matches) {
+                usedAsyncFields.add(i);
+                found = true;
+            }
+        }
+        return found;
+    }
+
+    private ResultShape resultShape(String owner, Field field) {
+        ResultShape found = ResultShape.NONE;
+        for (int i = 0; i < options.dataFetcherResultFields().size(); i++) {
+            String entry = options.dataFetcherResultFields().get(i);
+            boolean elements = entry.endsWith("[]");
+            if (!(owner + "." + field.sdlName()).equals(elements ? entry.substring(0, entry.length() - 2) : entry)) {
+                continue;
+            }
+            usedResultFields.add(i);
+            if (elements && !(field.type() instanceof TypeRef.ListOf)) {
+                diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.INVALID_OPTION_VALUE,
+                        "The option dataFetcherResultFields." + i + " is '" + entry + "', but the field '" + owner + "." + field.sdlName()
+                        + "' (" + field.origin() + ") is not a list. Write '" + owner + "." + field.sdlName() + "' to wrap the value.",
+                        "dataFetcherResultFields." + i, field.origin()));
+            } else if (found == ResultShape.NONE || elements) {
+                found = elements ? ResultShape.ELEMENTS : ResultShape.VALUE;
+            }
+        }
+        return found;
     }
 
     private ResolverContract contract(Operation operation, String sourceType, String sdlName, String simple, List<ContractMethod> methods,
@@ -955,17 +1054,25 @@ final class Lowering {
             }
             String kind = type.kind == Kind.INTERFACE ? "interface type" : "object type";
             if (options.typeContracts() == TypeContracts.PER_TYPE) {
-                result.add(contract(null, sourceClass, type.name, type.name + TYPE_CONTRACT_SUFFIX, methods, fields.get(0).origin(),
+                result.add(contract(null, sourceClass, type.name, typeContractName(type.name, null), methods, fields.get(0).origin(),
                         "the resolver contract of the " + kind + " '" + type.name + "'", "The " + kind + " names "));
             } else {
                 for (ContractMethod method : methods) {
                     result.add(contract(null, sourceClass, type.name + "." + method.coordinate().fieldName(),
-                            type.name + capitalize(method.name()) + TYPE_CONTRACT_SUFFIX, List.of(method), method.origin(),
+                            typeContractName(type.name, method.name()), List.of(method), method.origin(),
                             "the resolver contract of the field '" + method.coordinate() + "'", "The field names "));
                 }
             }
         }
         return result;
+    }
+
+    private String typeContractName(String type, String field) {
+        String template = options.typeContractNameTemplate();
+        if (template.isEmpty()) {
+            return field == null ? type + TYPE_CONTRACT_SUFFIX : type + capitalize(field) + TYPE_CONTRACT_SUFFIX;
+        }
+        return template.replace("{Type}", type).replace("{Field}", field == null ? "" : capitalize(field));
     }
 
     // an argument with a default value may be left out, so its parameter is nullable
@@ -975,8 +1082,7 @@ final class Lowering {
             arguments.add(argument.defaultValue() == null ? argument : new Argument(argument.sdlName(), argument.name(),
                     nullable(argument.type()), argument.defaultValue(), argument.docs(), argument.directives(), argument.origin()));
         }
-        return new ContractMethod(field.name(), new Coordinate(type.name, field.sdlName()), field.type(), arguments,
-                options.kotlinSuspend() ? Wrapper.SUSPEND : Wrapper.PLAIN, field.docs(), field.directives(), field.origin());
+        return contractMethod(null, type.name, field, arguments);
     }
 
     private static TypeRef nullable(TypeRef type) {
@@ -1111,11 +1217,27 @@ final class Lowering {
     }
 
     void checkField(String what, String owner, String name, Origin origin) {
-        checkReserved(what, owner + "." + name, name, origin);
-        if (OBJECT_METHODS.contains(name)) {
+        boolean client = options.mode() == Mode.CLIENT;
+        if (!client) {
+            checkReserved(what, owner + "." + name, name, origin);
+        }
+        String component = client ? ClientIdentifiers.of(name) : name;
+        if (OBJECT_METHODS.contains(component)) {
             error(Diagnostic.OBJECT_METHOD_NAME, "The " + what + " '" + owner + "." + name + "' (" + origin + ") clashes with a method of"
-                    + " java.lang.Object: a record component cannot be named " + name + ". Rename it in the schema; the generator has no"
+                    + " java.lang.Object: a record component cannot be named " + component + ". Rename it in the schema; the generator has no"
                     + " renaming option yet.", origin);
+        }
+    }
+
+    void checkClientNames(String what, String owner, List<String> names, Origin origin) {
+        Map<String, String> seen = new HashMap<>();
+        for (String name : names) {
+            String identifier = ClientIdentifiers.of(name);
+            String first = seen.putIfAbsent(identifier, name);
+            if (first != null) {
+                error(Diagnostic.CLIENT_NAME_COLLISION, "The " + what + " names '" + first + "' and '" + name + "' of '" + owner + "' ("
+                        + origin + ") both generate the name " + identifier + ". Rename one of them in the schema or the document.", origin);
+            }
         }
     }
 
@@ -1151,7 +1273,11 @@ final class Lowering {
         }
         if (mapped != null) {
             ScalarWireForm wire = byName ? wireForm(name, mapped) : null;
-            return wire == null ? new TypeRef.Mapped(mapped, nullable) : new TypeRef.Mapped(mapped, nullable, name, wire);
+            if (wire != null) {
+                return new TypeRef.Mapped(mapped, nullable, name, wire);
+            }
+            return byName && customScalar(name) && options.scalarCodecs().containsKey(name) ? new TypeRef.Mapped(mapped, nullable, name, null)
+                    : new TypeRef.Mapped(mapped, nullable);
         }
         BuiltinScalar builtin = BUILTIN.get(name);
         if (builtin != null) {

@@ -109,8 +109,9 @@ public final class GraphQLCodeGenerator {
         IrResult result = toIr();
         List<GeneratedFile> files = new ArrayList<>();
         if (!result.hasErrors()) {
-            if (options.language() == Language.JAVA) {
-                files.addAll(new JavaEmitter().emit(result.ir(), options));
+            Emitter emitter = Emitters.forLanguage(options.language());
+            if (emitter != null) {
+                files.addAll(emitter.emit(result.ir(), options));
             }
             GeneratedFile mappings = TypeMappingsFile.of(result.ir());
             if (mappings != null) {

@@ -87,7 +87,7 @@ deletion of a stale file, and `SchemaFileSelectorSpec` of the code generator cov
 resource root. The second command needs `mvn` and the network: it
 builds the samples `maven-plugin-java`, `maven-plugin-kotlin` and `maven-plugin-groovy` of `test-suite-build` with the published plugin;
 the Java sample compiles the enum, the records, the sealed interfaces and the name constants that the goal generated from a small schema of two files
-(`JavaMavenPluginSampleTest` asserts the generated sources and classes, and that a type that leaves the schema leaves no stale record); the other two compile a
-placed source file until their emitters exist. `ClientModeMojoSpec` covers client mode with the harness (split schema, documents in a directory beside the
+(`JavaMavenPluginSampleTest` asserts the generated sources and classes, and that a type that leaves the schema leaves no stale record); the Kotlin sample does the same with the data classes
+(`KotlinMavenPluginSampleTest`), and the Groovy sample compiles a placed source file until its emitter exists. `ClientModeMojoSpec` covers client mode with the harness (split schema, documents in a directory beside the
 project, the include and exclude rules, one diagnostic for two operations of one name, the same output for any order, the incremental run and
 `publishTypeMappings`), and `MavenPluginClientSampleTest` builds the sample `maven-plugin-client` (two executions, one for each client) with the real `mvn`.

@@ -23,6 +23,8 @@ A value of an interface or a union is decoded as one of the object types that im
 
 == The HTTP method and the retry policy
 
+`@GraphQLOperation(payload = DATA)` reads the return type as the `data` object even when the operation selects one root field, which is what the generated interface of the client style `APOLLO_LEGACY` uses; the default `AUTO` reads the value of the only root field.
+
 `@GraphQLOperation(method = GET)` sends a query in the URL, so an operation that is a mutation or a subscription with `method = GET` fails with `[client-get-mutation]`. A retry annotation of Micronaut (`@Retryable`, `@CircuitBreaker`) on the interface applies to every method of it, so an interface that carries one and declares a mutation fails with `[client-retry-mutation]`: the retry would repeat a mutation whose response was lost. A retry annotation on a single method is a decision about that method and is accepted. Both checks run with the checks switched off, because the operation type comes from the document that is always parsed.
 
 == Parameters and variables

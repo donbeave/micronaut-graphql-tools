@@ -88,6 +88,13 @@
           <description>The language of the generated sources: JAVA, KOTLIN or GROOVY.</description>
         </parameter>
         <parameter>
+          <name>compatibility</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>A preset that changes the defaults of modelStyle, resolverReturnType, environmentParameter and throwsException: NONE or THIRD_PARTY_CODEGEN. An option that is set wins.</description>
+        </parameter>
+        <parameter>
           <name>mode</name>
           <type>java.lang.String</type>
           <required>false</required>
@@ -200,6 +207,13 @@
           <description>The name of a resolver contract, with the placeholders {Field} and {Operation}.</description>
         </parameter>
         <parameter>
+          <name>typeContractNameTemplate</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The name of a type resolver contract, with the placeholders {Type} and {Field}; empty for the default.</description>
+        </parameter>
+        <parameter>
           <name>kotlinSuspend</name>
           <type>boolean</type>
           <required>false</required>
@@ -212,6 +226,69 @@
           <required>false</required>
           <editable>true</editable>
           <description>The class name of the type that a subscription method returns.</description>
+        </parameter>
+        <parameter>
+          <name>resolverReturnType</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>What a query, mutation or type contract method returns: PLAIN, COMPLETION_STAGE or the class name of a generic type.</description>
+        </parameter>
+        <parameter>
+          <name>asyncResolverFields</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The fields whose method returns a CompletionStage while resolverReturnType is PLAIN.</description>
+        </parameter>
+        <parameter>
+          <name>environmentParameter</name>
+          <type>java.lang.Boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether every contract method takes the DataFetchingEnvironment as its last parameter.</description>
+        </parameter>
+        <parameter>
+          <name>throwsException</name>
+          <type>java.lang.Boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether every contract method declares throws Exception.</description>
+        </parameter>
+        <parameter>
+          <name>optionalForNullable</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether a method that returns a nullable type returns an Optional of it.</description>
+        </parameter>
+        <parameter>
+          <name>dataFetcherResultFields</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The fields whose method returns a DataFetcherResult: Type.field, or Type.field[] for each list element.</description>
+        </parameter>
+        <parameter>
+          <name>directiveAnnotations</name>
+          <type>java.util.Map</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The annotation that a directive adds to the generated code, keyed by the directive name without @: an annotation such as com.example.Secured("{{role}}"), where {{role}} is the value of the directive argument role.</description>
+        </parameter>
+        <parameter>
+          <name>contractAnnotations</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The annotations that every generated resolver contract gets.</description>
+        </parameter>
+        <parameter>
+          <name>modelAnnotations</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The annotations that every generated enum, interface, union, record and input type gets.</description>
         </parameter>
         <parameter>
           <name>typeContracts</name>
@@ -263,6 +340,20 @@
           <description>The wire form of a custom scalar in client mode, keyed by the SDL name of the scalar: STRING, NUMBER, NUMBER_OR_STRING, EPOCH_MILLIS or EPOCH_SECONDS.</description>
         </parameter>
         <parameter>
+          <name>unmappedScalars</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>What client mode does with a custom scalar that has no Java class: ERROR (the default) or OBJECT, which makes it Object with a warning.</description>
+        </parameter>
+        <parameter>
+          <name>scalarCodecs</name>
+          <type>java.util.Map</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The codec class of a custom scalar in client mode, keyed by the SDL name of the scalar: the qualified name of a ScalarCodec subclass with a public constructor without parameters. It replaces the generated wire codec.</description>
+        </parameter>
+        <parameter>
           <name>nameConstants</name>
           <type>java.lang.String</type>
           <required>false</required>
@@ -312,6 +403,13 @@
           <description>Whether client mode also generates a @GraphQLClient interface with one method for each operation.</description>
         </parameter>
         <parameter>
+          <name>clientStyle</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The shapes of the generated client: DEFAULT or APOLLO_LEGACY. Client mode only.</description>
+        </parameter>
+        <parameter>
           <name>clientInterface</name>
           <type>java.lang.String</type>
           <required>false</required>
@@ -332,6 +430,27 @@
           <editable>true</editable>
           <description>The name of the client schema, the schema of the annotation of the generated interface.</description>
         </parameter>
+        <parameter>
+          <name>duplicateTypes</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>What to do with a type defined in more than one schema file: ERROR or MERGE.</description>
+        </parameter>
+        <parameter>
+          <name>duplicateOperations</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>What to do with an operation defined in more than one operation document: ERROR or DEDUPLICATE.</description>
+        </parameter>
+        <parameter>
+          <name>deprecatedRequiredInputs</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>What to do with a deprecated required input: ERROR or ALLOW.</description>
+        </parameter>
       </parameters>
       <configuration>
         <project implementation="org.apache.maven.project.MavenProject" default-value="${project}"/>
@@ -342,13 +461,15 @@
         <publishTypeMappings implementation="boolean" default-value="true">${micronaut.graphql.tools.codegen.publish.type.mappings}</publishTypeMappings>
         <outputDirectory implementation="java.io.File" default-value="${project.build.directory}/generated-sources/graphql-tools">${micronaut.graphql.tools.codegen.output.directory}</outputDirectory>
         <language implementation="java.lang.String" default-value="JAVA">${micronaut.graphql.tools.codegen.language}</language>
+        <compatibility implementation="java.lang.String" default-value="NONE">${micronaut.graphql.tools.codegen.compatibility}</compatibility>
+        <compatibility implementation="java.lang.String" default-value="NONE">${micronaut.graphql.tools.codegen.compatibility}</compatibility>
         <mode implementation="java.lang.String" default-value="SERVER">${micronaut.graphql.tools.codegen.mode}</mode>
         <packageName implementation="java.lang.String">${micronaut.graphql.tools.codegen.package.name}</packageName>
         <modelPackage implementation="java.lang.String">${micronaut.graphql.tools.codegen.model.package}</modelPackage>
         <resolverPackage implementation="java.lang.String">${micronaut.graphql.tools.codegen.resolver.package}</resolverPackage>
         <namesPackage implementation="java.lang.String">${micronaut.graphql.tools.codegen.names.package}</namesPackage>
         <generatedAnnotation implementation="java.lang.String" default-value="javax.annotation.processing.Generated">${micronaut.graphql.tools.codegen.generated.annotation}</generatedAnnotation>
-        <modelStyle implementation="java.lang.String" default-value="RECORD">${micronaut.graphql.tools.codegen.model.style}</modelStyle>
+        <modelStyle implementation="java.lang.String">${micronaut.graphql.tools.codegen.model.style}</modelStyle>
         <interfaceTypes implementation="java.util.List"/>
         <sealedAbstractTypes implementation="java.lang.String" default-value="AUTO">${micronaut.graphql.tools.codegen.sealed.abstract.types}</sealedAbstractTypes>
         <inputOmission implementation="java.lang.String" default-value="NONE">${micronaut.graphql.tools.codegen.input.omission}</inputOmission>
@@ -358,8 +479,18 @@
         <nullableAnnotation implementation="java.lang.String">${micronaut.graphql.tools.codegen.nullable.annotation}</nullableAnnotation>
         <rootContracts implementation="java.lang.String" default-value="PER_FIELD">${micronaut.graphql.tools.codegen.root.contracts}</rootContracts>
         <contractNameTemplate implementation="java.lang.String" default-value="{Field}{Operation}Resolver">${micronaut.graphql.tools.codegen.contract.name.template}</contractNameTemplate>
+        <typeContractNameTemplate implementation="java.lang.String">${micronaut.graphql.tools.codegen.type.contract.name.template}</typeContractNameTemplate>
         <kotlinSuspend implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.kotlin.suspend}</kotlinSuspend>
         <subscriptionReturnType implementation="java.lang.String" default-value="org.reactivestreams.Publisher">${micronaut.graphql.tools.codegen.subscription.return.type}</subscriptionReturnType>
+        <resolverReturnType implementation="java.lang.String">${micronaut.graphql.tools.codegen.resolver.return.type}</resolverReturnType>
+        <asyncResolverFields implementation="java.util.List"/>
+        <environmentParameter implementation="java.lang.Boolean">${micronaut.graphql.tools.codegen.environment.parameter}</environmentParameter>
+        <throwsException implementation="java.lang.Boolean">${micronaut.graphql.tools.codegen.throws.exception}</throwsException>
+        <optionalForNullable implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.optional.for.nullable}</optionalForNullable>
+        <dataFetcherResultFields implementation="java.util.List"/>
+        <directiveAnnotations implementation="java.util.Map"/>
+        <contractAnnotations implementation="java.util.List"/>
+        <modelAnnotations implementation="java.util.List"/>
         <typeContracts implementation="java.lang.String" default-value="PER_TYPE">${micronaut.graphql.tools.codegen.type.contracts}</typeContracts>
         <resolverFields implementation="java.util.List"/>
         <parameterizedFieldResolvers implementation="boolean" default-value="true">${micronaut.graphql.tools.codegen.parameterized.field.resolvers}</parameterizedFieldResolvers>
@@ -367,6 +498,8 @@
         <typeMappings implementation="java.util.Map"/>
         <typeMappingsFromDependencies implementation="boolean" default-value="true">${micronaut.graphql.tools.codegen.type.mappings.from.dependencies}</typeMappingsFromDependencies>
         <scalarWireForms implementation="java.util.Map"/>
+        <unmappedScalars implementation="java.lang.String" default-value="ERROR">${micronaut.graphql.tools.codegen.unmapped.scalars}</unmappedScalars>
+        <scalarCodecs implementation="java.util.Map"/>
         <nameConstants implementation="java.lang.String" default-value="FIELDS">${micronaut.graphql.tools.codegen.name.constants}</nameConstants>
         <includes implementation="java.util.List" default-value="**/*.graphqls,**/*.graphql">${micronaut.graphql.tools.codegen.includes}</includes>
         <excludes implementation="java.util.List">${micronaut.graphql.tools.codegen.excludes}</excludes>
@@ -374,9 +507,13 @@
         <operationIncludes implementation="java.util.List" default-value="**/*.graphql">${micronaut.graphql.tools.codegen.operation.includes}</operationIncludes>
         <operationExcludes implementation="java.util.List">${micronaut.graphql.tools.codegen.operation.excludes}</operationExcludes>
         <generateInterface implementation="boolean" default-value="false">${micronaut.graphql.tools.codegen.generate.interface}</generateInterface>
+        <clientStyle implementation="java.lang.String" default-value="DEFAULT">${micronaut.graphql.tools.codegen.client.style}</clientStyle>
         <clientInterface implementation="java.lang.String" default-value="Client">${micronaut.graphql.tools.codegen.client.interface}</clientInterface>
         <clientId implementation="java.lang.String">${micronaut.graphql.tools.codegen.client.id}</clientId>
         <clientSchema implementation="java.lang.String">${micronaut.graphql.tools.codegen.client.schema}</clientSchema>
+        <duplicateTypes implementation="java.lang.String" default-value="ERROR">${micronaut.graphql.tools.codegen.duplicate.types}</duplicateTypes>
+        <duplicateOperations implementation="java.lang.String" default-value="ERROR">${micronaut.graphql.tools.codegen.duplicate.operations}</duplicateOperations>
+        <deprecatedRequiredInputs implementation="java.lang.String" default-value="ERROR">${micronaut.graphql.tools.codegen.deprecated.required.inputs}</deprecatedRequiredInputs>
       </configuration>
     </mojo>
   </mojos>

@@ -26,10 +26,20 @@ import example.client.ExampleClient.SignUpInput
 import example.client.ExampleClient.ValidationError
 import example.client.ExampleClient.ValidationErrorCode
 import example.client.ServiceClient
+import example.codegen.LocaleTagCodec
 import example.codegen.current.GeneratedClient
 import example.codegen.current.model.RecentBooks
 import example.codegen.current.model.RecentBooksVariables
 import example.codegen.current.model.SignInSignInErrorSecurityError
+import example.codegen.legacy.model.EchoLocaleQuery
+import example.codegen.legacy.model.FragmentBooksQuery
+import example.codegen.legacy.model.LocaleWire
+import example.codegen.legacy.model.PartialQuery
+import example.codegen.legacy.model.RecentBooksQuery
+import example.codegen.legacy.model.SignInMutation
+import example.codegen.legacy.model.SignUpInput as LegacySignUpInput
+import example.codegen.legacy.model.SignUpMutation
+import example.codegen.legacy.model.ValidationErrorCode as LegacyValidationErrorCode
 import example.codegen.older.model.SignInSignIn as OlderSignInPayload
 import example.codegen.older.model.SignInSignInErrorOther
 import example.codegen.older.model.SignUpSignUp as OlderSignUpPayload
@@ -76,11 +86,14 @@ class SmokeScenarios {
     private final GeneratedClient generated
     private final GraphQLHttpClient lowLevel
     private final GeneratorVersionGuard guard
+    private final LocaleWire generatedCodec
     private int scenarios
 
     SmokeScenarios(ExampleClient client, ServiceClient service, GeneratedClient generated,
-                   @GraphQLClient('example') GraphQLHttpClient lowLevel, GeneratorVersionGuard guard) {
+                   @GraphQLClient('example') GraphQLHttpClient lowLevel, GeneratorVersionGuard guard,
+                   LocaleWire generatedCodec) {
         this.guard = guard
+        this.generatedCodec = generatedCodec
         this.generated = generated
         this.client = client
         this.service = service
@@ -100,6 +113,7 @@ class SmokeScenarios {
         dynamicLowLevelQuery()
         generatorVersionCheck()
         generatedModels()
+        legacyStyle()
         scenarios
     }
 
@@ -121,6 +135,31 @@ class SmokeScenarios {
                 new example.codegen.older.model.SignInVariables('test', 'wrong')))
         expect('unknown typename is the other record', signIn.dataOrThrow().error() instanceof SignInSignInErrorOther, true)
         expect('unknown typename is kept', ((SignInSignInErrorOther) signIn.dataOrThrow().error()).__typename(), 'SecurityError')
+    }
+
+    private void legacyStyle() {
+        scenario('the legacy style: builders, accessors, a union member, fragments, the envelope and a scalar codec')
+        GraphQLResponse<SignUpMutation.Data> signUp = lowLevel.executeBlocking(SignUpMutation.builder()
+                .input(LegacySignUpInput.builder().username('test').password('secret').firstName('Test').lastName('User').build())
+                .build())
+        expect('a builder and a union member', signUp.data.signUp().error() instanceof SignUpMutation.AsValidationError, true)
+        expect('an enum of a member', ((SignUpMutation.AsValidationError) signUp.data.signUp().error()).validationCode(),
+                LegacyValidationErrorCode.DUPLICATE)
+        expect('the errors of a clean response', signUp.getErrors(), null)
+        expect('omitted', lowLevel.executeBlocking(RecentBooksQuery.builder().build()).dataOrThrow().recentBooks().size(), 3)
+        expect('null', lowLevel.executeBlocking(RecentBooksQuery.builder().limit(null).build()).dataOrThrow().recentBooks().size(), 5)
+        expect('present', lowLevel.executeBlocking(RecentBooksQuery.builder().limit(2).build()).dataOrThrow().recentBooks().size(), 2)
+        SignInMutation.Error error = lowLevel.executeBlocking(SignInMutation.builder().username('test').password('wrong').build())
+                .dataOrThrow().signIn().error()
+        expect('a security error', ((SignInMutation.AsSecurityError) error).securityCode().rawValue(), 'INCORRECT_CREDENTIALS')
+        FragmentBooksQuery.AllBook book = lowLevel.executeBlocking(FragmentBooksQuery.builder().build()).dataOrThrow().allBooks().first()
+        expect('fragments', book.fragments().bookBasics().title(), book.title())
+        GraphQLResponse<PartialQuery.Data> partial = lowLevel.executeBlocking(PartialQuery.builder().build())
+        expect('partial data: errors', partial.getErrors().first().path(), ['unreliable'] as List<Object>)
+        expect('partial data: null field', partial.data.unreliable(), null)
+        Locale tag = Locale.forLanguageTag('pt-BR')
+        expect('a scalar codec of the build', lowLevel.executeBlocking(EchoLocaleQuery.builder().tag(tag).build()).dataOrThrow().echoLocale(), tag)
+        expect('the generated codec extends the class of the build', generatedCodec instanceof LocaleTagCodec, true)
     }
 
     private void generatorVersionCheck() {

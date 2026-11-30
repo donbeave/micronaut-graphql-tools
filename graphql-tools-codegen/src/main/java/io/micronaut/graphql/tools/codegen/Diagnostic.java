@@ -83,6 +83,12 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of two schema elements, or an element and a generated helper class, that generate the same class name. */
     public static final String NAME_COLLISION = "name-collision";
 
+    /**
+     * The code of two names of a client input type, variables type or result model that generate the same Java name, and, in the style
+     * {@code APOLLO_LEGACY}, of a request class that has the name of another generated type or of a schema type. An error.
+     */
+    public static final String CLIENT_NAME_COLLISION = "client-name-collision";
+
     /** The code of a field or argument whose type is a root operation type, which has no model. */
     public static final String ROOT_TYPE_REFERENCE = "root-type-reference";
 
@@ -98,6 +104,18 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of a {@code resolverFields} entry that selects no field that a type contract can resolve. A warning. */
     public static final String UNUSED_RESOLVER_FIELD = "unused-resolver-field";
 
+    /** The code of an {@code asyncResolverFields} entry that selects no field of a contract method. A warning. */
+    public static final String UNUSED_ASYNC_RESOLVER_FIELD = "unused-async-resolver-field";
+
+    /** The code of a {@code dataFetcherResultFields} entry that selects no field of a contract method. A warning. */
+    public static final String UNUSED_DATA_FETCHER_RESULT_FIELD = "unused-data-fetcher-result-field";
+
+    /** The code of a {@code directiveAnnotations} placeholder that names no argument of the directive where the schema applies it. An error. */
+    public static final String UNKNOWN_ANNOTATION_PLACEHOLDER = "unknown-annotation-placeholder";
+
+    /** The code of a {@code directiveAnnotations} entry whose directive no annotated element of the schema applies. A warning. */
+    public static final String UNUSED_DIRECTIVE_ANNOTATION = "unused-directive-annotation";
+
     /** The code of an input type with more fields than the constructor of a record, a Kotlin data class or a Groovy class can take. An error. */
     public static final String INPUT_TOO_WIDE = "input-too-wide";
 
@@ -109,6 +127,12 @@ public record Diagnostic(Severity severity, String code, String message, String 
 
     /** The code of a {@code scalarWireForms} entry that names no custom scalar that the operations reach. A warning. */
     public static final String UNUSED_SCALAR_WIRE_FORM = "unused-scalar-wire-form";
+
+    /** The code of a custom scalar in mode {@code CLIENT} that {@code unmappedScalars} OBJECT gives the class {@code Object}. A warning. */
+    public static final String UNMAPPED_SCALAR_OBJECT = "unmapped-scalar-object";
+
+    /** The code of a {@code scalarCodecs} class that is not a {@code ScalarCodec} or has no public constructor without parameters. An error. */
+    public static final String INVALID_SCALAR_CODEC = "invalid-scalar-codec";
 
     /** The code of a union or interface that has a member that {@code typeMappings} maps to an external class. A warning. */
     public static final String MAPPED_MEMBER = "mapped-member";
@@ -145,6 +169,9 @@ public record Diagnostic(Severity severity, String code, String message, String 
 
     /** The code of an operation whose assembled document the schema does not accept, or whose fragment is defined nowhere. */
     public static final String OPERATION_INVALID = "operation-invalid";
+
+    /** The code of a deprecated required input: an error, or a warning when the option {@code deprecatedRequiredInputs} is {@code ALLOW}. */
+    public static final String DEPRECATED_REQUIRED_INPUT = "deprecated-required-input";
 
     /** The code of a schema that cannot be built for the validation of the operations. */
     public static final String CLIENT_SCHEMA_INVALID = "client-schema-invalid";

@@ -37,6 +37,10 @@ import java.util.Objects;
  *
  * @param language               the language of the generated sources. Default {@code JAVA}.
  * @param mode                   what is generated: a server or a client. Default {@code SERVER}. Client mode generates Java only.
+ * @param compatibility          a preset that changes the defaults of {@code modelStyle}, {@code resolverReturnType},
+ *                               {@code environmentParameter} and {@code throwsException}; an option that is set explicitly wins.
+ *                               {@code THIRD_PARTY_CODEGEN} makes them {@code BEAN}, {@code COMPLETION_STAGE}, {@code true} and
+ *                               {@code true}. Default {@code NONE}. It needs mode {@code SERVER}.
  * @param packageName            the Java package of the generated sources. Required: the default is the empty string, and
  *                               {@link #validate()} reports it.
  * @param modelPackage           the package of the model, input and enum types. Default is the empty string, which means
@@ -74,6 +78,10 @@ import java.util.Objects;
  *                               capital first letter) and {@code {Operation}} (the root type name). Default
  *                               {@code {Field}{Operation}Resolver}. A {@code PER_TYPE} contract is named by the root type name and
  *                               {@code Contract}.
+ * @param typeContractNameTemplate the name of a type resolver contract, with the placeholders {@code {Type}} (the SDL name of the type)
+ *                               and, for {@code typeContracts} {@code PER_FIELD}, {@code {Field}} (the field name with a capital first
+ *                               letter). Empty (the default) means {@code {Type}Resolver}, or {@code {Type}{Field}Resolver} for
+ *                               {@code PER_FIELD}.
  * @param typeContracts          how the resolver contracts of the object types are grouped: {@code PER_TYPE} (the default) is one
  *                               contract for each object type that has resolver fields, {@code PER_FIELD} one for each such field
  *                               and {@code NONE} none. A contract is named {@code {Type}Resolver}, or {@code {Type}{Field}Resolver}
@@ -89,7 +97,30 @@ import java.util.Objects;
  * @param kotlinSuspend          whether a Kotlin contract method is {@code suspend}. Default {@code false}; it needs the language
  *                               {@code KOTLIN}.
  * @param subscriptionReturnType the class name of the type that a subscription method returns. Default
- *                               {@code org.reactivestreams.Publisher}.
+ *                               {@code org.reactivestreams.Publisher}; {@code kotlinx.coroutines.flow.Flow} needs the
+ *                               language {@code KOTLIN}.
+ * @param resolverReturnType     what a query, mutation or type contract method returns: {@code PLAIN} (the default, the value itself),
+ *                               {@code COMPLETION_STAGE} ({@code java.util.concurrent.CompletionStage<T>}) or the qualified name of a
+ *                               generic class with one type argument, a {@code CompletionStage} subtype or a single-value publisher such
+ *                               as {@code reactor.core.publisher.Mono}. A subscription method returns {@code subscriptionReturnType}.
+ * @param asyncResolverFields    the selectors of the fields whose method returns a {@code CompletionStage} while {@code resolverReturnType}
+ *                               is {@code PLAIN}: an SDL type name, {@code Type.field} or a directive name with a leading {@code @}.
+ *                               Default empty; it needs {@code resolverReturnType} {@code PLAIN}.
+ * @param environmentParameter   whether every contract method takes the {@code graphql.schema.DataFetchingEnvironment} as its last
+ *                               parameter. Default {@code false}.
+ * @param throwsException        whether every contract method declares {@code throws Exception}. Default {@code false}.
+ * @param optionalForNullable    whether a method that returns a nullable type returns {@code java.util.Optional} of it. Default
+ *                               {@code false}.
+ * @param dataFetcherResultFields the fields whose method returns {@code graphql.execution.DataFetcherResult}: {@code Type.field} wraps the
+ *                               value, {@code Type.field[]} wraps each element of a list field. Default empty.
+ * @param directiveAnnotations    the annotation that a directive adds, keyed by the directive name without {@code @}: the text of an
+ *                               annotation ({@link AnnotationTemplate}) in which {@code {{argument}}} is the value of an argument of the
+ *                               directive. The annotation goes on the contract method of a field, on the generated type that a type
+ *                               definition declares, and on the record component or accessor of a field. Default empty.
+ * @param contractAnnotations    the annotations (texts as in {@code directiveAnnotations}, without placeholders) that every generated resolver
+ *                               contract gets. Default empty.
+ * @param modelAnnotations       the annotations (texts as in {@code directiveAnnotations}, without placeholders) that every generated enum,
+ *                               interface, union, record and input type gets. Default empty.
  * @param typeMappings           the classes of custom scalars and of single fields, keyed by the SDL name ({@code Date}) or by
  *                               {@code Type.field}. A type-level key names a scalar, or an object, enum or input type that is an
  *                               existing class and generates nothing; {@code Type.field} maps a field whose type is a scalar, and is an
@@ -104,6 +135,14 @@ import java.util.Objects;
  *                               {@link ScalarWireForm#presetOf(String)}, which an entry replaces. The class that
  *                               {@code typeMappings} gives the scalar must support the form, or the scalar is a
  *                               {@code client-scalar-conflict} diagnostic. Setting it needs the mode {@code CLIENT}.
+ * @param unmappedScalars        what mode {@code CLIENT} does with a custom scalar that no mapping gives a class: {@code ERROR} (the
+ *                               {@code unmapped-scalar} error) or {@code OBJECT} (the class {@code Object}, whose value is whatever Micronaut
+ *                               Serialization reads for the JSON token, and the warning {@code unmapped-scalar-object}). Default
+ *                               {@code ERROR}. Setting {@code OBJECT} needs the mode {@code CLIENT}.
+ * @param scalarCodecs           the codec class of a custom scalar in mode {@code CLIENT}, keyed by the SDL name of the scalar, with the
+ *                               qualified name of a public, non-final {@code ScalarCodec} subclass that has a public constructor without parameters
+ *                               as the value. The generated codec bean of the scalar extends the class instead of using a wire form, and wins over {@code scalarWireForms}. Default
+ *                               empty. The class that {@code typeMappings} gives the scalar is still needed. Setting it needs the mode {@code CLIENT}.
  * @param nameConstants          which name constants are generated. Default {@code FIELDS}.
  * @param includes               the globs that select the schema files, relative to the schema root. Default
  *                               {@code **}{@code /*.graphqls} and {@code **}{@code /*.graphql}.
@@ -116,15 +155,26 @@ import java.util.Objects;
  * @param operationExcludes      the globs that remove operation documents from the selection. Default empty.
  * @param generateInterface      whether client mode also generates a {@code @GraphQLClient} interface with one method for each
  *                               operation, in {@code packageName}. Default {@code false}; it needs mode {@code CLIENT}.
+ * @param clientStyle            the shapes of the generated client: {@code DEFAULT} (the default) writes the record style, and
+ *                               {@code APOLLO_LEGACY} writes the request class names, the nested layout and the data envelope of
+ *                               the older generated-types client libraries. It needs mode {@code CLIENT}.
  * @param clientInterface        the simple name of the generated interface. Default {@code Client}.
  * @param clientId               the {@code id} of the {@code @GraphQLClient} annotation of the generated interface: the service id or
  *                               the URL of the server. Default is the empty string, which leaves the member out.
  * @param clientSchema           the {@code schema} of the {@code @GraphQLClient} annotation, the name of the client schema that the
  *                               operations are checked against. Default is the empty string, the schema without a name.
+ * @param duplicateTypes         what to do with a type defined in more than one schema file: {@code ERROR} (the default) reports
+ *                               it, {@code MERGE} merges identical definitions and still reports one that differs.
+ * @param duplicateOperations    what to do with an operation defined in more than one operation document: {@code ERROR} (the
+ *                               default) reports it, {@code DEDUPLICATE} drops identical definitions of one operation or fragment
+ *                               and still reports one that differs. It needs mode {@code CLIENT}.
+ * @param deprecatedRequiredInputs whether a deprecated required input field or argument is an error: {@code ERROR} (the default),
+ *                               or {@code ALLOW}, which passes it with a warning. It needs mode {@code CLIENT}.
  */
 public record Options(
         Language language,
         Mode mode,
+        Compatibility compatibility,
         String packageName,
         String modelPackage,
         String resolverPackage,
@@ -140,8 +190,18 @@ public record Options(
         String nullableAnnotation,
         RootContracts rootContracts,
         String contractNameTemplate,
+        String typeContractNameTemplate,
         boolean kotlinSuspend,
         String subscriptionReturnType,
+        String resolverReturnType,
+        List<String> asyncResolverFields,
+        boolean environmentParameter,
+        boolean throwsException,
+        boolean optionalForNullable,
+        List<String> dataFetcherResultFields,
+        Map<String, String> directiveAnnotations,
+        List<String> contractAnnotations,
+        List<String> modelAnnotations,
         TypeContracts typeContracts,
         List<String> resolverFields,
         boolean parameterizedFieldResolvers,
@@ -149,6 +209,8 @@ public record Options(
         Map<String, String> typeMappings,
         boolean typeMappingsFromDependencies,
         Map<String, String> scalarWireForms,
+        UnmappedScalars unmappedScalars,
+        Map<String, String> scalarCodecs,
         NameConstants nameConstants,
         List<String> includes,
         List<String> excludes,
@@ -156,9 +218,13 @@ public record Options(
         List<String> operationIncludes,
         List<String> operationExcludes,
         boolean generateInterface,
+        ClientStyle clientStyle,
         String clientInterface,
         String clientId,
-        String clientSchema) {
+        String clientSchema,
+        DuplicateTypes duplicateTypes,
+        DuplicateOperations duplicateOperations,
+        DeprecatedRequiredInputs deprecatedRequiredInputs) {
 
     /** The default of {@code generatedAnnotation}. */
     public static final String DEFAULT_GENERATED_ANNOTATION = "javax.annotation.processing.Generated";
@@ -175,6 +241,12 @@ public record Options(
     /** The default of {@code subscriptionReturnType}. */
     public static final String DEFAULT_SUBSCRIPTION_RETURN_TYPE = "org.reactivestreams.Publisher";
 
+    /** The value of {@code resolverReturnType} that returns the value itself, and its default. */
+    public static final String RESOLVER_RETURN_PLAIN = "PLAIN";
+
+    /** The value of {@code resolverReturnType} that returns a {@code java.util.concurrent.CompletionStage}. */
+    public static final String RESOLVER_RETURN_COMPLETION_STAGE = "COMPLETION_STAGE";
+
     /** The default of {@code includes}. */
     public static final List<String> DEFAULT_INCLUDES = List.of("**/*.graphqls", "**/*.graphql");
 
@@ -184,12 +256,16 @@ public record Options(
     /** The default of {@code operationIncludes}. */
     public static final List<String> DEFAULT_OPERATION_INCLUDES = List.of("**/*.graphql");
 
+    /** The {@code subscriptionReturnType} of a Kotlin subscription that returns a coroutine flow. */
+    static final String KOTLIN_FLOW = "kotlinx.coroutines.flow.Flow";
+
     /**
      * Creates the options, keeping immutable copies of the lists and the map.
      */
     public Options {
         Objects.requireNonNull(language, "language");
         Objects.requireNonNull(mode, "mode");
+        Objects.requireNonNull(compatibility, "compatibility");
         Objects.requireNonNull(packageName, "packageName");
         Objects.requireNonNull(modelPackage, "modelPackage");
         Objects.requireNonNull(resolverPackage, "resolverPackage");
@@ -204,14 +280,29 @@ public record Options(
         Objects.requireNonNull(typeNameSuffix, "typeNameSuffix");
         Objects.requireNonNull(nullableAnnotation, "nullableAnnotation");
         Objects.requireNonNull(contractNameTemplate, "contractNameTemplate");
+        Objects.requireNonNull(typeContractNameTemplate, "typeContractNameTemplate");
         Objects.requireNonNull(subscriptionReturnType, "subscriptionReturnType");
+        Objects.requireNonNull(resolverReturnType, "resolverReturnType");
         Objects.requireNonNull(nameConstants, "nameConstants");
+        Objects.requireNonNull(clientStyle, "clientStyle");
         Objects.requireNonNull(clientInterface, "clientInterface");
         Objects.requireNonNull(clientId, "clientId");
         Objects.requireNonNull(clientSchema, "clientSchema");
+        Objects.requireNonNull(duplicateTypes, "duplicateTypes");
+        Objects.requireNonNull(duplicateOperations, "duplicateOperations");
+        Objects.requireNonNull(deprecatedRequiredInputs, "deprecatedRequiredInputs");
         interfaceTypes = List.copyOf(interfaceTypes);
         omissionFields = List.copyOf(omissionFields);
         resolverFields = List.copyOf(resolverFields);
+        asyncResolverFields = List.copyOf(asyncResolverFields);
+        dataFetcherResultFields = List.copyOf(dataFetcherResultFields);
+        contractAnnotations = List.copyOf(contractAnnotations);
+        modelAnnotations = List.copyOf(modelAnnotations);
+        directiveAnnotations = Collections.unmodifiableMap(new LinkedHashMap<>(directiveAnnotations));
+        directiveAnnotations.forEach((key, value) -> {
+            Objects.requireNonNull(key, "directiveAnnotations key");
+            Objects.requireNonNull(value, "directiveAnnotations value");
+        });
         includes = List.copyOf(includes);
         excludes = List.copyOf(excludes);
         operationIncludes = List.copyOf(operationIncludes);
@@ -221,6 +312,12 @@ public record Options(
         scalarWireForms.forEach((key, value) -> {
             Objects.requireNonNull(key, "scalarWireForms key");
             Objects.requireNonNull(value, "scalarWireForms value");
+        });
+        Objects.requireNonNull(unmappedScalars, "unmappedScalars");
+        scalarCodecs = Collections.unmodifiableMap(new LinkedHashMap<>(scalarCodecs));
+        scalarCodecs.forEach((key, value) -> {
+            Objects.requireNonNull(key, "scalarCodecs key");
+            Objects.requireNonNull(value, "scalarCodecs value");
         });
         typeMappings.forEach((key, value) -> {
             Objects.requireNonNull(key, "typeMappings key");
@@ -254,21 +351,28 @@ public record Options(
      */
     public Builder toBuilder() {
         return new Builder()
-                .language(language).mode(mode).packageName(packageName).modelPackage(modelPackage)
+                .language(language).mode(mode).compatibility(compatibility).packageName(packageName).modelPackage(modelPackage)
                 .resolverPackage(resolverPackage).namesPackage(namesPackage).generatedAnnotation(generatedAnnotation)
                 .modelStyle(modelStyle).interfaceTypes(interfaceTypes).sealedAbstractTypes(sealedAbstractTypes)
                 .inputOmission(inputOmission).omissionFields(omissionFields).typeNamePrefix(typeNamePrefix)
                 .typeNameSuffix(typeNameSuffix).nullableAnnotation(nullableAnnotation).rootContracts(rootContracts)
-                .contractNameTemplate(contractNameTemplate).kotlinSuspend(kotlinSuspend)
-                .subscriptionReturnType(subscriptionReturnType).typeContracts(typeContracts)
+                .contractNameTemplate(contractNameTemplate).typeContractNameTemplate(typeContractNameTemplate)
+                .kotlinSuspend(kotlinSuspend)
+                .subscriptionReturnType(subscriptionReturnType).resolverReturnType(resolverReturnType)
+                .asyncResolverFields(asyncResolverFields).environmentParameter(environmentParameter)
+                .throwsException(throwsException).optionalForNullable(optionalForNullable)
+                .dataFetcherResultFields(dataFetcherResultFields).directiveAnnotations(directiveAnnotations)
+                .contractAnnotations(contractAnnotations).modelAnnotations(modelAnnotations).typeContracts(typeContracts)
                 .resolverFields(resolverFields).parameterizedFieldResolvers(parameterizedFieldResolvers)
                 .interfaceContracts(interfaceContracts).typeMappings(typeMappings)
                 .typeMappingsFromDependencies(typeMappingsFromDependencies).scalarWireForms(scalarWireForms)
+                .unmappedScalars(unmappedScalars).scalarCodecs(scalarCodecs)
                 .nameConstants(nameConstants)
                 .includes(includes).excludes(excludes).commentsAsDescriptions(commentsAsDescriptions)
                 .operationIncludes(operationIncludes).operationExcludes(operationExcludes)
-                .generateInterface(generateInterface).clientInterface(clientInterface).clientId(clientId)
-                .clientSchema(clientSchema);
+                .generateInterface(generateInterface).clientStyle(clientStyle).clientInterface(clientInterface).clientId(clientId)
+                .clientSchema(clientSchema).duplicateTypes(duplicateTypes).duplicateOperations(duplicateOperations)
+                .deprecatedRequiredInputs(deprecatedRequiredInputs);
     }
 
     /**
@@ -336,12 +440,13 @@ public record Options(
 
         private Language language = Language.JAVA;
         private Mode mode = Mode.SERVER;
+        private Compatibility compatibility = Compatibility.NONE;
         private String packageName = "";
         private String modelPackage = "";
         private String resolverPackage = "";
         private String namesPackage = "";
         private String generatedAnnotation = DEFAULT_GENERATED_ANNOTATION;
-        private ModelStyle modelStyle = ModelStyle.RECORD;
+        private ModelStyle modelStyle;
         private List<String> interfaceTypes = List.of();
         private SealedAbstractTypes sealedAbstractTypes = SealedAbstractTypes.AUTO;
         private InputOmission inputOmission = InputOmission.NONE;
@@ -351,8 +456,18 @@ public record Options(
         private String nullableAnnotation;
         private RootContracts rootContracts = RootContracts.PER_FIELD;
         private String contractNameTemplate = DEFAULT_CONTRACT_NAME_TEMPLATE;
+        private String typeContractNameTemplate = "";
         private boolean kotlinSuspend;
         private String subscriptionReturnType = DEFAULT_SUBSCRIPTION_RETURN_TYPE;
+        private String resolverReturnType;
+        private List<String> asyncResolverFields = List.of();
+        private Boolean environmentParameter;
+        private Boolean throwsException;
+        private boolean optionalForNullable;
+        private List<String> dataFetcherResultFields = List.of();
+        private Map<String, String> directiveAnnotations = Map.of();
+        private List<String> contractAnnotations = List.of();
+        private List<String> modelAnnotations = List.of();
         private TypeContracts typeContracts = TypeContracts.PER_TYPE;
         private List<String> resolverFields = List.of();
         private boolean parameterizedFieldResolvers = true;
@@ -360,6 +475,8 @@ public record Options(
         private Map<String, String> typeMappings = Map.of();
         private boolean typeMappingsFromDependencies = true;
         private Map<String, String> scalarWireForms = Map.of();
+        private UnmappedScalars unmappedScalars = UnmappedScalars.ERROR;
+        private Map<String, String> scalarCodecs = Map.of();
         private NameConstants nameConstants = NameConstants.FIELDS;
         private List<String> includes = DEFAULT_INCLUDES;
         private List<String> excludes = List.of();
@@ -367,8 +484,12 @@ public record Options(
         private List<String> operationIncludes = DEFAULT_OPERATION_INCLUDES;
         private List<String> operationExcludes = List.of();
         private boolean generateInterface;
+        private ClientStyle clientStyle = ClientStyle.DEFAULT;
         private String clientInterface = DEFAULT_CLIENT_INTERFACE;
         private String clientId = "";
+        private DuplicateTypes duplicateTypes = DuplicateTypes.ERROR;
+        private DuplicateOperations duplicateOperations = DuplicateOperations.ERROR;
+        private DeprecatedRequiredInputs deprecatedRequiredInputs = DeprecatedRequiredInputs.ERROR;
         private String clientSchema = "";
 
         Builder() {
@@ -393,6 +514,18 @@ public record Options(
          */
         public Builder mode(Mode value) {
             this.mode = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code compatibility}. The preset gives the defaults of {@code modelStyle}, {@code resolverReturnType},
+         * {@code environmentParameter} and {@code throwsException}; one of them that is set on this builder, in any order, wins.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder compatibility(Compatibility value) {
+            this.compatibility = value;
             return this;
         }
 
@@ -562,6 +695,17 @@ public record Options(
         }
 
         /**
+         * Sets {@code typeContractNameTemplate}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder typeContractNameTemplate(String value) {
+            this.typeContractNameTemplate = value;
+            return this;
+        }
+
+        /**
          * Sets {@code kotlinSuspend}.
          *
          * @param value the value
@@ -580,6 +724,105 @@ public record Options(
          */
         public Builder subscriptionReturnType(String value) {
             this.subscriptionReturnType = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code resolverReturnType}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder resolverReturnType(String value) {
+            this.resolverReturnType = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code asyncResolverFields}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder asyncResolverFields(List<String> value) {
+            this.asyncResolverFields = List.copyOf(value);
+            return this;
+        }
+
+        /**
+         * Sets {@code environmentParameter}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder environmentParameter(boolean value) {
+            this.environmentParameter = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code throwsException}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder throwsException(boolean value) {
+            this.throwsException = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code optionalForNullable}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder optionalForNullable(boolean value) {
+            this.optionalForNullable = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code dataFetcherResultFields}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder dataFetcherResultFields(List<String> value) {
+            this.dataFetcherResultFields = List.copyOf(value);
+            return this;
+        }
+
+        /**
+         * Sets {@code directiveAnnotations}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder directiveAnnotations(Map<String, String> value) {
+            this.directiveAnnotations = new LinkedHashMap<>(value);
+            return this;
+        }
+
+        /**
+         * Sets {@code contractAnnotations}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder contractAnnotations(List<String> value) {
+            this.contractAnnotations = List.copyOf(value);
+            return this;
+        }
+
+        /**
+         * Sets {@code modelAnnotations}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder modelAnnotations(List<String> value) {
+            this.modelAnnotations = List.copyOf(value);
             return this;
         }
 
@@ -661,6 +904,28 @@ public record Options(
         }
 
         /**
+         * Sets {@code unmappedScalars}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder unmappedScalars(UnmappedScalars value) {
+            this.unmappedScalars = Objects.requireNonNull(value, "unmappedScalars");
+            return this;
+        }
+
+        /**
+         * Sets {@code scalarCodecs}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder scalarCodecs(Map<String, String> value) {
+            this.scalarCodecs = new LinkedHashMap<>(value);
+            return this;
+        }
+
+        /**
          * Sets {@code nameConstants}.
          *
          * @param value the value
@@ -738,6 +1003,17 @@ public record Options(
         }
 
         /**
+         * Sets {@code clientStyle}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder clientStyle(ClientStyle value) {
+            this.clientStyle = value;
+            return this;
+        }
+
+        /**
          * Sets {@code clientInterface}.
          *
          * @param value the value
@@ -771,19 +1047,60 @@ public record Options(
         }
 
         /**
+         * Sets {@code duplicateTypes}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder duplicateTypes(DuplicateTypes value) {
+            this.duplicateTypes = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code duplicateOperations}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder duplicateOperations(DuplicateOperations value) {
+            this.duplicateOperations = value;
+            return this;
+        }
+
+        /**
+         * Sets {@code deprecatedRequiredInputs}.
+         *
+         * @param value the value
+         * @return this builder
+         */
+        public Builder deprecatedRequiredInputs(DeprecatedRequiredInputs value) {
+            this.deprecatedRequiredInputs = value;
+            return this;
+        }
+
+        /**
          * Builds the options.
          *
          * @return the options
          */
         public Options build() {
             String nullable = nullableAnnotation != null ? nullableAnnotation : defaultNullableAnnotation(mode);
-            return new Options(language, mode, packageName, modelPackage, resolverPackage, namesPackage, generatedAnnotation,
-                    modelStyle, interfaceTypes, sealedAbstractTypes, inputOmission, omissionFields, typeNamePrefix, typeNameSuffix, nullable, rootContracts,
-                    contractNameTemplate, kotlinSuspend, subscriptionReturnType,
-                    typeContracts, resolverFields, parameterizedFieldResolvers, interfaceContracts, typeMappings,
-                    typeMappingsFromDependencies, scalarWireForms, nameConstants,
+            boolean preset = compatibility == Compatibility.THIRD_PARTY_CODEGEN;
+            ModelStyle style = modelStyle != null ? modelStyle : preset ? ModelStyle.BEAN : ModelStyle.RECORD;
+            String returned = resolverReturnType != null ? resolverReturnType
+                    : preset ? RESOLVER_RETURN_COMPLETION_STAGE : RESOLVER_RETURN_PLAIN;
+            boolean environment = environmentParameter != null ? environmentParameter : preset;
+            boolean throwing = throwsException != null ? throwsException : preset;
+            return new Options(language, mode, compatibility, packageName, modelPackage, resolverPackage, namesPackage, generatedAnnotation,
+                    style, interfaceTypes, sealedAbstractTypes, inputOmission, omissionFields, typeNamePrefix, typeNameSuffix, nullable, rootContracts,
+                    contractNameTemplate, typeContractNameTemplate, kotlinSuspend, subscriptionReturnType,
+                    returned, asyncResolverFields, environment, throwing, optionalForNullable,
+                    dataFetcherResultFields, directiveAnnotations, contractAnnotations, modelAnnotations, typeContracts, resolverFields, parameterizedFieldResolvers, interfaceContracts, typeMappings,
+                    typeMappingsFromDependencies, scalarWireForms, unmappedScalars, scalarCodecs, nameConstants,
                     includes, excludes, commentsAsDescriptions, operationIncludes, operationExcludes,
-                    generateInterface, clientInterface, clientId, clientSchema);
+                    generateInterface, clientStyle, clientInterface, clientId, clientSchema, duplicateTypes, duplicateOperations,
+                    deprecatedRequiredInputs);
         }
     }
 }

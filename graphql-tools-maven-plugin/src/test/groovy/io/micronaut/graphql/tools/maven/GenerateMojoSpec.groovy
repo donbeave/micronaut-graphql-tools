@@ -15,6 +15,11 @@
  */
 package io.micronaut.graphql.tools.maven
 
+import io.micronaut.graphql.tools.codegen.ClientStyle
+import io.micronaut.graphql.tools.codegen.Compatibility
+import io.micronaut.graphql.tools.codegen.DeprecatedRequiredInputs
+import io.micronaut.graphql.tools.codegen.DuplicateOperations
+import io.micronaut.graphql.tools.codegen.DuplicateTypes
 import io.micronaut.graphql.tools.codegen.InputOmission
 import io.micronaut.graphql.tools.codegen.Language
 import io.micronaut.graphql.tools.codegen.Mode
@@ -24,6 +29,7 @@ import io.micronaut.graphql.tools.codegen.SealedAbstractTypes
 import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.codegen.RootContracts
 import io.micronaut.graphql.tools.codegen.TypeContracts
+import io.micronaut.graphql.tools.codegen.UnmappedScalars
 import org.apache.maven.plugin.MojoFailureException
 import org.apache.maven.plugin.testing.MojoRule
 import org.junit.Rule
@@ -61,10 +67,29 @@ class GenerateMojoSpec extends Specification {
         !built.mojo.@skip
     }
 
+    def "the preset gives its defaults to the options that the configuration leaves out, and an explicit value wins"() {
+        when:
+        def built = MojoProject.create(rule, dir, '<packageName>example.api</packageName><compatibility>THIRD_PARTY_CODEGEN</compatibility>'
+                + extra)
+        def options = built.mojo.options()
+
+        then:
+        options.modelStyle() == ModelStyle.BEAN
+        options.resolverReturnType() == 'COMPLETION_STAGE'
+        options.environmentParameter()
+        options.throwsException() == throwing
+
+        where:
+        extra                                      | throwing
+        ''                                         | true
+        '<throwsException>false</throwsException>' | false
+    }
+
     def "every option of a configuration reaches the options record"() {
         when:
         def built = MojoProject.create(rule, dir, '''
             <language>KOTLIN</language>
+            <compatibility>THIRD_PARTY_CODEGEN</compatibility>
             <packageName>example.api</packageName>
             <modelPackage>example.m</modelPackage>
             <resolverPackage>example.r</resolverPackage>
@@ -80,8 +105,18 @@ class GenerateMojoSpec extends Specification {
             <nullableAnnotation>example.Nullable</nullableAnnotation>
             <rootContracts>NONE</rootContracts>
             <contractNameTemplate>{Operation}{Field}</contractNameTemplate>
+            <typeContractNameTemplate>{Type}Contract</typeContractNameTemplate>
             <kotlinSuspend>true</kotlinSuspend>
             <subscriptionReturnType>kotlinx.coroutines.flow.Flow</subscriptionReturnType>
+            <resolverReturnType>java.util.concurrent.CompletableFuture</resolverReturnType>
+            <asyncResolverFields><asyncResolverField>Query</asyncResolverField></asyncResolverFields>
+            <environmentParameter>true</environmentParameter>
+            <throwsException>true</throwsException>
+            <optionalForNullable>true</optionalForNullable>
+            <dataFetcherResultFields><dataFetcherResultField>Query.book</dataFetcherResultField><dataFetcherResultField>Book.reviews[]</dataFetcherResultField></dataFetcherResultFields>
+            <directiveAnnotations><auth>example.Secured("{{role}}")</auth></directiveAnnotations>
+            <contractAnnotations><contractAnnotation>example.Audited</contractAnnotation></contractAnnotations>
+            <modelAnnotations><modelAnnotation>example.Documented</modelAnnotation></modelAnnotations>
             <typeContracts>PER_FIELD</typeContracts>
             <resolverFields><resolverField>Book.author</resolverField><resolverField>@lazy</resolverField></resolverFields>
             <parameterizedFieldResolvers>false</parameterizedFieldResolvers>
@@ -94,25 +129,36 @@ class GenerateMojoSpec extends Specification {
             <operationIncludes><operationInclude>ops/**/*.graphql</operationInclude></operationIncludes>
             <operationExcludes><operationExclude>**/draft/**</operationExclude></operationExcludes>
             <generateInterface>true</generateInterface>
+            <clientStyle>APOLLO_LEGACY</clientStyle>
             <clientInterface>BookClient</clientInterface>
             <clientId>books</clientId>
             <clientSchema>books-schema</clientSchema>
+            <duplicateTypes>MERGE</duplicateTypes>
+            <duplicateOperations>DEDUPLICATE</duplicateOperations>
+            <deprecatedRequiredInputs>ALLOW</deprecatedRequiredInputs>
         ''')
 
         then:
         built.mojo.options() == Options.builder()
-                .language(Language.KOTLIN).mode(Mode.SERVER).packageName('example.api').modelPackage('example.m')
+                .language(Language.KOTLIN).compatibility(Compatibility.THIRD_PARTY_CODEGEN).mode(Mode.SERVER).packageName('example.api').modelPackage('example.m')
                 .resolverPackage('example.r').namesPackage('example.n').generatedAnnotation('jakarta.annotation.Generated')
                 .modelStyle(ModelStyle.BEAN).interfaceTypes(['Node', 'Entity']).sealedAbstractTypes(SealedAbstractTypes.NEVER).inputOmission(InputOmission.ARGUMENT_VALUE)
                 .omissionFields(['BookInput.*', '*.note']).typeNamePrefix('Gql').typeNameSuffix('Dto')
-                .nullableAnnotation('example.Nullable').rootContracts(RootContracts.NONE).contractNameTemplate('{Operation}{Field}')
+                .nullableAnnotation('example.Nullable').rootContracts(RootContracts.NONE).contractNameTemplate('{Operation}{Field}').typeContractNameTemplate('{Type}Contract')
                 .kotlinSuspend(true).subscriptionReturnType('kotlinx.coroutines.flow.Flow')
+                .resolverReturnType('java.util.concurrent.CompletableFuture').asyncResolverFields(['Query'])
+                .environmentParameter(true).throwsException(true).optionalForNullable(true)
+                .dataFetcherResultFields(['Query.book', 'Book.reviews[]'])
+                .directiveAnnotations([auth: 'example.Secured("{{role}}")']).contractAnnotations(['example.Audited'])
+                .modelAnnotations(['example.Documented'])
                 .typeContracts(TypeContracts.PER_FIELD).resolverFields(['Book.author', '@lazy']).parameterizedFieldResolvers(false)
                 .interfaceContracts(true)
                 .typeMappings([Date: 'java.time.LocalDate', 'Book.title': 'example.Title'])
                 .nameConstants(NameConstants.TYPES).includes(['**/*.gql']).excludes(['**/draft/**'])
                 .commentsAsDescriptions(true).operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
-                .generateInterface(true).clientInterface('BookClient').clientId('books').clientSchema('books-schema').build()
+                .generateInterface(true).clientStyle(ClientStyle.APOLLO_LEGACY).clientInterface('BookClient').clientId('books').clientSchema('books-schema')
+                .duplicateTypes(DuplicateTypes.MERGE).duplicateOperations(DuplicateOperations.DEDUPLICATE)
+                .deprecatedRequiredInputs(DeprecatedRequiredInputs.ALLOW).build()
     }
 
     def "the string form of the parameters is the string form of the options"() {
@@ -139,6 +185,20 @@ class GenerateMojoSpec extends Specification {
         then:
         built.mojo.options().scalarWireForms() == [Big: 'STRING', Moment: 'EPOCH_MILLIS']
         built.mojo.options().toMap()['scalarWireForms.Moment'] == 'EPOCH_MILLIS'
+    }
+
+    def "unmappedScalars and scalarCodecs are the unmapped scalar rule and the codec classes of a client"() {
+        when:
+        def built = MojoProject.create(rule, dir, '''
+            <mode>CLIENT</mode><packageName>example.api</packageName>
+            <unmappedScalars>OBJECT</unmappedScalars>
+            <scalarCodecs><Color>example.ColorCodec</Color></scalarCodecs>
+        ''')
+
+        then:
+        built.mojo.options().unmappedScalars() == UnmappedScalars.OBJECT
+        built.mojo.options().scalarCodecs() == [Color: 'example.ColorCodec']
+        built.mojo.options().toMap()['scalarCodecs.Color'] == 'example.ColorCodec'
     }
 
     def "an empty element is an absent value, so none stands for no annotation"() {

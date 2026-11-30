@@ -1,0 +1,29 @@
+scalar Blob
+
+scalar Color
+
+scalar Stamp
+
+scalar Local
+
+scalar Moment
+
+scalar Zoned
+
+type Item {
+  blob: Blob
+  color: Color!
+  colors: [Color!]
+}
+
+type Times {
+  stamp: Stamp!
+  local: Local!
+  moment: Moment!
+  zoned: Zoned!
+}
+
+type Query {
+  item(color: Color!, blob: Blob, colors: [Color!]): Item!
+  times: Times!
+}

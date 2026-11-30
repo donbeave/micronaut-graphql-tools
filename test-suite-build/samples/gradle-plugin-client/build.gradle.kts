@@ -23,10 +23,13 @@ dependencies {
     implementation("io.micronaut.graphql.tools:micronaut-graphql-tools")
     annotationProcessor("io.micronaut.graphql.tools:micronaut-graphql-tools-processor")
     annotationProcessor("io.micronaut:micronaut-inject-java")
+    // tag::client-dependencies[]
     annotationProcessor("io.micronaut.serde:micronaut-serde-processor")
     implementation("io.micronaut.serde:micronaut-serde-jackson")
+    // end::client-dependencies[]
 }
 
+// tag::client-spec[]
 graphqlTools {
     codegen {
         mode = "CLIENT"
@@ -34,6 +37,19 @@ graphqlTools {
         schemaDirs.setFrom("src/main/graphql/catalog")
     }
 }
+// end::client-spec[]
+
+// tag::client-styles[]
+// A second client of the same schema in the legacy style: its own package, its own output directory.
+graphqlTools {
+    codegen("legacy") {
+        mode = "CLIENT"
+        clientStyle = "APOLLO_LEGACY"
+        packageName = "example.legacy"
+        schemaDirs.setFrom("src/main/graphql/catalog")
+    }
+}
+// end::client-styles[]
 // end::consumer[]
 
 // Prints the version of every GraphQL tools artifact that the build resolves, for the test to read.

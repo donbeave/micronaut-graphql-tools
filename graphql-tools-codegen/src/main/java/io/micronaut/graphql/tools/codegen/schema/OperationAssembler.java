@@ -56,7 +56,8 @@ import java.util.TreeMap;
  * Assembles the document of one operation exactly as the compile-time checks of the processor do, so that the generated request
  * class sends the document that the checks validated: the operation and the fragments it uses (transitively, by name) become one
  * document that graphql-java validates against the schema; {@code __typename} is then put first in every selection set of an
- * interface or union that does not select it; and the document is printed compactly, the operation first and then the fragments in
+ * interface or union that does not select it (in the styles that give every result record a {@code __typename}, also in the root of
+ * a query or mutation and in every selection set of a field); and the document is printed compactly, the operation first and then the fragments in
  * the order of their names. A test compares the text with the output of the checks.
  */
 final class OperationAssembler {
@@ -67,10 +68,18 @@ final class OperationAssembler {
     static final String TYPENAME = "__typename";
 
     private final GraphQLSchema schema;
+    private final boolean everywhere;
     private final Validator validator = new Validator();
 
-    OperationAssembler(GraphQLSchema schema) {
+    /**
+     * @param schema     the schema that the documents are validated against
+     * @param everywhere whether {@code __typename} is put into every selection set of a field and into the root of a query or mutation,
+     *                   which the styles that give every result record a {@code __typename} need, and not only into the selection sets of
+     *                   interfaces and unions
+     */
+    OperationAssembler(GraphQLSchema schema, boolean everywhere) {
         this.schema = schema;
+        this.everywhere = everywhere;
     }
 
     /**
@@ -208,19 +217,21 @@ final class OperationAssembler {
         List<Field> reserved = new ArrayList<>();
         OperationDefinition changed = operation;
         if (root != null && operation.getSelectionSet() != null) {
-            changed = operation.transform(builder -> builder.selectionSet(selections(operation.getSelectionSet(), root, reserved)));
+            // the root of a subscription takes no introspection field
+            boolean always = everywhere && operation.getOperation() != OperationDefinition.Operation.SUBSCRIPTION;
+            changed = operation.transform(builder -> builder.selectionSet(selections(operation.getSelectionSet(), root, reserved, always)));
         }
         Map<String, FragmentDefinition> changedFragments = new TreeMap<>();
         for (Map.Entry<String, FragmentDefinition> entry : fragments.entrySet()) {
             FragmentDefinition fragment = entry.getValue();
             GraphQLType type = schema.getType(fragment.getTypeCondition().getName());
             changedFragments.put(entry.getKey(), type == null ? fragment
-                    : fragment.transform(builder -> builder.selectionSet(selections(fragment.getSelectionSet(), type, reserved))));
+                    : fragment.transform(builder -> builder.selectionSet(selections(fragment.getSelectionSet(), type, reserved, false))));
         }
         return new Injected(changed, changedFragments, reserved);
     }
 
-    private SelectionSet selections(SelectionSet set, GraphQLType parent, List<Field> reserved) {
+    private SelectionSet selections(SelectionSet set, GraphQLType parent, List<Field> reserved, boolean always) {
         List<Selection> result = new ArrayList<>();
         boolean selected = false;
         for (Selection<?> selection : set.getSelections()) {
@@ -235,12 +246,12 @@ final class OperationAssembler {
             } else if (selection instanceof InlineFragment fragment) {
                 GraphQLType type = fragment.getTypeCondition() == null ? parent : schema.getType(fragment.getTypeCondition().getName());
                 result.add(type == null ? fragment : fragment.transform(builder -> builder.selectionSet(selections(
-                        fragment.getSelectionSet(), type, reserved))));
+                        fragment.getSelectionSet(), type, reserved, false))));
             } else {
                 result.add(selection);
             }
         }
-        if (!selected && isAbstract(parent)) {
+        if (!selected && (always || isAbstract(parent))) {
             result.add(0, Field.newField(TYPENAME).build());
         }
         return set.transform(builder -> builder.selections(result));
@@ -255,7 +266,7 @@ final class OperationAssembler {
             return field;
         }
         GraphQLType child = GraphQLTypeUtil.unwrapAll(definition.getType());
-        return field.transform(builder -> builder.selectionSet(selections(field.getSelectionSet(), child, reserved)));
+        return field.transform(builder -> builder.selectionSet(selections(field.getSelectionSet(), child, reserved, everywhere)));
     }
 
     private static boolean isTypename(Field field) {

@@ -158,6 +158,7 @@ under the same rules):
 | Group | Option | Form | Default |
 | --- | --- | --- | --- |
 | Output | `language` | enum `JAVA`, `KOTLIN`, `GROOVY` | `JAVA` |
+| Output | `compatibility` | enum `NONE`, `THIRD_PARTY_CODEGEN` | `NONE`; the preset sets the defaults of `modelStyle` (`BEAN`), `resolverReturnType` (`COMPLETION_STAGE`), `environmentParameter` and `throwsException` (`true`); an explicit option wins |
 | Output | `mode` | enum `SERVER`, `CLIENT` | `SERVER` |
 | Output | `packageName` | string | required |
 | Output | `modelPackage`, `resolverPackage`, `namesPackage` | string | `<packageName>.model`, `.resolver`, `.names` |
@@ -175,18 +176,31 @@ under the same rules):
 | Contracts | `parameterizedFieldResolvers` | boolean | `true` |
 | Contracts | `interfaceContracts` | boolean | `false` |
 | Contracts | `contractNameTemplate` | string | `{Field}{Operation}Resolver` |
+| Contracts | `typeContractNameTemplate` | string | empty |
 | Contracts | `kotlinSuspend` | boolean | `false` |
 | Contracts | `subscriptionReturnType` | class name | `org.reactivestreams.Publisher` |
+| Contracts | `resolverReturnType` | `PLAIN`, `COMPLETION_STAGE` or a class name | `PLAIN` |
+| Contracts | `asyncResolverFields` | list of selectors: an SDL type name, `Type.field`, or `@directive` | empty |
+| Contracts | `environmentParameter`, `throwsException`, `optionalForNullable` | boolean | `false` |
+| Contracts | `dataFetcherResultFields` | list of `Type.field` or `Type.field[]` | empty |
+| Annotations | `directiveAnnotations` | map from a directive name to an annotation text with `{{argument}}` placeholders | empty |
+| Annotations | `contractAnnotations`, `modelAnnotations` | list of annotation texts | empty |
 | Mapping | `typeMappings` | map from SDL name or `Type.field` to a class | empty, plus built-in presets |
 | Mapping | `typeMappingsFromDependencies` | boolean | `true` |
 | Mapping | `scalarWireForms` | map from an SDL scalar name to a wire form | empty, plus presets; client mode only |
+| Mapping | `unmappedScalars` | `ERROR` or `OBJECT` | `ERROR`; client mode only |
+| Mapping | `scalarCodecs` | map from an SDL scalar name to a `ScalarCodec` class | empty; client mode only |
 | Names | `nameConstants` | enum `NONE`, `TYPES`, `FIELDS` | `FIELDS` |
 | Schema | `includes`, `excludes` | list of globs | `**/*.graphqls`, `**/*.graphql`; none |
 | Schema | `commentsAsDescriptions` | boolean | `false` (must match the runtime setting) |
 | Client | `operationIncludes`, `operationExcludes` | list of globs | `**/*.graphql`; none |
 | Client | `generateInterface` | boolean | `false` |
+| Client | `clientStyle` | enum `DEFAULT`, `APOLLO_LEGACY` | `DEFAULT` |
 | Client | `clientInterface` | string | `Client` |
 | Client | `clientId`, `clientSchema` | string | empty |
+| Tolerance | `duplicateTypes` | enum `ERROR`, `MERGE` | `ERROR` |
+| Tolerance | `duplicateOperations` | enum `ERROR`, `DEDUPLICATE` | `ERROR`; client mode only |
+| Tolerance | `deprecatedRequiredInputs` | enum `ERROR`, `ALLOW` | `ERROR`; client mode only |
 
 An unmapped custom scalar is always a diagnostic, never an option, because the third-party generators' silent fallback
 to `String` is the failure this generator exists to avoid.

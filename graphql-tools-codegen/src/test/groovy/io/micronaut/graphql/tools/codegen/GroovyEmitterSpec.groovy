@@ -1,0 +1,373 @@
+/*
+ * Copyright 2021-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.micronaut.graphql.tools.codegen
+
+import io.micronaut.core.annotation.Introspected
+import io.micronaut.graphql.tools.codegen.golden.GoldenFiles
+import io.micronaut.graphql.tools.codegen.golden.GroovyInMemoryCompiler
+import spock.lang.Specification
+import spock.lang.TempDir
+import spock.lang.Unroll
+
+import java.lang.reflect.Modifier
+
+import java.nio.file.Files
+import java.nio.file.Path
+
+class GroovyEmitterSpec extends Specification {
+
+    @TempDir Path dir
+
+    static final String SCHEMA = '''directive @open on OBJECT
+
+directive @slow on FIELD_DEFINITION
+
+scalar Instant
+
+"A book."
+type Book implements Node {
+  id: ID!
+  "The title."
+  title: String!
+  subtitle: String
+  tags: [String!]!
+  notes: [String]
+  added: Instant
+  genre: Genre!
+  year: Int!
+  rating: Float
+  available: Boolean!
+  oldTitle: String @deprecated(reason: "Use title.")
+  "Computed by a type contract."
+  summary: String!
+  reviews(first: Int): [Review!]!
+  related(first: Int): [Book]  @slow
+}
+
+type Review implements Node {
+  id: ID!
+  stars: Int!
+}
+
+"A note is a hand-written class: the generator writes an interface for it."
+type Note implements Node @open {
+  id: ID!
+  text: String!
+}
+
+type Author {
+  name: String!
+}
+
+interface Node {
+  id: ID!
+}
+
+enum Genre {
+  "Made up."
+  FICTION
+  SCIENCE
+}
+
+union SearchResult = Book | Author
+
+input BookFilter {
+  title: String
+  genre: Genre
+  minYear: Int
+  tags: [String!]
+}
+
+input BookInput {
+  title: String!
+  genre: Genre!
+}
+
+type Query {
+  book(id: ID!): Book
+  books(filter: BookFilter): [Book!]!
+  node(id: ID!): Node
+  search(text: String!): [SearchResult!]!
+}
+
+type Mutation {
+  addBook(input: BookInput!): Book!
+}
+
+type Subscription {
+  bookAdded: Book!
+}
+'''
+
+    def "the server output of every artifact kind matches the golden snapshot and compiles with groovyc"() {
+        given:
+        def files = generate(SCHEMA, base().resolverFields(['Book.summary', 'Book.reviews']).inputOmission(InputOmission.ARGUMENT_VALUE)
+                .interfaceTypes(['@open']).typeMappings([Instant: 'java.time.Instant']).build())
+
+        expect:
+        new GoldenFiles().assertMatches('groovy-server', files)
+        new GroovyInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "the BEAN style writes mutable properties and compiles"() {
+        given:
+        def files = generate(SCHEMA, base().modelStyle(ModelStyle.BEAN).inputOmission(InputOmission.ARGUMENT_VALUE)
+                .typeMappings([Instant: 'java.time.Instant']).build())
+
+        expect:
+        new GoldenFiles().assertMatches('groovy-bean', files.findAll { it.path().contains('/model/') })
+        new GroovyInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "the contract options compile with groovyc and match the golden snapshot"() {
+        given:
+        def files = generate(SCHEMA, base().resolverReturnType('COMPLETION_STAGE').environmentParameter(true).throwsException(true)
+                .optionalForNullable(true).dataFetcherResultFields(['Query.book', 'Query.books[]', 'Book.reviews'])
+                .resolverFields(['Book.summary', 'Book.reviews', 'Book.related'])
+                .typeMappings([Instant: 'java.time.Instant']).build())
+
+        expect:
+        new GoldenFiles().assertMatches('groovy-contracts', files.findAll { it.path().contains('/resolver/') })
+        new GroovyInMemoryCompiler().assertCompiles(files)
+    }
+
+    @Unroll
+    def "the options #name produce sources that groovyc compiles"() {
+        expect:
+        new GroovyInMemoryCompiler().assertCompiles(generate(SCHEMA, options.typeMappings([Instant: 'java.time.Instant']).build()))
+
+        where:
+        name                        | options
+        'default'                   | base()
+        'prefix and suffix'         | base().typeNamePrefix('Gql').typeNameSuffix('Dto')
+        'no nullable annotation'    | base().nullableAnnotation('')
+        'JSpecify nullable'         | base().nullableAnnotation('org.jspecify.annotations.Nullable')
+        'no generated annotation'   | base().generatedAnnotation('')
+        'never sealed'              | base().sealedAbstractTypes(SealedAbstractTypes.NEVER)
+        'interfaces of the types'   | base().interfaceTypes(['Book', 'Review'])
+        'contracts per type'        | base().rootContracts(RootContracts.PER_TYPE).typeContracts(TypeContracts.PER_TYPE)
+        'no contracts'              | base().rootContracts(RootContracts.NONE).typeContracts(TypeContracts.NONE)
+        'name constants of types'   | base().nameConstants(NameConstants.TYPES)
+        'no name constants'         | base().nameConstants(NameConstants.NONE)
+        'a plain class return'      | base().resolverReturnType('reactor.core.publisher.Mono').subscriptionReturnType('reactor.core.publisher.Flux')
+        'third-party compatibility' | base().compatibility(Compatibility.THIRD_PARTY_CODEGEN)
+        'omission of chosen fields' | base().inputOmission(InputOmission.ARGUMENT_VALUE).omissionFields(['BookFilter.title'])
+        'separate packages'         | base().modelPackage('com.example.m').resolverPackage('com.example.r').namesPackage('com.example.n')
+    }
+
+    def "a model is a final class with read-only properties in the order of the fields, and the introspection reads it by getters"() {
+        given:
+        def loader = load()
+        def book = loader.loadClass('com.example.model.Book')
+
+        expect:
+        book.isAnnotationPresent(Introspected)
+        !book.isRecord()
+        Modifier.isFinal(book.modifiers)
+        book.declaredFields.findAll { !it.synthetic }*.name == ['id', 'title', 'subtitle', 'tags', 'notes', 'added', 'genre', 'year',
+                                                              'rating', 'available', 'oldTitle']
+        book.declaredFields.findAll { !it.synthetic }.every { Modifier.isFinal(it.modifiers) && Modifier.isPrivate(it.modifiers) }
+        book.getMethod('getTitle').returnType == String
+        book.getMethod('getYear').returnType == int
+        book.methods.findAll { it.name.startsWith('set') && it.name != 'setMetaClass' && it.declaringClass == book }.isEmpty()
+        (book.interfaces*.simpleName as Set) - 'GroovyObject' == ['Node', 'SearchResult'] as Set
+        book.getMethod('getSubtitle').annotatedReturnType.isAnnotationPresent(io.micronaut.core.annotation.Nullable) ||
+                book.getDeclaredField('subtitle').isAnnotationPresent(io.micronaut.core.annotation.Nullable)
+    }
+
+    def "a model can be built positionally and compared, and has a text form"() {
+        given:
+        def loader = load()
+        def pet = loader.loadClass('com.example.model.Author').getConstructor(String).newInstance('Ada')
+
+        expect:
+        pet == loader.loadClass('com.example.model.Author').getConstructor(String).newInstance('Ada')
+        pet.hashCode() == loader.loadClass('com.example.model.Author').getConstructor(String).newInstance('Ada').hashCode()
+        pet.toString() == 'com.example.model.Author(Ada)'
+    }
+
+    def "an input is a class with writable properties and a constructor without arguments that the introspection uses"() {
+        given:
+        def filter = load().loadClass('com.example.model.BookFilter')
+
+        expect:
+        filter.isAnnotationPresent(Introspected)
+        filter.getConstructor().newInstance() != null
+        filter.getMethod('setTitle', io.micronaut.graphql.tools.input.ArgumentValue)
+        filter.getMethod('getMinYear').genericReturnType.typeName == 'io.micronaut.graphql.tools.input.ArgumentValue<java.lang.Integer>'
+    }
+
+    def "a union and an interface are sealed with their members, and a selected object type is a non-sealed member"() {
+        given:
+        def loader = load()
+        def permits = { String name -> loader.loadClass('com.example.model.' + name).permittedSubclasses*.simpleName }
+
+        expect:
+        loader.loadClass('com.example.model.SearchResult').isSealed()
+        permits('SearchResult') == ['Book', 'Author']
+        permits('Node') == ['Book', 'Review', 'Note']
+        loader.loadClass('com.example.model.Note').isInterface()
+        !loader.loadClass('com.example.model.Note').isSealed()
+        generate(SCHEMA, base().interfaceTypes(['@open']).build()).find { it.path() == 'com/example/model/Note.groovy' }.content()
+                .contains('public non-sealed interface Note extends Node')
+    }
+
+    def "an interface declares getters, so that a Groovy property implements it"() {
+        given:
+        def node = load().loadClass('com.example.model.Node')
+
+        expect:
+        node.declaredMethods*.name == ['getId']
+        Modifier.isAbstract(node.getMethod('getId').modifiers)
+    }
+
+    def "a description is Javadoc of the property, and a deprecation is the annotation and the tag"() {
+        when:
+        def book = generate(SCHEMA).find { it.path() == 'com/example/model/Book.groovy' }.content()
+
+        then:
+        book.contains('/**\n * A book.\n */')
+        book.contains('    /**\n     * The title.\n     */\n    final String title;')
+        book.contains('    /**\n     * @deprecated Use title.\n     */\n    @Deprecated\n    final @Nullable String oldTitle;')
+    }
+
+    def "a dollar sign in an annotation text is escaped and a Java array initializer is a Groovy list"() {
+        given:
+        def schema = 'directive @doc(text: String!) on OBJECT\ntype Pet @doc(text: "costs $5 or ${x}") { id: ID! }\n'
+        def files = generate(schema, base().directiveAnnotations([doc: 'javax.annotation.processing.SupportedOptions({"{{text}}", "b"})'])
+                .modelAnnotations(['javax.annotation.processing.SupportedAnnotationTypes({"a$b", "c"})']).build())
+        def pet = files.find { it.path() == 'com/example/model/Pet.groovy' }.content()
+
+        expect:
+        pet.contains('@SupportedAnnotationTypes(["a\\$b", "c"])')
+        pet.contains('@SupportedOptions(["costs \\$5 or \\${x}", "b"])')
+        new GroovyInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "a type that is named like a Groovy default import or a java.util class compiles, and a boolean and an int field implement an interface"() {
+        given:
+        def schema = '''interface Flagged {
+  active: Boolean!
+  count: Int!
+  maybe: Int
+}
+
+type Item implements Flagged {
+  active: Boolean!
+  count: Int!
+  maybe: Int
+  closure: Closure
+  binding: Binding!
+  range: Range
+  file: File!
+  url: [URL!]
+  date: Date
+  script: Script
+  tuple: Tuple
+  map: Map
+  names: [Set!]!
+}
+
+type Closure { id: ID! }
+type Binding { id: ID! }
+type Range { id: ID! }
+type File { id: ID! }
+type URL { id: ID! }
+type Date { id: ID! }
+type Script { id: ID! }
+type Tuple { id: ID! }
+type Map { id: ID! }
+type Set { id: ID! }
+type Query { item: Item }
+'''
+
+        expect:
+        new GroovyInMemoryCompiler().assertCompiles(generate(schema))
+        new GroovyInMemoryCompiler().assertCompiles(generate(schema, base().modelStyle(ModelStyle.BEAN).build()))
+    }
+
+    def "with the JSpecify annotation the model package is null-marked, in a package-info.groovy that compiles"() {
+        given:
+        def files = generate(SCHEMA, base().nullableAnnotation('org.jspecify.annotations.Nullable').build())
+
+        expect:
+        files.find { it.path() == 'com/example/model/package-info.groovy' }.content() ==
+                '@NullMarked\npackage com.example.model;\n\nimport org.jspecify.annotations.NullMarked;\n'
+        files.find { it.path() == 'com/example/resolver/package-info.groovy' }.content() == 'package com.example.resolver;\n'
+        new GroovyInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "groovyc 4 compiles a native record, sealed permits and non-sealed with a type-use annotation and Javadoc, which the emitter does not need for the models"() {
+        given:
+        def files = [
+                new GeneratedFile('com/example/Shape.groovy', 'package com.example\n\nimport groovy.transform.CompileStatic\n\n@CompileStatic\n' +
+                        'sealed interface Shape permits Circle, Square {\n}\n'),
+                new GeneratedFile('com/example/Circle.groovy', 'package com.example\n\nimport groovy.transform.CompileStatic\n' +
+                        'import io.micronaut.core.annotation.Nullable\n\n/**\n * A circle.\n *\n * @param radius The radius.\n */\n@CompileStatic\n' +
+                        'record Circle(@Nullable Double radius, List<@Nullable String> labels) implements Shape {\n}\n'),
+                new GeneratedFile('com/example/Square.groovy', 'package com.example\n\nimport groovy.transform.CompileStatic\n\n@CompileStatic\n' +
+                        'non-sealed interface Square extends Shape {\n}\n')]
+        def loader = new GroovyInMemoryCompiler().load(files)
+        def circle = loader.loadClass('com.example.Circle')
+
+        expect:
+        circle.isRecord()
+        loader.loadClass('com.example.Shape').isSealed()
+        loader.loadClass('com.example.Shape').permittedSubclasses*.simpleName == ['Circle', 'Square']
+        !loader.loadClass('com.example.Square').isSealed()
+        circle.recordComponents[0].annotatedType.isAnnotationPresent(io.micronaut.core.annotation.Nullable)
+    }
+
+    def "no Java file is written, and every file is Groovy source of the packages of the options"() {
+        given:
+        def files = generate(SCHEMA, base().typeMappings([Instant: 'java.time.Instant']).build())
+
+        expect:
+        files.findAll { !it.resource }.every { it.path().endsWith('.groovy') }
+        files.findAll { !it.resource }.every { it.content().contains('@CompileStatic') || it.path().endsWith('package-info.groovy') }
+        files.findAll { !it.resource }*.path() == files.findAll { !it.resource }*.path().sort()
+    }
+
+    def "the Groovy emitter is the one that the generator picks for the language, and it writes the output of the Java emitter's IR"() {
+        expect:
+        Emitters.forLanguage(Language.GROOVY).language == Language.GROOVY
+        Emitters.forLanguage(Language.JAVA).language == Language.JAVA
+    }
+
+    def "client mode is Java only"() {
+        when:
+        def errors = Options.builder().packageName('com.example').language(Language.GROOVY).mode(Mode.CLIENT).build().validate()
+
+        then:
+        errors*.code().contains(Diagnostic.INVALID_OPTION_COMBINATION)
+    }
+
+    private ClassLoader load() {
+        new GroovyInMemoryCompiler().load(generate(SCHEMA, base().interfaceTypes(['@open']).resolverFields(['Book.summary', 'Book.reviews', 'Book.related']).inputOmission(InputOmission.ARGUMENT_VALUE)
+                .typeMappings([Instant: 'java.time.Instant']).build()))
+    }
+
+    private List<GeneratedFile> generate(String schema, Options options = base().typeMappings([Instant: 'java.time.Instant']).build()) {
+        Path file = Files.writeString(dir.resolve('schema.graphqls'), schema)
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(file).withOutputDirectory(dir.resolve('out')).withOptions(options).build().generate()
+        assert result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.isEmpty(): result.diagnostics().toString()
+        result.files()
+    }
+
+    private static Options.Builder base() {
+        Options.builder().packageName('com.example').language(Language.GROOVY)
+    }
+}

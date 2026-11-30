@@ -99,6 +99,18 @@ class MavenPluginClientSampleTest {
     }
 
     @Test
+    void anExecutionWithTheLegacyClientStyleGeneratesThatStyleIntoItsOwnPackage() {
+        MavenSample sample = copyOf("legacy-style");
+        MavenSample.Result built = sample.run("compile");
+
+        assertEquals(0, built.exitCode(), built.output());
+        assertTrue(exists(sample, "target/classes/example/legacy/model/StockOfQuery.class"), "the request class of the legacy style:\n" + built.output());
+        assertTrue(exists(sample, "target/classes/example/legacy/model/StockOfQuery$Data.class"), "its nested data record:\n" + built.output());
+        assertTrue(exists(sample, "target/classes/example/inventory/model/StockOf.class"), "the default style of the other execution:\n" + built.output());
+        assertFalse(exists(sample, "target/classes/example/legacy/model/StockOf.class"));
+    }
+
+    @Test
     void onlyOneExecutionPublishesTheTypeMappingsFileOfTheModule() {
         MavenSample sample = copyOf("mappings");
 
@@ -120,7 +132,7 @@ class MavenPluginClientSampleTest {
 
         MavenSample.Result unchanged = sample.run("compile");
         assertEquals(0, unchanged.exitCode(), unchanged.output());
-        assertEquals(2, count(unchanged.output(), UP_TO_DATE), unchanged.output());
+        assertEquals(3, count(unchanged.output(), UP_TO_DATE), unchanged.output());
         assertFalse(unchanged.output().contains(GENERATED_NOTE), unchanged.output());
 
         Map<String, String> catalog = snapshot(sample, CATALOG);
@@ -130,7 +142,7 @@ class MavenPluginClientSampleTest {
 
         assertEquals(0, changed.exitCode(), changed.output());
         assertEquals(1, count(changed.output(), GENERATED_NOTE), changed.output());
-        assertEquals(1, count(changed.output(), UP_TO_DATE), changed.output());
+        assertEquals(2, count(changed.output(), UP_TO_DATE), changed.output());
         assertEquals(inventory, snapshot(sample, INVENTORY));
         Map<String, String> after = snapshot(sample, CATALOG);
         assertNotEquals(catalog, after);
@@ -177,6 +189,27 @@ class MavenPluginClientSampleTest {
             assertTrue(failed.output().contains("../shared-operations/GetBook.graphql:"), failed.output());
             assertFalse(exists(sample, CATALOG + ".graphql-tools-generated"), "nothing is recorded for a failed run");
         }
+    }
+
+    @Test
+    void duplicateOperationsDeduplicateLetsIdenticalDocumentsPassAndStillFailsOnADifferingOne() {
+        MavenSample sample = copyOf("deduplicate");
+        Files.write(sample.file(SHARED + "GetBook.graphql"), Files.read(sample.file("src/main/graphql/catalog/GetBook.graphql")));
+        Files.replace(sample.file("pom.xml"), "<packageName>example.catalog</packageName>",
+                "<packageName>example.catalog</packageName>\n              <duplicateOperations>DEDUPLICATE</duplicateOperations>");
+
+        MavenSample.Result identical = sample.run("compile");
+
+        assertEquals(0, identical.exitCode(), identical.output());
+        assertTrue(exists(sample, CATALOG_MODEL + "GetBook.java"), identical.output());
+
+        Files.write(sample.file(SHARED + "GetBook.graphql"), "query GetBook($id: ID!) { book(id: $id) { id } }\n");
+        MavenSample.Result differing = sample.run("compile");
+
+        assertNotEquals(0, differing.exitCode(), differing.output());
+        assertEquals(1, count(differing.output(), "[duplicate-operation]"), differing.output());
+        assertTrue(differing.output().contains("src/main/graphql/catalog/GetBook.graphql:"), differing.output());
+        assertTrue(differing.output().contains("../shared-operations/GetBook.graphql:"), differing.output());
     }
 
     @Test

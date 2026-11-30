@@ -15,6 +15,11 @@
  */
 package io.micronaut.graphql.tools.gradle
 
+import io.micronaut.graphql.tools.codegen.ClientStyle
+import io.micronaut.graphql.tools.codegen.Compatibility
+import io.micronaut.graphql.tools.codegen.DeprecatedRequiredInputs
+import io.micronaut.graphql.tools.codegen.DuplicateOperations
+import io.micronaut.graphql.tools.codegen.DuplicateTypes
 import io.micronaut.graphql.tools.codegen.InputOmission
 import io.micronaut.graphql.tools.codegen.Language
 import io.micronaut.graphql.tools.codegen.Mode
@@ -24,6 +29,7 @@ import io.micronaut.graphql.tools.codegen.SealedAbstractTypes
 import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.codegen.RootContracts
 import io.micronaut.graphql.tools.codegen.TypeContracts
+import io.micronaut.graphql.tools.codegen.UnmappedScalars
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
@@ -62,6 +68,25 @@ class CodegenSpecSpec extends Specification {
         }
     }
 
+    def "the preset is the string form that gives the preset defaults, and an explicit value wins"() {
+        given:
+        def spec = newSpec()
+        spec.compatibility.set('THIRD_PARTY_CODEGEN')
+        spec.packageName.set('com.example')
+
+        expect:
+        Options.fromMap(spec.toOptionMap()).options() == Options.builder().packageName('com.example')
+                .compatibility(Compatibility.THIRD_PARTY_CODEGEN).build()
+        Options.fromMap(spec.toOptionMap()).options().modelStyle() == ModelStyle.BEAN
+
+        when:
+        spec.throwsException.set(false)
+
+        then:
+        !Options.fromMap(spec.toOptionMap()).options().throwsException()
+        Options.fromMap(spec.toOptionMap()).options().environmentParameter()
+    }
+
     def "an empty spec contributes no option"() {
         expect:
         newSpec().toOptionMap().isEmpty()
@@ -71,6 +96,7 @@ class CodegenSpecSpec extends Specification {
         given:
         def spec = newSpec()
         spec.language.set('KOTLIN')
+        spec.compatibility.set('THIRD_PARTY_CODEGEN')
         spec.mode.set('SERVER')
         spec.packageName.set('com.example')
         spec.modelPackage.set('com.example.m')
@@ -87,8 +113,18 @@ class CodegenSpecSpec extends Specification {
         spec.nullableAnnotation.set('com.example.Nullable')
         spec.rootContracts.set('NONE')
         spec.contractNameTemplate.set('{Field}Contract')
+        spec.typeContractNameTemplate.set('{Type}Contract')
         spec.kotlinSuspend.set(true)
         spec.subscriptionReturnType.set('kotlinx.coroutines.flow.Flow')
+        spec.resolverReturnType.set('java.util.concurrent.CompletableFuture')
+        spec.asyncResolverFields.set(['Query'])
+        spec.environmentParameter.set(true)
+        spec.throwsException.set(true)
+        spec.optionalForNullable.set(true)
+        spec.dataFetcherResultFields.set(['Query.book', 'Book.reviews[]'])
+        spec.directiveAnnotations.set([auth: 'com.example.Secured("{{role}}")'])
+        spec.contractAnnotations.set(['com.example.Audited'])
+        spec.modelAnnotations.set(['com.example.Documented'])
         spec.typeContracts.set('PER_FIELD')
         spec.resolverFields.set(['Book.author', '@lazy'])
         spec.parameterizedFieldResolvers.set(false)
@@ -101,9 +137,13 @@ class CodegenSpecSpec extends Specification {
         spec.operationIncludes.set(['ops/**/*.graphql'])
         spec.operationExcludes.set(['**/draft/**'])
         spec.generateInterface.set(true)
+        spec.clientStyle.set('APOLLO_LEGACY')
         spec.clientInterface.set('BookClient')
         spec.clientId.set('books')
         spec.clientSchema.set('books-schema')
+        spec.duplicateTypes.set('MERGE')
+        spec.duplicateOperations.set('DEDUPLICATE')
+        spec.deprecatedRequiredInputs.set('ALLOW')
 
         when:
         def result = Options.fromMap(spec.toOptionMap())
@@ -111,19 +151,26 @@ class CodegenSpecSpec extends Specification {
         then:
         result.diagnostics().empty
         result.options() == Options.builder()
-                .language(Language.KOTLIN).mode(Mode.SERVER).packageName('com.example').modelPackage('com.example.m')
+                .language(Language.KOTLIN).compatibility(Compatibility.THIRD_PARTY_CODEGEN).mode(Mode.SERVER).packageName('com.example').modelPackage('com.example.m')
                 .resolverPackage('com.example.r').namesPackage('com.example.n').generatedAnnotation('com.example.Gen')
                 .modelStyle(ModelStyle.BEAN).interfaceTypes(['Node', 'Entity']).sealedAbstractTypes(SealedAbstractTypes.NEVER).inputOmission(InputOmission.ARGUMENT_VALUE)
                 .omissionFields(['Pet.*', '*.note']).typeNamePrefix('Pre')
                 .typeNameSuffix('Suf').nullableAnnotation('com.example.Nullable').rootContracts(RootContracts.NONE)
-                .contractNameTemplate('{Field}Contract').kotlinSuspend(true)
+                .contractNameTemplate('{Field}Contract').typeContractNameTemplate('{Type}Contract').kotlinSuspend(true)
                 .subscriptionReturnType('kotlinx.coroutines.flow.Flow')
+                .resolverReturnType('java.util.concurrent.CompletableFuture').asyncResolverFields(['Query'])
+                .environmentParameter(true).throwsException(true).optionalForNullable(true)
+                .dataFetcherResultFields(['Query.book', 'Book.reviews[]'])
+                .directiveAnnotations([auth: 'com.example.Secured("{{role}}")']).contractAnnotations(['com.example.Audited'])
+                .modelAnnotations(['com.example.Documented'])
                 .typeContracts(TypeContracts.PER_FIELD).resolverFields(['Book.author', '@lazy']).parameterizedFieldResolvers(false)
                 .interfaceContracts(true)
                 .typeMappings([DateTime: 'java.time.Instant', Url: 'java.net.URI']).nameConstants(NameConstants.TYPES)
                 .includes(['**/*.graphqls']).excludes(['**/internal/**']).commentsAsDescriptions(true)
                 .operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
-                .generateInterface(true).clientInterface('BookClient').clientId('books').clientSchema('books-schema').build()
+                .generateInterface(true).clientStyle(ClientStyle.APOLLO_LEGACY).clientInterface('BookClient').clientId('books').clientSchema('books-schema')
+                .duplicateTypes(DuplicateTypes.MERGE).duplicateOperations(DuplicateOperations.DEDUPLICATE)
+                .deprecatedRequiredInputs(DeprecatedRequiredInputs.ALLOW).build()
     }
 
     def "scalarWireForms is the wire form of the custom scalars of a client"() {
@@ -139,6 +186,23 @@ class CodegenSpecSpec extends Specification {
         then:
         result.diagnostics().empty
         result.options().scalarWireForms() == [Big: 'STRING', Moment: 'EPOCH_SECONDS']
+    }
+
+    def "unmappedScalars and scalarCodecs are the unmapped scalar rule and the codec classes of a client"() {
+        given:
+        def spec = newSpec()
+        spec.packageName.set('com.example')
+        spec.mode.set('CLIENT')
+        spec.unmappedScalars.set('OBJECT')
+        spec.scalarCodecs.set([Color: 'com.example.ColorCodec'])
+
+        when:
+        def result = Options.fromMap(spec.toOptionMap())
+
+        then:
+        result.diagnostics().empty
+        result.options().unmappedScalars() == UnmappedScalars.OBJECT
+        result.options().scalarCodecs() == [Color: 'com.example.ColorCodec']
     }
 
     def "an empty list option is the default of the generator"() {

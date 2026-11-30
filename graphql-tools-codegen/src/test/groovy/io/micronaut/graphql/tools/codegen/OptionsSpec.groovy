@@ -40,8 +40,15 @@ class OptionsSpec extends Specification {
         o.clientId() == ''
         o.clientSchema() == ''
         o.contractNameTemplate() == '{Field}{Operation}Resolver'
+        o.typeContractNameTemplate() == ''
         !o.kotlinSuspend()
         o.subscriptionReturnType() == 'org.reactivestreams.Publisher'
+        o.resolverReturnType() == 'PLAIN'
+        o.asyncResolverFields().empty
+        !o.environmentParameter()
+        !o.throwsException()
+        !o.optionalForNullable()
+        o.dataFetcherResultFields().empty
         o.includes() == ['**/*.graphqls', '**/*.graphql']
         o.excludes().empty
         o.interfaceTypes().empty
@@ -271,15 +278,18 @@ class OptionsSpec extends Specification {
         base().omissionFields(['*.1x']).inputOmission(InputOmission.ARGUMENT_VALUE).build() | 'omissionFields.0'
         base().omissionFields(['Pet.name']).build()                                        | 'omissionFields'
         base().inputOmission(InputOmission.ARGUMENT_VALUE).mode(Mode.CLIENT).build()       | 'inputOmission'
+        base().clientStyle(ClientStyle.APOLLO_LEGACY).build()                              | 'clientStyle'
         base().kotlinSuspend(true).build()                                                 | 'kotlinSuspend'
         base().kotlinSuspend(true).language(Language.GROOVY).build()                       | 'kotlinSuspend'
+        base().subscriptionReturnType('kotlinx.coroutines.flow.Flow').build()              | 'subscriptionReturnType'
         base().mode(Mode.CLIENT).language(Language.KOTLIN).build()                         | 'mode'
     }
 
     def "valid options of every language and a full set validate cleanly"() {
         expect:
-        everything().toBuilder().generateInterface(false).build().validate().empty
+        everything().toBuilder().generateInterface(false).clientStyle(ClientStyle.DEFAULT).build().validate().empty
         base().language(Language.KOTLIN).kotlinSuspend(true).build().validate().empty
+        base().language(Language.KOTLIN).subscriptionReturnType('kotlinx.coroutines.flow.Flow').build().validate().empty
         base().typeMappings([Date: 'java.time.LocalDate', 'Query.now': 'a.b.Now']).contractNameTemplate('{Operation}{Field}').build().validate().empty
         base().nullableAnnotation('').generatedAnnotation('').build().validate().empty
         base().inputOmission(InputOmission.ARGUMENT_VALUE).omissionFields(['*.*', 'A.b', '*.c', 'D.*']).build().validate().empty
@@ -320,14 +330,18 @@ class OptionsSpec extends Specification {
                 .modelStyle(ModelStyle.BEAN).interfaceTypes(['Node', 'Entity']).sealedAbstractTypes(SealedAbstractTypes.NEVER).inputOmission(InputOmission.ARGUMENT_VALUE)
                 .omissionFields(['PetInput.*', '*.note']).typeNamePrefix('Gql').typeNameSuffix('Dto')
                 .nullableAnnotation('org.jspecify.annotations.Nullable').rootContracts(RootContracts.NONE)
-                .contractNameTemplate('{Operation}{Field}Contract').kotlinSuspend(true)
+                .contractNameTemplate('{Operation}{Field}Contract').typeContractNameTemplate('{Type}{Field}Contract').kotlinSuspend(true)
                 .subscriptionReturnType('kotlinx.coroutines.flow.Flow')
+                .environmentParameter(true).throwsException(true).optionalForNullable(true)
+                .dataFetcherResultFields(['Query.book', 'Book.reviews[]'])
+                .directiveAnnotations([auth: 'com.example.Secured("{{role}}")']).contractAnnotations(['com.example.Audited'])
+                .modelAnnotations(['@com.example.Documented(since = "1")'])
                 .typeContracts(TypeContracts.PER_FIELD).resolverFields(['Book.author', '@lazy']).parameterizedFieldResolvers(false)
                 .interfaceContracts(true)
                 .typeMappings([Date: 'java.time.LocalDate', 'Query.now': 'java.time.Instant', 'DateTime': 'java.time.OffsetDateTime'])
                 .typeMappingsFromDependencies(false)
                 .nameConstants(NameConstants.TYPES).includes(['schema/**/*.graphqls']).excludes(['**/draft/**', '**/old.graphqls'])
                 .commentsAsDescriptions(true).operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
-                .generateInterface(true).clientInterface('BookClient').clientId('books').clientSchema('books-schema').build()
+                .generateInterface(true).clientStyle(ClientStyle.APOLLO_LEGACY).clientInterface('BookClient').clientId('books').clientSchema('books-schema').build()
     }
 }

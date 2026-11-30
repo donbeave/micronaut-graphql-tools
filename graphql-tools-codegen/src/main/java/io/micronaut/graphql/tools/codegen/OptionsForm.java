@@ -33,14 +33,17 @@ final class OptionsForm {
 
     private static final String SIZE = ".size";
     private static final String TYPE_MAPPINGS = "typeMappings.";
+    private static final String DIRECTIVE_ANNOTATIONS = "directiveAnnotations.";
     private static final String SCALAR_WIRE_FORMS = "scalarWireForms.";
+    private static final String SCALAR_CODECS = "scalarCodecs.";
 
     private OptionsForm() {
     }
 
     static Map<String, String> toMap(Options o) {
-        Options defaults = Options.builder().build();
+        Options defaults = Options.builder().compatibility(o.compatibility()).build();
         Map<String, String> map = new TreeMap<>();
+        put(map, "compatibility", o.compatibility(), Compatibility.NONE);
         put(map, "language", o.language(), defaults.language());
         put(map, "mode", o.mode(), defaults.mode());
         put(map, "packageName", o.packageName(), defaults.packageName());
@@ -58,8 +61,18 @@ final class OptionsForm {
         put(map, "nullableAnnotation", o.nullableAnnotation(), Options.defaultNullableAnnotation(o.mode()));
         put(map, "rootContracts", o.rootContracts(), defaults.rootContracts());
         put(map, "contractNameTemplate", o.contractNameTemplate(), defaults.contractNameTemplate());
+        put(map, "typeContractNameTemplate", o.typeContractNameTemplate(), defaults.typeContractNameTemplate());
         put(map, "kotlinSuspend", o.kotlinSuspend(), defaults.kotlinSuspend());
         put(map, "subscriptionReturnType", o.subscriptionReturnType(), defaults.subscriptionReturnType());
+        put(map, "resolverReturnType", o.resolverReturnType(), defaults.resolverReturnType());
+        putList(map, "asyncResolverFields", o.asyncResolverFields(), defaults.asyncResolverFields());
+        put(map, "environmentParameter", o.environmentParameter(), defaults.environmentParameter());
+        put(map, "throwsException", o.throwsException(), defaults.throwsException());
+        put(map, "optionalForNullable", o.optionalForNullable(), defaults.optionalForNullable());
+        putList(map, "dataFetcherResultFields", o.dataFetcherResultFields(), defaults.dataFetcherResultFields());
+        o.directiveAnnotations().forEach((key, value) -> map.put(DIRECTIVE_ANNOTATIONS + key, value));
+        putList(map, "contractAnnotations", o.contractAnnotations(), defaults.contractAnnotations());
+        putList(map, "modelAnnotations", o.modelAnnotations(), defaults.modelAnnotations());
         put(map, "typeContracts", o.typeContracts(), defaults.typeContracts());
         putList(map, "resolverFields", o.resolverFields(), defaults.resolverFields());
         put(map, "parameterizedFieldResolvers", o.parameterizedFieldResolvers(), defaults.parameterizedFieldResolvers());
@@ -67,6 +80,8 @@ final class OptionsForm {
         o.typeMappings().forEach((key, value) -> map.put(TYPE_MAPPINGS + key, value));
         put(map, "typeMappingsFromDependencies", o.typeMappingsFromDependencies(), defaults.typeMappingsFromDependencies());
         o.scalarWireForms().forEach((key, value) -> map.put(SCALAR_WIRE_FORMS + key, value));
+        put(map, "unmappedScalars", o.unmappedScalars(), defaults.unmappedScalars());
+        o.scalarCodecs().forEach((key, value) -> map.put(SCALAR_CODECS + key, value));
         put(map, "nameConstants", o.nameConstants(), defaults.nameConstants());
         putList(map, "includes", o.includes(), defaults.includes());
         putList(map, "excludes", o.excludes(), defaults.excludes());
@@ -74,9 +89,13 @@ final class OptionsForm {
         putList(map, "operationIncludes", o.operationIncludes(), defaults.operationIncludes());
         putList(map, "operationExcludes", o.operationExcludes(), defaults.operationExcludes());
         put(map, "generateInterface", o.generateInterface(), defaults.generateInterface());
+        put(map, "clientStyle", o.clientStyle(), defaults.clientStyle());
         put(map, "clientInterface", o.clientInterface(), defaults.clientInterface());
         put(map, "clientId", o.clientId(), defaults.clientId());
         put(map, "clientSchema", o.clientSchema(), defaults.clientSchema());
+        put(map, "duplicateTypes", o.duplicateTypes(), defaults.duplicateTypes());
+        put(map, "duplicateOperations", o.duplicateOperations(), defaults.duplicateOperations());
+        put(map, "deprecatedRequiredInputs", o.deprecatedRequiredInputs(), defaults.deprecatedRequiredInputs());
         return Collections.unmodifiableMap(new LinkedHashMap<>(map));
     }
 
@@ -100,6 +119,7 @@ final class OptionsForm {
         Reader reader = new Reader(map);
         Options.Builder b = Options.builder();
         reader.enumValue("mode", Mode.values(), b::mode);
+        reader.enumValue("compatibility", Compatibility.values(), b::compatibility);
         reader.enumValue("language", Language.values(), b::language);
         reader.string("packageName", b::packageName);
         reader.string("modelPackage", b::modelPackage);
@@ -116,8 +136,18 @@ final class OptionsForm {
         reader.string("nullableAnnotation", b::nullableAnnotation);
         reader.enumValue("rootContracts", RootContracts.values(), b::rootContracts);
         reader.string("contractNameTemplate", b::contractNameTemplate);
+        reader.string("typeContractNameTemplate", b::typeContractNameTemplate);
         reader.bool("kotlinSuspend", b::kotlinSuspend);
         reader.string("subscriptionReturnType", b::subscriptionReturnType);
+        reader.string("resolverReturnType", b::resolverReturnType);
+        reader.list("asyncResolverFields", b::asyncResolverFields);
+        reader.bool("environmentParameter", b::environmentParameter);
+        reader.bool("throwsException", b::throwsException);
+        reader.bool("optionalForNullable", b::optionalForNullable);
+        reader.list("dataFetcherResultFields", b::dataFetcherResultFields);
+        reader.keyed(DIRECTIVE_ANNOTATIONS, b::directiveAnnotations);
+        reader.list("contractAnnotations", b::contractAnnotations);
+        reader.list("modelAnnotations", b::modelAnnotations);
         reader.enumValue("typeContracts", TypeContracts.values(), b::typeContracts);
         reader.list("resolverFields", b::resolverFields);
         reader.bool("parameterizedFieldResolvers", b::parameterizedFieldResolvers);
@@ -125,6 +155,8 @@ final class OptionsForm {
         reader.keyed(TYPE_MAPPINGS, b::typeMappings);
         reader.bool("typeMappingsFromDependencies", b::typeMappingsFromDependencies);
         reader.keyed(SCALAR_WIRE_FORMS, b::scalarWireForms);
+        reader.enumValue("unmappedScalars", UnmappedScalars.values(), b::unmappedScalars);
+        reader.keyed(SCALAR_CODECS, b::scalarCodecs);
         reader.enumValue("nameConstants", NameConstants.values(), b::nameConstants);
         reader.list("includes", b::includes);
         reader.list("excludes", b::excludes);
@@ -132,9 +164,13 @@ final class OptionsForm {
         reader.list("operationIncludes", b::operationIncludes);
         reader.list("operationExcludes", b::operationExcludes);
         reader.bool("generateInterface", b::generateInterface);
+        reader.enumValue("clientStyle", ClientStyle.values(), b::clientStyle);
         reader.string("clientInterface", b::clientInterface);
         reader.string("clientId", b::clientId);
         reader.string("clientSchema", b::clientSchema);
+        reader.enumValue("duplicateTypes", DuplicateTypes.values(), b::duplicateTypes);
+        reader.enumValue("duplicateOperations", DuplicateOperations.values(), b::duplicateOperations);
+        reader.enumValue("deprecatedRequiredInputs", DeprecatedRequiredInputs.values(), b::deprecatedRequiredInputs);
         reader.rejectUnknown();
         return new OptionsResult(b.build(), reader.diagnostics);
     }
@@ -195,7 +231,7 @@ final class OptionsForm {
                 return;
             }
             for (E candidate : values) {
-                if (candidate.name().equals(value)) {
+                if (candidate.name().equalsIgnoreCase(value)) {
                     sink.accept(candidate);
                     return;
                 }

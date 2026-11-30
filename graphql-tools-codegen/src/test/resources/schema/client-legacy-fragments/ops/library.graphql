@@ -1,0 +1,67 @@
+fragment BookTitle on Book {
+  title
+  genre
+}
+
+fragment BookAuthor on Book {
+  author {
+    name
+  }
+}
+
+fragment BookId on Node {
+  id
+}
+
+fragment AuthorName on Author {
+  name
+}
+
+query FragmentBook($id: ID!) {
+  book(id: $id) {
+    id
+    ...BookTitle
+  }
+}
+
+query FragmentBookTwo($id: ID!) {
+  book(id: $id) {
+    id
+    title
+    ...BookTitle
+    ...BookAuthor
+  }
+}
+
+query FragmentShelf {
+  shelf {
+    name
+    books {
+      ...BookTitle
+    }
+    featured {
+      ...BookTitle
+      ...BookAuthor
+    }
+  }
+}
+
+query FragmentSearch($text: String!) {
+  search(text: $text) {
+    ... on Book {
+      ...BookTitle
+    }
+    ... on Author {
+      ...AuthorName
+    }
+  }
+}
+
+query FragmentNode($id: ID!) {
+  node(id: $id) {
+    ...BookId
+    ... on Book {
+      ...BookTitle
+    }
+  }
+}

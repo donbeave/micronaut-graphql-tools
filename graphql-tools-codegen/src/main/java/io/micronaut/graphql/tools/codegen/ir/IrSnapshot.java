@@ -27,6 +27,7 @@ import io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective;
 import io.micronaut.graphql.tools.codegen.ir.shared.Docs;
 import io.micronaut.graphql.tools.codegen.ir.shared.Names;
 import io.micronaut.graphql.tools.codegen.ir.shared.Presence;
+import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 import io.micronaut.graphql.tools.codegen.ir.shared.Wrapper;
 
@@ -148,7 +149,7 @@ public final class IrSnapshot {
 
     private static void scalar(StringBuilder out, ScalarType scalar) {
         out.append("scalar ").append(scalar.names().sdlName()).append(" -> ").append(scalar.className())
-                .append(scalar.wire() == null ? "" : " as " + scalar.wire()).append(" @ ")
+                .append(scalar.codec() != null ? " via " + scalar.codec() : scalar.wire() == null ? "" : " as " + scalar.wire()).append(" @ ")
                 .append(scalar.origin()).append('\n');
         details(out, "  ", scalar.docs(), scalar.directives());
     }
@@ -187,6 +188,9 @@ public final class IrSnapshot {
         details(out, "  ", type.docs(), type.directives());
         list(out, "  implements ", type.implemented());
         list(out, "  memberOf ", type.memberOf());
+        if (type.fragments() != null) {
+            out.append("  fragments ").append(names(type.fragments())).append('\n');
+        }
         fields(out, type.fields());
     }
 
@@ -196,7 +200,10 @@ public final class IrSnapshot {
                 .append(contract.origin()).append('\n');
         for (ContractMethod method : contract.methods()) {
             out.append("  method ").append(name(method.coordinate().fieldName(), method.name())).append(" returns ")
-                    .append(type(method.returns())).append(" wrapper ").append(wrapper(method.wrapper())).append(" @ ")
+                    .append(type(method.returns())).append(" wrapper ").append(wrapper(method.wrapper()))
+                    .append(method.result() == ResultShape.NONE ? "" : " result " + method.result().name().toLowerCase(Locale.ROOT))
+                    .append(method.optional() ? " optional" : "").append(method.environment() ? " environment" : "")
+                    .append(method.throwsException() ? " throws" : "").append(" @ ")
                     .append(method.origin()).append('\n');
             details(out, "    ", method.docs(), method.directives());
             arguments(out, method.arguments());
@@ -287,7 +294,8 @@ public final class IrSnapshot {
                 case BOOLEAN -> "Boolean";
             };
         } else if (type instanceof TypeRef.Mapped mapped) {
-            text = "mapped(" + mapped.className() + (mapped.wire() == null ? "" : ", " + mapped.wire()) + ")";
+            text = "mapped(" + mapped.className() + (mapped.wire() == null ? "" : ", " + mapped.wire())
+                    + (mapped.wire() == null && mapped.scalar() != null ? ", codec" : "") + ")";
         } else if (type instanceof TypeRef.Reference reference) {
             text = name(reference.target().sdlName(), reference.target().simpleName());
         } else {

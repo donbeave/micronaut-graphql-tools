@@ -23,6 +23,7 @@ import io.micronaut.graphql.tools.binding.internal.client.ClientOperation;
 import io.micronaut.graphql.tools.binding.internal.client.method.ClientMethod;
 import io.micronaut.graphql.tools.binding.internal.client.ClientOperations;
 import io.micronaut.graphql.tools.binding.internal.client.ClientOutcome;
+import io.micronaut.graphql.tools.binding.internal.client.PayloadMode;
 import io.micronaut.graphql.tools.binding.internal.client.ClientRequest;
 import io.micronaut.graphql.tools.binding.internal.client.method.ClientResultRules;
 import io.micronaut.graphql.tools.binding.internal.client.ClientRules;
@@ -70,6 +71,7 @@ public final class GraphQLClientVisitor implements TypeElementVisitor<Object, Ob
 
     private static final String OPERATION = "io.micronaut.graphql.tools.client.annotation.GraphQLOperation";
 
+    private static final String DATA = "DATA";
     private static final String METADATA = "io.micronaut.graphql.tools.client.internal.GraphQLOperationMetadata";
 
     private static final String GET = "GET";
@@ -149,6 +151,11 @@ public final class GraphQLClientVisitor implements TypeElementVisitor<Object, Ob
                 context.fail(FindingRenderer.render(finding), method);
             }
             ClientOperation operation = outcome.operation();
+            if (operation != null && operation.payload() != PayloadMode.DATA
+                    && DATA.equals(method.getAnnotationMetadata().stringValue(OPERATION, "payload").orElse(""))) {
+                operation = new ClientOperation(operation.document(), operation.operationName(), operation.operationType(),
+                        operation.variables(), PayloadMode.DATA, operation.definition(), operation.fragments(), operation.schema());
+            }
             if (operation != null && outcome.findings().isEmpty()) {
                 ClientMethod shape = current.elements.method(method, request.member());
                 List<Finding> rules = new ArrayList<>(ClientVariableRules.check(shape, operation, current.elements.model(), scalars));

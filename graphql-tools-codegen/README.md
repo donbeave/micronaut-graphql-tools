@@ -7,11 +7,10 @@ Gradle project `:micronaut-graphql-tools-codegen`, folder `graphql-tools-codegen
 
 The code generator of the library, as a plain Java library: the Gradle plugin and the Maven plugin map their configuration one
 to one onto it and add only wiring. This module holds the entry point, the options model, the diagnostics, the schema loader and
-the intermediate representation (IR), including the operation IR of client mode. The Java emitter (`JavaEmitter`, behind the package-private `Emitter` interface) writes the
-enums, the unions and interfaces (sealed interfaces), the object models and the input types (records) and the name constants of the IR; in client mode `ClientEmitter` writes the client models (see "Client models"). The other languages and the bean model style
-and contracts produce no source file yet. The type mappings file is written for every run that has no errors: it checks the options, loads the schema files,
+the intermediate representation (IR), including the operation IR of client mode. The Java emitter (`JavaEmitter`, behind the public `Emitter` interface) writes the
+enums, the unions and interfaces (sealed interfaces), the object models (records, or mutable beans for `modelStyle` `BEAN`) and the input types (records) and the name constants of the IR; in client mode `ClientEmitter` writes the client models (see "Client models"). The same class is the Groovy emitter (`language` `GROOVY`, server mode only): the files are `.groovy`, every type has `@CompileStatic`, and `GroovyClasses` writes the models and the inputs as `@Canonical` classes with properties, because Micronaut's Groovy introspection builds no constructor and reads no accessor of a Groovy record (see the guide, "Groovy output"). The Kotlin emitter (`KotlinEmitter`, KotlinPoet) writes the same server artifacts as Kotlin: enum classes, sealed interfaces, data classes (or bean classes for `BEAN`), contracts and `object` name constants; client mode has no Kotlin output. Other languages produce no source file yet. The type mappings file is written for every run that has no errors: it checks the options, loads the schema files,
 builds the IR and reports what is wrong.
-Each package that holds a generated type gets a `package-info.java`.
+Each package that holds a generated Java type gets a `package-info.java`; Kotlin has no such file.
 
 ## Responsibility
 
@@ -36,10 +35,24 @@ Each package that holds a generated type gets a `package-info.java`.
 - The golden harness, test code in `io.micronaut.graphql.tools.codegen.golden` (#192): `GoldenFiles` compares the files of a
   case, or an IR text, with `src/test/resources/golden/<case>/`; `Determinism` checks two runs, shuffled schema orders, `\n`
   line endings, no timestamp and a `@Generated` without a date; `InMemoryCompiler` compiles all files of a case in memory
-  (`JavaInMemoryCompiler` with javac, `GroovyInMemoryCompiler` with groovyc; a Kotlin emitter adds one `compile` method with
-  kotlinc). `./gradlew :micronaut-graphql-tools-codegen:test -PupdateGolden` rewrites the snapshots; review the diff and commit it.
+  (`JavaInMemoryCompiler` with javac, `GroovyInMemoryCompiler` with groovyc, `KotlinInMemoryCompiler` with kotlinc in a process of its own, against the
+  class path of the system property `codegen.server.classpath`). `./gradlew :micronaut-graphql-tools-codegen:test -PupdateGolden` rewrites the snapshots; review the diff and commit it.
   Keep the 1k-type compile out of the unit suites.
 
+
+## Adding an emitter
+
+An emitter implements `Emitter` (`getLanguage()` and `emit(Ir, Options)`): the input is the IR and the options that concern
+emission, the output is `GeneratedFile`s (a path with `/` separators and the text), and no type of a source language appears in
+the signature. An emitter writes the syntax of the IR nodes and makes no naming or mapping decision; the rules decided those
+while lowering the schema. To add one for a language:
+
+1. Write the class next to `JavaEmitter`, return its language from `getLanguage()` and sort the files by path.
+2. Register it in `Emitters.forLanguage`; `GraphQLCodeGenerator` picks the emitter of the `language` option and writes no
+   source file for a language without one.
+3. Test it with the golden harness: `GoldenFiles.assertEmits(case, emitter, ir, options)` compares its files with
+   `src/test/resources/golden/<case>/`, and the `InMemoryCompiler` of the language compiles them. The Java golden files stay
+   as they are.
 
 Not in this module: the Gradle plugin and the Maven plugin (`graphql-tools-maven-plugin`), and the emitters.
 
@@ -51,21 +64,32 @@ reference; this is the summary.
 | Option | String form | Default |
 | --- | --- | --- |
 | `language` | `JAVA`, `KOTLIN` or `GROOVY` | `JAVA` |
+| `compatibility` | `NONE` or `THIRD_PARTY_CODEGEN` | `NONE`; `THIRD_PARTY_CODEGEN` changes the defaults of `modelStyle` (`BEAN`), `resolverReturnType` (`COMPLETION_STAGE`), `environmentParameter` and `throwsException` (`true`); an explicit option wins; mode `SERVER` |
 | `mode` | `SERVER` or `CLIENT` | `SERVER`; `CLIENT` generates Java only |
 | `packageName` | string | required (empty, and `validate()` reports it) |
 | `modelPackage`, `resolverPackage`, `namesPackage` | string | empty: `<packageName>.model`, `.resolver` and `.names` |
 | `generatedAnnotation` | class name, empty for none | `javax.annotation.processing.Generated` |
-| `modelStyle` | `RECORD` or `BEAN` | `RECORD` |
+| `modelStyle` | `RECORD` or `BEAN` | `RECORD`; `BEAN` with `compatibility` `THIRD_PARTY_CODEGEN` |
 | `interfaceTypes` | list of selectors: an SDL object type name, or `@directive` for every object type that applies the directive | empty |
 | `sealedAbstractTypes` | `AUTO` or `NEVER` | `AUTO`; `NEVER` writes plain interfaces |
 | `inputOmission` | `NONE` or `ARGUMENT_VALUE` | `NONE`; `ARGUMENT_VALUE` writes an `ArgumentValue` component for each selected nullable input field; server mode only |
 | `omissionFields` | list of `Type.field` selectors, `*` for either part | empty: every nullable field of every input type; needs `inputOmission` `ARGUMENT_VALUE` |
-| `typeNamePrefix`, `typeNameSuffix` | string | empty |
+| `typeNamePrefix`, `typeNameSuffix` | string | empty; around the name of every generated type (object, interface, input, enum and union types, and in client mode the operation types) and of its `<Type>Names` class; resolver contracts keep their template names |
 | `nullableAnnotation` | class name, empty for none | `io.micronaut.core.annotation.Nullable`; `org.jspecify.annotations.Nullable` in client mode |
 | `rootContracts` | `PER_FIELD`, `PER_TYPE` or `NONE` | `PER_FIELD` |
 | `contractNameTemplate` | string with `{Field}` and `{Operation}` | `{Field}{Operation}Resolver` |
+| `typeContractNameTemplate` | string with `{Type}`, and `{Field}` for `typeContracts` `PER_FIELD` | empty: `{Type}Resolver`, or `{Type}{Field}Resolver` for `PER_FIELD` |
 | `kotlinSuspend` | `true` or `false` | `false`; needs `language` `KOTLIN` |
-| `subscriptionReturnType` | class name | `org.reactivestreams.Publisher` |
+| `subscriptionReturnType` | class name | `org.reactivestreams.Publisher`; `kotlinx.coroutines.flow.Flow` needs `language` `KOTLIN` |
+| `resolverReturnType` | `PLAIN`, `COMPLETION_STAGE` or a class name | `PLAIN`; a class is a generic type with one type argument, a `CompletionStage` subtype or a single-value publisher such as `reactor.core.publisher.Mono` |
+| `asyncResolverFields` | list of selectors: an SDL type name, `Type.field`, or `@directive` | empty; those methods return `CompletionStage`; needs `resolverReturnType` `PLAIN` |
+| `environmentParameter` | `true` or `false` | `false`; `true` adds `graphql.schema.DataFetchingEnvironment` as the last parameter of every method |
+| `throwsException` | `true` or `false` | `false`; `true` adds `throws Exception` to every method |
+| `optionalForNullable` | `true` or `false` | `false`; `true` returns `Optional` of a nullable type |
+| `dataFetcherResultFields` | list of `Type.field` or `Type.field[]` | empty; wraps the value, or each element of a list field with `[]`, in `graphql.execution.DataFetcherResult` |
+| `directiveAnnotations` | map from a directive name (without `@`) to an annotation text, with `{{argument}}` placeholders | empty; mode `SERVER`; adds the annotation where the schema applies the directive |
+| `contractAnnotations` | list of annotation texts | empty; mode `SERVER`; every generated resolver contract gets them |
+| `modelAnnotations` | list of annotation texts | empty; mode `SERVER`; every generated enum, interface, union, record and input type gets them |
 | `typeContracts` | `PER_TYPE`, `PER_FIELD` or `NONE` | `PER_TYPE` |
 | `resolverFields` | list of selectors: an SDL type name, `Type.field`, or `@directive` for every field that applies the directive | empty; needs `typeContracts` other than `NONE` |
 | `parameterizedFieldResolvers` | `true` or `false` | `true`; `false` leaves a field with arguments to a hand-written resolver |
@@ -73,15 +97,21 @@ reference; this is the summary.
 | `typeMappings` | map from an SDL name or `Type.field` to a class | empty, plus the scalar presets below |
 | `typeMappingsFromDependencies` | `true` or `false` | `true`; reads the mappings of the dependency jars the caller gives the generator |
 | `scalarWireForms` | map from an SDL scalar name to `STRING`, `NUMBER`, `NUMBER_OR_STRING`, `EPOCH_MILLIS` or `EPOCH_SECONDS` | empty, plus the wire form presets below; client mode only |
+| `unmappedScalars` | `ERROR` or `OBJECT` | `ERROR`; client mode only: `OBJECT` makes an unmapped custom scalar `Object` and the error a warning |
+| `scalarCodecs` | map from an SDL scalar name to the class of a `ScalarCodec` subclass | empty; client mode only: replaces the generated wire codec of the scalar |
 | `nameConstants` | `NONE`, `TYPES` or `FIELDS` | `FIELDS` |
 | `includes`, `excludes` | list of globs | `**/*.graphqls` and `**/*.graphql`; none |
 | `commentsAsDescriptions` | `true` or `false` | `false`; must match the runtime setting |
 | `operationIncludes`, `operationExcludes` | list of globs | `**/*.graphql`; none. Client mode only: the operation documents of a directory |
 | `generateInterface` | `true` or `false` | `false`; client mode only: also writes a `@GraphQLClient` interface with one method for each operation, in `packageName` |
+| `clientStyle` | `DEFAULT` or `APOLLO_LEGACY` | `DEFAULT`; client mode only: `APOLLO_LEGACY` names the request classes `<Operation>Query`, `<Operation>Mutation` or `<Operation>Subscription` and nests `Variables`, `Data` and the result types in them (see below); read in any case |
 | `clientInterface` | simple Java name | `Client` |
 | `clientId`, `clientSchema` | string | empty: the `id` and `schema` members of `@GraphQLClient` are left out |
+| `duplicateTypes` | `ERROR` or `MERGE` | `ERROR`; `MERGE` merges identical definitions of one type across schema files, and a definition that differs is still an error naming both files |
+| `duplicateOperations` | `ERROR` or `DEDUPLICATE` | `ERROR`; client mode only: `DEDUPLICATE` drops identical definitions of one operation or fragment across documents, and one that differs is still an error naming both files |
+| `deprecatedRequiredInputs` | `ERROR` or `ALLOW` | `ERROR`; client mode only: `ALLOW` passes a deprecated required input field or argument with a `deprecated-required-input` warning that names it |
 
-An unmapped custom scalar is always a diagnostic, never an option: there is no silent fallback to `String`.
+An unmapped custom scalar is a diagnostic: there is no silent fallback to `String`. Client mode alone has the explicit choice `unmappedScalars` `OBJECT` (below).
 
 ## Type mappings
 
@@ -131,6 +161,20 @@ that `ScalarWireForm.presetOf(className)` returns, and an entry of `scalarWireFo
 names a form that the class of the scalar does not support is the error `client-scalar-conflict`, which names the option; an entry for
 a scalar that no operation reaches is the warning `unused-scalar-wire-form`, and an entry in server mode is an invalid option combination.
 
+A date-time form (`STRING` of `OffsetDateTime`, `ZonedDateTime`, `LocalDateTime` or `Instant`) reads an ISO local date-time such as
+`2020-01-02T03:04:05` (as UTC), an offset date-time such as `2020-01-02T03:04:05+02:00` and an instant such as `2020-01-02T01:04:05Z`, and
+normalises the value to the mapped class (`LocalDateTime` and `Instant` hold the UTC time of an offset value). Writing stays strict: the ISO
+text of the class. A value of no form fails with the Micronaut Serialization error that names the class and the text.
+
+**Unmapped scalars and codec classes of a client.** With `unmappedScalars` `OBJECT` a custom scalar that no mapping gives a class is
+`java.lang.Object` in the generated Java, the `unmapped-scalar` error becomes the warning `unmapped-scalar-object` that names the scalar, and
+its value is whatever Micronaut Serialization reads for the JSON token (a string, a number, a boolean, a list or a map), never a Jackson tree
+type. An entry of `scalarCodecs` names a public, non-final `ScalarCodec` subclass with a public constructor without parameters. The generated
+`<Scalar>Wire` class then extends it, as a singleton bean (so the class needs no annotation of its own and no reflection), and the record components
+of the scalar use it for read and write instead of a wire form; it wins over `scalarWireForms`, and the scalar still needs its class in `typeMappings`. The generator checks the class when the dependencies it is given hold it: a class that is not a `ScalarCodec`, or
+has no public constructor without parameters, is the error `invalid-scalar-codec` that names the option. A class of the module being built
+is checked by the compiler, which rejects a final class. Both options apply to every style and leave the output unchanged by default.
+
 **Mappings between modules.** The generator writes `META-INF/micronaut-graphql-tools/type-mappings.properties` for its own output:
 one `SdlName=qualified.ClassName` line for each type it generates and each custom scalar it maps, sorted by name, with no date, so
 the bytes only change when the mappings do (`GraphQLCodeGenerator.generate()` returns it as a `GeneratedFile`; a build plugin puts it
@@ -149,7 +193,7 @@ The string form of a list is `name.size` followed by `name.0`, `name.1` and so o
 string form of a map is `name.<key>`, for example `typeMappings.Date=java.time.LocalDate`. An absent key has its default.
 `fromMap` reports an unknown key, an invalid enum constant (the message lists the valid ones), a number or a boolean that does
 not parse, and an incomplete list, each as a diagnostic that names the option. `validate()` reports an invalid name, an empty
-`includes`, `kotlinSuspend` with a language other than Kotlin, and client mode with a language other than Java.
+`includes`, `kotlinSuspend` or a `kotlinx.coroutines.flow.Flow` `subscriptionReturnType` with a language other than Kotlin, and client mode with a language other than Java.
 
 ## Schema loader and IR
 
@@ -185,11 +229,38 @@ narrowed value (`Node` in the interface, `Folder` in the object) is left alone, 
 `QueryResolver`, `MutationResolver` or `SubscriptionResolver`. With `kotlinSuspend` a query or mutation method has the wrapper `SUSPEND`;
 a subscription method is wrapped in `subscriptionReturnType`. `rootContracts` `PER_TYPE` groups the fields of a root type into one contract named by the type and `Contract`, and `NONE` generates none; the fields of the root types are still validated. An `extend schema` block without a `schema` block adds its operations to the implicit roots (`Query`, `Mutation`, `Subscription`) that the files define. Every list is in schema order.
 
+**Return and parameter options.** By default a query, mutation or type contract method returns the value itself and takes only the
+field arguments (and the source object of a type contract), so a service allocates no future per field. `resolverReturnType`
+`COMPLETION_STAGE` wraps every such return in `CompletionStage<T>`; a class name wraps it in that generic class (for example
+`reactor.core.publisher.Mono`, which the binding adapts as a single value); `asyncResolverFields` makes only the selected fields return a
+`CompletionStage` while the rest stay plain. A subscription method always returns `subscriptionReturnType`, and the options below that
+change a return do not apply to it. `optionalForNullable` returns `Optional<T>` for a nullable field type (the binding reads an empty
+`Optional` as `null`); `dataFetcherResultFields` returns `DataFetcherResult<T>` for `Type.field`, and `List<DataFetcherResult<E>>` for
+`Type.field[]` on a list field. The wrappers nest in the order the binding accepts: `CompletionStage`, then `DataFetcherResult`, then `Optional`.
+`environmentParameter` adds `DataFetchingEnvironment` as the last parameter (named `environment`, with leading underscores when an argument
+has that name) and `throwsException` declares `throws Exception`. `resolverReturnType` other than `PLAIN` and `asyncResolverFields` cannot
+be combined with `kotlinSuspend`. An invalid `resolverReturnType` is `invalid-option-value`; `Type.field[]` on a field that is not a list is
+`invalid-option-value` with a location. The classes are not looked up: whether a class is a `CompletionStage` subtype is checked by the
+binding when the application is compiled and started.
+
+**Annotation options.** An annotation text is a qualified class name with optional members in Java syntax: `com.example.Secured("{{role}}")`,
+`@com.example.Limit(max = 10, names = {"a", "b"})`. A member without a name is `value`; the leading `@` is optional. Only the syntax is checked
+(a qualified name, balanced brackets, a value for every member), so a text that is not well formed is `invalid-option-value` on the entry, and
+the class is not looked up: the generated code compiles when the class is on the classpath of the project. `directiveAnnotations` maps a
+directive to one annotation and puts it on what carries the directive in the schema: the contract method of a field, the generated type of a
+type definition (an object, interface, union, enum or input type), and the record component or accessor of a field of a model. In its text,
+`{{argument}}` is the value of the argument of that use of the directive: written as it is, except inside a string literal of the annotation
+where it is escaped for the literal. A string argument is its content, any other value is written in GraphQL syntax (`3`, `RED`, `[1, 2]`). A
+placeholder that names no argument at a use of the directive, including an optional argument that the use leaves out, is the error
+`unknown-annotation-placeholder` with the schema location, and a directive that no annotated element applies is the warning
+`unused-directive-annotation`. `contractAnnotations` and `modelAnnotations` take texts without placeholders. The three options need mode
+`SERVER`. No template can change the shape of the generated code.
+
 **Type contracts.** A field that is not a record component because it has arguments (`parameterizedFieldResolvers`), or because `resolverFields`
 selects it, is a method of a type contract: a `ResolverContract` with no operation, extending `TypeResolver<T>` where `T` is the generated class of
 the type (the `source` of the contract). The method has the name of the field, the source object as its first parameter (named `source`, or
 `_source` and so on when an argument has that name), then the arguments in schema order. An argument with a default value is nullable.
-`typeContracts` `PER_TYPE` writes one contract for each type, named `{Type}Resolver` with the SDL name of the type in `resolverPackage`, and
+`typeContracts` `PER_TYPE` writes one contract for each type, named `{Type}Resolver` (by default; `typeContractNameTemplate` changes it) with the SDL name of the type in `resolverPackage`, and
 `PER_FIELD` one for each field, named `{Type}{Field}Resolver`; `NONE` writes none and leaves the fields with arguments out of the model. A
 resolver field without arguments is removed from the record, so the contract binds with strict `precedence`. Only generated object types and
 interface types have contracts; a type that `typeMappings` maps to a class of your own has none. With `interfaceContracts` an interface that
@@ -226,7 +297,7 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `extension-kind-mismatch` | error | An `extend` is of another kind than its base, such as `extend type` of an enum |
 | `unknown-type` | error | A field, argument, union, interface or root operation names a type that is defined nowhere and not in `typeMappings` |
 | `unmapped-scalar` | error | A custom scalar has no `typeMappings` entry; there is no silent `String` |
-| `reserved-name` | error | A type, field, argument, enum value or (client mode) variable name is a Java keyword (and a Kotlin or Groovy keyword for that language); a generated type or contract name is `record`, `var`, `sealed`, `permits` or `yield`, which Java restricts as type names in every output language |
+| `reserved-name` | error | A type, field, argument or enum value name (server mode), or an enum value name (client mode), is a Java keyword (and a Kotlin or Groovy keyword for that language); a generated type or contract name is `record`, `var`, `sealed`, `permits` or `yield`, which Java restricts as type names in every output language |
 | `invalid-implements` | error | A type implements a type that is not an interface, such as an object type or an enum |
 | `invalid-union-member` | error | A union has a member that is not an object type |
 | `reserved-contract-name` | error | `contractNameTemplate` resolves a contract to `Query`, `Mutation` or `Subscription`, the name of a root type |
@@ -240,17 +311,25 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `interface-field-conflict` | error | Two interfaces that a type implements declare one field with a different list element type, or one as a primitive-capable non-null scalar and the other as a nullable scalar, so no single Java type implements both |
 | `dependency-type-mappings` | warning | The mappings of a dependency conflict with another's, are unreadable or are not class names |
 | `unused-type-mapping` | warning | A `typeMappings` entry names no type or field of the schema |
+| `client-name-collision` | error | Client mode: two field names of a result model, input type or fragment interface, or two variables of an operation, become the same Java name after the identifier rules, such as `Class` and `class` or `OrderId` and `orderId`; with `clientStyle` `APOLLO_LEGACY` also a request class that has the name of a schema type or of another request class |
 | `client-scalar-conflict` | error | Client mode: the class of a custom scalar does not support the wire form that `scalarWireForms` names for it |
 | `unused-scalar-wire-form` | warning | Client mode: a `scalarWireForms` entry names no custom scalar that an operation reaches |
+| `unmapped-scalar-object` | warning | Client mode with `unmappedScalars` `OBJECT`: a custom scalar has no class, so it is `Object` |
+| `invalid-scalar-codec` | error | Client mode: a `scalarCodecs` class is not a public, non-final `ScalarCodec` subclass or has no public constructor without parameters |
 | `unused-interface-type` | warning | An `interfaceTypes` entry names no object type of the schema, or names a directive that no object type applies |
 | `unused-resolver-field` | warning | A `resolverFields` entry matches no field of a generated object or interface type |
+| `unused-async-resolver-field` | warning | An `asyncResolverFields` entry matches no method of a resolver contract |
+| `unused-data-fetcher-result-field` | warning | A `dataFetcherResultFields` entry matches no method of a query, mutation or type resolver contract |
+| `unknown-annotation-placeholder` | error | A `directiveAnnotations` placeholder names no argument of the directive where the schema applies it |
+| `unused-directive-annotation` | warning | A `directiveAnnotations` entry names a directive that no annotated element of the schema applies |
 | `unused-omission-field` | warning | An `omissionFields` entry selects no nullable field of an input type |
 | `input-too-wide` | error | An input type has more fields than a constructor takes: 254 parameter slots, where a primitive `double` (a non-null `Float`, except in client mode when it has a default value) takes two |
 
 The option diagnostics (`unknown-option`, `invalid-option-value`, `missing-option`, `invalid-option-combination`) are described under the
-options above. A keyword or `Object` method name is an error until a renaming rule exists; there is no renaming option yet.
+options above. In server mode a keyword or `Object` method name is an error until a renaming rule exists; there is no renaming option yet. In client mode the
+identifier rules below apply to every name; a name that is an `Object` method after the rules is the error `object-method-name`.
 
-**Models.** With `modelStyle` `RECORD` (the default), the Java emitter writes one record for each object type that is not a root type and
+**Models.** With `GROOVY` the models are classes with properties, read-only for `RECORD` and mutable for `BEAN`, and the inputs are classes with writable properties; an interface declares getters. With `modelStyle` `RECORD` (the default), the Java emitter writes one record for each object type that is not a root type and
 that `interfaceTypes` does not select, in `modelPackage`. The record has `@Generated` (no date), `@Introspected`, the description as Javadoc
 and `@Deprecated` for a deprecated type or field, and `@GraphQLType(name = "<SDL name>")` when a prefix or suffix makes the generated name
 differ from the SDL name. It carries no serialization annotation: the library reads a server model through its introspection.
@@ -270,7 +349,9 @@ The generator writes no type dictionary and no index of the generated contracts.
 | Docs | The description is the Javadoc of the record; a component with a description or a deprecation gets a `@param` line (a record component has no Javadoc of its own), and a deprecation reads `Deprecated: <reason>` |
 | JSpecify | When `nullableAnnotation` is in `org.jspecify.annotations`, the `package-info.java` of the model package is `@NullMarked` |
 
-`modelStyle` `BEAN` writes no model yet.
+**Bean models.** With `modelStyle` `BEAN` each object type is a `public final` class with `@Generated` and `@Introspected` (and the `@GraphQLType` rename and the model annotations of the record), a private field, `getX()` and `setX(x)` for each field in schema order (`getX()` also for a `boolean`), and `equals`, `hashCode` and `toString` over the fields. A field with arguments is not a property. The nullability annotations, the Javadoc and `@Deprecated` are the ones of the record. An input is a record in every case.
+
+**Compatibility preset.** `compatibility` `THIRD_PARTY_CODEGEN` is a set of defaults, not a mode of the emitters: the builder gives `modelStyle`, `resolverReturnType`, `environmentParameter` and `throwsException` the values `BEAN`, `COMPLETION_STAGE`, `true` and `true` when they are not set, whatever the order of the calls. A value that is set wins, also when it equals the default of the option. `toMap()` writes `compatibility` and, of those four, only the values that differ from the preset, so `fromMap(toMap(options))` gives back equal options; the Maven parameters and the Gradle properties of the four are therefore unset by default, which is how an explicit value is told from none. The preset needs mode `SERVER`.
 
 **Inputs.** The Java emitter writes one record for each input type in `modelPackage`, whatever the `modelStyle`: an input is a record in every
 case. The record has `@Generated` (no date) and `@Introspected`, which is all the library needs to build it through its canonical constructor. A
@@ -317,8 +398,7 @@ leading `@` (`@open`), which selects every object type that applies the directiv
 `unused-interface-type`, and a type that two entries select is written once. A selected type is not a record: it is an interface with the
 annotations and the accessors above, and it extends the interfaces that it implements. It is `non-sealed` when a sealed interface permits
 it, so a hand-written class or a record implements it. The accessors follow the model style: the fluent accessors of the `RECORD` style
-(`name()`, with `@AccessorsStyle(readPrefixes = "")`) are what the generator writes today, and the `BEAN` style, which writes no model yet,
-is to write `getName()`. A getter that only an implementation declares is not a property of the GraphQL type. The marker directive is
+(`name()`, with `@AccessorsStyle(readPrefixes = "")`) are what the generator writes today, and the `BEAN` style writes `getName()` and no `@AccessorsStyle`. A getter that only an implementation declares is not a property of the GraphQL type. The marker directive is
 declared in the schema, and the runtime lists it in `micronaut.graphql.tools.allow.inert-directives`, because nothing wires it.
 
 **Name constants.** With `nameConstants` other than `NONE`, the rules emit name classes in `namesPackage`. Each object, interface and input
@@ -422,6 +502,8 @@ transport code. The names are the ones that the IR gives, so `typeNamePrefix` an
 
 A `@skip` or `@include` field, and a nullable schema field, is a nullable component, so a primitive never reads an absent value as `0` or `false`. A non-null `Int`, `Float` or `Boolean` that no directive can remove is a primitive.
 
+**Identifiers.** In client mode, for every style and without an option, a field, response key, input field or variable name that is a Java keyword or a reserved literal gets a trailing underscore (`case` becomes `case_`), and a name that starts with a capital letter starts with the lower-case letter (`OrderId` becomes `orderId`, `ID` becomes `iD`); the escaped keyword is checked after the lower-casing, so `Class` becomes `class_`. The record component, the accessor, the setter and the parameter of a declarative client method use the identifier. The wire name stays the name of the schema or of the document: the component has `@JsonProperty("<wire name>")`, and a client method parameter has `@GraphQLVariable("<variable name>")`. Names that need neither rule keep their output. Two names of one type that become the same identifier are the error `client-name-collision` that names both. Enum value names are not changed.
+
 **The request class.** It is a final class that describes an operation and sends nothing. It implements `io.micronaut.graphql.tools.client.OperationDescriptor<Variables, Result>` (#908), so `GraphQLHttpClient` executes it and a transport of your own decodes its replies with the decoders of the interface, which are default methods of the client module:
 
 | Member | Holds |
@@ -441,6 +523,59 @@ later work builds on: the scalar wire mappings change the types of the component
 **What the generated sources compile against.** The client module and the JSON implementation of Micronaut Serialization (`io.micronaut.serde:micronaut-serde-jackson`, which the client needs anyway) are enough: the client module exposes JSpecify (`org.jspecify:jspecify`, an annotation-only jar) as an API dependency, Micronaut Serialization
 brings the Jackson annotations that the compile-time checks read for the polymorphic types and the enum default constant, and `Argument` and `Singleton` come with the Micronaut APIs. `ClientEmitterSpec` compiles the output against exactly that class path, with the processors of the compile-time checks over declarative client methods that use the result types, so
 the result types pass the checks of the processor (`client-result-shape`, `client-variable-type`), and calls the types from Java and Kotlin. A Kotlin caller reads the nullability, matches the sealed interfaces without an `else`, and uses the components of a record as properties; the accessors of an interface are methods in Kotlin.
+
+**Client styles.** The option `clientStyle` picks the shapes of one generation, and a generation is one client with its own package, so two
+clients of one project use two specs (Gradle) or two executions (Maven) with two packages. `DEFAULT` is the record style above.
+`APOLLO_LEGACY` copies the shapes of the older generated-types client libraries, and imports no type of them. The request class is named
+`<Operation>Query`, `<Operation>Mutation` or `<Operation>Subscription`, in the model package, and the kind is appended only when the operation name does not
+end with it (`LibraryCreateBook` gives `LibraryCreateBookMutation`, `GetOrdersByQuery` stays). The variables record `Variables`, the data record `Data` and
+the result types of the operation are static nested types of the request class, and inputs and enums stay top-level types with the names of the schema. The
+descriptor has `Data` as its result type and no root field, so the response holds the `Data` record with one accessor for each root field. The option needs
+mode `CLIENT` (`invalid-option-combination` otherwise). The request class and every input record also get a static `builder()` and a nested `Builder` (`ClientBuilders`): a plain setter for each position (`null` is an explicit null), an `Input` setter that takes an `InputValue` for a position that may be left out (it starts omitted), and a `build()` that throws `IllegalStateException` for a required position that was not set or is `null`; `ClientBuildersSpec` covers it from Java, Kotlin and Groovy. The emitter keeps the lowering of the selections, the presence wrappers, the scalar codecs and the
+descriptor for every style; a style decides the names, the nesting and the payload, which the IR carries (a nested type has the names of its enclosing types
+joined with dots in its simple name).
+
+**Nested type names of the legacy style.** The name of a nested result type is the name that the legacy generator gives it for the same document, because callers
+refer to these types by name. The name is the response key of the selection (the alias when there is one), singularised when the selection is a list (`books`
+gives `Book`, `addresses` `Address`, `statuses` `Status`, `data` stays `Data`) and with its first letter in upper case. The names of one operation are unique among
+all its nested types, wherever they sit: a second type that would be `Data` is `Data1`, the next `Data2`, counted in the order of the document, depth first, so a
+selection takes its name before the selections below it. `Data`, `Variables`, `Builder` and the name of the request class are taken from the start, so a selection
+with one of these keys gets the next counter. An abstract selection that has type conditions is a sealed interface named by its key, with one type named `As` and the
+type of the condition for each condition in the order of the document and one named `As` and the abstract type for the rest; each of them has the types of its
+own fields, so the fields with a selection set are not on the sealed interface, and the type below such a field is made for the interface too, as the legacy
+generator does. An abstract selection without a type condition is one type. The names do not depend on other operations or on the order of the documents.
+The fragment records are made after these names are taken, and are not part of them.
+
+**Result types of the legacy style.** A result type is a record, as in the default style: each field is a component, so the accessor is named after the response
+key (`createBook()`, `data()`, `error()`), and the records are `@Serdeable` with the nullability annotation of the generation. Every result record has a
+`__typename` component (accessor `__typename()`), and the document always selects it: the generator puts `__typename` into the root of a query or a mutation and
+into every selection set of a field (the root of a subscription cannot select it, so there the `Data` record has the component as a nullable value that stays
+`null`). A caller tests the member of a union or an interface with `instanceof` or a pattern `switch` over the sealed interface, which needs no `default`; a type
+that the selection does not name, and a `__typename` that the client does not know, are read as the `As` record of the abstract type. An enum has `rawValue()`
+(the value as the schema spells it), a static `safeValueOf(String)` and the constant `$UNKNOWN`, which a value that the client does not know reads as; the
+default style keeps `UNKNOWN__` and has none of the three. `LegacyResultTypesSpec` generates a library schema with a payload, a union and an interface, compiles
+it and decodes the replies of an embedded server.
+
+**Fragments of the legacy style.** A record that spreads fragments in its own selection set (not through another fragment, and not under `@skip` or `@include`)
+has a last component `fragments`, the nested record `Fragments` of that record, with one accessor for each spread fragment, named after the fragment with a
+lower-case first letter (`fragments().bookDetails()`). The plain components keep working: the fields of the fragments are also fields of the record, and the
+record still implements the interface of a fragment when it can. The fragment records are static nested types of the request class, named like the fragment
+(after all selection types, so a fragment never changes the name of a selection; a name taken already gets the next counter), one for each fragment of an
+operation, so a fragment that two selections spread is one type. A fragment record has the components of the interface of the fragment, implements it and
+holds the nested types that the interface names. A record of an abstract selection has its own holder, so a fragment on a union member is held by the
+`As` record of the member. The warning `fragment-interface-skipped` is not given in this style, because the holder gives the access that the interface could not.
+The component `fragments` is not part of the reply and is left out when a record is written. In the IR the component is a `Field` of the type of the holder
+record, `ModelType.fragments()` names that record, and the fragment records and the holders are ordinary models.
+
+A fragment spread reads the same JSON object as the selection it sits in, and the two have names in common (`__typename` at least), so the record cannot take the
+fragments as unwrapped components: Micronaut Serialization refuses an unwrapped record whose property names overlap the outer record. A record that has a holder
+is instead read by its own deserializer, a nested `Reader`, which reads the object into a tree once and decodes the nested record `Wire` (the plain components)
+and each fragment record from it with `JsonMapper`; a record with no fragments keeps the generated deserializer, and the tree does not appear in any
+generated model. A fragment record ignores the properties that it does not have, whatever `ignore-unknown` says. A sealed interface that has such a member has
+a `Reader` as well, which reads the member that `__typename` names, because a lookup of the deserializer of the interface would otherwise find the readers
+of the members. A selection with the response key `fragments`, or a record whose own name is `Wire`, `Reader` or `Fragments`, is the error
+`client-name-collision`; give the field an alias. `LegacyFragmentsSpec` generates a schema with fragments on objects, a union and an interface, compiles the output
+and decodes the replies of an embedded server.
 
 ## Packages
 

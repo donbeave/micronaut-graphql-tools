@@ -1,0 +1,107 @@
+import io.micronaut.graphql.tools.codegen.GenerateServerCode
+
+plugins {
+    id("io.micronaut.build.internal.graphql-tools-license")
+    id("io.micronaut.application")
+    groovy
+}
+
+repositories {
+    mavenCentral()
+}
+
+// One schema for every language suite (#188); the suites differ only in the language, the model style and the generator options.
+val sharedSchemaRoot = rootProject.layout.projectDirectory.dir("config/codegen-suites/resources")
+val sharedSchema = sharedSchemaRoot.dir("graphql")
+
+// The Groovy counterpart of test-suite-codegen-java (#189): the sources of the application's contracts and models are the Groovy output
+// of the code generator, written by an internal build task and compiled by groovyc with this module. The resolvers in `example` only implement
+// the generated contracts. The compile-time checks run in groovyc over the generated classes, like they do over hand-written ones.
+dependencies {
+    implementation(projects.micronautGraphqlTools)
+    implementation(projects.micronautGraphqlToolsScalars)
+    compileOnly(projects.micronautGraphqlToolsProcessor)
+    implementation(mn.reactor)
+    implementation(mn.groovy)
+    runtimeOnly(mn.micronaut.jackson.databind)
+    testImplementation(projects.micronautGraphqlToolsCodegen)
+    testImplementation(mnTest.micronaut.test.spock)
+    // GroovyRecordIntrospectionSpec: the Groovy AST transformations that build the introspection of its fixture
+    testCompileOnly(mn.micronaut.inject.groovy)
+    runtimeOnly(mnLogging.logback.classic)
+}
+
+application {
+    mainClass.set("example.Application")
+}
+
+java {
+    sourceCompatibility = JavaVersion.toVersion("21")
+    targetCompatibility = JavaVersion.toVersion("21")
+}
+
+micronaut {
+    version.set(libs.versions.micronaut.platform)
+    runtime("netty")
+    testRuntime("spock2")
+    processing {
+        incremental(true)
+        annotations("example.*")
+    }
+}
+
+// The Micronaut BOMs manage Groovy 4.0.28, which cannot read JDK 27 class files; 4.0.33 is the newest 4.0.x (as in test-suite-groovy).
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.apache.groovy") {
+            useVersion(libs.versions.groovy.get())
+            because("Groovy 4.0.33 reads JDK 27 class files; the BOM's 4.0.28 does not")
+        }
+    }
+}
+
+val serverCodegen: Configuration = configurations.create("serverCodegen") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+dependencies {
+    serverCodegen(projects.micronautGraphqlToolsCodegen)
+}
+
+val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode") {
+    description = "Generates the Groovy contracts and models of the application from its schema."
+    schemaDirectory.set(sharedSchema)
+    generatorOptions.set(listOf(
+        "language=GROOVY",
+        "packageName=example.generated",
+        "interfaceTypes.size=1", "interfaceTypes.0=@open",
+        "inputOmission=ARGUMENT_VALUE",
+        "resolverFields.size=1", "resolverFields.0=Book.summary"))
+    launcher.set(rootProject.layout.projectDirectory.file("config/server-codegen/GenerateServerCode.java"))
+    generatorClasspath.from(serverCodegen)
+    sourcesDirectory.set(layout.buildDirectory.dir("generated/serverCode/groovy"))
+    resourcesDirectory.set(layout.buildDirectory.dir("generated/serverCode/resources"))
+    doFirst { cleanOutputs() }
+}
+sourceSets.main {
+    groovy.srcDir(generateServerCode.flatMap { it.sourcesDirectory })
+    resources.srcDir(generateServerCode.flatMap { it.resourcesDirectory })
+    resources.srcDir(sharedSchemaRoot)
+}
+
+// The schema that the compile-time checks read. The Groovy compiler reads its options from system properties, so it runs in its own JVM
+// (the default); the schema is an input of the task, so that an edit recompiles.
+val graphqlSchemaDirs = files(sharedSchema)
+tasks.named<GroovyCompile>("compileGroovy") {
+    options.forkOptions.jvmArgs!!.add("-Dmicronaut.graphql.tools.processor.schema.dirs=" +
+        graphqlSchemaDirs.files.joinToString(File.pathSeparator) { it.absolutePath })
+    options.forkOptions.jvmArgs!!.add("-Dmicronaut.graphql.tools.processor.module.dir=" + layout.projectDirectory.asFile.absolutePath)
+    inputs.files(graphqlSchemaDirs).withPropertyName("graphqlSchemaDirs").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// -Pmanifest.update rewrites the golden binding manifest (GeneratedManifestSpec)
+tasks.named<Test>("test") {
+    providers.gradleProperty("manifest.update").orNull?.let {
+        systemProperty("manifest.update", layout.projectDirectory.dir("src/test/resources/manifest").asFile.absolutePath)
+    }
+}

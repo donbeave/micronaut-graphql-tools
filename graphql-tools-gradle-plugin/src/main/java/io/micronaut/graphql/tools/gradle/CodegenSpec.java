@@ -113,11 +113,19 @@ public abstract class CodegenSpec implements Named {
 
     /**
      * The generated language: {@code JAVA}, {@code KOTLIN} or {@code GROOVY}. The default is {@code JAVA}, also in a Kotlin or Groovy
-     * project: the generator emits Java only, which those projects compile together with their own sources.
+     * project, which compiles the generated Java together with its own sources. {@code KOTLIN} writes Kotlin sources into the Kotlin source set and {@code GROOVY} Groovy sources into the Groovy source set.
      *
      * @return the property
      */
     public abstract Property<String> getLanguage();
+
+    /**
+     * A preset that changes the defaults of {@code modelStyle}, {@code resolverReturnType}, {@code environmentParameter} and
+     * {@code throwsException}: {@code NONE} (the default) or {@code THIRD_PARTY_CODEGEN}. An option that is set wins.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getCompatibility();
 
     /**
      * {@code SERVER} (the default) or {@code CLIENT}.
@@ -162,7 +170,7 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getGeneratedAnnotation();
 
     /**
-     * {@code RECORD} (the default) or {@code BEAN}.
+     * {@code RECORD} (the default, {@code BEAN} with the preset {@code THIRD_PARTY_CODEGEN}) or {@code BEAN}.
      *
      * @return the property
      */
@@ -234,6 +242,13 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getContractNameTemplate();
 
     /**
+     * The name of a type resolver contract, with placeholders; see the generator's {@code Options}.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getTypeContractNameTemplate();
+
+    /**
      * Whether the Kotlin contracts use {@code suspend} functions.
      *
      * @return the property
@@ -246,6 +261,74 @@ public abstract class CodegenSpec implements Named {
      * @return the property
      */
     public abstract Property<String> getSubscriptionReturnType();
+
+    /**
+     * {@code PLAIN} (the default), {@code COMPLETION_STAGE} or the class name of a generic return type: what a query, mutation or type
+     * contract method returns.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getResolverReturnType();
+
+    /**
+     * The fields whose method returns a {@code CompletionStage} while {@code resolverReturnType} is {@code PLAIN}: an SDL type name,
+     * {@code Type.field} or {@code @directive}.
+     *
+     * @return the property
+     */
+    public abstract ListProperty<String> getAsyncResolverFields();
+
+    /**
+     * Whether every contract method takes the {@code DataFetchingEnvironment} as its last parameter. {@code false} by default.
+     *
+     * @return the property
+     */
+    public abstract Property<Boolean> getEnvironmentParameter();
+
+    /**
+     * Whether every contract method declares {@code throws Exception}. {@code false} by default, {@code true} with the preset {@code THIRD_PARTY_CODEGEN}.
+     *
+     * @return the property
+     */
+    public abstract Property<Boolean> getThrowsException();
+
+    /**
+     * Whether a method that returns a nullable type returns an {@code Optional} of it. {@code false} by default.
+     *
+     * @return the property
+     */
+    public abstract Property<Boolean> getOptionalForNullable();
+
+    /**
+     * The fields whose method returns a {@code DataFetcherResult}: {@code Type.field} wraps the value, {@code Type.field[]} each element
+     * of a list.
+     *
+     * @return the property
+     */
+    public abstract ListProperty<String> getDataFetcherResultFields();
+
+    /**
+     * The annotation that a directive adds to the generated code, keyed by the directive name without {@code @}: the text of an
+     * annotation such as {@code com.example.Secured("{{role}}")}, where {@code {{role}}} is the value of the directive argument
+     * {@code role}.
+     *
+     * @return the property
+     */
+    public abstract MapProperty<String, String> getDirectiveAnnotations();
+
+    /**
+     * The annotations that every generated resolver contract gets, as annotation texts without placeholders.
+     *
+     * @return the property
+     */
+    public abstract ListProperty<String> getContractAnnotations();
+
+    /**
+     * The annotations that every generated enum, interface, union, record and input type gets, as annotation texts without placeholders.
+     *
+     * @return the property
+     */
+    public abstract ListProperty<String> getModelAnnotations();
 
     /**
      * {@code PER_TYPE} (the default), {@code PER_FIELD} or {@code NONE}: how the resolver contracts of the object types are grouped.
@@ -290,6 +373,22 @@ public abstract class CodegenSpec implements Named {
      * @return the property
      */
     public abstract MapProperty<String, String> getScalarWireForms();
+
+    /**
+     * What client mode does with a custom scalar that has no Java class: {@code ERROR} (the default) or {@code OBJECT}, which makes it
+     * {@code Object} with a warning.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getUnmappedScalars();
+
+    /**
+     * The codec class of a custom scalar in client mode, keyed by the SDL name of the scalar: the qualified name of a
+     * {@code ScalarCodec} subclass with a public constructor without parameters. It replaces the generated wire codec. Empty by default.
+     *
+     * @return the property
+     */
+    public abstract MapProperty<String, String> getScalarCodecs();
 
     /**
      * {@code NONE}, {@code TYPES} or {@code FIELDS} (the default).
@@ -351,6 +450,13 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<Boolean> getGenerateInterface();
 
     /**
+     * The shapes of the generated client: {@code DEFAULT} (the default) or {@code APOLLO_LEGACY}. Client mode only.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getClientStyle();
+
+    /**
      * The simple name of the generated interface.
      *
      * @return the property
@@ -372,6 +478,30 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getClientSchema();
 
     /**
+     * What to do with a type defined in more than one schema file: {@code ERROR} (the default), or {@code MERGE} to merge
+     * identical definitions.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getDuplicateTypes();
+
+    /**
+     * What to do with an operation defined in more than one operation document, in client mode: {@code ERROR} (the default), or
+     * {@code DEDUPLICATE} to drop identical definitions.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getDuplicateOperations();
+
+    /**
+     * What to do with a deprecated required input field or argument, in client mode: {@code ERROR} (the default), or
+     * {@code ALLOW} to pass it with a warning.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getDeprecatedRequiredInputs();
+
+    /**
      * The options in their string form: the keys of the generator's {@code Options.fromMap}, only for the options that are set.
      *
      * @return the options, in key order
@@ -379,6 +509,7 @@ public abstract class CodegenSpec implements Named {
     Map<String, String> toOptionMap() {
         Map<String, String> map = new TreeMap<>();
         put(map, "language", getLanguage());
+        put(map, "compatibility", getCompatibility());
         put(map, "mode", getMode());
         put(map, "packageName", getPackageName());
         put(map, "modelPackage", getModelPackage());
@@ -395,8 +526,18 @@ public abstract class CodegenSpec implements Named {
         put(map, "nullableAnnotation", getNullableAnnotation());
         put(map, "rootContracts", getRootContracts());
         put(map, "contractNameTemplate", getContractNameTemplate());
+        put(map, "typeContractNameTemplate", getTypeContractNameTemplate());
         put(map, "kotlinSuspend", getKotlinSuspend());
         put(map, "subscriptionReturnType", getSubscriptionReturnType());
+        put(map, "resolverReturnType", getResolverReturnType());
+        putList(map, "asyncResolverFields", getAsyncResolverFields());
+        put(map, "environmentParameter", getEnvironmentParameter());
+        put(map, "throwsException", getThrowsException());
+        put(map, "optionalForNullable", getOptionalForNullable());
+        putList(map, "dataFetcherResultFields", getDataFetcherResultFields());
+        getDirectiveAnnotations().getOrElse(Map.of()).forEach((key, value) -> map.put("directiveAnnotations." + key, value));
+        putList(map, "contractAnnotations", getContractAnnotations());
+        putList(map, "modelAnnotations", getModelAnnotations());
         put(map, "typeContracts", getTypeContracts());
         putList(map, "resolverFields", getResolverFields());
         put(map, "parameterizedFieldResolvers", getParameterizedFieldResolvers());
@@ -404,6 +545,8 @@ public abstract class CodegenSpec implements Named {
         getTypeMappings().getOrElse(Map.of()).forEach((key, value) -> map.put("typeMappings." + key, value));
         put(map, "typeMappingsFromDependencies", getTypeMappingsFromDependencies());
         getScalarWireForms().getOrElse(Map.of()).forEach((key, value) -> map.put("scalarWireForms." + key, value));
+        put(map, "unmappedScalars", getUnmappedScalars());
+        getScalarCodecs().getOrElse(Map.of()).forEach((key, value) -> map.put("scalarCodecs." + key, value));
         put(map, "nameConstants", getNameConstants());
         putList(map, "includes", getIncludes());
         putList(map, "excludes", getExcludes());
@@ -411,9 +554,13 @@ public abstract class CodegenSpec implements Named {
         putList(map, "operationIncludes", getOperationIncludes());
         putList(map, "operationExcludes", getOperationExcludes());
         put(map, "generateInterface", getGenerateInterface());
+        put(map, "clientStyle", getClientStyle());
         put(map, "clientInterface", getClientInterface());
         put(map, "clientId", getClientId());
         put(map, "clientSchema", getClientSchema());
+        put(map, "duplicateTypes", getDuplicateTypes());
+        put(map, "duplicateOperations", getDuplicateOperations());
+        put(map, "deprecatedRequiredInputs", getDeprecatedRequiredInputs());
         return map;
     }
 

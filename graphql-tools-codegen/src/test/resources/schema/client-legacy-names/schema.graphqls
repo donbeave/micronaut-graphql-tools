@@ -1,0 +1,124 @@
+type Query {
+  library(id: ID!): Library
+  books(genre: Genre): [Book!]!
+  authors: [Author!]!
+  search(text: String!): [SearchResult!]!
+  node(id: ID!): Node
+  shelves: [[Book!]!]!
+  data: Library
+  inbox: Inbox
+  items: [Item!]!
+  _private: [Book!]!
+}
+
+type Mutation {
+  addBook(input: BookInput!): Book!
+}
+
+type Library {
+  id: ID!
+  name: String!
+  books: [Book!]!
+  featured: Book
+  staff: [Author!]!
+  owner: Author!
+}
+
+type Book implements Node {
+  id: ID!
+  title: String!
+  genre: Genre!
+  author: Author!
+  coAuthors: [Author!]!
+  editions: [Edition!]!
+  library: Library
+}
+
+type Author implements Node {
+  id: ID!
+  name: String!
+  books: [Book!]!
+  mentor: Author
+  addresses: [Address!]!
+}
+
+type Edition {
+  year: Int!
+  publisher: Publisher
+  statuses: [Status!]!
+}
+
+type Publisher {
+  name: String!
+  address: Address
+}
+
+type Address {
+  city: String!
+}
+
+type Status {
+  label: String!
+}
+
+type Inbox {
+  messages: [Message!]!
+  sender: Person
+  data: Message
+}
+
+type Message {
+  id: ID!
+  sender: Person!
+  recipients: [Person!]!
+  data: Payload
+}
+
+type Payload {
+  size: Int!
+}
+
+type Person {
+  name: String!
+  sender: Person
+}
+
+interface Node {
+  id: ID!
+}
+
+union SearchResult = Book | Author
+
+enum Genre {
+  FICTION
+  SCIENCE
+}
+
+input BookInput {
+  title: String!
+  genre: Genre!
+}
+
+interface Item {
+  owner: Person!
+}
+
+type Tool implements Item {
+  owner: Person!
+  parts: [Part!]!
+}
+
+type Gadget implements Item {
+  owner: Person!
+  parts: [Part!]!
+  label: Label
+}
+
+type Part {
+  name: String!
+  maker: Person
+}
+
+type Label {
+  text: String!
+}

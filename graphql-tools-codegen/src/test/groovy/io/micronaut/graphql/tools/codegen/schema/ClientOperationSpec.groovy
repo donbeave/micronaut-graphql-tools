@@ -374,22 +374,22 @@ class ClientOperationSpec extends Specification {
         request.diagnostics().empty
     }
 
-    def "a response key that is a Java keyword is an error, as a field name is on the server"() {
+    def "a response key or a variable that is a Java keyword is not an error, because the client escapes it"() {
         when:
-        def result = build('query Q { user { class: name } }')
+        def key = build('query Q { user { class: name } }')
+        def variable = build('query Q($class: Int) { user { name } count(of: $class) }', client().build(), SCHEMA.replace('count', 'count(of: Int)'))
 
         then:
-        result.diagnostics()*.code() == [Diagnostic.RESERVED_NAME]
+        key.diagnostics().empty
+        variable.diagnostics().empty
+        variable.ir().operations()[0].variables()*.name() == ['class']
     }
 
-    def "a variable that is a Java keyword or the name of a method of Object is an error, because it names a record component"() {
+    def "a variable that is the name of a method of Object is an error, because it names a record component"() {
         when:
-        def keyword = build('query Q($class: Int) { user { name } count(of: $class) }', client().build(), SCHEMA.replace('count', 'count(of: Int)'))
         def object = build('query Q($hashCode: Int) { count(of: $hashCode) }', client().build(), SCHEMA.replace('count', 'count(of: Int)'))
 
         then:
-        keyword.diagnostics()*.code() == [Diagnostic.RESERVED_NAME]
-        keyword.diagnostics()[0].message().contains("variable 'Q.class'")
         object.diagnostics()*.code() == [Diagnostic.OBJECT_METHOD_NAME]
     }
 

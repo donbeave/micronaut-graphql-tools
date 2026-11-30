@@ -133,7 +133,7 @@ class PluginDescriptorSpec extends Specification {
 
         expect:
         Options.getRecordComponents()*.name.each { name ->
-            def expected = name == 'nullableAnnotation' ? null : defaultOf(defaults, name)
+            def expected = name in ['nullableAnnotation', 'modelStyle', 'resolverReturnType', 'environmentParameter', 'throwsException'] ? null : defaultOf(defaults, name)
             def mojo = mojoParameters()[name].default
             def descriptor = descriptorParameters()[name].default
             def empty = expected == '' || expected == '[]' || expected == '[:]' || expected == null
@@ -160,7 +160,7 @@ class PluginDescriptorSpec extends Specification {
         (mojoParameters().keySet() - INJECTED).each { name ->
             def mojo = mojoParameters()[name].property
             def descriptor = descriptorParameters()[name].property
-            if (name in ['interfaceTypes', 'omissionFields', 'resolverFields', 'typeMappings', 'scalarWireForms', 'operationDirectories']) {
+            if (name in ['interfaceTypes', 'omissionFields', 'resolverFields', 'asyncResolverFields', 'dataFetcherResultFields', 'directiveAnnotations', 'contractAnnotations', 'modelAnnotations', 'typeMappings', 'scalarWireForms', 'scalarCodecs', 'operationDirectories']) {
                 assert mojo == null && descriptor == null, "${name} is a structure that a -D property cannot set"
             } else {
                 def expected = 'micronaut.graphql.tools.codegen.' + dotted(name)
@@ -174,7 +174,7 @@ class PluginDescriptorSpec extends Specification {
         expect:
         mojoParameters().each { name, mojo ->
             def type = descriptorParameters()[name].type
-            def expected = [boolean: 'boolean', String: 'java.lang.String', File: 'java.io.File', 'List<String>': 'java.util.List', 'List<File>': 'java.util.List',
+            def expected = [boolean: 'boolean', Boolean: 'java.lang.Boolean', String: 'java.lang.String', File: 'java.io.File', 'List<String>': 'java.util.List', 'List<File>': 'java.util.List',
                             'Map<String,String>': 'java.util.Map', MavenProject: 'org.apache.maven.project.MavenProject',
                             PluginDescriptor: 'org.apache.maven.plugin.descriptor.PluginDescriptor'][mojo.type]
             assert type == expected, "${name}: the descriptor type is ${type}, the mojo type ${mojo.type}"

@@ -15,6 +15,23 @@
  */
 package example
 
+import example.api.model.Color
+import example.api.model.Folder
+import example.api.model.Product
+import example.api.model.SearchResult
+import example.api.names.QueryNames
+
 object Main {
-    fun greeting(): String = placed.Placed.value()
+
+    fun greeting(): String = QueryNames.HELLO + ":" + Color.RED
+
+    // tag::use[]
+    fun describe(result: SearchResult): String = when (result) {
+        is Product -> "product ${result.name} ${result.tags}"
+        is Folder -> "folder ${result.title}"
+    }
+
+    fun describeAll(): List<String> =
+        listOf(describe(Product("1", "pen", null, listOf("office"))), describe(Folder("2", "stationery")))
+    // end::use[]
 }
