@@ -113,6 +113,35 @@ final class LegacyOracle {
         names
     }
 
+    /**
+     * Generates the Java sources of the legacy generator for a schema and the operation documents under a root and returns the names of the
+     * types that each fragment on an abstract type nests, by fragment name, in the order of the source: the legacy generator writes such a
+     * fragment as an interface with a member for each type condition.
+     */
+    static Map<String, List<String>> fragmentMembers(Path schema, Path root, List<Path> documents) {
+        Path out = Files.createTempDirectory('legacy-oracle')
+        def urls = System.getProperty('codegen.legacy.classpath').split(File.pathSeparator).collect { new File(it).toURI().toURL() } as URL[]
+        def loader = new URLClassLoader(urls, ClassLoader.platformClassLoader)
+        try {
+            def args = arguments(loader, schema, documents, out, [root.toFile()], true)
+            def compiler = loader.loadClass('com.apollographql.apollo.compiler.GraphQLCompiler').getConstructor().newInstance()
+            compiler.write(args)
+        } finally {
+            loader.close()
+        }
+        Map<String, List<String>> names = new TreeMap<>()
+        Files.walk(out).withCloseable { paths ->
+            paths.filter { it.toString().endsWith('.java') }.each { file ->
+                String text = file.toFile().text
+                if (text.contains('interface ' + (file.fileName.toString() - '.java') + ' extends GraphqlFragment')) {
+                    names[file.fileName.toString() - '.java'] = declaredMembers(text)
+                }
+            }
+        }
+        out.toFile().deleteDir()
+        names
+    }
+
     /** The singular that the legacy generator makes of each word. */
     static Map<String, String> singularize(List<String> words) {
         def urls = System.getProperty('codegen.legacy.classpath').split(File.pathSeparator).collect { new File(it).toURI().toURL() } as URL[]
@@ -124,6 +153,16 @@ final class LegacyOracle {
         } finally {
             loader.close()
         }
+    }
+
+    // the members of an interface are declared without modifiers
+    private static List<String> declaredMembers(String text) {
+        def found = []
+        def matcher = text =~ /(?m)^\s+(?:public )?(?:static )?(?:final )?(?:class|interface) (\w+)/
+        while (matcher.find()) {
+            found << matcher.group(1)
+        }
+        found
     }
 
     private static List<String> declaredTypes(String text) {

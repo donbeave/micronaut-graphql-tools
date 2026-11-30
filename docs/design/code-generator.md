@@ -449,7 +449,8 @@ record Variable(String name, TypeRef type, String defaultValue, Presence presenc
 
 - The result models of an operation are derived from its selection set by the rules: one record per selection set, named
   by the path from the operation, a fragment interface for each named fragment that the records spreading it implement (the legacy style
-  writes one shared class for each fragment instead, with its nested result types),
+  writes one shared class for each fragment instead, with its nested result types, or a sealed interface with `As` members for a fragment on an
+  abstract type that has type-specific selections),
   and a sealed interface for an abstract selection with one record per type condition and an `Other` record. The emitter
   sees them as ordinary `ModelType` and `AbstractType` nodes plus the operation request class.
 - A nullable variable and a nullable field of an input object tell an omitted key from an explicit `null`, so `Variable` and
