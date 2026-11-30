@@ -56,7 +56,7 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 a
   `kaptGenerateStubsKotlin`, `compileGroovy` and `sourcesJar` run the generation first (no `mustRunAfter`), and an IDE sees the
   directory: it is added to the Java source set, the Groovy source set or the Kotlin source set (the one that the Kotlin plugin adds),
   by the `language` of the spec. The default language is `JAVA` in every project; a Kotlin or Groovy project
-  that keeps it compiles the generated Java together with its own sources, and `language = "GROOVY"` writes Groovy sources into the Groovy source set.
+  that keeps it compiles the generated Java together with its own sources, `language = "KOTLIN"` writes Kotlin sources into the Kotlin source set, and `language = "GROOVY"` writes Groovy sources into the Groovy source set.
 - Type mappings of dependencies: the resolvable configuration `graphqlToolsDependencyClasspath` extends `implementation` and `compileOnly`
   and asks for the jar variant (Gradle's `compileClasspath` of a project dependency is a class directory without its resources,
   which would hide a mappings file). The task has it as `@Classpath` input `dependencyClasspath`, resolved when the task runs and

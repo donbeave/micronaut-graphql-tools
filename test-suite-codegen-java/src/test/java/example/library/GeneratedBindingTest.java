@@ -138,4 +138,9 @@ class GeneratedBindingTest {
         List<?> found = (List<?>) citations.get("citations");
         assertEquals(List.of("Book", "Review"), found.stream().map(hit -> ((Map<?, ?>) hit).get("__typename")).distinct().sorted().toList());
     }
+
+    @Test
+    void aBooleanFieldWhoseNameStartsWithIsBindsUnderItsSchemaName() {
+        assertEquals(Map.of("shelf", Map.of("id", "s1", "isOpen", true, "label", "Atlas")), data("{ shelf(id: \"s1\") { id isOpen label } }"));
+    }
 }

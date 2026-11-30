@@ -32,6 +32,7 @@ final class Emitters {
     static Emitter forLanguage(Language language) {
         return switch (language) {
             case JAVA -> new JavaEmitter();
+            case KOTLIN -> new KotlinEmitter();
             case GROOVY -> new JavaEmitter(true);
             default -> null;
         };
