@@ -58,7 +58,7 @@ The plugin, the dependencies and the generation of the Gradle build, in the two 
 
 [source,groovy,subs="verbatim,attributes",role="multi-language-sample"]
 ----
-include::{samples}/codegen-application/modes/groovy-dsl/build.gradle[tags=plugin;dependencies;codegen]
+include::{samples}/codegen-application/modes/groovy-dsl/build.gradle.groovy[tags=plugin;dependencies;codegen]
 ----
 
 [source,kotlin,subs="verbatim,attributes",role="multi-language-sample"]
@@ -70,7 +70,7 @@ The settings of the Groovy DSL, for Maven Local:
 
 [source,groovy]
 ----
-include::{samples}/codegen-application/modes/groovy-dsl/settings.gradle[tags=settings]
+include::{samples}/codegen-application/modes/groovy-dsl/settings.gradle.groovy[tags=settings]
 ----
 
 The same application with Maven declares the `generate` goal, and the processor of the compile-time checks in the compiler plugin:

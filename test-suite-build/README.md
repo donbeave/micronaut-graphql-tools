@@ -59,7 +59,7 @@ snippets that the compile-time guide page (#12) includes, so a documented snippe
   with no other glue. `CodegenApplicationSampleTest` builds and runs it three ways, each with the settings file that the distribution page
   of the guide shows: from a repository (`settings.gradle.kts`, the GitHub Packages declaration with the repository of this build in its place),
   from Maven Local (`modes/maven-local.settings.gradle.kts`, a copy of `build/repo` as the local repository) and from an included build
-  (`modes/included-build.settings.gradle.kts`, this checkout), and once more with the Groovy DSL files in `modes/groovy-dsl`. The files carry the
+  (`modes/included-build.settings.gradle.kts`, this checkout), and once more with the Groovy DSL files in `modes/groovy-dsl`. The Groovy DSL files are stored as `build.gradle.groovy` and `settings.gradle.groovy`, because the repository tracks no `*.gradle` file, and the test copies them to the Gradle names. The files carry the
   placeholder versions of the guide, which the test replaces with the versions of the build.
 - `samples/codegen-application-maven`: the same application with the Maven plugin (`generate` goal and the processor in the compiler plugin), the
   plugin and the library resolved from `build/repo`; `CodegenApplicationMavenSampleTest` runs it with `compile exec:java`.

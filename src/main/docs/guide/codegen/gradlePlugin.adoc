@@ -11,7 +11,7 @@ Where the plugin and the generator come from (a repository, Maven Local or an in
 
 [source,groovy,subs="verbatim,attributes",role="multi-language-sample"]
 ----
-include::{samples}/codegen-application/modes/groovy-dsl/build.gradle[tags=plugin;dependencies;codegen]
+include::{samples}/codegen-application/modes/groovy-dsl/build.gradle.groovy[tags=plugin;dependencies;codegen]
 ----
 
 [source,kotlin,subs="verbatim,attributes",role="multi-language-sample"]

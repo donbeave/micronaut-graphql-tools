@@ -105,7 +105,7 @@ class CodegenGuideSpec extends Specification {
         def test = Files.readString(root.resolve('test-suite-build/src/test/java/io/micronaut/graphql/tools/buildtools/CodegenApplicationSampleTest.java'))
 
         expect:
-        ['modes/maven-local.settings.gradle.kts', 'modes/included-build.settings.gradle.kts', 'settings.gradle.kts', 'modes/groovy-dsl/build.gradle']
+        ['modes/maven-local.settings.gradle.kts', 'modes/included-build.settings.gradle.kts', 'settings.gradle.kts', 'modes/groovy-dsl/build.gradle.groovy']
                 .every { page.contains("codegen-application/${it}") }
         test.contains('theApplicationBuildsFromMavenLocal') && test.contains('theApplicationBuildsFromAnIncludedBuild') && test.contains('theApplicationBuildsFromARepository')
     }

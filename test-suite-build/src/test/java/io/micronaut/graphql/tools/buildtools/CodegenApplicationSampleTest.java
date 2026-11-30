@@ -78,9 +78,9 @@ class CodegenApplicationSampleTest {
     void theGroovyDslBuildsTheSameApplication() {
         GradleSample sample = GradleSample.copyOf(SAMPLE, "groovy-dsl");
         Files.deleteTree(sample.file("build.gradle.kts"));
-        Files.write(sample.file("build.gradle"), Files.read(sample.file("modes/groovy-dsl/build.gradle")));
+        Files.write(sample.file("build.gradle"), Files.read(sample.file("modes/groovy-dsl/build.gradle.groovy")));
         Files.deleteTree(sample.file("settings.gradle.kts"));
-        Files.write(sample.file("settings.gradle"), Files.read(sample.file("modes/groovy-dsl/settings.gradle")));
+        Files.write(sample.file("settings.gradle"), Files.read(sample.file("modes/groovy-dsl/settings.gradle.groovy")));
         pin(sample);
         Path mavenLocal = Environment.WORK.resolve("gradle").resolve(SAMPLE).resolve("groovy-dsl").resolve("maven-repository");
         Files.copyTree(Environment.REPOSITORY, mavenLocal);
