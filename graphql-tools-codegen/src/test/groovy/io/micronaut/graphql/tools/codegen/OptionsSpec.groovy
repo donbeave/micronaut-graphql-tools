@@ -281,6 +281,7 @@ class OptionsSpec extends Specification {
         base().clientStyle(ClientStyle.APOLLO_LEGACY).build()                              | 'clientStyle'
         base().kotlinSuspend(true).build()                                                 | 'kotlinSuspend'
         base().kotlinSuspend(true).language(Language.GROOVY).build()                       | 'kotlinSuspend'
+        base().subscriptionReturnType('kotlinx.coroutines.flow.Flow').build()              | 'subscriptionReturnType'
         base().mode(Mode.CLIENT).language(Language.KOTLIN).build()                         | 'mode'
     }
 
@@ -288,6 +289,7 @@ class OptionsSpec extends Specification {
         expect:
         everything().toBuilder().generateInterface(false).clientStyle(ClientStyle.DEFAULT).build().validate().empty
         base().language(Language.KOTLIN).kotlinSuspend(true).build().validate().empty
+        base().language(Language.KOTLIN).subscriptionReturnType('kotlinx.coroutines.flow.Flow').build().validate().empty
         base().typeMappings([Date: 'java.time.LocalDate', 'Query.now': 'a.b.Now']).contractNameTemplate('{Operation}{Field}').build().validate().empty
         base().nullableAnnotation('').generatedAnnotation('').build().validate().empty
         base().inputOmission(InputOmission.ARGUMENT_VALUE).omissionFields(['*.*', 'A.b', '*.c', 'D.*']).build().validate().empty

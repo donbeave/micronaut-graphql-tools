@@ -20,6 +20,8 @@ dependencies {
     implementation(mn.reactor)
     implementation(mnKotlin.micronaut.kotlin.runtime)
     implementation(mn.kotlin.stdlib)
+    implementation(mn.kotlinx.coroutines.core)
+    implementation(mn.kotlinx.coroutines.reactive)
     runtimeOnly(mn.micronaut.jackson.databind)
     ksp(mn.micronaut.inject.kotlin)
     ksp(projects.micronautGraphqlToolsProcessor)
@@ -80,6 +82,8 @@ val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode"
     schemaDirectory.set(layout.projectDirectory.dir("src/main/resources/graphql"))
     generatorOptions.set(listOf(
         "language=KOTLIN",
+        "kotlinSuspend=true",
+        "subscriptionReturnType=kotlinx.coroutines.flow.Flow",
         "packageName=example.generated",
         "interfaceTypes.size=1", "interfaceTypes.0=@open",
         "inputOmission=ARGUMENT_VALUE",

@@ -24,15 +24,16 @@ import example.generated.resolver.BookAddedSubscriptionResolver
 import example.generated.resolver.BookResolver
 import example.generated.resolver.PatchBookMutationResolver
 import jakarta.inject.Singleton
-import org.reactivestreams.Publisher
-import reactor.core.publisher.Sinks
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 @Singleton
 class BookFields(private val library: Library) : BookResolver {
 
-    override fun summary(source: Book): String = "${source.title} (${source.year}) by ${source.author.name}"
+    override suspend fun summary(source: Book): String = "${source.title} (${source.year}) by ${source.author.name}"
 
-    override fun reviews(source: Book, first: Int?): List<Review> {
+    override suspend fun reviews(source: Book, first: Int?): List<Review> {
         val all = library.reviews(source.id)
         return if (first == null) all else all.take(first)
     }
@@ -41,19 +42,19 @@ class BookFields(private val library: Library) : BookResolver {
 @Singleton
 class BookAdded : BookAddedSubscriptionResolver {
 
-    private val sink = Sinks.many().multicast().directBestEffort<Book>()
+    private val shared = MutableSharedFlow<Book>(extraBufferCapacity = 16)
 
     fun publish(book: Book) {
-        sink.tryEmitNext(book)
+        shared.tryEmit(book)
     }
 
-    override fun bookAdded(): Publisher<Book> = sink.asFlux()
+    override fun bookAdded(): Flow<Book> = shared.asSharedFlow()
 }
 
 @Singleton
 class AddBook(private val library: Library, private val added: BookAdded) : AddBookMutationResolver {
 
-    override fun addBook(input: BookInput): Book {
+    override suspend fun addBook(input: BookInput): Book {
         val book = library.add(
             Book("b" + (library.books().size + 1), input.title, input.subtitle.value, input.genre,
                 library.author(input.authorId)!!, input.year)
@@ -66,7 +67,7 @@ class AddBook(private val library: Library, private val added: BookAdded) : AddB
 @Singleton
 class PatchBook(private val library: Library) : PatchBookMutationResolver {
 
-    override fun patchBook(id: String, patch: BookPatch): Book? {
+    override suspend fun patchBook(id: String, patch: BookPatch): Book? {
         val book = library.book(id) ?: return null
         return library.replace(
             Book(book.id, patch.title.orElse(book.title)!!, if (patch.subtitle.isOmitted) book.subtitle else patch.subtitle.value,

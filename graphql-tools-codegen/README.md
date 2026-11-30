@@ -80,7 +80,7 @@ reference; this is the summary.
 | `contractNameTemplate` | string with `{Field}` and `{Operation}` | `{Field}{Operation}Resolver` |
 | `typeContractNameTemplate` | string with `{Type}`, and `{Field}` for `typeContracts` `PER_FIELD` | empty: `{Type}Resolver`, or `{Type}{Field}Resolver` for `PER_FIELD` |
 | `kotlinSuspend` | `true` or `false` | `false`; needs `language` `KOTLIN` |
-| `subscriptionReturnType` | class name | `org.reactivestreams.Publisher` |
+| `subscriptionReturnType` | class name | `org.reactivestreams.Publisher`; `kotlinx.coroutines.flow.Flow` needs `language` `KOTLIN` |
 | `resolverReturnType` | `PLAIN`, `COMPLETION_STAGE` or a class name | `PLAIN`; a class is a generic type with one type argument, a `CompletionStage` subtype or a single-value publisher such as `reactor.core.publisher.Mono` |
 | `asyncResolverFields` | list of selectors: an SDL type name, `Type.field`, or `@directive` | empty; those methods return `CompletionStage`; needs `resolverReturnType` `PLAIN` |
 | `environmentParameter` | `true` or `false` | `false`; `true` adds `graphql.schema.DataFetchingEnvironment` as the last parameter of every method |
@@ -193,7 +193,7 @@ The string form of a list is `name.size` followed by `name.0`, `name.1` and so o
 string form of a map is `name.<key>`, for example `typeMappings.Date=java.time.LocalDate`. An absent key has its default.
 `fromMap` reports an unknown key, an invalid enum constant (the message lists the valid ones), a number or a boolean that does
 not parse, and an incomplete list, each as a diagnostic that names the option. `validate()` reports an invalid name, an empty
-`includes`, `kotlinSuspend` with a language other than Kotlin, and client mode with a language other than Java.
+`includes`, `kotlinSuspend` or a `kotlinx.coroutines.flow.Flow` `subscriptionReturnType` with a language other than Kotlin, and client mode with a language other than Java.
 
 ## Schema loader and IR
 

@@ -66,7 +66,7 @@ val generatedClientServerClasspath by configurations.creating {
     }
 }
 // What the generated server sources compile against: the library (the resolver markers, the annotations and ArgumentValue) and what it
-// exposes (graphql-java and the Micronaut annotations), and the reactive streams API for the subscription return type. The Kotlin specs
+// exposes (graphql-java and the Micronaut annotations), the reactive streams API for the subscription return type, and kotlinx-coroutines for a Flow. The Kotlin specs
 // (KotlinInMemoryCompiler) compile the Kotlin output against it with the compiler below.
 val generatedServerClasspath by configurations.creating {
     isCanBeConsumed = false
@@ -108,6 +108,7 @@ dependencies {
     generatedServerClasspath(platform(libs.micronaut.platform))
     generatedServerClasspath(projects.micronautGraphqlTools)
     generatedServerClasspath("org.reactivestreams:reactive-streams")
+    generatedServerClasspath(mn.kotlinx.coroutines.core)
 }
 
 // The version of this build is the version that the generator stamps on its output (CodegenVersionFile): a build-time resource, so that
