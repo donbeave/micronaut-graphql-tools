@@ -8,9 +8,9 @@ Gradle project `:micronaut-graphql-tools-codegen`, folder `graphql-tools-codegen
 The code generator of the library, as a plain Java library: the Gradle plugin and the Maven plugin map their configuration one
 to one onto it and add only wiring. This module holds the entry point, the options model, the diagnostics, the schema loader and
 the intermediate representation (IR), including the operation IR of client mode. The Java emitter (`JavaEmitter`, behind the public `Emitter` interface) writes the
-enums, the unions and interfaces (sealed interfaces), the object models (records, or mutable beans for `modelStyle` `BEAN`) and the input types (records) and the name constants of the IR; in client mode `ClientEmitter` writes the client models (see "Client models"). The other languages produce no source file yet. The type mappings file is written for every run that has no errors: it checks the options, loads the schema files,
+enums, the unions and interfaces (sealed interfaces), the object models (records, or mutable beans for `modelStyle` `BEAN`) and the input types (records) and the name constants of the IR; in client mode `ClientEmitter` writes the client models (see "Client models"). The Kotlin emitter (`KotlinEmitter`, KotlinPoet) writes the same server artifacts as Kotlin: enum classes, sealed interfaces, data classes (or bean classes for `BEAN`), contracts and `object` name constants; client mode has no Kotlin output. The other languages produce no source file yet. The type mappings file is written for every run that has no errors: it checks the options, loads the schema files,
 builds the IR and reports what is wrong.
-Each package that holds a generated type gets a `package-info.java`.
+Each package that holds a generated Java type gets a `package-info.java`; Kotlin has no such file.
 
 ## Responsibility
 
@@ -35,8 +35,8 @@ Each package that holds a generated type gets a `package-info.java`.
 - The golden harness, test code in `io.micronaut.graphql.tools.codegen.golden` (#192): `GoldenFiles` compares the files of a
   case, or an IR text, with `src/test/resources/golden/<case>/`; `Determinism` checks two runs, shuffled schema orders, `\n`
   line endings, no timestamp and a `@Generated` without a date; `InMemoryCompiler` compiles all files of a case in memory
-  (`JavaInMemoryCompiler` with javac, `GroovyInMemoryCompiler` with groovyc; a Kotlin emitter adds one `compile` method with
-  kotlinc). `./gradlew :micronaut-graphql-tools-codegen:test -PupdateGolden` rewrites the snapshots; review the diff and commit it.
+  (`JavaInMemoryCompiler` with javac, `GroovyInMemoryCompiler` with groovyc, `KotlinInMemoryCompiler` with kotlinc in a process of its own, against the
+  class path of the system property `codegen.server.classpath`). `./gradlew :micronaut-graphql-tools-codegen:test -PupdateGolden` rewrites the snapshots; review the diff and commit it.
   Keep the 1k-type compile out of the unit suites.
 
 
