@@ -60,6 +60,7 @@ public class StubController {
             Map.entry("html", new String[]{"text/html", "<html>oops</html>"}),
             Map.entry("empty", new String[]{"application/json", ""}),
             Map.entry("truncated", new String[]{"application/json", "{\"data\":"}),
+            Map.entry("plain-json-typed", new String[]{"application/json", "Bad Gateway"}),
             Map.entry("wrong-shape", new String[]{"application/json", "{\"data\":[1,2]}"}));
 
     public static final List<String> KIND_NAMES = List.copyOf(KINDS.keySet());
