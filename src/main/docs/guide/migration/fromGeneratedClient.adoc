@@ -100,6 +100,14 @@ Kotlin and Groovy projects compile the generated Java with the settings that the
 
 The legacy style writes every generated type of a client to `modelPackage`, so the import `example.FindBookQuery` and the import `example.type.BookInput` cannot both compile against one value. A client whose callers import the request classes from a root package, the inputs and the enums from a `type` package and the fragments from a `fragment` package sets `clientPackageLayout` to `SPLIT`. A client whose request classes are in packages that follow the directories of the operation documents (`example.query.FindBookQuery` for `query/FindBook.graphql`) also sets `operationPackages` to `SOURCE`. Both options are explained in the <<codegenClientPackages,package layout>> section of the code generation page, and need `clientStyle` `APOLLO_LEGACY`; the statements above that a client is one package and that the inputs and the enums are in `modelPackage` describe the default, `FLAT`.
 
+With both options set, the request classes come from the packages of their document directories, the input and the enum from `type` and the fragment from `fragment`, and a test imports them as the old one did. This query has a fragment:
+
+snippet::example.client.PackageLayoutTest[project-base="test-suite", source="serdeTest", tags="query", indent="0"]
+
+And this mutation takes an input and reads an enum:
+
+snippet::example.client.PackageLayoutTest[project-base="test-suite", source="serdeTest", tags="mutation", indent="0"]
+
 [[migrationBeforeAfter]]
 == A test, before and after
 
