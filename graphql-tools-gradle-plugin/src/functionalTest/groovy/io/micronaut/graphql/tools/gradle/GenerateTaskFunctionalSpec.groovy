@@ -61,7 +61,7 @@ class GenerateTaskFunctionalSpec extends PluginFunctionalSpec {
                 codegenSpecs.configureEach { rootContracts.convention(RootContracts.NONE) }
                 codegen {
                     packageName = 'example'
-                    typeMappings = [DateTime: 'java.time.Instant']
+                    scalars { DateTime { type = 'java.time.Instant' } }
                     interfaceTypes = ['Node']
                 }
                 codegen('other') {
