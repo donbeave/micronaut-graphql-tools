@@ -457,6 +457,36 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<String> getClientStyle();
 
     /**
+     * Where the generated types of an {@code APOLLO_LEGACY} client are written: {@code FLAT} (the default) or {@code SPLIT}, which writes
+     * the inputs, the enums and the scalar codecs to {@link #getTypePackage()} and the fragments to {@link #getFragmentPackage()}.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getClientPackageLayout();
+
+    /**
+     * The package of the request classes of an {@code APOLLO_LEGACY} client: {@code MODEL} (the default) or {@code SOURCE}, which adds the
+     * dotted directory of the operation document, relative to its operation directory.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getOperationPackages();
+
+    /**
+     * The package of the inputs, enums and scalar codecs of a {@code SPLIT} client. The default is {@code <modelPackage>.type}.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getTypePackage();
+
+    /**
+     * The package of the fragments of a {@code SPLIT} client. The default is {@code <modelPackage>.fragment}.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getFragmentPackage();
+
+    /**
      * The simple name of the generated interface.
      *
      * @return the property
@@ -555,6 +585,10 @@ public abstract class CodegenSpec implements Named {
         putList(map, "operationExcludes", getOperationExcludes());
         put(map, "generateInterface", getGenerateInterface());
         put(map, "clientStyle", getClientStyle());
+        put(map, "clientPackageLayout", getClientPackageLayout());
+        put(map, "operationPackages", getOperationPackages());
+        put(map, "typePackage", getTypePackage());
+        put(map, "fragmentPackage", getFragmentPackage());
         put(map, "clientInterface", getClientInterface());
         put(map, "clientId", getClientId());
         put(map, "clientSchema", getClientSchema());

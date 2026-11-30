@@ -406,7 +406,12 @@ For the documents `query/FindBook.graphql`, `mutation/CreateBook.graphql` and `q
 | `example.fragment.BookParts`
 |===
 
-The check of the generated names runs for each package and names it, so an operation and a fragment of one simple name are two classes in `SPLIT`, and `FLAT` fails with `name-collision`; two fragments whose names differ only in case still collide in the fragment package. Every generated package has a `package-info.java`. One project can keep two clients of one schema in two units, one `FLAT` and one `SPLIT`, as long as their packages differ.
+The check of the generated names runs for each package and names it, so an operation and a fragment of one simple name are two classes in `SPLIT`, and `FLAT` fails with `name-collision`; two fragments whose names differ only in case still collide in the fragment package. Every generated package has a `package-info.java`. One project can keep two clients of one schema in two units, one `FLAT` and one `SPLIT`, as long as their packages differ:
+
+[source,kotlin]
+----
+include::{samples}/client-layouts/packages/build.gradle.kts[tags=packages]
+----
 
 [[codegenClientVerified]]
 === Verified end to end

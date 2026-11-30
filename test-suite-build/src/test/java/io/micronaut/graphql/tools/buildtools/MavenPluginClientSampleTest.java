@@ -108,6 +108,8 @@ class MavenPluginClientSampleTest {
         assertTrue(exists(sample, "target/classes/example/legacy/model/StockOfQuery$Data.class"), "its nested data record:\n" + built.output());
         assertTrue(exists(sample, "target/classes/example/inventory/model/StockOf.class"), "the default style of the other execution:\n" + built.output());
         assertFalse(exists(sample, "target/classes/example/legacy/model/StockOf.class"));
+        assertTrue(exists(sample, "target/classes/example/legacy/model/type/Unit.class"), "the enum is in the type package of the split layout:\n" + built.output());
+        assertFalse(exists(sample, "target/classes/example/legacy/model/Unit.class"));
     }
 
     @Test
