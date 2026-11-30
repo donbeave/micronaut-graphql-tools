@@ -34,7 +34,7 @@ A caller always receives generated records, sealed interfaces and enums, never a
 | <<codegenClientModels,Client models>>
 
 | Fragments
-| A named fragment is an interface that the records which spread it implement. The legacy style makes it one class of the fragment package, shared by every operation, with nested types named as those of a request class and a nested `Fragments` where a nested type spreads fragments; the records that spread it hold it in `fragments()` and no longer implement it.
+| A named fragment is an interface that the records which spread it implement. The legacy style makes it one class of the fragment package, shared by every operation, with nested types named as those of a request class and a nested `Fragments` where a nested type spreads fragments; the records that spread it hold it in `fragments()` and no longer implement it. A fragment on an interface or a union with type-specific selections is a sealed interface with an `As<Type>` member for each type condition.
 | <<codegenClientStyle,Client styles>>
 
 | Enums
@@ -149,6 +149,10 @@ A named fragment is one class of the fragment package, shared by every operation
 
 snippet::example.client.LegacyStyleTest[project-base="test-suite", source="serdeTest", tags="fragment-class", indent="0"]
 
+A fragment on an interface or a union that selects type-specific fields is a sealed interface of the fragment package, with a nested member for each type condition, named `As` and the condition in the order of the document (`ErrorDetails.AsSecurityError`), and one for the other types (`ErrorDetails.AsError`). The common fields are declared on the sealed type, `fragments()` returns the member that `__typename` names, and a caller casts it to reach the type-specific fields, as with a generated-types client:
+
+snippet::example.client.LegacyStyleTest[project-base="test-suite", source="serdeTest", tags="fragment-abstract", indent="0"]
+
 The record of a selection does not implement the fragment, because the class has the name of the fragment: read the fragment through `fragments()`, as a generated-types client does. For the synthetic fragment `fragment ShelfParts on Shelf { id items { id owner { name } ...ItemParts } owner { name } nodes { id next { id } } }` the class is `ShelfParts`, with the nested types `Item`, `Owner`, `Owner1`, `Node` and `Next`, and `ShelfParts.Item.Fragments` holds `itemParts()`.
 
 [[migrationScalars]]
@@ -211,7 +215,7 @@ A subscription operation gets a request class and its result records like any ot
 
 These are open and tracked. Each has a workaround or a narrow trigger.
 
-* A fragment on an interface or a union has a class of the fields that every type of the fragment has. A type-specific selection inside it is not on the fragment record, and the data is on the member record of the selection that spreads it (#985).
+* A fragment on an interface or a union with conditions on interfaces that overlap reads a value as one member only: an object type is read as the member of its own condition, and else as the first condition that names it, so the fields that a second interface condition selects for the same type are not in that member (the member of the selection that spreads the fragment has them).
 * A record that spreads fragments reads the object once for each fragment class. The nested records of a fragment class do not ignore unknown properties, so with Micronaut Serialization set to reject them, an operation that selects more fields below a fragment than the fragment does fails to decode (#986). The default setting decodes it.
 * The compile-time check of a generated client interface does not yet carry the `deprecatedRequiredInputs` tolerance, so a deprecated required input reports `client-schema-invalid` there even when the generation passes (#979). Until it does, leave `generateInterface` off for that client and execute its request classes with `GraphQLHttpClient`.
 * An input type named `Builder`, or a field `name` next to a field `nameInput`, can clash with the nested `Builder` or with the `Input` setter of the legacy builders (#983 and #984). The generated sources then do not compile: rename the type or the field in the schema of the client, or keep that client in the default style.
