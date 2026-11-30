@@ -1,0 +1,54 @@
+fragment SellerParts on BookSeller {
+  name
+  price
+}
+
+fragment BookWithSellers on Book {
+  id
+  title
+  sellers {
+    name
+    ...SellerParts
+  }
+}
+
+fragment BookCard on Book {
+  ...BookWithSellers
+  year
+}
+
+fragment SignInResult on SignInPayload {
+  error {
+    ... on SecurityError {
+      ...SecurityBits
+    }
+    ... on ValidationError {
+      message
+    }
+  }
+}
+
+query FragmentClassBooks {
+  allBooks {
+    ...BookWithSellers
+  }
+}
+
+query FragmentClassRecent {
+  recentBooks(limit: 2) {
+    label
+    ...BookWithSellers
+  }
+}
+
+query FragmentClassCards {
+  recentBooks(limit: 1) {
+    ...BookCard
+  }
+}
+
+mutation FragmentClassSignIn($username: String!, $password: String!) {
+  signIn(username: $username, password: $password) {
+    ...SignInResult
+  }
+}

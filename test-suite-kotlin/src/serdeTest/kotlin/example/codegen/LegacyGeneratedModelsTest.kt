@@ -16,12 +16,20 @@
 package example.codegen
 
 import example.codegen.legacy.LegacyClient
+import example.codegen.legacy.model.BookBasics
+import example.codegen.legacy.model.BookCard
+import example.codegen.legacy.model.BookWithSellers
 import example.codegen.legacy.model.FragmentBooksQuery
+import example.codegen.legacy.model.FragmentClassBooksQuery
+import example.codegen.legacy.model.FragmentClassCardsQuery
+import example.codegen.legacy.model.FragmentClassRecentQuery
+import example.codegen.legacy.model.FragmentClassSignInMutation
 import example.codegen.legacy.model.FragmentOneBookQuery
 import example.codegen.legacy.model.FragmentSignInMutation
 import example.codegen.legacy.model.PartialQuery
 import example.codegen.legacy.model.SecurityErrorCode
 import example.codegen.legacy.model.SignInMutation
+import example.codegen.legacy.model.SignInResult
 import example.codegen.legacyolder.model.SignUpMutation
 import example.codegen.legacyolder.model.ValidationErrorCode
 import io.micronaut.graphql.tools.client.GraphQLHttpClient
@@ -115,11 +123,54 @@ class LegacyGeneratedModelsTest(
         assertEquals(first.sellers.size, first.fragments.bookSellers.sellers.size)
         assertEquals(first.sellers[0].name, first.fragments.bookSellers.sellers[0].name)
         assertEquals(2, data.recentBooks.size)
-        val shared: FragmentBooksQuery.BookBasics = data.recentBooks[0].fragments.bookBasics
+        val shared: BookBasics = data.recentBooks[0].fragments.bookBasics
         assertEquals(first.fragments.bookBasics.javaClass, shared.javaClass)
+        assertEquals(BookBasics::class.java, shared.javaClass)
         assertEquals(data.recentBooks[0].title, shared.title)
-        val asInterface: example.codegen.legacy.model.BookBasics = first
-        assertEquals(first.id, asInterface.id())
+    }
+
+    private fun describe(seller: BookWithSellers.Seller): String = "${seller.name}:${seller.price}"
+
+    @Test
+    fun twoOperationsThatSpreadOneFragmentReturnOneClassAndOneHelperTakesTheValueOfBoth() {
+        val books = http.executeBlocking(FragmentClassBooksQuery(FragmentClassBooksQuery.Variables())).dataOrThrow()
+        val recent = http.executeBlocking(FragmentClassRecentQuery(FragmentClassRecentQuery.Variables())).dataOrThrow()
+
+        val one = books.allBooks[0]
+        val two = recent.recentBooks[0]
+        assertEquals(BookWithSellers::class.java, one.fragments.bookWithSellers.javaClass)
+        assertEquals(BookWithSellers::class.java, two.fragments.bookWithSellers.javaClass)
+        val fromOne: BookWithSellers.Seller = one.sellers[0]
+        val fromTwo: BookWithSellers.Seller = two.sellers[0]
+        assertEquals(describe(fromOne), describe(one.fragments.bookWithSellers.sellers[0]))
+        assertEquals(describe(fromTwo), describe(two.fragments.bookWithSellers.sellers[0]))
+        assertEquals(one.title, one.fragments.bookWithSellers.title)
+        assertTrue(two.label.isNotEmpty())
+    }
+
+    @Test
+    fun aFragmentSpreadInsideAFragmentAndInsideAListIsReadFromTheSameObject() {
+        val book = http.executeBlocking(FragmentClassCardsQuery(FragmentClassCardsQuery.Variables())).dataOrThrow().recentBooks[0]
+
+        val card: BookCard = book.fragments.bookCard
+        assertEquals(book.year, card.year)
+        val inner: BookWithSellers = card.fragments.bookWithSellers
+        assertEquals(book.title, inner.title)
+        val seller = inner.sellers[0]
+        assertEquals(seller.name, seller.fragments.sellerParts.name)
+        assertEquals(seller.price, seller.fragments.sellerParts.price)
+        assertEquals(book.sellers[0].fragments.sellerParts, seller.fragments.sellerParts)
+    }
+
+    @Test
+    fun aFragmentSpreadInsideAnAbstractSelectionOfAFragmentIsReadByTheMember() {
+        val data = http.executeBlocking(FragmentClassSignInMutation(FragmentClassSignInMutation.Variables("test", "wrong"))).dataOrThrow()
+
+        val result: SignInResult = data.signIn.fragments.signInResult
+        val error = assertInstanceOf(SignInResult.AsSecurityError::class.java, result.error)
+        assertEquals(error.message, error.fragments.securityBits.message)
+        assertEquals("INCORRECT_CREDENTIALS", error.fragments.securityBits.securityCode.rawValue())
+        assertEquals(SignInResult.AsSecurityError::class.java, data.signIn.error!!.javaClass)
     }
 
     @Test
