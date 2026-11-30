@@ -74,7 +74,7 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
     @Override
     public void apply(Project project) {
         GraphQLToolsExtension extension = project.getExtensions().create(EXTENSION_NAME, GraphQLToolsExtension.class);
-        extension.getVersion().convention(pluginVersion());
+        String version = pluginVersion();
         extension.getAddRuntimeDependency().convention(true);
         extension.getSchemaDirs().convention(project.getLayout().getProjectDirectory().dir("src/main/resources/graphql"));
 
@@ -90,14 +90,14 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         });
         project.getConfigurations().resolvable(DEPENDENCY_CLASSPATH_CONFIGURATION, c ->
                 c.setDescription("The dependencies of the project, as jars, whose type mappings the GraphQL code generator reads."));
-        project.getDependencies().addProvider(CODEGEN_CONFIGURATION, extension.getVersion().map(v -> coordinate(CODEGEN_ARTIFACT, v)));
+        project.getDependencies().add(CODEGEN_CONFIGURATION, coordinate(CODEGEN_ARTIFACT, version));
 
         extension.getCodegenSpecs().all(spec -> configure(project, extension, spec));
         CompileTimeWiring.wire(project, extension);
 
         project.getPluginManager().withPlugin("java", plugin -> {
             configureDependencyClasspath(project);
-            extension.getCodegenSpecs().all(spec -> addRuntimeDependency(project, extension, spec));
+            extension.getCodegenSpecs().all(spec -> addRuntimeDependency(project, extension, spec, version));
             extension.getCodegenSpecs().all(spec -> wireResources(project, extension, spec));
             wire(project, extension, JAVA, mainSourceSet(project).getJava());
         });
@@ -177,13 +177,12 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         return "generate" + specName.substring(0, 1).toUpperCase(Locale.ROOT) + specName.substring(1) + "GraphQL";
     }
 
-    private static void addRuntimeDependency(Project project, GraphQLToolsExtension extension, CodegenSpec spec) {
+    private static void addRuntimeDependency(Project project, GraphQLToolsExtension extension, CodegenSpec spec, String version) {
         Provider<String> notation = extension.getAddRuntimeDependency().zip(spec.getEnabled(), (add, on) -> add && on).flatMap(add -> {
             if (!add) {
                 return project.getProviders().provider(() -> null);
             }
-            return spec.getMode().orElse(SERVER).zip(extension.getVersion(), (mode, version) ->
-                    coordinate(CLIENT.equals(mode) ? CLIENT_ARTIFACT : RUNTIME_ARTIFACT, version));
+            return spec.getMode().orElse(SERVER).map(mode -> coordinate(CLIENT.equals(mode) ? CLIENT_ARTIFACT : RUNTIME_ARTIFACT, version));
         });
         project.getDependencies().addProvider("implementation", notation);
     }
