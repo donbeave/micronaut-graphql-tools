@@ -32,7 +32,7 @@ public interface Emitter {
      *
      * @return the language
      */
-    Language language();
+    Language getLanguage();
 
     /**
      * Emits the files of an IR.

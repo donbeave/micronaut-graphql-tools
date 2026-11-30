@@ -71,7 +71,7 @@ final class JavaEmitter implements Emitter {
     private static final String JSPECIFY = "org.jspecify.annotations";
 
     @Override
-    public Language language() {
+    public Language getLanguage() {
         return Language.JAVA;
     }
 

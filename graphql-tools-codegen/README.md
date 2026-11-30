@@ -42,12 +42,12 @@ Each package that holds a generated type gets a `package-info.java`.
 
 ## Adding an emitter
 
-An emitter implements `Emitter` (`language()` and `emit(Ir, Options)`): the input is the IR and the options that concern
+An emitter implements `Emitter` (`getLanguage()` and `emit(Ir, Options)`): the input is the IR and the options that concern
 emission, the output is `GeneratedFile`s (a path with `/` separators and the text), and no type of a source language appears in
 the signature. An emitter writes the syntax of the IR nodes and makes no naming or mapping decision; the rules decided those
 while lowering the schema. To add one for a language:
 
-1. Write the class next to `JavaEmitter`, return its language from `language()` and sort the files by path.
+1. Write the class next to `JavaEmitter`, return its language from `getLanguage()` and sort the files by path.
 2. Register it in `Emitters.forLanguage`; `GraphQLCodeGenerator` picks the emitter of the `language` option and writes no
    source file for a language without one.
 3. Test it with the golden harness: `GoldenFiles.assertEmits(case, emitter, ir, options)` compares its files with

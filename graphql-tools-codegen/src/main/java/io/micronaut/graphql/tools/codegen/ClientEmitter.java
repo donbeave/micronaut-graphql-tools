@@ -106,7 +106,7 @@ final class ClientEmitter implements Emitter {
     private static final String READER = "Reader";
 
     @Override
-    public Language language() {
+    public Language getLanguage() {
         return Language.JAVA;
     }
 

@@ -167,14 +167,14 @@ class GoldenHarnessSpec extends Specification {
         given:
         Emitter groovy = new Emitter() {
             @Override
-            Language language() { Language.GROOVY }
+            Language getLanguage() { Language.GROOVY }
 
             @Override
             List<GeneratedFile> emit(Ir ir, Options options) { GROOVY }
         }
 
         expect:
-        groovy.language() == Language.GROOVY
+        groovy.language == Language.GROOVY
         def files = new GoldenFiles().assertEmits('sample-groovy', groovy, Ir.EMPTY, Options.builder().packageName('com.example').build())
         new GroovyInMemoryCompiler().assertCompiles(files)
     }
