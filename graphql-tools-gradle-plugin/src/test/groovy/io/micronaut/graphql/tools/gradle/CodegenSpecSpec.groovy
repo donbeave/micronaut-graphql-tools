@@ -42,6 +42,7 @@ import java.lang.reflect.Method
 
 class CodegenSpecSpec extends Specification {
 
+    /** The getters of the spec that are not options: the plugin's own paths and flags, and the name. */
     private static final Set<String> NOT_OPTIONS = ['Name', 'SchemaDirs', 'OperationDirs', 'Enabled', 'PublishTypeMappings', 'OutputDirectory', 'ResourcesDirectory', 'Class'] as Set
 
     def "the spec has one property for each component of the Options record, and nothing else"() {
@@ -135,6 +136,7 @@ class CodegenSpecSpec extends Specification {
         spec.includes.set(['**/*.graphqls'])
         spec.excludes.set(['**/internal/**'])
         spec.commentsAsDescriptions.set(true)
+        spec.typeMappingsFromDependencies.set(false)
         spec.operationIncludes.set(['ops/**/*.graphql'])
         spec.operationExcludes.set(['**/draft/**'])
         spec.generateInterface.set(true)
@@ -173,6 +175,7 @@ class CodegenSpecSpec extends Specification {
                 .typeMappings([DateTime: 'java.time.Instant', Url: 'java.net.URI']).nameConstants(NameConstants.TYPES)
                 .includes(['**/*.graphqls']).excludes(['**/internal/**']).commentsAsDescriptions(true)
                 .operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
+                .typeMappingsFromDependencies(false)
                 .generateInterface(true).clientStyle(ClientStyle.APOLLO_LEGACY).clientPackageLayout(ClientPackageLayout.SPLIT)
                 .operationPackages(OperationPackages.SOURCE).typePackage('example.types').fragmentPackage('example.parts').clientInterface('BookClient').clientId('books').clientSchema('books-schema')
                 .duplicateTypes(DuplicateTypes.MERGE).duplicateOperations(DuplicateOperations.DEDUPLICATE)
