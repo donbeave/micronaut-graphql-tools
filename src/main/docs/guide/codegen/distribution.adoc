@@ -58,12 +58,12 @@ The plugin, the dependencies and the generation of the Gradle build, in the two 
 
 [source,groovy,subs="verbatim,attributes",role="multi-language-sample"]
 ----
-include::{samples}/codegen-application/modes/groovy-dsl/build.gradle.groovy[tags=plugin;dependencies;codegen]
+include::{samples}/codegen-application/modes/groovy-dsl/build.gradle.groovy[tags=imports;plugin;dependencies;codegen]
 ----
 
 [source,kotlin,subs="verbatim,attributes",role="multi-language-sample"]
 ----
-include::{samples}/codegen-application/build.gradle.kts[tags=plugin;dependencies;codegen]
+include::{samples}/codegen-application/build.gradle.kts[tags=imports;plugin;dependencies;codegen]
 ----
 
 The settings of the Groovy DSL, for Maven Local:

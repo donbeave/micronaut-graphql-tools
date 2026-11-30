@@ -15,6 +15,22 @@
  */
 package io.micronaut.graphql.tools.gradle;
 
+import io.micronaut.graphql.tools.gradle.options.Compatibility;
+import io.micronaut.graphql.tools.gradle.options.DuplicateTypes;
+import io.micronaut.graphql.tools.gradle.options.InputOmission;
+import io.micronaut.graphql.tools.gradle.options.Language;
+import io.micronaut.graphql.tools.gradle.options.Mode;
+import io.micronaut.graphql.tools.gradle.options.ModelStyle;
+import io.micronaut.graphql.tools.gradle.options.NameConstants;
+import io.micronaut.graphql.tools.gradle.options.RootContracts;
+import io.micronaut.graphql.tools.gradle.options.SealedAbstractTypes;
+import io.micronaut.graphql.tools.gradle.options.TypeContracts;
+import io.micronaut.graphql.tools.gradle.options.client.ClientPackageLayout;
+import io.micronaut.graphql.tools.gradle.options.client.ClientStyle;
+import io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs;
+import io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations;
+import io.micronaut.graphql.tools.gradle.options.client.OperationPackages;
+import io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars;
 import org.gradle.api.Named;
 import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
@@ -30,7 +46,8 @@ import java.util.TreeMap;
 /**
  * One code generation: the options of the generator, the schema directories and the output directory. Every option has the name
  * of the component of the generator's {@code Options} record; an option that is not set has the default of the generator, and so does a list option that is empty. An enum
- * option takes the constant name, for example {@code "KOTLIN"}.
+ * option is a property of an enum of {@code io.micronaut.graphql.tools.gradle.options}, for example {@code language = Language.KOTLIN}; the Maven parameters and the generator's
+ * option map keep the constant name as a string.
  */
 public abstract class CodegenSpec implements Named {
 
@@ -118,7 +135,7 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getLanguage();
+    public abstract Property<Language> getLanguage();
 
     /**
      * A preset that changes the defaults of {@code modelStyle}, {@code resolverReturnType}, {@code environmentParameter} and
@@ -126,14 +143,14 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getCompatibility();
+    public abstract Property<Compatibility> getCompatibility();
 
     /**
      * {@code SERVER} (the default) or {@code CLIENT}.
      *
      * @return the property
      */
-    public abstract Property<String> getMode();
+    public abstract Property<Mode> getMode();
 
     /**
      * The Java package of the generated sources. Required: the generator reports an error when it is empty.
@@ -175,7 +192,7 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getModelStyle();
+    public abstract Property<ModelStyle> getModelStyle();
 
     /**
      * The selectors of the object types that are generated as non-sealed interfaces: an SDL type name, or a directive name with a leading @ for every object type that applies it.
@@ -189,7 +206,7 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getSealedAbstractTypes();
+    public abstract Property<SealedAbstractTypes> getSealedAbstractTypes();
 
     /**
      * {@code NONE} (the default) or {@code ARGUMENT_VALUE}: whether a nullable input field is an {@code ArgumentValue}, which tells a
@@ -197,7 +214,7 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getInputOmission();
+    public abstract Property<InputOmission> getInputOmission();
 
     /**
      * The input fields that {@code inputOmission} {@code ARGUMENT_VALUE} applies to, as {@code Type.field} with {@code *} for either part;
@@ -233,7 +250,7 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getRootContracts();
+    public abstract Property<RootContracts> getRootContracts();
 
     /**
      * The name of a resolver contract, with placeholders; see the generator's {@code Options}.
@@ -336,7 +353,7 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getTypeContracts();
+    public abstract Property<TypeContracts> getTypeContracts();
 
     /**
      * The fields that a type contract resolves although they have no arguments: an SDL type name, {@code Type.field} or
@@ -381,7 +398,7 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getUnmappedScalars();
+    public abstract Property<UnmappedScalars> getUnmappedScalars();
 
     /**
      * The codec class of a custom scalar in client mode, keyed by the SDL name of the scalar: the qualified name of a
@@ -396,7 +413,7 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getNameConstants();
+    public abstract Property<NameConstants> getNameConstants();
 
     /**
      * Whether the type mappings file of each dependency of the project is read. The plugin gives the generator the jars and class
@@ -455,7 +472,7 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getClientStyle();
+    public abstract Property<ClientStyle> getClientStyle();
 
     /**
      * Where the generated types of an {@code APOLLO_LEGACY} client are written: {@code FLAT} (the default) or {@code SPLIT}, which writes
@@ -463,7 +480,7 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getClientPackageLayout();
+    public abstract Property<ClientPackageLayout> getClientPackageLayout();
 
     /**
      * The package of the request classes of an {@code APOLLO_LEGACY} client: {@code MODEL} (the default) or {@code SOURCE}, which adds the
@@ -471,7 +488,7 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getOperationPackages();
+    public abstract Property<OperationPackages> getOperationPackages();
 
     /**
      * The package of the inputs, enums and scalar codecs of a {@code SPLIT} client. The default is {@code <modelPackage>.type}.
@@ -514,7 +531,7 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getDuplicateTypes();
+    public abstract Property<DuplicateTypes> getDuplicateTypes();
 
     /**
      * What to do with an operation defined in more than one operation document, in client mode: {@code ERROR} (the default), or
@@ -522,7 +539,7 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getDuplicateOperations();
+    public abstract Property<DuplicateOperations> getDuplicateOperations();
 
     /**
      * What to do with a deprecated required input field or argument, in client mode: {@code ERROR} (the default), or
@@ -530,7 +547,7 @@ public abstract class CodegenSpec implements Named {
      *
      * @return the property
      */
-    public abstract Property<String> getDeprecatedRequiredInputs();
+    public abstract Property<DeprecatedRequiredInputs> getDeprecatedRequiredInputs();
 
     /**
      * The options in their string form: the keys of the generator's {@code Options.fromMap}, only for the options that are set.
@@ -601,7 +618,8 @@ public abstract class CodegenSpec implements Named {
 
     private static void put(Map<String, String> map, String key, Property<?> property) {
         if (property.isPresent()) {
-            map.put(key, String.valueOf(property.get()));
+            Object value = property.get();
+            map.put(key, value instanceof Enum<?> constant ? constant.name() : String.valueOf(value));
         }
     }
 

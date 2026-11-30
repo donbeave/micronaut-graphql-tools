@@ -83,7 +83,7 @@ In Gradle, a spec is a unit. The `main` spec is the one of `graphqlTools { codeg
 
 [source,kotlin]
 ----
-include::{samples}/gradle-plugin-client/build.gradle.kts[tags=consumer]
+include::{samples}/gradle-plugin-client/build.gradle.kts[tags=imports;consumer]
 ----
 
 In Maven, a unit is an `<execution>` with its own `<id>`, package and output directory. Only one execution publishes the type mappings file of the module, so the others set `publishTypeMappings` to `false`. The third execution of this sample is the legacy-style client:

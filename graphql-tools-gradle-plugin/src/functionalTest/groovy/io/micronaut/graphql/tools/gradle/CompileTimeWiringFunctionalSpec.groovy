@@ -157,6 +157,9 @@ class CompileTimeWiringFunctionalSpec extends PluginFunctionalSpec {
         settings()
         schema()
         write('build.gradle.kts', """
+            import io.micronaut.graphql.tools.gradle.options.*
+            import io.micronaut.graphql.tools.gradle.options.client.*
+
             plugins {
                 id("org.jetbrains.kotlin.jvm") version "${System.getProperty('plugin.kotlin')}"
                 id("io.micronaut.graphql.tools")
@@ -180,7 +183,7 @@ class CompileTimeWiringFunctionalSpec extends PluginFunctionalSpec {
 
         when:
         def defaults = build(CURRENT, 'report').output
-        write('build.gradle.kts', project.resolve('build.gradle.kts').text.replace('codegen { }', 'codegen { language = "KOTLIN" }'))
+        write('build.gradle.kts', project.resolve('build.gradle.kts').text.replace('codegen { }', 'codegen { language = Language.KOTLIN }'))
         def explicit = build(CURRENT, 'report').output
 
         then:

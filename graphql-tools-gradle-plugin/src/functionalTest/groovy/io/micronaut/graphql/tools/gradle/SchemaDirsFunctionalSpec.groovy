@@ -45,7 +45,7 @@ type Item {
     private String kotlinClient(String set) {
         kotlinBuild("""
             codegen("catalog") {
-                mode = "CLIENT"
+                mode = Mode.CLIENT
                 packageName = "example.catalog"
                 $set
             }
@@ -55,6 +55,8 @@ type Item {
 
     private String groovyBuild(String extension) {
         """
+            import io.micronaut.graphql.tools.gradle.options.*
+
             plugins {
                 id 'java'
                 id 'io.micronaut.graphql.tools'
@@ -65,7 +67,7 @@ type Item {
             }
             graphqlTools {
                 addRuntimeDependency = false
-                codegenSpecs.configureEach { rootContracts.convention("NONE") }
+                codegenSpecs.configureEach { rootContracts.convention(RootContracts.NONE) }
                 $extension
             }
         """.stripIndent()
@@ -105,7 +107,7 @@ type Item {
         projectFiles()
         write('build.gradle', groovyBuild("""
             codegen('catalog') {
-                mode = 'CLIENT'
+                mode = Mode.CLIENT
                 packageName = 'example.catalog'
                 $set
             }
