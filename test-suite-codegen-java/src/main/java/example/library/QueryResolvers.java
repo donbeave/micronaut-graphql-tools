@@ -21,6 +21,7 @@ import example.generated.model.Citation;
 import example.generated.model.Node;
 import example.generated.model.Note;
 import example.generated.model.SearchResult;
+import example.generated.model.Shelf;
 import example.generated.model.BookFilter;
 import example.generated.resolver.BookQueryResolver;
 import example.generated.resolver.BooksQueryResolver;
@@ -28,6 +29,7 @@ import example.generated.resolver.CitationsQueryResolver;
 import example.generated.resolver.NodeQueryResolver;
 import example.generated.resolver.NotesQueryResolver;
 import example.generated.resolver.SearchQueryResolver;
+import example.generated.resolver.ShelfQueryResolver;
 import example.generated.resolver.StartedQueryResolver;
 import io.micronaut.core.annotation.Nullable;
 import jakarta.inject.Singleton;
@@ -109,6 +111,14 @@ public final class QueryResolvers {
         @Override
         public Instant started() {
             return Library.STARTED;
+        }
+    }
+
+    @Singleton
+    public record ShelfQuery() implements ShelfQueryResolver {
+        @Override
+        public @Nullable Shelf shelf(String id) {
+            return "s1".equals(id) ? new Shelf("s1", true, "Atlas") : null;
         }
     }
 }
