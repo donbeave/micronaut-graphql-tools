@@ -9,6 +9,7 @@ graphqlTools {
     codegen("records") {
         mode = "CLIENT"
         packageName = "example.records"
+        publishTypeMappings = false   // a module has one type mappings file: one spec publishes it
     }
 }
 // end::styles[]

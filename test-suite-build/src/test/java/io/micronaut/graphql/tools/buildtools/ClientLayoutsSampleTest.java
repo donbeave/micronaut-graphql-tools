@@ -32,7 +32,7 @@ class ClientLayoutsSampleTest {
     void everyLayoutOfTheGuideGeneratesAndCompiles() {
         GradleSample sample = GradleSample.copyOf(SAMPLE, "layouts");
 
-        BuildResult built = sample.build("compileJava");
+        BuildResult built = sample.build("build");
 
         assertCompiled(sample, "client-a", "example/a/model/Books");
         assertCompiled(sample, "client-b", "example/b/model/Books");
