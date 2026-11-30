@@ -71,6 +71,8 @@ class AttemptTimeline {
             throw failed(test, failure, stuck.get())
         } finally {
             watchdog.interrupt()
+            watchdog.join()
+            Thread.interrupted()
         }
     }
 
