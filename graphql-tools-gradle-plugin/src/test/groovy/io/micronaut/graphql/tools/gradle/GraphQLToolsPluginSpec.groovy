@@ -22,7 +22,7 @@ import spock.lang.Specification
 
 class GraphQLToolsPluginSpec extends Specification {
 
-    def "the default version of the generator is the version of the plugin"() {
+    def "the generator is declared at the version of the plugin"() {
         given:
         def project = ProjectBuilder.builder().build()
 
@@ -30,7 +30,7 @@ class GraphQLToolsPluginSpec extends Specification {
         project.pluginManager.apply('io.micronaut.graphql.tools')
 
         then:
-        project.extensions.getByType(GraphQLToolsExtension).version.get() == System.getProperty('plugin.version')
+        !GraphQLToolsExtension.methods*.name.contains('getVersion')
         project.configurations.graphqlToolsCodegen.dependencies.collect { "${it.group}:${it.name}:${it.version}" } ==
                 ["io.micronaut.graphql.tools:micronaut-graphql-tools-codegen:${System.getProperty('plugin.version')}"]
     }

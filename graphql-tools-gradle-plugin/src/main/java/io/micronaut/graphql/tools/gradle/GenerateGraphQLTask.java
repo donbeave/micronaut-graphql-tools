@@ -132,7 +132,7 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
 
     /**
      * The GraphQL tools artifacts that the generator class path, the compile class path and the annotation processor path of the project
-     * resolve to, as {@code name:version} in a stable order.
+     * resolve to, as {@code configuration:name:version} in a stable order.
      *
      * @return the resolved artifacts
      */
