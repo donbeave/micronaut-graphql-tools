@@ -182,6 +182,30 @@ class ClientPackageLayoutSpec extends Specification {
                 ['example.type', 'example.fragment']
     }
 
+    def "the client interface, the scalar codecs and the builders work across the packages"() {
+        given:
+        def work = Files.createTempDirectory('layout')
+        Files.createDirectories(work.resolve('schema'))
+        Files.createDirectories(work.resolve('ops/query'))
+        Files.writeString(work.resolve('schema/schema.graphqls'), '''scalar Date
+            type Query { events(range: Range): [Event!]! }
+            type Event { id: ID! at: Date! }
+            input Range { from: Date to: Date }''')
+        Files.writeString(work.resolve('ops/query/Events.graphql'), 'query Events($range: Range) { events(range: $range) { id at } }')
+        def options = options(ClientPackageLayout.SPLIT, OperationPackages.SOURCE).toBuilder().generateInterface(true)
+                .typeMappings([Date: 'java.time.LocalDate']).scalarWireForms([Date: 'STRING']).build()
+
+        when:
+        def result = run(options, work.resolve('schema'), work.resolve('ops'))
+        def files = result.files()
+
+        then:
+        result.diagnostics().findAll { it.isError() }.isEmpty()
+        paths(files) == ['example/Client.java', 'example/query/EventsQuery.java', 'example/type/DateWire.java', 'example/type/Range.java']
+        files.find { it.path() == 'example/Client.java' }.content().contains('import example.query.EventsQuery')
+        ClientCompilation.plain(Files.createTempDirectory('layout'), files).success
+    }
+
     private static Path collisionWork(String document) {
         def work = Files.createTempDirectory('layout')
         Files.createDirectories(work.resolve('schema'))
