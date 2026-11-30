@@ -71,7 +71,7 @@ class AttemptTimeline {
     private fun elapsed() = (System.nanoTime() - started) / 1_000_000
 
     private fun threads() = Thread.getAllStackTraces().entries
-        .filter { it.key.name.matches(Regex(".*(EventLoop|executor|Test worker|scheduled).*")) }
+        .filter { it.key.name.matches(Regex(".*(EventLoop|executor|Test worker|scheduled|Dispatcher|pool).*")) }
         .map { e -> "${e.key.name} ${e.key.state} " + e.value.take(4).joinToString(" < ") }
         .sorted()
         .joinToString("\n")
