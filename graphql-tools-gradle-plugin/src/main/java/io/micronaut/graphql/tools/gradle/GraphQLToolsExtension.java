@@ -46,7 +46,10 @@ public abstract class GraphQLToolsExtension {
      */
     @Inject
     public GraphQLToolsExtension(ObjectFactory objects) {
-        this.codegenSpecs = objects.domainObjectContainer(CodegenSpec.class, name -> objects.newInstance(CodegenSpec.class, name));
+        this.codegenSpecs = objects.domainObjectContainer(CodegenSpec.class, name -> {
+            PathGuards.checkSpecName(name);
+            return objects.newInstance(CodegenSpec.class, name);
+        });
     }
 
     /**
@@ -90,6 +93,7 @@ public abstract class GraphQLToolsExtension {
      * @param action the configuration
      */
     public void codegen(String name, Action<? super CodegenSpec> action) {
+        PathGuards.checkSpecName(name);
         if (!codegenSpecs.getNames().contains(name)) {
             codegenSpecs.register(name);
         }
