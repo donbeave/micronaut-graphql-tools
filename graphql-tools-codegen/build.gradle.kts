@@ -173,6 +173,12 @@ tasks.named<Test>("test") {
     systemProperty("codegen.version", project.version.toString())
     systemProperty("codegen.readme", layout.projectDirectory.file("README.md").asFile.absolutePath)
     inputs.file(layout.projectDirectory.file("README.md")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("codegenReadme")
+    // CodegenGuideSpec reads the code generation pages of the guide and the samples and golden files that they include.
+    systemProperty("codegen.repository", rootProject.layout.projectDirectory.asFile.absolutePath)
+    inputs.files(rootProject.layout.projectDirectory.dir("src/main/docs/guide").asFileTree.matching { include("codegen.adoc", "codegen/**") })
+        .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("codegenGuide")
+    inputs.files(rootProject.layout.projectDirectory.dir("test-suite-build/samples").asFileTree.matching { include("codegen-application*/**", "client-layouts/**", "gradle-plugin-client/**", "maven-plugin-*/**") })
+        .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("codegenGuideSamples")
     inputs.files(layout.projectDirectory.dir("src/main/java").asFileTree)
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("codegenSources")

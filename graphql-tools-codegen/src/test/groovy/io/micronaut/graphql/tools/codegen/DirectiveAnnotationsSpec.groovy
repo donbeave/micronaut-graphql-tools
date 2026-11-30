@@ -28,25 +28,7 @@ class DirectiveAnnotationsSpec extends Specification {
 
     @TempDir Path dir
 
-    static final String SCHEMA = '''directive @auth(role: String!, level: Int) on FIELD_DEFINITION | OBJECT | INPUT_FIELD_DEFINITION
-directive @audited on FIELD_DEFINITION | ENUM
-
-enum Color @audited { RED }
-
-input BookInput {
-  title: String! @auth(role: "A")
-}
-
-type Book @auth(role: "say \\"hi\\"") {
-  id: ID!
-  title: String! @auth(role: "READER", level: 3)
-}
-
-type Query {
-  book(id: ID!): Book @auth(role: "ADMIN", level: 2)
-  color: Color
-}
-'''
+    static final String SCHEMA = DirectiveAnnotationsSpec.getResourceAsStream('/schema/directive-annotations.graphqls').text
 
     static final String SECURED = 'com.example.Secured("{{role}}")'
 
