@@ -35,7 +35,7 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 a
   and the string form the record has (`Property<String>` for strings and enums, `Property<Boolean>`, `ListProperty<String>`,
   `MapProperty<String, String>`); an option that is not set has the default of the generator. A spec test reads the
   `Options` record and fails when a component has no property or a property has no component. The spec also has
-  `schemaDirs` (default `graphqlTools.schemaDirs`, which defaults to `src/main/resources/graphql`), `operationDirs` (client mode: the
+  `schemaDirs` (default `graphqlTools.schemaDirs`, which defaults to `src/main/resources/graphql`; a directory that is set with `from`, `setFrom` or assignment replaces the default, and the extension and the spec have no convention on the collection), `operationDirs` (client mode: the
   directories of the operation documents, which may be outside the project; empty means `schemaDirs`; the property is no option), `outputDirectory`
   (default `build/generated/sources/graphqlTools/<name>`), `resourcesDirectory`, `enabled` (default `true`; a disabled spec skips its task and
   adds no source directory, resource and dependency, so a build with only named specs sets `codegen { enabled = false }` for `main`) and
@@ -76,7 +76,7 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. Gradle 8.14 a
 - `GenerateAction` and `GenerateParameters`: the worker (`classLoaderIsolation`). The parameters hold files and strings only;
   the worker reads the options with `Options.fromMap`, validates the options, selects the schema files, runs the generator and writes each generated file whose content changed. An
   error diagnostic fails the build with every message, naming the option or the schema file.
-- `CompileTimeWiring`, `SchemaDirsArguments`: pass `graphqlTools.schemaDirs` and the project directory to the processor as
+- `CompileTimeWiring`, `SchemaDirsArguments`: pass the effective schema directories of the spec `main` (its `schemaDirs`, else `graphqlTools.schemaDirs`, else `src/main/resources/graphql`; a build without a spec `main` gets `graphqlTools.schemaDirs` or the default) and the project directory to the processor as
   `micronaut.graphql.tools.processor.schema.dirs` and `micronaut.graphql.tools.processor.module.dir`: as `-A` options of `javac`
   (a `CommandLineArgumentProvider` that is an input of `compileJava`), as a system property of the Groovy compiler's JVM, as a `ksp`
   argument and as a `kapt` argument. A compiler is wired only when the processor (`micronaut-graphql-tools-processor`) is

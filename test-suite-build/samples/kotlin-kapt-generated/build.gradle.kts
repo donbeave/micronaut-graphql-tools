@@ -41,6 +41,6 @@ graphqlTools {
     codegen {
         language = "KOTLIN"
         packageName = "example.api"
-        schemaDirs.setFrom("src/main/resources/graphql")
+        schemaDirs.from("src/main/resources/graphql")
     }
 }

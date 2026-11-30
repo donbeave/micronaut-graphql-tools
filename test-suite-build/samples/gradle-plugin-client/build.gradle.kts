@@ -34,7 +34,7 @@ graphqlTools {
     codegen {
         mode = "CLIENT"
         packageName = "example.catalog"
-        schemaDirs.setFrom("src/main/graphql/catalog")
+        schemaDirs.from("src/main/graphql/catalog")
     }
 }
 // end::client-spec[]
@@ -46,7 +46,7 @@ graphqlTools {
         mode = "CLIENT"
         clientStyle = "APOLLO_LEGACY"
         packageName = "example.legacy"
-        schemaDirs.setFrom("src/main/graphql/catalog")
+        schemaDirs.from("src/main/graphql/catalog")
     }
 }
 // end::client-styles[]

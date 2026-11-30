@@ -35,6 +35,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.Locale;
 import java.util.Properties;
 
@@ -76,7 +77,6 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         GraphQLToolsExtension extension = project.getExtensions().create(EXTENSION_NAME, GraphQLToolsExtension.class);
         extension.getVersion().convention(pluginVersion());
         extension.getAddRuntimeDependency().convention(true);
-        extension.getSchemaDirs().convention(project.getLayout().getProjectDirectory().dir("src/main/resources/graphql"));
 
         Configuration bucket = project.getConfigurations().dependencyScope(CODEGEN_CONFIGURATION, c ->
                 c.setDescription("The dependencies of the GraphQL code generator, which runs in an isolated worker.")).get();
@@ -105,12 +105,23 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         project.getPluginManager().withPlugin("org.jetbrains.kotlin.jvm", plugin -> wire(project, extension, KOTLIN, extensionOf(project, "kotlin")));
     }
 
+    static FileCollection effectiveSchemaDirs(Project project, GraphQLToolsExtension extension, CodegenSpec spec) {
+        return project.files((Callable<FileCollection>) () -> {
+            if (spec != null && !spec.getSchemaDirs().getFrom().isEmpty()) {
+                return spec.getSchemaDirs();
+            }
+            if (!extension.getSchemaDirs().getFrom().isEmpty()) {
+                return extension.getSchemaDirs();
+            }
+            return project.files(project.getLayout().getProjectDirectory().dir("src/main/resources/graphql"));
+        });
+    }
+
     private static void configure(Project project, GraphQLToolsExtension extension, CodegenSpec spec) {
         // The default is Java in every project: a Kotlin or Groovy project that keeps it compiles the Java output (mixed compilation).
         spec.getEnabled().convention(true);
         spec.getPublishTypeMappings().convention(true);
         spec.getLanguage().convention(JAVA);
-        spec.getSchemaDirs().convention(extension.getSchemaDirs());
         spec.getOutputDirectory().convention(project.getLayout().getBuildDirectory().dir("generated/sources/graphqlTools/" + spec.getName()));
         spec.getResourcesDirectory().convention(project.getLayout().getBuildDirectory().dir("generated/resources/graphqlTools/" + spec.getName()));
         project.getTasks().register(taskName(spec.getName()), GenerateGraphQLTask.class, task -> {
@@ -118,7 +129,7 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
             task.setGroup("build");
             Provider<Boolean> enabled = spec.getEnabled();
             task.onlyIf("the spec '" + spec.getName() + "' is enabled", t -> enabled.get());
-            task.getSchemaDirectories().from(spec.getSchemaDirs());
+            task.getSchemaDirectories().from(effectiveSchemaDirs(project, extension, spec));
             task.getOperationDirectories().from(spec.getMode().orElse(SERVER).map(mode ->
                     CLIENT.equals(mode) ? (FileCollection) spec.getOperationDirs() : project.files()));
             task.getOperationDirectoriesConfigured().set(spec.getMode().orElse(SERVER).zip(spec.getOperationDirs().getElements(),
