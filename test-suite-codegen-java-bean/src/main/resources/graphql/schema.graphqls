@@ -1,0 +1,93 @@
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+"Marks an object type that a hand-written class implements."
+directive @open on OBJECT
+
+scalar Instant
+
+interface Node {
+  id: ID!
+}
+
+enum Genre {
+  FICTION
+  SCIENCE
+  HISTORY
+}
+
+type Author implements Node {
+  id: ID!
+  name: String!
+  born: Instant
+}
+
+type Book implements Node {
+  id: ID!
+  title: String!
+  subtitle: String
+  genre: Genre!
+  author: Author!
+  year: Int!
+  "Computed by the generated type contract: it is not a record component."
+  summary: String!
+  reviews(first: Int = 10): [Review!]!
+}
+
+type Review implements Node {
+  id: ID!
+  stars: Int!
+  text: String
+}
+
+"A note is a hand-written class: the generator writes an interface for it."
+type Note @open {
+  id: ID!
+  text: String!
+}
+
+union SearchResult = Book | Author
+
+union Citation = Book | Review
+
+input BookFilter {
+  title: String
+  genre: Genre
+  minYear: Int
+}
+
+input BookInput {
+  title: String!
+  subtitle: String
+  genre: Genre!
+  authorId: ID!
+  year: Int!
+}
+
+input BookPatch {
+  title: String
+  subtitle: String
+  year: Int
+}
+
+type Query {
+  book(id: ID!): Book
+  books(filter: BookFilter): [Book!]!
+  node(id: ID!): Node
+  search(text: String!): [SearchResult!]!
+  citations: [Citation!]!
+  notes: [Note!]!
+  started: Instant!
+}
+
+type Mutation {
+  addBook(input: BookInput!): Book!
+  patchBook(id: ID!, patch: BookPatch!): Book
+}
+
+type Subscription {
+  bookAdded: Book!
+}
