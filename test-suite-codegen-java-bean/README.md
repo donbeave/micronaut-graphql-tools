@@ -36,5 +36,5 @@ generator.
 
 ## Build and test
 
-`./gradlew :test-suite-codegen-java-bean:test`. The module runs in every leg of `./gradlew build`. `-Pmanifest.update` rewrites the golden
+`./gradlew :test-suite-codegen-java-bean:test` and `./gradlew :test-suite-codegen-java-bean:nativeTest` (Oracle GraalVM 25, about 5 GB; the `native` job of CI runs it). The suite generates `rootContracts=PER_TYPE` and `typeContracts=PER_FIELD`, the grouping that `test-suite-codegen-java` does not cover. The module runs in every leg of `./gradlew build`. `-Pmanifest.update` rewrites the golden
 binding manifest.

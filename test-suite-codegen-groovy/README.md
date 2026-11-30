@@ -37,5 +37,5 @@ It depends on `micronaut-graphql-tools`, `micronaut-graphql-tools-scalars`, the 
 
 ## Build and test
 
-`./gradlew :test-suite-codegen-groovy:test`. The module runs in every leg of `./gradlew build`. `-Pmanifest.update` rewrites the golden binding
+`./gradlew :test-suite-codegen-groovy:test`. The suite has no native test: Spock does not run natively, and the Groovy example keeps the native smoke test. The module runs in every leg of `./gradlew build`. `-Pmanifest.update` rewrites the golden binding
 manifest.

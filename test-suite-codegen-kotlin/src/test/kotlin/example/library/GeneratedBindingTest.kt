@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.DisabledInNativeImage
 import org.reactivestreams.Publisher
 import reactor.core.publisher.Flux
 import java.util.concurrent.TimeUnit
@@ -113,11 +114,16 @@ class GeneratedBindingTest {
     }
 
     @Test
+    @DisabledInNativeImage // reads the contracts by reflection, which a native image does not keep
     fun theGeneratedContractsAreSuspendFunctionsAndTheSubscriptionIsAFlow() {
         val query = example.generated.resolver.BookQueryResolver::class.java.methods.single { it.name == "book" }
         val subscription = example.generated.resolver.BookAddedSubscriptionResolver::class.java.methods.single { it.name == "bookAdded" }
         assertEquals(kotlin.coroutines.Continuation::class.java, query.parameterTypes.last())
         assertEquals(kotlinx.coroutines.flow.Flow::class.java, subscription.returnType)
+    }
+
+    @Test
+    fun aSuspendContractServesAQuery() {
         assertEquals("Engines", data("{ book(id: \"b1\") { title } }").let { (it["book"] as Map<*, *>)["title"] })
     }
 
