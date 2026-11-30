@@ -51,10 +51,11 @@ class CodegenGuideSpec extends Specification {
     def "the pages that show a build include their code from samples"() {
         given:
         def pasted = []
-        CODE_PAGES.each { page ->
+        // the overview page shows hand-written and generated Java too, which is not a build; its builds are all included
+        (CODE_PAGES.collect { [it, 'java|kotlin|groovy|xml'] } + [['codegen.adoc', 'kotlin|groovy|xml']]).each { page, languages ->
             def lines = Files.readAllLines(root.resolve("${GUIDE}/${page}"))
             lines.eachWithIndex { line, i ->
-                if (line =~ /^\[source,(java|kotlin|groovy|xml)[,\]]/) {
+                if (line =~ /^\[source,(${languages})[,\]]/) {
                     def body = lines.drop(i + 2).takeWhile { it != '----' }
                     if (lines[i + 1] != '----' || body.size() != 1 || !INCLUDE.matcher(body[0]).matches()) {
                         pasted << "${page}:${i + 1}"

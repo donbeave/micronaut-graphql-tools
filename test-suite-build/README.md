@@ -63,6 +63,9 @@ snippets that the compile-time guide page (#12) includes, so a documented snippe
   placeholder versions of the guide, which the test replaces with the versions of the build.
 - `samples/codegen-application-maven`: the same application with the Maven plugin (`generate` goal and the processor in the compiler plugin), the
   plugin and the library resolved from `build/repo`; `CodegenApplicationMavenSampleTest` runs it with `compile exec:java`.
+- `samples/client-layouts`: a Gradle build with the client layouts of the code generation guide, each written as the guide shows it: two modules
+  (`client-a`, `client-b`) that generate from one canonical schema and set of operations, a module with three generation units (`units`), a module with
+  one client in each style (`styles`) and a module that maps a custom scalar (`scalars`). `ClientLayoutsSampleTest` compiles all of them.
 - `samples/<name>-maven` (`java-maven`, `kotlin-kapt-maven`, `groovy-maven`): Maven projects with a Micronaut 4 parent.
   Java passes the option as a `-A` compiler argument and puts the processor on `annotationProcessorPaths`; Kotlin passes
   `annotationProcessorArgs` to the `kapt` execution of `kotlin-maven-plugin`; Groovy puts the processor on the `provided`

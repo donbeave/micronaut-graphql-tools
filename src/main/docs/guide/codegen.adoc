@@ -1,3 +1,4 @@
+:samples: {sourcedir}/test-suite-build/samples
 :golden: {sourcedir}/graphql-tools-codegen/src/test/resources/golden
 
 The code generator turns a GraphQL schema into Java, Kotlin or Groovy sources in the application's own source set. It is one library, `micronaut-graphql-tools-codegen`, and the build plugins map their configuration onto its options one to one and add only wiring. The generator runs on the build's class path, never on the application's, and it uses no Jackson.
@@ -363,18 +364,7 @@ It combines with `generateInterface`, `scalarWireForms`, `typeMappings` and `nul
 
 [source,kotlin]
 ----
-graphqlTools {
-    codegen { enabled = false }
-    codegen("legacy") {
-        mode = "CLIENT"
-        clientStyle = "APOLLO_LEGACY"
-        packageName = "example.legacy"
-    }
-    codegen("records") {
-        mode = "CLIENT"
-        packageName = "example.records"
-    }
-}
+include::{samples}/client-layouts/styles/build.gradle.kts[tags=styles]
 ----
 
 [[codegenClientVerified]]
@@ -405,14 +395,7 @@ A custom scalar is the Java class that `typeMappings` names for it, and in clien
 
 [source,kotlin]
 ----
-graphqlTools {
-    codegen {
-        mode = "CLIENT"
-        packageName = "example.books"
-        typeMappings.put("Big", "java.lang.Long")
-        scalarWireForms.put("Big", "STRING")
-    }
-}
+include::{samples}/client-layouts/scalars/build.gradle.kts[tags=scalars]
 ----
 
 [[codegenClientBuild]]
@@ -437,43 +420,14 @@ A consumer chooses between two layouts with the options that exist already.
 
 [source,kotlin]
 ----
-// client-a/build.gradle.kts, and the same in client-b with another packageName
-graphqlTools {
-    codegen {
-        mode = "CLIENT"
-        packageName = "example.a"
-        schemaDirs.from(rootProject.file("canonical/schema"))
-        operationDirs.from(rootProject.file("canonical/operations"))
-    }
-}
+include::{samples}/client-layouts/client-a/build.gradle.kts[tags=canonical]
 ----
 
 *Separate generation units* are one spec for each client in one module, each with its own schema or operations, package, task and output directory. The spec `main` exists in every build: `enabled = false` turns it off, so that it needs no package and adds no dependency. The type mappings file is one file of a module, so one unit publishes it and the others set `publishTypeMappings = false`; the build fails with the names of the specs when two units publish it:
 
 [source,kotlin]
 ----
-graphqlTools {
-    codegen { enabled = false }
-    codegen("catalog") {
-        mode = "CLIENT"
-        packageName = "example.catalog"
-        schemaDirs.from("src/main/graphql/shared-schema")
-        operationDirs.from("src/main/graphql/client/catalog")
-    }
-    codegen("inventory") {
-        mode = "CLIENT"
-        packageName = "example.inventory"
-        schemaDirs.from("src/main/graphql/client/inventory")   // the operations are in the schema directory
-        publishTypeMappings = false
-    }
-    codegen("reports") {
-        mode = "CLIENT"
-        packageName = "example.reports"
-        schemaDirs.from("src/main/graphql/shared-schema")      // the schema of the catalog, other operations
-        operationDirs.from("src/main/graphql/client/reports")
-        publishTypeMappings = false
-    }
-}
+include::{samples}/client-layouts/units/build.gradle.kts[tags=units]
 ----
 
 Each unit has its own task (`generateCatalogGraphQL`) and output directory (`build/generated/sources/graphqlTools/catalog`), so an edit of one document runs the task of the units that read it and no other. In Maven a unit is an `<execution>` with its own `<id>` and `<outputDirectory>`, which also holds the incremental state of the execution; the <<codegenMavenPluginClient,Maven page>> shows two executions.
