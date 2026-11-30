@@ -183,6 +183,36 @@ class App {
 ''')
     }
 
+    protected void generatedGroovyProject() {
+        settings()
+        schema(MODEL_SCHEMA)
+        write('build.gradle.kts', kotlinBuild('codegen { packageName = "example"; language = "GROOVY" }', 'groovy') + SOURCES_JAR + """
+            dependencies {
+                ${platform('implementation')}
+                ${platform('compileOnly')}
+                implementation("io.micronaut:micronaut-inject")
+                implementation("org.apache.groovy:groovy:${System.getProperty('plugin.groovy')}")
+                compileOnly("io.micronaut:micronaut-inject-groovy")
+            }
+        """.stripIndent())
+        write('src/main/groovy/example/App.groovy', '''package example
+
+import example.model.Author
+import example.model.Book
+import example.model.Genre
+import example.model.Node
+import example.model.SearchResult
+
+class App {
+    static SearchResult first() { new Book('1', 'Title', Genre.FANTASY) }
+
+    static Node author() { new Author('2', 'Name') }
+
+    static String describe(SearchResult result) { result instanceof Book ? result.title : ((Author) result).name }
+}
+''')
+    }
+
     protected boolean introspected() {
         def names = Files.walk(project.resolve('build')).withCloseable { paths ->
             paths.map { it.fileName.toString() }.collect(Collectors.toSet())

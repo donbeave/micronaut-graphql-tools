@@ -57,22 +57,37 @@ import java.util.TreeSet;
  * The Java emitter: writes the enums, the unions and interfaces (as sealed interfaces where the IR seals them), the object
  * models and the input types (as records) and the name classes of the IR with the JavaPoet fork of sourcegen, and one {@code package-info.java} for each package that holds a generated type. Output is Java 17 source, UTF-8,
  * {@code \n} line endings and one newline at the end. The models of a client mode IR are written by {@link ClientEmitter}.
+ *
+ * <p>The same class is the Groovy emitter ({@code groovy} set): the files have the extension {@code .groovy}, every type carries
+ * {@code @CompileStatic}, an interface declares getters, and the models and inputs are classes with properties
+ * ({@link GroovyClasses}).</p>
  */
 final class JavaEmitter implements Emitter {
 
     static final ClassName DEPRECATED = ClassName.get(Deprecated.class);
+    static final ClassName INTROSPECTED = ClassName.get("io.micronaut.core.annotation", "Introspected");
+    static final ClassName GRAPHQL_TYPE = ClassName.get("io.micronaut.graphql.tools.annotation", "GraphQLType");
     private static final String GENERATOR = "io.micronaut.graphql.tools.codegen";
     private static final ClassName STRING = ClassName.get(String.class);
-    private static final ClassName INTROSPECTED = ClassName.get("io.micronaut.core.annotation", "Introspected");
     private static final ClassName ACCESSORS_STYLE = ClassName.get("io.micronaut.core.annotation", "AccessorsStyle");
     private static final ClassName ARGUMENT_VALUE = ClassName.get("io.micronaut.graphql.tools.input", "ArgumentValue");
-    private static final ClassName GRAPHQL_TYPE = ClassName.get("io.micronaut.graphql.tools.annotation", "GraphQLType");
     private static final ClassName ENVIRONMENT = ClassName.get("graphql.schema", "DataFetchingEnvironment");
+    private static final ClassName COMPILE_STATIC = ClassName.get("groovy.transform", "CompileStatic");
     private static final String JSPECIFY = "org.jspecify.annotations";
+
+    private final boolean groovy;
+
+    JavaEmitter() {
+        this(false);
+    }
+
+    JavaEmitter(boolean groovy) {
+        this.groovy = groovy;
+    }
 
     @Override
     public Language getLanguage() {
-        return Language.JAVA;
+        return groovy ? Language.GROOVY : Language.JAVA;
     }
 
     @Override
@@ -85,13 +100,13 @@ final class JavaEmitter implements Emitter {
         TreeSet<String> modelPackages = new TreeSet<>();
         for (EnumType type : ir.enums()) {
             Names names = type.names();
-            files.add(new GeneratedFile(path(names.packageName(), names.simpleName()), enumFile(type, options)));
+            files.add(new GeneratedFile(path(names.packageName(), names.simpleName(), groovy), enumFile(type, options)));
             packages.add(names.packageName());
         }
         Set<String> permitted = permittedNames(ir);
         for (AbstractType type : ir.abstractTypes()) {
             Names names = type.names();
-            files.add(new GeneratedFile(path(names.packageName(), names.simpleName()),
+            files.add(new GeneratedFile(path(names.packageName(), names.simpleName(), groovy),
                     interfaceFile(type, permitted.contains(qualified(names)), options)));
             packages.add(names.packageName());
             modelPackages.add(names.packageName());
@@ -99,27 +114,27 @@ final class JavaEmitter implements Emitter {
         for (ModelType type : ir.models()) {
             Names names = type.names();
             String source = options.modelStyle() == ModelStyle.BEAN ? beanFile(type, options) : recordFile(type, options);
-            files.add(new GeneratedFile(path(names.packageName(), names.simpleName()), source));
+            files.add(new GeneratedFile(path(names.packageName(), names.simpleName(), groovy), source));
             packages.add(names.packageName());
             modelPackages.add(names.packageName());
         }
         for (InputType type : ir.inputs()) {
             Names names = type.names();
-            files.add(new GeneratedFile(path(names.packageName(), names.simpleName()), inputFile(type, options)));
+            files.add(new GeneratedFile(path(names.packageName(), names.simpleName(), groovy), inputFile(type, options)));
             packages.add(names.packageName());
             modelPackages.add(names.packageName());
         }
         for (ResolverContract contract : ir.contracts()) {
             Names names = contract.names();
-            files.add(new GeneratedFile(path(names.packageName(), names.simpleName()), contractFile(contract, options)));
+            files.add(new GeneratedFile(path(names.packageName(), names.simpleName(), groovy), contractFile(contract, options)));
             packages.add(names.packageName());
         }
         for (NameClass nameClass : ir.nameClasses()) {
-            files.add(new GeneratedFile(path(nameClass.packageName(), nameClass.simpleName()), nameClassFile(nameClass, options)));
+            files.add(new GeneratedFile(path(nameClass.packageName(), nameClass.simpleName(), groovy), nameClassFile(nameClass, options)));
             packages.add(nameClass.packageName());
         }
         for (String packageName : packages) {
-            files.add(new GeneratedFile(path(packageName, "package-info"), packageInfo(packageName, modelPackages.contains(packageName), options)));
+            files.add(new GeneratedFile(path(packageName, "package-info", groovy), packageInfo(packageName, modelPackages.contains(packageName), options)));
         }
         files.sort(Comparator.comparing(GeneratedFile::path));
         return files;
@@ -140,10 +155,21 @@ final class JavaEmitter implements Emitter {
     }
 
     static String path(String packageName, String simpleName) {
-        return packageName.replace('.', '/') + "/" + simpleName + ".java";
+        return path(packageName, simpleName, false);
     }
 
-    private static String enumFile(EnumType type, Options options) {
+    private static String path(String packageName, String simpleName, boolean groovy) {
+        return packageName.replace('.', '/') + "/" + simpleName + (groovy ? ".groovy" : ".java");
+    }
+
+    private String source(String packageName, TypeSpec.Builder spec) {
+        if (groovy) {
+            spec.addAnnotation(COMPILE_STATIC);
+        }
+        return write(packageName, spec);
+    }
+
+    private String enumFile(EnumType type, Options options) {
         TypeSpec.Builder spec = TypeSpec.enumBuilder(type.names().simpleName()).addModifiers(Modifier.PUBLIC);
         documentation(spec, type.docs());
         generated(spec, options);
@@ -154,7 +180,7 @@ final class JavaEmitter implements Emitter {
             documentation(constant, value.docs());
             spec.addEnumConstant(value.name(), constant.build());
         }
-        return write(type.names().packageName(), spec);
+        return source(type.names().packageName(), spec);
     }
 
     static String packageInfo(String packageName, boolean holdsModels, Options options) {
@@ -164,7 +190,7 @@ final class JavaEmitter implements Emitter {
         return "package " + packageName + ";\n";
     }
 
-    private static String interfaceFile(AbstractType type, boolean permitted, Options options) {
+    private String interfaceFile(AbstractType type, boolean permitted, Options options) {
         Names names = type.names();
         TypeSpec.Builder spec = TypeSpec.interfaceBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
         if (type.sealed()) {
@@ -179,7 +205,7 @@ final class JavaEmitter implements Emitter {
         generated(spec, options);
         annotateModel(spec, type.directives(), options);
         List<Field> accessors = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
-        boolean bean = options.modelStyle() == ModelStyle.BEAN;
+        boolean bean = options.modelStyle() == ModelStyle.BEAN || groovy;
         if (!accessors.isEmpty()) {
             spec.addAnnotation(INTROSPECTED);
             if (!bean) {
@@ -198,11 +224,14 @@ final class JavaEmitter implements Emitter {
             directiveAnnotations(field.directives(), options).forEach(accessor::addAnnotation);
             spec.addMethod(accessor.build());
         }
-        return write(names.packageName(), spec);
+        return source(names.packageName(), spec);
     }
 
-    private static String recordFile(ModelType type, Options options) {
+    private String recordFile(ModelType type, Options options) {
         Names names = type.names();
+        if (groovy) {
+            return source(names.packageName(), GroovyClasses.model(type, options, false));
+        }
         TypeSpec.Builder spec = TypeSpec.recordBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
         generated(spec, options);
         spec.addAnnotation(INTROSPECTED);
@@ -227,7 +256,7 @@ final class JavaEmitter implements Emitter {
             }
             spec.addRecordComponent(component.build());
         }
-        return write(names.packageName(), spec);
+        return source(names.packageName(), spec);
     }
 
     private static String getter(String name) {
@@ -238,8 +267,11 @@ final class JavaEmitter implements Emitter {
         return "set" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
 
-    private static String beanFile(ModelType type, Options options) {
+    private String beanFile(ModelType type, Options options) {
         Names names = type.names();
+        if (groovy) {
+            return source(names.packageName(), GroovyClasses.model(type, options, true));
+        }
         TypeSpec.Builder spec = TypeSpec.classBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
         generated(spec, options);
         spec.addAnnotation(INTROSPECTED);
@@ -311,11 +343,14 @@ final class JavaEmitter implements Emitter {
                 .returns(TypeName.INT).addStatement(hashed.toString(), ClassName.get(java.util.Objects.class)).build());
         spec.addMethod(MethodSpec.methodBuilder("toString").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
                 .returns(STRING).addStatement(printed.toString(), printedArguments.toArray()).build());
-        return write(names.packageName(), spec);
+        return source(names.packageName(), spec);
     }
 
-    private static String inputFile(InputType type, Options options) {
+    private String inputFile(InputType type, Options options) {
         Names names = type.names();
+        if (groovy) {
+            return source(names.packageName(), GroovyClasses.input(type, options));
+        }
         TypeSpec.Builder spec = TypeSpec.recordBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
         generated(spec, options);
         spec.addAnnotation(INTROSPECTED);
@@ -336,17 +371,17 @@ final class JavaEmitter implements Emitter {
             }
             spec.addRecordComponent(component.build());
         }
-        return write(names.packageName(), spec);
+        return source(names.packageName(), spec);
     }
 
-    private static String contractFile(ResolverContract contract, Options options) {
+    private String contractFile(ResolverContract contract, Options options) {
         Names names = contract.names();
         TypeSpec.Builder spec = TypeSpec.interfaceBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
         spec.addJavadoc("The resolver contract of $L.\n", names.sdlName().contains(".")
                 ? "the field " + names.sdlName()
                 : (contract.source() == null ? "the root type " : "the type ") + names.sdlName());
         generated(spec, options);
-        options.contractAnnotations().forEach(text -> spec.addAnnotation(annotation(AnnotationTemplate.parse(text))));
+        options.contractAnnotations().forEach(text -> spec.addAnnotation(annotation(AnnotationTemplate.parse(text), options)));
         TypeName source = contract.source() == null ? null : ClassName.bestGuess(contract.source());
         spec.addSuperinterface(source == null ? ClassName.bestGuess(contract.marker())
                 : ParameterizedTypeName.get(ClassName.bestGuess(contract.marker()), source));
@@ -382,28 +417,30 @@ final class JavaEmitter implements Emitter {
             }
             spec.addMethod(builder.build());
         }
-        return write(names.packageName(), spec);
+        return source(names.packageName(), spec);
     }
 
-    private static void annotateModel(TypeSpec.Builder spec, List<AppliedDirective> directives, Options options) {
-        options.modelAnnotations().forEach(text -> spec.addAnnotation(annotation(AnnotationTemplate.parse(text))));
+    static void annotateModel(TypeSpec.Builder spec, List<AppliedDirective> directives, Options options) {
+        options.modelAnnotations().forEach(text -> spec.addAnnotation(annotation(AnnotationTemplate.parse(text), options)));
         directiveAnnotations(directives, options).forEach(spec::addAnnotation);
     }
 
-    private static List<AnnotationSpec> directiveAnnotations(List<AppliedDirective> directives, Options options) {
+    static List<AnnotationSpec> directiveAnnotations(List<AppliedDirective> directives, Options options) {
         List<AnnotationSpec> specs = new ArrayList<>();
         for (AppliedDirective directive : directives) {
             String text = options.directiveAnnotations().get(directive.name());
             if (text != null) {
-                specs.add(annotation(AnnotationTemplate.parse(text).resolve(directive.arguments())));
+                specs.add(annotation(AnnotationTemplate.parse(text).resolve(directive.arguments()), options));
             }
         }
         return specs;
     }
 
-    private static AnnotationSpec annotation(AnnotationTemplate template) {
+    private static AnnotationSpec annotation(AnnotationTemplate template, Options options) {
+        boolean groovy = options.language() == Language.GROOVY;
         AnnotationSpec.Builder builder = AnnotationSpec.builder(ClassName.bestGuess(template.getClassName()));
-        template.getMembers().forEach(member -> builder.addMember(member.name(), "$L", member.value()));
+        template.getMembers().forEach(member -> builder.addMember(member.name(), "$L",
+                groovy ? GroovyAnnotationValue.of(member.value()) : member.value()));
         return builder.build();
     }
 
@@ -418,7 +455,7 @@ final class JavaEmitter implements Emitter {
         }
     }
 
-    private static TypeName omissionValue(JavaTypes types, TypeRef type) {
+    static TypeName omissionValue(JavaTypes types, TypeRef type) {
         TypeName value = type instanceof TypeRef.ListOf list
                 ? ParameterizedTypeName.get(ClassName.get(List.class), types.reference(list.element()))
                 : types.plain(type);
@@ -457,7 +494,7 @@ final class JavaEmitter implements Emitter {
         return reason == null ? docs.description() : docs.description() + "\n" + reason;
     }
 
-    private static String nameClassFile(NameClass nameClass, Options options) {
+    private String nameClassFile(NameClass nameClass, Options options) {
         TypeSpec.Builder spec = TypeSpec.classBuilder(nameClass.simpleName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
         generated(spec, options);
         for (NameConstant constant : nameClass.constants()) {
@@ -465,7 +502,7 @@ final class JavaEmitter implements Emitter {
                     .initializer("$S", constant.value()).build());
         }
         spec.addMethod(MethodSpec.constructorBuilder().addModifiers(Modifier.PRIVATE).build());
-        return write(nameClass.packageName(), spec);
+        return source(nameClass.packageName(), spec);
     }
 
     static String write(String packageName, TypeSpec.Builder spec) {

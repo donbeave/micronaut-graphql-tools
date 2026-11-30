@@ -121,4 +121,68 @@ class GeneratedSourceSetsFunctionalSpec extends LanguageProjectsFunctionalSpec {
         where:
         gradle << GRADLE_VERSIONS
     }
+
+    @Unroll
+    def "compileGroovy alone generates Groovy sources first, and groovyc compiles and introspects them on Gradle #gradle"() {
+        given:
+        generatedGroovyProject()
+
+        when:
+        def result = build(gradle, 'compileGroovy')
+
+        then:
+        result.task(':generateGraphQL').outcome == TaskOutcome.SUCCESS
+        result.task(':compileGroovy').outcome == TaskOutcome.SUCCESS
+        ranBefore(result, ':generateGraphQL', ':compileGroovy')
+        result.task(':compileJava').outcome == TaskOutcome.NO_SOURCE
+        Files.exists(project.resolve('build/generated/sources/graphqlTools/main/example/model/Book.groovy'))
+        !Files.exists(project.resolve('build/generated/sources/graphqlTools/main/example/model/Book.java'))
+        introspected()
+
+        where:
+        gradle << GRADLE_VERSIONS
+    }
+
+    def "sourcesJar of a Groovy project carries the generated Groovy files"() {
+        given:
+        generatedGroovyProject()
+
+        when:
+        def result = build(CURRENT, 'sourcesJar')
+
+        then:
+        ranBefore(result, ':generateGraphQL', ':sourcesJar')
+        sourcesJarEntries().containsAll(GENERATED_FILES.collect { it.replace('.java', '.groovy') })
+    }
+
+    def "a Groovy generation is up to date, restored from the build cache, and drops the source and class of a removed type"() {
+        given:
+        generatedGroovyProject()
+        write('src/main/resources/graphql/extra.graphqls', 'enum Mood {\n  CALM\n}\n')
+        def mood = 'build/generated/sources/graphqlTools/main/example/model/Mood.groovy'
+
+        when:
+        def first = build(CURRENT, 'classes')
+        def second = build(CURRENT, 'classes')
+        def restored = build(CURRENT, 'clean', 'classes')
+
+        then:
+        first.task(':generateGraphQL').outcome == TaskOutcome.SUCCESS
+        exists(mood)
+        second.task(':generateGraphQL').outcome == TaskOutcome.UP_TO_DATE
+        second.task(':compileGroovy').outcome == TaskOutcome.UP_TO_DATE
+        restored.task(':generateGraphQL').outcome == TaskOutcome.FROM_CACHE
+        exists(mood)
+        exists('build/classes/groovy/main/example/model/Mood.class')
+
+        when:
+        Files.delete(project.resolve('src/main/resources/graphql/extra.graphqls'))
+        def removed = build(CURRENT, 'classes')
+
+        then:
+        removed.task(':generateGraphQL').outcome == TaskOutcome.SUCCESS
+        !exists(mood)
+        !exists('build/classes/groovy/main/example/model/Mood.class')
+        exists('build/generated/sources/graphqlTools/main/example/model/Book.groovy')
+    }
 }
