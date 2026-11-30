@@ -382,6 +382,52 @@ public class MoneyCodec extends ScalarCodec<Money> {
     }
 
     @Unroll
+    def "a description that mentions a scalar does not make an object type one on Gradle #gradle"() {
+        given:
+        settings()
+        schema('''type Query {
+  money: Money
+}
+
+"""
+The old model.
+scalar Money
+"""
+type Money {
+  cents: Int!
+}
+''')
+        write('build.gradle.kts', kotlinBuild('codegen { packageName = "example"; typeMappings.put("Money", "example.Money") }'))
+
+        when:
+        def result = build(gradle, 'generateGraphQL')
+
+        then:
+        outcome(result, ':generateGraphQL') == TaskOutcome.SUCCESS
+
+        where:
+        gradle << GRADLE_VERSIONS
+    }
+
+    @Unroll
+    def "moving a scalar from scalars to typeMappings is not served from the up-to-date check or the build cache on Gradle #gradle"() {
+        given:
+        kotlinDsl()
+        build(gradle, 'generateGraphQL')
+
+        when:
+        kotlinDsl(KTS_SCALARS.replace('type = "java.lang.Long"', '').replace('wireForm = ScalarWireForm.STRING', 'wireForm = ScalarWireForm.STRING') +
+                '\ntypeMappings.put("Big", "java.lang.Long")\n')
+        def failed = buildAndFail(gradle, 'generateGraphQL')
+
+        then:
+        failed.output.contains("typeMappings has the key 'Big'")
+
+        where:
+        gradle << GRADLE_VERSIONS
+    }
+
+    @Unroll
     def "a scalar name in typeMappings fails with a message that names scalars and the key, and a field coordinate still works on Gradle #gradle"() {
         given:
         kotlinDsl('typeMappings.put("Big", "java.lang.Long")')

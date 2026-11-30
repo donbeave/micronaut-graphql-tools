@@ -15,6 +15,11 @@
  */
 package io.micronaut.graphql.tools.gradle;
 
+import graphql.language.Definition;
+import graphql.language.Document;
+import graphql.language.ScalarTypeDefinition;
+import graphql.parser.InvalidSyntaxException;
+import graphql.parser.Parser;
 import io.micronaut.graphql.tools.codegen.Diagnostic;
 import io.micronaut.graphql.tools.codegen.GeneratedFile;
 import io.micronaut.graphql.tools.codegen.GenerationResult;
@@ -41,8 +46,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -53,8 +56,6 @@ import java.util.stream.Collectors;
 public abstract class GenerateAction implements WorkAction<GenerateParameters> {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GenerateAction.class);
-
-    private static final Pattern SCALAR_DECLARATION = Pattern.compile("(?m)^\\s*(?:extend\\s+)?scalar\\s+([_A-Za-z][_0-9A-Za-z]*)");
 
     @Override
     public void execute() {
@@ -101,12 +102,16 @@ public abstract class GenerateAction implements WorkAction<GenerateParameters> {
         Set<String> scalars = new TreeSet<>();
         for (Path file : schemaFiles) {
             try {
-                Matcher matcher = SCALAR_DECLARATION.matcher(Files.readString(file, StandardCharsets.UTF_8));
-                while (matcher.find()) {
-                    scalars.add(matcher.group(1));
+                Document document = Parser.parse(Files.readString(file, StandardCharsets.UTF_8));
+                for (Definition<?> definition : document.getDefinitions()) {
+                    if (definition instanceof ScalarTypeDefinition scalar) {
+                        scalars.add(scalar.getName());
+                    }
                 }
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
+            } catch (InvalidSyntaxException e) {
+                continue;
             }
         }
         for (String key : new TreeSet<>(keys)) {

@@ -108,12 +108,13 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
     public abstract MapProperty<String, String> getOptions();
 
     /**
-     * The keys of the {@code typeMappings} property of the spec. They are part of {@link #getOptions()} already, so they are no
-     * input of their own; the worker fails the build when a key is a custom scalar of the schema, which {@code scalars} sets.
+     * The keys of the {@code typeMappings} property of the spec. They are in {@link #getOptions()} too, but the options do not tell a
+     * key of {@code typeMappings} from one that {@code scalars} sets, so the keys are an input of their own: the worker fails the build
+     * when a key is a custom scalar of the schema, and an up-to-date or cached result must not skip that check.
      *
      * @return the keys
      */
-    @Internal
+    @Input
     public abstract SetProperty<String> getTypeMappingKeys();
 
     /**
