@@ -777,6 +777,7 @@ final class ClientLowering {
         Names root = new Names(node.typeCondition(), node.names().packageName(), node.names().simpleName());
         Set<String> taken = new HashSet<>(List.of(root.simpleName()));
         taken.add(READER);
+        taken.add(READER + "1");
         scope = new Scope(root, taken);
         Interface created = sealedNested(new Pending(root, name, node.typeCondition(), List.of(new Sub(fragment.getSelectionSet(), false)),
                 node.origin()), true);

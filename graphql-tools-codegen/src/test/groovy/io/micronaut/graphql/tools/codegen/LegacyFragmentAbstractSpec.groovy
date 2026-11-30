@@ -291,7 +291,7 @@ class LegacyFragmentAbstractSpec extends Specification {
     def "a fragment on an abstract type named like the decoder of its sealed interface generates and compiles"() {
         when:
         def result = generateCase('''
-            fragment Reader on SearchResult { ... on Book { title } }
+            fragment Reader on SearchResult { ... on Titled { title } ... on Author { name } }
             query Find($text: String!) { search(text: $text) { ...Reader } }
         ''')
 

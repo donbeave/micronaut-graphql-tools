@@ -537,7 +537,7 @@ final class ClientEmitter implements Emitter {
                 // finds the deserializers of the records instead of reading the members by name: the interface has its own as well
                 ClassName self = JavaTypes.className(type.names());
                 spec.addAnnotation(SERIALIZABLE);
-                spec.addAnnotation(AnnotationSpec.builder(DESERIALIZABLE).addMember("using", "$T.class", self.nestedClass(READER)).build());
+                spec.addAnnotation(AnnotationSpec.builder(DESERIALIZABLE).addMember("using", "$T.class", self.nestedClass(abstractReaderName(self))).build());
                 spec.addType(abstractReader(type, self));
             } else {
                 spec.addAnnotation(SERDEABLE);
@@ -566,6 +566,11 @@ final class ClientEmitter implements Emitter {
             }
         }
 
+        // a sealed interface that is itself named Reader cannot nest a class of that name
+        private static String abstractReaderName(ClassName self) {
+            return self.simpleName().equals(READER) ? READER + "1" : READER;
+        }
+
         // the deserializer of a sealed interface whose members include a record that has fragments: it reads the object once and hands it to the
         // record of the member that __typename names
         private TypeSpec abstractReader(AbstractType type, ClassName self) {
@@ -585,7 +590,7 @@ final class ClientEmitter implements Emitter {
                 }
             }
             read.addStatement("return mapper.readValueFromTree(node, $T.of($T.class))", ARGUMENT, JavaTypes.className(other));
-            return TypeSpec.classBuilder(READER).addModifiers(Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)
+            return TypeSpec.classBuilder(abstractReaderName(self)).addModifiers(Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)
                     .addAnnotation(SINGLETON)
                     .addSuperinterface(ParameterizedTypeName.get(DESERIALIZER, self))
                     .addField(FieldSpec.builder(JSON_MAPPER, "mapper", Modifier.PRIVATE, Modifier.FINAL).build())
