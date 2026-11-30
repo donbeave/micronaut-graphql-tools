@@ -38,6 +38,8 @@ import spock.lang.Unroll
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
 
@@ -93,6 +95,11 @@ class GraphQLHttpClientSpec extends Specification {
                 assert failure.code == 'transport-error'
                 assert failure.status == status
                 assert !failure.timeout
+                assert failure.headers.contains('Content-Type')
+                assert failure.body.length() <= GraphQLTransportException.MAX_BODY_LENGTH
+                if (kind == 'plain-json-typed' && status != 304) {
+                    assert failure.body == 'Bad Gateway'
+                }
                 break
             case 'a decode error':
                 assert !(failure instanceof GraphQLTransportException)
@@ -103,6 +110,32 @@ class GraphQLHttpClientSpec extends Specification {
         where:
         [status, kind] << [[200, 294, 400, 401, 404, 405, 500, 503, 300, 304], StubController.KIND_NAMES].combinations()
         expected = classify(status, kind)
+    }
+
+    void "a plain text body declared as JSON ends a session call with the status, the headers and the body"() {
+        given:
+        def session = clients.stub.newSession()
+        def executor = Executors.newSingleThreadExecutor()
+
+        when:
+        executor.submit({ session.executeBlocking(query(), headers(502, 'plain-json-typed')) }).get(2, TimeUnit.SECONDS)
+
+        then:
+        def e = thrown(ExecutionException)
+        e.cause instanceof GraphQLTransportException
+        e.cause.status == 502
+        e.cause.body == 'Bad Gateway'
+        e.cause.headers.get('Content-Type').startsWith('application/json')
+
+        cleanup:
+        executor.shutdownNow()
+    }
+
+    void "the body of a failure is cut to the bound"() {
+        expect:
+        new GraphQLTransportException('m', 502, null, 'x' * 5000, false, null).body.length() == GraphQLTransportException.MAX_BODY_LENGTH
+        new GraphQLTransportException('m', 502, null, null, false, null).body == ''
+        new GraphQLTransportException('m', 502, null, false, null).body == ''
     }
 
     static String classify(int status, String kind) {

@@ -210,7 +210,10 @@ public class io.micronaut.graphql.tools.client.exceptions.GraphQLTransportExcept
   public boolean isTimeout();
   public int getStatus();
   public io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException(java.lang.String, int, io.micronaut.http.HttpHeaders, boolean, java.lang.Throwable);
+  public io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException(java.lang.String, int, io.micronaut.http.HttpHeaders, java.lang.String, boolean, java.lang.Throwable);
   public io.micronaut.http.HttpHeaders getHeaders();
+  public java.lang.String getBody();
+  public static final int MAX_BODY_LENGTH = 1024;
   public static final int NO_STATUS = -1;
   public static final java.lang.String CODE = "transport-error";
   public static final java.lang.String TIMEOUT_CODE = "transport-timeout";
