@@ -21,6 +21,7 @@ import io.micronaut.test.extensions.junit5.annotation.MicronautTest
 import io.micronaut.test.support.TestPropertyProvider
 import jakarta.inject.Inject
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -83,7 +84,7 @@ class ServiceClientTest : TestPropertyProvider {
 
     @Test
     fun aQueryIsRetried() = runBlocking {
-        timeline.diagnose("aQueryIsRetried") { retried() }
+        timeline.diagnose("aQueryIsRetried") { withTimeout(DEADLINE_MILLIS) { retried() } }
     }
 
     private suspend fun retried() {
@@ -96,7 +97,11 @@ class ServiceClientTest : TestPropertyProvider {
         // end::retry[]
 
         recorder.failNext(1)
-        assertThrows(GraphQLTransportException::class.java) { runBlocking { client.profilesOnce("bob") } }
+        assertThrows(GraphQLTransportException::class.java) { runBlocking { withTimeout(DEADLINE_MILLIS) { client.profilesOnce("bob") } } }
         assertEquals(listOf(Viewer("bob")), client.profilesOnce("bob"))
+    }
+
+    private companion object {
+        const val DEADLINE_MILLIS = 60_000L
     }
 }
