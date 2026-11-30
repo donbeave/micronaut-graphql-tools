@@ -166,8 +166,6 @@ class GradlePluginConsumerTest {
     }
 
     private static final String GROOVY_SETTINGS = """
-            def extraRepository = providers.gradleProperty('extraRepository').orNull
-
             pluginManagement {
                 repositories {
                     maven { url = providers.gradleProperty('graphqlToolsRepository').get() }
@@ -178,6 +176,8 @@ class GradlePluginConsumerTest {
                     id 'io.micronaut.graphql.tools' version providers.gradleProperty('graphqlToolsVersion').get()
                 }
             }
+
+            def extraRepository = providers.gradleProperty('extraRepository').orNull
 
             dependencyResolutionManagement {
                 repositories {
