@@ -22,7 +22,10 @@ import io.micronaut.http.annotation.ResponseFilter;
 import io.micronaut.http.annotation.ServerFilter;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -35,6 +38,8 @@ import org.opentest4j.AssertionFailedError;
  */
 @ServerFilter("/graphql")
 public class AttemptTimeline {
+
+    private static final long DEADLINE_SECONDS = 60;
 
     private final ConcurrentLinkedQueue<String> events = new ConcurrentLinkedQueue<>();
     private volatile long started = System.nanoTime();
@@ -53,11 +58,17 @@ public class AttemptTimeline {
         events.clear();
         started = System.nanoTime();
         try {
-            return body.get();
+            return CompletableFuture.supplyAsync(body).get(DEADLINE_SECONDS, TimeUnit.SECONDS);
+        } catch (ExecutionException e) {
+            throw failed(test, e.getCause());
         } catch (Throwable failure) {
-            throw new AssertionFailedError(test + " failed after " + elapsed() + " ms on " + Thread.currentThread().getName() + ": " + failure
-                    + "\nserver timeline:\n" + String.join("\n", events) + "\nthreads:\n" + threads(), failure);
+            throw failed(test, failure);
         }
+    }
+
+    private AssertionFailedError failed(String test, Throwable failure) {
+        return new AssertionFailedError(test + " failed after " + elapsed() + " ms: " + failure
+                + "\nserver timeline:\n" + String.join("\n", events) + "\nthreads:\n" + threads(), failure);
     }
 
     public void diagnose(String test, Runnable body) {
@@ -77,8 +88,8 @@ public class AttemptTimeline {
 
     private static String threads() {
         List<String> lines = Thread.getAllStackTraces().entrySet().stream()
-                .filter(e -> e.getKey().getName().matches(".*(EventLoop|executor|Test worker|scheduled).*"))
-                .map(e -> e.getKey().getName() + " " + e.getKey().getState() + " " + java.util.Arrays.stream(e.getValue()).limit(4)
+                .filter(e -> e.getKey().getName().matches(".*(EventLoop|executor|Test worker|scheduled|ForkJoinPool|pool).*"))
+                .map(e -> e.getKey().getName() + " " + e.getKey().getState() + " " + java.util.Arrays.stream(e.getValue()).limit(14)
                         .map(StackTraceElement::toString).collect(Collectors.joining(" < ")))
                 .sorted()
                 .collect(Collectors.toList());
