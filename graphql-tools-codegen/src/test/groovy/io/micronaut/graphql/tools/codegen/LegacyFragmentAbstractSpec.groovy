@@ -288,6 +288,18 @@ class LegacyFragmentAbstractSpec extends Specification {
         errors.any { it.message().contains('com.example.model.Found:') && it.message().contains("fragment 'found'") && it.message().contains("fragment 'Found'") }
     }
 
+    def "a fragment on an abstract type named like the decoder of its sealed interface generates and compiles"() {
+        when:
+        def result = generateCase('''
+            fragment Reader on SearchResult { ... on Book { title } }
+            query Find($text: String!) { search(text: $text) { ...Reader } }
+        ''')
+
+        then:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.isEmpty()
+        ClientCompilation.plain(Files.createTempDirectory('legacy-fragment-abstract-reader'), result.files()).success
+    }
+
     def "the default style makes the interface of a fragment on an abstract type as before"() {
         when:
         def result = GraphQLCodeGenerator.builder().withOutputDirectory(Paths.get('build/unused'))

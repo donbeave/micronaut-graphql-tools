@@ -775,7 +775,9 @@ final class ClientLowering {
     // name gives, with a member for each type condition, read through __typename
     private Interface newSealedFragment(String name, FragmentDefinition fragment, io.micronaut.graphql.tools.codegen.ir.client.FragmentDefinition node) {
         Names root = new Names(node.typeCondition(), node.names().packageName(), node.names().simpleName());
-        scope = new Scope(root, new HashSet<>(Set.of(root.simpleName(), READER)));
+        Set<String> taken = new HashSet<>(List.of(root.simpleName()));
+        taken.add(READER);
+        scope = new Scope(root, taken);
         Interface created = sealedNested(new Pending(root, name, node.typeCondition(), List.of(new Sub(fragment.getSelectionSet(), false)),
                 node.origin()), true);
         fragmentInterfaces.put(name, created);
