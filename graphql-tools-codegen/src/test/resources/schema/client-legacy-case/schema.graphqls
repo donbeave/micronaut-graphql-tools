@@ -1,0 +1,27 @@
+type Query {
+  book(filter: bookFilter, genre: genre): Book
+  mixedCase(input: mIxedInput, kind: mIxedEnum): Book
+}
+
+type Book {
+  title: String!
+  genre: genre
+}
+
+input bookFilter {
+  title: String
+  kind: genre
+}
+
+input mIxedInput {
+  title: String
+}
+
+enum genre {
+  FICTION
+  POETRY
+}
+
+enum mIxedEnum {
+  ONE
+}

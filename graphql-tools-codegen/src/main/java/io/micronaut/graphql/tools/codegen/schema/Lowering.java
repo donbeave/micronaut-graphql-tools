@@ -29,6 +29,7 @@ import graphql.language.ScalarTypeDefinition;
 import graphql.language.Type;
 import graphql.language.TypeName;
 import graphql.language.UnionTypeDefinition;
+import io.micronaut.graphql.tools.codegen.ClientStyle;
 import io.micronaut.graphql.tools.codegen.Diagnostic;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType.Kind;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType;
@@ -482,10 +483,16 @@ final class Lowering {
                 generated = !isRoot(type) && !external(type.name);
             }
             if (generated) {
-                names.put(type.name, new Names(type.name, typePackage,
-                        options.typeNamePrefix() + type.name + options.typeNameSuffix()));
+                String simple = options.clientStyle() == ClientStyle.APOLLO_LEGACY ? capitalized(type.name) : type.name;
+                names.put(type.name, new Names(type.name, typePackage, options.typeNamePrefix() + simple + options.typeNameSuffix()));
             }
         }
+    }
+
+    private static String capitalized(String name) {
+        int first = name.codePointAt(0);
+        return new StringBuilder().appendCodePoint(Character.toUpperCase(first)).append(name, Character.charCount(first), name.length())
+                .toString();
     }
 
     private void relate() {

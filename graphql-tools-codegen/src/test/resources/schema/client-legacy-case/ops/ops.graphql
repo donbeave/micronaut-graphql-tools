@@ -1,0 +1,11 @@
+query selectedBook($filter: bookFilter, $genre: genre) { book(filter: $filter, genre: $genre) { ...bookDetails } }
+
+query mIxedOperation { mixedCase { ...bookParts } }
+
+query withMixed($input: mIxedInput, $kind: mIxedEnum) { mixedCase(input: $input, kind: $kind) { ...mIxedFragment } }
+
+fragment bookDetails on Book { title ...bookParts }
+
+fragment bookParts on Book { genre }
+
+fragment mIxedFragment on Book { title }
