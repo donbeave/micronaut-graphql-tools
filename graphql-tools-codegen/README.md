@@ -582,7 +582,7 @@ fragment), so `fragment ShelfParts on Shelf { items { id owner { name } ...ItemP
 fragment, has its own `Fragments` holder (`ShelfParts.Item.Fragments`), and an abstract selection below the fragment is a nested sealed interface with
 `As` members, as in a request class. A field of a selection that selects exactly what the fragment selects has the nested type of the fragment, so a
 helper typed `ShelfParts.Item` takes the value of every operation that spreads the fragment; a selection that merges other fields into it gets nested
-types of its own in the request class. A fragment on an interface or a union without a type-specific selection is a class of the fields that every type of the fragment has. Two fragments whose names have one capitalised form, or a fragment whose class has the name of another type of
+types of its own in the request class. A fragment on an interface or a union without a type-specific selection is a class of the fields that every type of the fragment has. The first letter of the class of a fragment, an input, an enum or an operation is capitalised in this style, and the document keeps the spelling of the schema (`bookDetails` is the class `BookDetails`). Two fragments whose names have one capitalised form, or a fragment whose class has the name of another type of
 its package, fail with `name-collision` and name the package; a fragment can never collide with a result type, because those are nested.
 
 **Fragments on an abstract type (legacy style).** A fragment on an interface or a union whose selection has a type condition (an inline fragment, or a
