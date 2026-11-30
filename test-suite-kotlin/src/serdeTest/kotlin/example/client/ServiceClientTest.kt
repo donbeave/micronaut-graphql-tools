@@ -97,7 +97,7 @@ class ServiceClientTest : TestPropertyProvider {
         // end::retry[]
 
         recorder.failNext(1)
-        assertThrows(GraphQLTransportException::class.java) { runBlocking { client.profilesOnce("bob") } }
+        assertThrows(GraphQLTransportException::class.java) { runBlocking { withTimeout(DEADLINE_MILLIS) { client.profilesOnce("bob") } } }
         assertEquals(listOf(Viewer("bob")), client.profilesOnce("bob"))
     }
 
