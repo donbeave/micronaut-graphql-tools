@@ -14,7 +14,7 @@ assert that their startup binding manifest equals a golden file. This module com
   - the four suites build from one schema (`config/codegen-suites/resources/graphql/schema.graphqls`, no suite keeps a copy);
   - the manifests are equal after one normalisation: the implementation class of a `root` or `resolver` row is dropped, because the
     class a resolver is written in belongs to the language (Java and the bean style nest the resolver classes in their holder
-    classes, Kotlin has top-level classes, Groovy has static nested classes), not to the binding. Nothing else is normalised: the type
+    classes, Kotlin has top-level classes, Groovy has static nested classes), not to the binding. The Flow return type of the Kotlin subscription (`kotlinx.coroutines.flow.Flow`) reads as `org.reactivestreams.Publisher`, because the library adapts a Flow to a publisher. Nothing else is normalised: the type
     of every property, input field and resolver parameter, nullability, wrappers and `ArgumentValue` omission tracking stay exact,
     so a language that binds a field differently fails the test;
   - every manifest covers each artifact kind (object, interface, union, enum, input with omission, resolver field, subscription);

@@ -113,6 +113,15 @@ class GeneratedBindingTest {
     }
 
     @Test
+    fun theGeneratedContractsAreSuspendFunctionsAndTheSubscriptionIsAFlow() {
+        val query = example.generated.resolver.BookQueryResolver::class.java.methods.single { it.name == "book" }
+        val subscription = example.generated.resolver.BookAddedSubscriptionResolver::class.java.methods.single { it.name == "bookAdded" }
+        assertEquals(kotlin.coroutines.Continuation::class.java, query.parameterTypes.last())
+        assertEquals(kotlinx.coroutines.flow.Flow::class.java, subscription.returnType)
+        assertEquals("Engines", data("{ book(id: \"b1\") { title } }").let { (it["book"] as Map<*, *>)["title"] })
+    }
+
+    @Test
     fun aGeneratedInterfaceTypeIsServedByAHandWrittenClass() {
         assertEquals(
             mapOf("notes" to listOf(mapOf("id" to "n1", "text" to "first"), mapOf("id" to "n2", "text" to "second"))),
