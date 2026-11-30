@@ -37,12 +37,6 @@ class LegacyNamesSpec extends Specification {
     // the types that the shapes of #961 and #966 own: the builder and the response mappers of the legacy classes, the variables and the fragments
     static final Set<String> SHAPES = ['Builder', 'Mapper', 'Variables', 'Fragments'] as Set
 
-    // the records of the fragments that a selection spreads are nested types of the request class too, and the legacy generator writes the
-    // fragments as top-level classes
-    static final Set<String> FRAGMENTS = Files.list(FIXTURE.resolve('ops')).toList().collectMany { file ->
-        (Files.readString(file) =~ /fragment\s+(\w+)\s+on/).collect { it[1] }
-    } as Set
-
     @Shared Map<String, List<String>> generated
     @Shared List<GeneratedFile> files
 
@@ -149,7 +143,7 @@ class LegacyNamesSpec extends Specification {
         while (matcher.find()) {
             found << matcher.group(1)
         }
-        found.findAll { !SHAPES.contains(it) && !FRAGMENTS.contains(it) }
+        found.findAll { !SHAPES.contains(it) }
     }
 
     static final List<String> WORDS = ['book', 'books', 'author', 'authors', 'address', 'addresses', 'status', 'statuses', 'category', 'categories',

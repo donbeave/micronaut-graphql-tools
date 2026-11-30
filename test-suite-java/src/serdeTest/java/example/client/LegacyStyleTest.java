@@ -17,8 +17,10 @@ package example.client;
 
 import example.codegen.LocaleTagCodec;
 import example.codegen.legacy.model.AllBooksQuery;
+import example.codegen.legacy.model.BookWithSellers;
 import example.codegen.legacy.model.EchoLocaleQuery;
 import example.codegen.legacy.model.FragmentBooksQuery;
+import example.codegen.legacy.model.FragmentClassBooksQuery;
 import example.codegen.legacy.model.LocaleWire;
 import example.codegen.legacy.model.RecentBooksQuery;
 import example.codegen.legacy.model.SignInMutation;
@@ -124,6 +126,18 @@ class LegacyStyleTest {
         assertEquals(book.title(), book.fragments().bookBasics().title());
         assertEquals(book.sellers().size(), book.fragments().bookSellers().sellers().size());
         // end::fragments[]
+    }
+
+    @Test
+    void aFragmentIsOneClassOfTheFragmentPackageForEveryOperationThatSpreadsIt() {
+        // tag::fragment-class[]
+        FragmentClassBooksQuery.AllBook book = http.executeBlocking(FragmentClassBooksQuery.builder().build()).dataOrThrow().allBooks().get(0);
+
+        BookWithSellers shared = book.fragments().bookWithSellers();
+        BookWithSellers.Seller seller = book.sellers().get(0);
+        assertEquals(book.title(), shared.title());
+        assertEquals(seller.name(), seller.fragments().sellerParts().name());
+        // end::fragment-class[]
     }
 
     @Test
