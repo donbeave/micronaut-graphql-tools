@@ -1,6 +1,5 @@
 // tag::styles[]
 graphqlTools {
-    codegen { enabled = false }
     codegen("legacy") {
         mode = "CLIENT"
         clientStyle = "APOLLO_LEGACY"

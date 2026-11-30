@@ -24,7 +24,7 @@ import org.gradle.api.provider.Property;
 import javax.inject.Inject;
 
 /**
- * The {@code graphqlTools} extension. {@code codegen { }} configures the spec {@code main}; {@code codegen("name") { }} configures
+ * The {@code graphqlTools} extension. {@code codegen { }} creates and configures the spec {@code main}; {@code codegen("name") { }} configures
  * another named spec, which gets its own task and its own output directory.
  *
  * <pre>
@@ -40,14 +40,13 @@ public abstract class GraphQLToolsExtension {
     private final NamedDomainObjectContainer<CodegenSpec> codegenSpecs;
 
     /**
-     * Creates the extension with the spec {@code main}.
+     * Creates the extension with no spec: {@code main} exists once a build configures it.
      *
      * @param objects the object factory of the project
      */
     @Inject
     public GraphQLToolsExtension(ObjectFactory objects) {
         this.codegenSpecs = objects.domainObjectContainer(CodegenSpec.class, name -> objects.newInstance(CodegenSpec.class, name));
-        this.codegenSpecs.register(CodegenSpec.MAIN);
     }
 
     /**
@@ -69,14 +68,14 @@ public abstract class GraphQLToolsExtension {
     /**
      * All specs by name.
      *
-     * @return the container of specs, which has {@code main} from the start
+     * @return the container of specs, which is empty until a build configures one
      */
     public NamedDomainObjectContainer<CodegenSpec> getCodegenSpecs() {
         return codegenSpecs;
     }
 
     /**
-     * Configures the spec {@code main}.
+     * Configures the spec {@code main}, and creates it on first use.
      *
      * @param action the configuration
      */
@@ -91,10 +90,9 @@ public abstract class GraphQLToolsExtension {
      * @param action the configuration
      */
     public void codegen(String name, Action<? super CodegenSpec> action) {
-        CodegenSpec spec = codegenSpecs.findByName(name);
-        if (spec == null) {
-            spec = codegenSpecs.create(name);
+        if (!codegenSpecs.getNames().contains(name)) {
+            codegenSpecs.register(name);
         }
-        action.execute(spec);
+        action.execute(codegenSpecs.getByName(name));
     }
 }

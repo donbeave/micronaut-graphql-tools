@@ -19,7 +19,7 @@ include::{samples}/codegen-application/modes/groovy-dsl/build.gradle.groovy[tags
 include::{samples}/codegen-application/build.gradle.kts[tags=plugin;dependencies;codegen]
 ----
 
-The `codegen { }` block is the spec `main`. Its properties are the options of the generator with the same names and defaults (<<generatorOptions,Options>>), and its schema directory is `src/main/resources/graphql` unless `schemaDirs` says otherwise. The task `generateGraphQL` runs the generator, and a compile task depends on it.
+The `codegen { }` block creates and configures the spec `main`; a build that never calls it has no `main`, no `generateGraphQL` task and no server runtime dependency. Its properties are the options of the generator with the same names and defaults (<<generatorOptions,Options>>), and its schema directory is `src/main/resources/graphql` unless `schemaDirs` says otherwise. The task `generateGraphQL` runs the generator, and a compile task depends on it.
 
 The TestKit scenarios of the plugin build each way of getting the plugin with a sample project: `PublishingFunctionalSpec`: a repository through its marker, Maven Local filled by `publishToMavenLocal`, and the included build.
 

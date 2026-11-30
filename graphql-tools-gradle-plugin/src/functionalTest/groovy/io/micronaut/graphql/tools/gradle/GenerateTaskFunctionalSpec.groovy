@@ -180,7 +180,7 @@ class GenerateTaskFunctionalSpec extends PluginFunctionalSpec {
         def output = build(gradle, 'report').output
 
         then:
-        output.contains("DECLARED=[micronaut-graphql-tools-client:${VERSION}, micronaut-graphql-tools:${VERSION}]")
+        output.contains("DECLARED=[micronaut-graphql-tools-client:${VERSION}]")
 
         where:
         gradle << GRADLE_VERSIONS

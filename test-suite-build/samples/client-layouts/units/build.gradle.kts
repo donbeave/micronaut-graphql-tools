@@ -1,6 +1,5 @@
 // tag::units[]
 graphqlTools {
-    codegen { enabled = false }
     codegen("catalog") {
         mode = "CLIENT"
         packageName = "example.catalog"
