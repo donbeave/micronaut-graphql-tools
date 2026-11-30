@@ -300,6 +300,22 @@ class LegacyFragmentAbstractSpec extends Specification {
         ClientCompilation.plain(Files.createTempDirectory('legacy-fragment-abstract-reader'), result.files()).success
     }
 
+    def "a member of a condition on an interface keeps the selections of the fragment's own type, spread through another fragment too"() {
+        when:
+        def result = generateCase('''
+            fragment NodeBits on Node { id }
+            fragment Details on Node { ...NodeBits ... on Titled { title } }
+            query Find($id: ID!) { node(id: $id) { ...Details } }
+        ''')
+        def source = result.files().find { it.path() == 'com/example/model/Details.java' }.content()
+
+        then:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.isEmpty()
+        source.contains('record AsTitled(')
+        source =~ /(?s)record AsTitled\([^)]*String id/
+        ClientCompilation.plain(Files.createTempDirectory('legacy-fragment-abstract-root'), result.files()).success
+    }
+
     def "the default style makes the interface of a fragment on an abstract type as before"() {
         when:
         def result = GraphQLCodeGenerator.builder().withOutputDirectory(Paths.get('build/unused'))

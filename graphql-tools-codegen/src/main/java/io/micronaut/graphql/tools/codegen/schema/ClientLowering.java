@@ -134,6 +134,8 @@ final class ClientLowering {
     private Scope scope;
     // the abstract type of the fragment whose members are made; the fields of that type are known to its members as well
     private String ambient;
+    // the abstract type of the fragment whose member is walked, for the conditions that apply to every member of it
+    private String rootScope;
 
     ClientLowering(Lowering lowering, MergedSchema schema, List<Diagnostic> diagnostics) {
         this.lowering = lowering;
@@ -640,8 +642,8 @@ final class ClientLowering {
                 if (variant.concrete().isEmpty()) {
                     members.add(member);
                 }
-                record(path + variant.type(), path + variant.type(), variant.type(), flatten(pending.sets(), variant.type()), member, sealed, names,
-                        union, pending.origin());
+                Flat memberFlat = flatten(pending.sets(), variant.type(), fragmentRoot ? pending.typeName() : null);
+                record(path + variant.type(), path + variant.type(), variant.type(), memberFlat, member, sealed, names, union, pending.origin());
             }
             Names other = nestedType(pending.typeName(), AS + pending.typeName());
             members.add(other);
@@ -826,11 +828,22 @@ final class ClientLowering {
     // ----- walking a selection
 
     private Flat flatten(List<Sub> sets, String scope) {
-        Flat flat = new Flat();
-        for (Sub sub : sets) {
-            walk(sub.set(), scope, sub.conditional(), flat, new HashSet<>(), new HashSet<>());
+        return flatten(sets, scope, null);
+    }
+
+    // root: the abstract type of a fragment whose member is walked; what applies to the root applies to the member, which is a value of it
+    private Flat flatten(List<Sub> sets, String scope, String root) {
+        String outer = rootScope;
+        rootScope = root;
+        try {
+            Flat flat = new Flat();
+            for (Sub sub : sets) {
+                walk(sub.set(), scope, sub.conditional(), flat, new HashSet<>(), new HashSet<>());
+            }
+            return flat;
+        } finally {
+            rootScope = outer;
         }
-        return flat;
     }
 
     private void walk(SelectionSet set, String scope, boolean conditional, Flat flat, Set<String> active, Set<String> expanded) {
@@ -931,7 +944,8 @@ final class ClientLowering {
     // ----- types of the schema
 
     private boolean applies(String condition, String scope) {
-        return condition.equals(scope) || supertypes(scope).contains(condition);
+        return condition.equals(scope) || supertypes(scope).contains(condition)
+                || rootScope != null && (condition.equals(rootScope) || supertypes(rootScope).contains(condition));
     }
 
     // the interfaces that a type implements, directly or through other interfaces, and the unions that list it
