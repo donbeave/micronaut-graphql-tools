@@ -169,6 +169,23 @@ The unit names it, next to the class of the scalar (`typeMappings.Locale=java.ut
 
 snippet::example.client.LegacyStyleTest[project-base="test-suite", source="serdeTest", tags="scalar-codec", indent="0"]
 
+A client that sent a `Long` as a JSON number, as a generated-types client does, names that wire form, because the preset of this generator is `NUMBER_OR_STRING`, which writes a string beyond 2^53 - 1. The migration is one entry of the `scalars` block, the same as `typeMappings.Long=java.lang.Long` and `scalarWireForms.Long=NUMBER` in the string form of the options:
+
+[source,kotlin]
+----
+graphqlTools {
+    codegen {
+        mode = Mode.CLIENT
+        scalars {
+            register("Long") {
+                type = "java.lang.Long"
+                wireForm = ScalarWireForm.NUMBER
+            }
+        }
+    }
+}
+----
+
 [[migrationEnvelope]]
 == The envelope and a wrapper that you own
 

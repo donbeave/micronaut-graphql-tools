@@ -290,6 +290,50 @@ public class MoneyCodec extends ScalarCodec<Money> {
     }
 
     @Unroll
+    def "the container form generates the same sources as a task whose options are set as the flat generator keys on Gradle #gradle"() {
+        given:
+        documents()
+        write('build.gradle.kts', kotlinBuild("""
+            codegen("container") {
+                mode = Mode.CLIENT
+                packageName = "example.billing"
+                schemaDirs.from("src/main/graphql/schema")
+                operationDirs.from("src/main/graphql/operations")
+                publishTypeMappings = false
+                $KTS_SCALARS
+            }
+            codegen("flat") {
+                mode = Mode.CLIENT
+                packageName = "example.billing"
+                schemaDirs.from("src/main/graphql/schema")
+                operationDirs.from("src/main/graphql/operations")
+                publishTypeMappings = false
+            }
+        """) + '''
+            tasks.named<io.micronaut.graphql.tools.gradle.GenerateGraphQLTask>("generateFlatGraphQL") {
+                options.put("typeMappings.Moment", "java.time.Instant")
+                options.put("typeMappings.Big", "java.lang.Long")
+                options.put("scalarWireForms.Big", "STRING")
+                options.put("typeMappings.Money", "example.Money")
+                options.put("scalarCodecs.Money", "example.MoneyCodec")
+            }
+        ''')
+
+        when:
+        def result = build(gradle, 'generateContainerGraphQL', 'generateFlatGraphQL')
+        def container = snapshot(sourcesOf('container'))
+
+        then:
+        outcome(result, ':generateContainerGraphQL') == TaskOutcome.SUCCESS
+        outcome(result, ':generateFlatGraphQL') == TaskOutcome.SUCCESS
+        !container.isEmpty()
+        container == snapshot(sourcesOf('flat'))
+
+        where:
+        gradle << GRADLE_VERSIONS
+    }
+
+    @Unroll
     def "a scalar that has only a wire form takes its class from a dependency's mappings file on Gradle #gradle"() {
         given:
         documents()
