@@ -57,6 +57,34 @@ final class LegacyOracle {
         names
     }
 
+    /**
+     * Generates the Java sources of the legacy generator for a schema and the operation documents under a root and returns the package
+     * of every top-level type that it writes (request classes, inputs, enums and fragments), by simple name. The schema file and the
+     * documents are under the root: the legacy generator makes the package of a request class from the directory of its document relative
+     * to the root, and puts the inputs, the enums and the fragments in the packages {@code type} and {@code fragment} below the root package.
+     */
+    static Map<String, String> packages(Path schema, Path root, List<Path> documents) {
+        Path out = Files.createTempDirectory('legacy-oracle')
+        def urls = System.getProperty('codegen.legacy.classpath').split(File.pathSeparator).collect { new File(it).toURI().toURL() } as URL[]
+        def loader = new URLClassLoader(urls, ClassLoader.platformClassLoader)
+        try {
+            def args = arguments(loader, schema, documents, out, [root.toFile()], true)
+            def compiler = loader.loadClass('com.apollographql.apollo.compiler.GraphQLCompiler').getConstructor().newInstance()
+            compiler.write(args)
+        } finally {
+            loader.close()
+        }
+        Map<String, String> packages = new TreeMap<>()
+        Files.walk(out).withCloseable { paths ->
+            paths.filter { it.toString().endsWith('.java') }.each { file ->
+                def declared = (file.toFile().text =~ /(?m)^package\s+([\w.]+);/)
+                packages[file.fileName.toString() - '.java'] = declared.find() ? declared.group(1) : ''
+            }
+        }
+        out.toFile().deleteDir()
+        packages
+    }
+
     /** The singular that the legacy generator makes of each word. */
     static Map<String, String> singularize(List<String> words) {
         def urls = System.getProperty('codegen.legacy.classpath').split(File.pathSeparator).collect { new File(it).toURI().toURL() } as URL[]
@@ -79,22 +107,24 @@ final class LegacyOracle {
         found
     }
 
-    private static Object arguments(ClassLoader loader, Path schema, List<Path> documents, Path out) {
+    private static Object arguments(ClassLoader loader, Path schema, List<Path> documents, Path out, List<File> roots = null, boolean byFolder = false) {
         def type = loader.loadClass('com.apollographql.apollo.compiler.GraphQLCompiler$Arguments')
         def marker = loader.loadClass('kotlin.jvm.internal.DefaultConstructorMarker')
         def constructor = type.constructors.find { it.parameterCount == 29 }
         Object[] values = new Object[29]
-        values[0] = [schema.parent.toFile()]
+        values[0] = roots ?: [schema.parent.toFile()]
         values[1] = documents.collect { it.toFile() } as Set
         values[2] = schema.toFile()
         values[3] = out.toFile()
         [8, 13, 15, 16, 17, 18, 20, 23, 24, 25, 26].each { values[it] = false }
-        values[19] = 'com.example'
-        values[6] = schema.parent.toFile()
+        // a package name decides the package of every request class; without one (null, not empty) the root package name and the directory of the document do
+        values[byFolder ? 12 : 19] = 'com.example'
+        values[byFolder ? 19 : 12] = null
+        values[6] = byFolder ? roots[0] : schema.parent.toFile()
         values[7] = out.resolve('metadata.json').toFile()
         int mask = 0
         for (int i = 4; i < 27; i++) {
-            if (i != 19 && i != 6 && i != 7) {
+            if (i != 19 && i != 6 && i != 7 && !(byFolder && i == 12)) {
                 mask |= 1 << i
             }
         }

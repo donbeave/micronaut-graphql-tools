@@ -90,6 +90,10 @@ final class OptionsForm {
         putList(map, "operationExcludes", o.operationExcludes(), defaults.operationExcludes());
         put(map, "generateInterface", o.generateInterface(), defaults.generateInterface());
         put(map, "clientStyle", o.clientStyle(), defaults.clientStyle());
+        put(map, "clientPackageLayout", o.clientPackageLayout(), defaults.clientPackageLayout());
+        put(map, "operationPackages", o.operationPackages(), defaults.operationPackages());
+        put(map, "typePackage", o.typePackage(), defaults.typePackage());
+        put(map, "fragmentPackage", o.fragmentPackage(), defaults.fragmentPackage());
         put(map, "clientInterface", o.clientInterface(), defaults.clientInterface());
         put(map, "clientId", o.clientId(), defaults.clientId());
         put(map, "clientSchema", o.clientSchema(), defaults.clientSchema());
@@ -165,6 +169,10 @@ final class OptionsForm {
         reader.list("operationExcludes", b::operationExcludes);
         reader.bool("generateInterface", b::generateInterface);
         reader.enumValue("clientStyle", ClientStyle.values(), b::clientStyle);
+        reader.enumValue("clientPackageLayout", ClientPackageLayout.values(), b::clientPackageLayout);
+        reader.enumValue("operationPackages", OperationPackages.values(), b::operationPackages);
+        reader.string("typePackage", b::typePackage);
+        reader.string("fragmentPackage", b::fragmentPackage);
         reader.string("clientInterface", b::clientInterface);
         reader.string("clientId", b::clientId);
         reader.string("clientSchema", b::clientSchema);

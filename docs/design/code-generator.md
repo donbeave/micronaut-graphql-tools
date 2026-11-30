@@ -196,6 +196,8 @@ under the same rules):
 | Client | `operationIncludes`, `operationExcludes` | list of globs | `**/*.graphql`; none |
 | Client | `generateInterface` | boolean | `false` |
 | Client | `clientStyle` | enum `DEFAULT`, `APOLLO_LEGACY` | `DEFAULT` |
+| Client | `clientPackageLayout`, `operationPackages` | enums `FLAT`, `SPLIT` and `MODEL`, `SOURCE`; `APOLLO_LEGACY` only | `FLAT`, `MODEL` |
+| Client | `typePackage`, `fragmentPackage` | package names; `SPLIT` only | `<modelPackage>.type`, `<modelPackage>.fragment` |
 | Client | `clientInterface` | string | `Client` |
 | Client | `clientId`, `clientSchema` | string | empty |
 | Tolerance | `duplicateTypes` | enum `ERROR`, `MERGE` | `ERROR` |

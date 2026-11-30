@@ -1,0 +1,7 @@
+query SearchBooks($filter: BookFilter) {
+  books(filter: $filter) {
+    id
+    title
+    genre
+  }
+}
