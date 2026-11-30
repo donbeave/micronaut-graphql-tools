@@ -25,8 +25,8 @@ final class KotlinSyntax {
     }
 
     /**
-     * Writes the Java source of an annotation value as Kotlin: the braces of an array become brackets and {@code X.class} becomes
-     * {@code X::class}. Text inside a string or character literal stays as it is.
+     * Writes the Java source of an annotation value as Kotlin: the braces of an array become brackets, {@code X.class} becomes
+     * {@code X::class}, a nested annotation loses its {@code @} (Kotlin writes it as a constructor call) and a dollar sign in a string is escaped. The rest of a string or character literal stays as it is.
      *
      * @param java the Java source of the value
      * @return the Kotlin source
@@ -37,12 +37,18 @@ final class KotlinSyntax {
         for (int i = 0; i < java.length(); i++) {
             char c = java.charAt(i);
             if (quote != 0) {
+                if (c == '$' && quote == '"') {
+                    out.append("\\$");
+                    continue;
+                }
                 out.append(c);
                 if (c == '\\' && i + 1 < java.length()) {
                     out.append(java.charAt(++i));
                 } else if (c == quote) {
                     quote = 0;
                 }
+            } else if (c == '@') {
+                continue;
             } else if (c == '"' || c == '\'') {
                 quote = c;
                 out.append(c);

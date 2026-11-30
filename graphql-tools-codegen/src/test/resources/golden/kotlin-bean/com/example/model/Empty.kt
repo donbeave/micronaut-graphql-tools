@@ -20,7 +20,7 @@ public class Empty {
         if (other !is Empty) {
             return false
         }
-        return note == other.note
+        return Objects.equals(this.note, other.note)
     }
 
     override fun hashCode(): Int {

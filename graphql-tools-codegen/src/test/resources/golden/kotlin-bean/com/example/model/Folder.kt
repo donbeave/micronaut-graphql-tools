@@ -20,7 +20,7 @@ public class Folder : Node, SearchResult {
         if (other !is Folder) {
             return false
         }
-        return id == other.id
+        return Objects.equals(this.id, other.id)
     }
 
     override fun hashCode(): Int {

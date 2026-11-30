@@ -45,7 +45,7 @@ public class Product : Node, Named, SearchResult {
         if (other !is Product) {
             return false
         }
-        return id == other.id && name == other.name && nickname == other.nickname && children == other.children && oldName == other.oldName && count == other.count && price == other.price && inStock == other.inStock && color == other.color && tags == other.tags && matrix == other.matrix
+        return Objects.equals(this.id, other.id) && Objects.equals(this.name, other.name) && Objects.equals(this.nickname, other.nickname) && Objects.equals(this.children, other.children) && Objects.equals(this.oldName, other.oldName) && Objects.equals(this.count, other.count) && Objects.equals(this.price, other.price) && Objects.equals(this.inStock, other.inStock) && Objects.equals(this.color, other.color) && Objects.equals(this.tags, other.tags) && Objects.equals(this.matrix, other.matrix)
     }
 
     override fun hashCode(): Int {

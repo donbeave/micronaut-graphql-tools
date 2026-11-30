@@ -218,8 +218,8 @@ final class KotlinEmitter implements Emitter {
             }
             if (propertyType.isNullable()) {
                 property.initializer("null");
-            } else if (isPrimitive(field.type())) {
-                property.initializer(primitiveDefault(field.type()));
+            } else if (primitiveDefault(propertyType) != null) {
+                property.initializer(primitiveDefault(propertyType));
             } else {
                 property.addModifiers(KModifier.LATEINIT);
             }
@@ -242,7 +242,7 @@ final class KotlinEmitter implements Emitter {
                 .beginControlFlow("if (other !is %T)", self).addStatement("return false").endControlFlow();
         CodeBlock.Builder compared = CodeBlock.builder().add("return ");
         for (int i = 0; i < properties.size(); i++) {
-            compared.add(i == 0 ? "" : " && ").add("%N == other.%N", properties.get(i).name(), properties.get(i).name());
+            compared.add(i == 0 ? "" : " && ").add("%T.equals(this.%N, other.%N)", OBJECTS, properties.get(i).name(), properties.get(i).name());
         }
         if (properties.isEmpty()) {
             compared.add("true");
@@ -390,19 +390,19 @@ final class KotlinEmitter implements Emitter {
         return properties;
     }
 
-    private static boolean isPrimitive(TypeRef type) {
-        return type instanceof TypeRef.Builtin builtin && !builtin.nullable() && switch (builtin.scalar()) {
-            case INT, FLOAT, BOOLEAN -> true;
-            default -> false;
-        };
-    }
-
-    private static String primitiveDefault(TypeRef type) {
-        return switch (((TypeRef.Builtin) type).scalar()) {
-            case INT -> "0";
-            case FLOAT -> "0.0";
-            default -> "false";
-        };
+    private static String primitiveDefault(TypeName type) {
+        if (type instanceof ClassName className && className.getPackageName().equals("kotlin")) {
+            return switch (className.getSimpleName()) {
+                case "Int", "Short", "Byte" -> "0";
+                case "Long" -> "0L";
+                case "Double" -> "0.0";
+                case "Float" -> "0.0f";
+                case "Boolean" -> "false";
+                case "Char" -> "'\\u0000'";
+                default -> null;
+            };
+        }
+        return null;
     }
 
     private static void graphQLType(TypeSpec.Builder spec, Names names) {

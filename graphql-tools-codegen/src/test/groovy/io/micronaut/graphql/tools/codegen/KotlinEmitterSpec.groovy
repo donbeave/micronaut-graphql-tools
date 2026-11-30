@@ -318,6 +318,44 @@ type Query {
         new KotlinInMemoryCompiler().assertCompiles(files)
     }
 
+    def "a bean with a mapped primitive, a field named other and a float compiles, and its equality reads the receiver"() {
+        given:
+        def schema = '''scalar Long
+
+type Item {
+  other: Item
+  balance: Long!
+  ratio: Float!
+  count: Int!
+}
+
+type Query {
+  item: Item
+}
+'''
+        def files = emit('kotlin-bean-mapped-primitives', contractOptions().modelStyle(ModelStyle.BEAN).typeMappings([Long: 'java.lang.Long']).build(), schema)
+        def item = files.find { it.path() == 'com/example/model/Item.kt' }.content()
+
+        expect:
+        item.contains('public var balance: Long = 0L')
+        !item.contains('lateinit var balance')
+        item.contains('Objects.equals(this.other, other.other)')
+        new KotlinInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "annotation values written for Java become Kotlin: arrays, class literals, nested annotations and dollar signs"() {
+        expect:
+        KotlinSyntax.annotationValue(java) == kotlin
+
+        where:
+        java                                                    | kotlin
+        '{"a", "b"}'                                            | '["a", "b"]'
+        '{java.lang.String.class}'                              | '[java.lang.String::class]'
+        'com.example.Outer(@com.example.Inner("tag"))'          | 'com.example.Outer(com.example.Inner("tag"))'
+        '"$label and ${service.name}"'                          | '"\\$label and \\${service.name}"'
+        '"a@b.c {x} .class"'                                    | '"a@b.c {x} .class"'
+    }
+
     def "kotlinc rejects a file that does not compile"() {
         expect:
         !new KotlinInMemoryCompiler().compile([new GeneratedFile('a/B.kt', 'package a\n\nclass B : Missing\n')]).empty
