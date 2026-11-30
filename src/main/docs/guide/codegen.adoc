@@ -156,6 +156,20 @@ In Maven a placeholder in `pom.xml` is written inside the `directiveAnnotations`
 
 With `modelStyle` set to `BEAN` the generator writes each object type as a mutable class instead of a record: `@Introspected`, a private field, a getter and a setter for each field in schema order, and `equals`, `hashCode` and `toString` over the fields. The class is `final`, because a sealed interface permits only final, sealed or non-sealed classes. The nullability annotations, the Javadoc and `@Deprecated` are the ones of the record, and a field with arguments is not a property, as for a record. An input type stays a record. A getter is `getName()` also for a `boolean`.
 
+|===
+| | `RECORD` (default) | `BEAN`
+
+| Object type | `public record`, one component for each field in schema order | `public final class`, a private field, `getX()` and `setX(x)` for each field in schema order
+| Mutability | Immutable | Mutable
+| Accessors, also on the interface of an interface type | Fluent, `name()`, with `@AccessorsStyle(readPrefixes = "")` on the interface | `getName()` (`getActive()` for a `boolean`), no `@AccessorsStyle`
+| `@Introspected` | Yes | Yes
+| `equals`, `hashCode`, `toString` | Of the record | Written over the fields
+| Field with arguments or a resolver field | Not a component | Not a property
+| Input type | Record | Record, in every case
+|===
+
+The `BEAN` style is checked end to end: the module `test-suite-codegen-java-bean` runs the whole sample application, with no hand-written glue, in strict mode over beans that the generator wrote.
+
 [[codegenGroovy]]
 == Groovy output
 

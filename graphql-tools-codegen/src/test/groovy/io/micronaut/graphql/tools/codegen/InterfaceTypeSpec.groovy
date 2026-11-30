@@ -205,6 +205,68 @@ public final class Stranger implements Node {
         errors[0].contains('sealed')
     }
 
+    static final String BEAN_CLASS = '''package com.example.app;
+
+import com.example.model.Entity;
+
+import java.util.List;
+
+public final class BeanEntity implements Entity {
+
+    private String id;
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    @Override
+    public String getId() {
+        return id;
+    }
+
+    @Override
+    public String getName() {
+        return "bean " + id;
+    }
+
+    @Override
+    public String getNickname() {
+        return null;
+    }
+
+    @Override
+    public List<String> getTags() {
+        return List.of();
+    }
+
+    @Override
+    public String getOldName() {
+        return null;
+    }
+}
+'''
+
+    def "with the BEAN style the open interface has getX accessors, no accessor style, matches the golden snapshot and a hand-written class implements it"() {
+        given:
+        def files = generate(SCHEMA, base().interfaceTypes(['@open']).modelStyle(ModelStyle.BEAN).build())
+        def compiler = new JavaInMemoryCompiler()
+        def sources = files + new GeneratedFile('com/example/app/BeanEntity.java', BEAN_CLASS)
+
+        expect:
+        new GoldenFiles().assertMatches('interface-types-bean-java', files)
+        compiler.assertCompiles(sources)
+        def loader = compiler.load(sources)
+        def entity = loader.loadClass('com.example.model.Entity')
+        entity.isInterface()
+        !entity.isSealed()
+        entity.isAnnotationPresent(Introspected)
+        !entity.isAnnotationPresent(AccessorsStyle)
+        entity.declaredMethods*.name as Set == ['getId', 'getName', 'getNickname', 'getTags', 'getOldName'] as Set
+        entity.isAssignableFrom(loader.loadClass('com.example.app.BeanEntity'))
+        !loader.loadClass('com.example.model.Item').isInterface()
+        loader.loadClass('com.example.model.Item').declaredMethods.any { it.name == 'getLabel' }
+    }
+
     def "a directive that no object type applies is a warning that names the entry, and a type entry that is not an object type is one too"() {
         when:
         def result = run(SCHEMA, base().interfaceTypes(['@gone', '@open', 'Node']).build())
