@@ -257,6 +257,59 @@ type Subscription {
         new GroovyInMemoryCompiler().assertCompiles(files)
     }
 
+    def "a type that is named like a Groovy default import or a java.util class compiles, and a boolean and an int field implement an interface"() {
+        given:
+        def schema = '''interface Flagged {
+  active: Boolean!
+  count: Int!
+  maybe: Int
+}
+
+type Item implements Flagged {
+  active: Boolean!
+  count: Int!
+  maybe: Int
+  closure: Closure
+  binding: Binding!
+  range: Range
+  file: File!
+  url: [URL!]
+  date: Date
+  script: Script
+  tuple: Tuple
+  map: Map
+  names: [Set!]!
+}
+
+type Closure { id: ID! }
+type Binding { id: ID! }
+type Range { id: ID! }
+type File { id: ID! }
+type URL { id: ID! }
+type Date { id: ID! }
+type Script { id: ID! }
+type Tuple { id: ID! }
+type Map { id: ID! }
+type Set { id: ID! }
+type Query { item: Item }
+'''
+
+        expect:
+        new GroovyInMemoryCompiler().assertCompiles(generate(schema))
+        new GroovyInMemoryCompiler().assertCompiles(generate(schema, base().modelStyle(ModelStyle.BEAN).build()))
+    }
+
+    def "with the JSpecify annotation the model package is null-marked, in a package-info.groovy that compiles"() {
+        given:
+        def files = generate(SCHEMA, base().nullableAnnotation('org.jspecify.annotations.Nullable').build())
+
+        expect:
+        files.find { it.path() == 'com/example/model/package-info.groovy' }.content() ==
+                '@NullMarked\npackage com.example.model;\n\nimport org.jspecify.annotations.NullMarked;\n'
+        files.find { it.path() == 'com/example/resolver/package-info.groovy' }.content() == 'package com.example.resolver;\n'
+        new GroovyInMemoryCompiler().assertCompiles(files)
+    }
+
     def "no Java file is written, and every file is Groovy source of the packages of the options"() {
         given:
         def files = generate(SCHEMA, base().typeMappings([Instant: 'java.time.Instant']).build())
