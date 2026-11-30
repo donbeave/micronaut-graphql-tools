@@ -11,7 +11,7 @@ module, which run in groovyc over the generated classes. The Groovy suite runs o
 
 ## Responsibility
 
-- `src/main/resources/graphql/schema.graphqls`: the same sample schema as `test-suite-codegen-java` (an object, an interface, two unions, an
+- `config/codegen-suites/resources/graphql/schema.graphqls`: the same sample schema as `test-suite-codegen-java` (an object, an interface, two unions, an
   enum, inputs that track omission, a resolver field and a field with arguments, a custom scalar, a marker directive and a subscription).
 - `src/main/groovy/example/library`: the application, in Groovy. It only implements the generated contracts (no annotation of the library) and
   has one hand-written class for the interface type.

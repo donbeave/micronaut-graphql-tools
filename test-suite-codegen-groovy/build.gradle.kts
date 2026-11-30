@@ -10,6 +10,10 @@ repositories {
     mavenCentral()
 }
 
+// One schema for every language suite (#188); the suites differ only in the language, the model style and the generator options.
+val sharedSchemaRoot = rootProject.layout.projectDirectory.dir("config/codegen-suites/resources")
+val sharedSchema = sharedSchemaRoot.dir("graphql")
+
 // The Groovy counterpart of test-suite-codegen-java (#189): the sources of the application's contracts and models are the Groovy output
 // of the code generator, written by an internal build task and compiled by groovyc with this module. The resolvers in `example` only implement
 // the generated contracts. The compile-time checks run in groovyc over the generated classes, like they do over hand-written ones.
@@ -66,7 +70,7 @@ dependencies {
 
 val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode") {
     description = "Generates the Groovy contracts and models of the application from its schema."
-    schemaDirectory.set(layout.projectDirectory.dir("src/main/resources/graphql"))
+    schemaDirectory.set(sharedSchema)
     generatorOptions.set(listOf(
         "language=GROOVY",
         "packageName=example.generated",
@@ -82,11 +86,12 @@ val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode"
 sourceSets.main {
     groovy.srcDir(generateServerCode.flatMap { it.sourcesDirectory })
     resources.srcDir(generateServerCode.flatMap { it.resourcesDirectory })
+    resources.srcDir(sharedSchemaRoot)
 }
 
 // The schema that the compile-time checks read. The Groovy compiler reads its options from system properties, so it runs in its own JVM
 // (the default); the schema is an input of the task, so that an edit recompiles.
-val graphqlSchemaDirs = files("src/main/resources/graphql")
+val graphqlSchemaDirs = files(sharedSchema)
 tasks.named<GroovyCompile>("compileGroovy") {
     options.forkOptions.jvmArgs!!.add("-Dmicronaut.graphql.tools.processor.schema.dirs=" +
         graphqlSchemaDirs.files.joinToString(File.pathSeparator) { it.absolutePath })

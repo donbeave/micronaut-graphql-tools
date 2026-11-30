@@ -9,6 +9,10 @@ repositories {
     mavenCentral()
 }
 
+// One schema for every language suite (#188); the suites differ only in the language, the model style and the generator options.
+val sharedSchemaRoot = rootProject.layout.projectDirectory.dir("config/codegen-suites/resources")
+val sharedSchema = sharedSchemaRoot.dir("graphql")
+
 // The proof that generated code binds with no hand-written glue (#213): the sources of the application's contracts and models are the
 // output of the code generator, written by an internal build task (the way the generator test suites of Micronaut run their generators,
 // not the published plugin) and compiled with this module. The resolvers in `example` only implement the generated contracts.
@@ -55,7 +59,7 @@ dependencies {
 
 val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode") {
     description = "Generates the contracts and models of the application from its schema."
-    schemaDirectory.set(layout.projectDirectory.dir("src/main/resources/graphql"))
+    schemaDirectory.set(sharedSchema)
     generatorOptions.set(listOf(
         "packageName=example.generated",
         "interfaceTypes.size=1", "interfaceTypes.0=@open",
@@ -70,6 +74,7 @@ val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode"
 sourceSets.main {
     java.srcDir(generateServerCode.flatMap { it.sourcesDirectory })
     resources.srcDir(generateServerCode.flatMap { it.resourcesDirectory })
+    resources.srcDir(sharedSchemaRoot)
 }
 
 abstract class GraphQLSchemaDirs : CommandLineArgumentProvider {
@@ -87,7 +92,7 @@ abstract class GraphQLSchemaDirs : CommandLineArgumentProvider {
 
 tasks.named<JavaCompile>("compileJava") {
     options.compilerArgumentProviders.add(objects.newInstance<GraphQLSchemaDirs>().apply {
-        dirs.from(files("src/main/resources/graphql"))
+        dirs.from(files(sharedSchema))
         moduleDir.set(layout.projectDirectory)
     })
 }

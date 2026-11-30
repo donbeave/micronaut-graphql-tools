@@ -213,6 +213,13 @@ The texts of `directiveAnnotations`, `contractAnnotations` and `modelAnnotations
 
 The Groovy suite runs on the JVM only. `./gradlew :test-suite-codegen-groovy:test` generates the sample schema as Groovy, compiles it with groovyc and the compile-time checks, starts the application in strict mode and runs a query for each artifact kind; its startup binding manifest equals the one of the Java suite except for the names of the implementation classes.
 
+[[codegenSuites]]
+== One schema in every language
+
+The four generator suites (`test-suite-codegen-java`, `test-suite-codegen-java-bean`, `test-suite-codegen-kotlin` and `test-suite-codegen-groovy`) build from one schema file, `config/codegen-suites/resources/graphql/schema.graphqls`: an object, an interface, two unions, an enum, inputs that track omission, a resolver field, a field with arguments, a custom scalar, a marker directive and a subscription. Each suite generates it in its language, compiles it (javac, Kotlin with KSP, groovyc), starts the application in strict mode and runs a query for each artifact kind. The Java, Kotlin and bean suites are the input of the native-image tests; the Groovy suite runs on the JVM only.
+
+The startup binding manifest of each suite is a golden file, and `./gradlew :test-suite-codegen-manifests:check` compares them. The manifests are equal except for one cell: the implementation class of a root or resolver row. The class that holds a resolver is a choice of the language (nested in a holder class in Java, top-level in Kotlin, a static nested class in Groovy), so the comparison drops that class and keeps the method and its parameter types. The type of every property, input field and parameter, the nullability, the wrappers and the omission tracking are compared exactly. The check runs after the tests of the four suites, so a failure in one language fails the build.
+
 [[codegenKotlin]]
 == Kotlin output
 
