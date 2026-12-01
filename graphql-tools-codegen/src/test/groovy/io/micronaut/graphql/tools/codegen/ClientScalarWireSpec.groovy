@@ -224,6 +224,25 @@ class ClientScalarWireSpec extends Specification {
         server().sent('months') == null
     }
 
+    def "a Long with the number form writes the exact JSON number where the preset writes a string beyond 2^53 - 1"() {
+        given:
+        def files = generate('com.example.number', [Decimal: 'java.math.BigDecimal', Big: 'java.lang.Long', Moment: 'java.time.Instant'], [Big: 'NUMBER'])
+        def numbers = ClientCompilation.checked(Files.createTempDirectory('client-scalars-number'), files, [:], FIXTURE)
+        assert numbers.success, numbers.toString()
+        def loader = numbers.isolated()
+        def inputValue = loader.loadClass('io.micronaut.graphql.tools.client.InputValue')
+        def echo = loader.loadClass('com.example.number.model.Echo')
+        def variables = loader.loadClass('com.example.number.model.EchoVariables')
+        def request = echo.getConstructor(variables).newInstance(variables.constructors[0].newInstance(YearMonth.of(2020, 2), BigDecimal.ONE,
+                BIG, Instant.EPOCH, inputValue.omitted()))
+
+        when:
+        withMapper(loader) { mapper -> post(request.encodeRequest(mapper)) }
+
+        then: 'the number form writes the digits without quotes; the preset writes them quoted, as the test above checks'
+        server().sent('big') == '9007199254740993'
+    }
+
     def "the second client of the same schema writes numbers and epoch milliseconds, and reads them back"() {
         given:
         def loader = compilation('second').isolated()

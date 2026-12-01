@@ -1,0 +1,11 @@
+<!-- tag::long-number[] -->
+<configuration>
+  <mode>CLIENT</mode>
+  <typeMappings>
+    <Long>java.lang.Long</Long>
+  </typeMappings>
+  <scalarWireForms>
+    <Long>NUMBER</Long>
+  </scalarWireForms>
+</configuration>
+<!-- end::long-number[] -->
