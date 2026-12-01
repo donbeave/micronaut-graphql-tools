@@ -41,7 +41,7 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
   the Groovy DSL assigns it too, and Gradle also converts the name as a string. An option that is not set has the default of the generator.
   The options that only client mode reads are in the nested block `client { }` (`style`, `packageLayout`, `operationPackages`, `typePackage`, `fragmentPackage`, `interfaceName`, `id`, `schema`, `generateInterface`, `duplicateOperations`, `deprecatedRequiredInputs`, `unmappedScalars` and `operations { dirs; includes; excludes }`). The plugin flattens the block to the generator's option keys, so the options map, the cache key and the Maven parameters do not change, and a client option set while `mode` is `SERVER` fails the task with its path, for example `client.style`. The server-only contract options stay flat. A spec test maps each nested name to the component of the `Options` record explicitly and reads the `Options` record and fails when a component has no property, a property has no component, or an enum component has
   no mirror enum with the same constants in the same order. The spec also has
-  `schemaDirs` (default `graphqlTools.schemaDirs`, which defaults to `src/main/resources/graphql`), `client { operations { dirs } }` (client mode: the
+  `schemaDirs` (default `graphqlTools.schemaDirs`, which defaults to `src/main/resources/graphql`; a directory that is set with `from`, `setFrom` or assignment replaces the default, and the extension and the spec have no convention on the collection), `client { operations { dirs } }` (client mode: the
   directories of the operation documents, which may be outside the project; empty means `schemaDirs`; the property is no option), `outputDirectory`
   (default `build/generated/sources/graphqlTools/<name>`), `resourcesDirectory`, `enabled` (default `true`; a disabled spec skips its task and
   adds no source directory, resource and dependency, for switching a spec off, not for an unused `main`, which is not there) and
@@ -83,7 +83,7 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
 - `GenerateAction` and `GenerateParameters`: the worker (`classLoaderIsolation`). The parameters hold files and strings only;
   the worker reads the options with `Options.fromMap`, validates the options, selects the schema files, runs the generator and writes each generated file whose content changed. An
   error diagnostic fails the build with every message, naming the option or the schema file.
-- `CompileTimeWiring`, `SchemaDirsArguments`: pass `graphqlTools.schemaDirs` and the project directory to the processor as
+- `CompileTimeWiring`, `SchemaDirsArguments`: pass the effective schema directories of the spec `main` (its `schemaDirs`, else `graphqlTools.schemaDirs`, else `src/main/resources/graphql`; a build without a spec `main` gets `graphqlTools.schemaDirs` or the default) and the project directory to the processor as
   `micronaut.graphql.tools.processor.schema.dirs` and `micronaut.graphql.tools.processor.module.dir`: as `-A` options of `javac`
   (a `CommandLineArgumentProvider` that is an input of `compileJava`), as a system property of the Groovy compiler's JVM, as a `ksp`
   argument and as a `kapt` argument. A compiler is wired only when the processor (`micronaut-graphql-tools-processor`) is

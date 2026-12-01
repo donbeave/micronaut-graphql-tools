@@ -61,8 +61,8 @@ public abstract class GraphQLToolsExtension {
     public abstract Property<Boolean> getAddRuntimeDependency();
 
     /**
-     * The directories that hold the schema files, read by the generation tasks and by the compile-time checks. The default is
-     * {@code src/main/resources/graphql}.
+     * The directories that hold the schema files, read by the generation tasks and by the compile-time checks. A directory that is set replaces the default
+     * {@code src/main/resources/graphql}, whichever of {@code from}, {@code setFrom} or assignment sets it.
      *
      * @return the directories
      */

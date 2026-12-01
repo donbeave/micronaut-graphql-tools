@@ -90,7 +90,8 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<Boolean> getPublishTypeMappings();
 
     /**
-     * The directories that hold the schema files of this spec. The default is {@code graphqlTools.schemaDirs}.
+     * The directories that hold the schema files of this spec. A directory that is set replaces the default, whichever of {@code from}, {@code setFrom}
+     * or assignment sets it. With none set the spec reads {@code graphqlTools.schemaDirs}, which defaults to {@code src/main/resources/graphql}.
      *
      * @return the directories
      */

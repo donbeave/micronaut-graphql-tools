@@ -52,7 +52,7 @@ final class PathGuards {
     static Map<String, String> protectedDirectories(Project project, GraphQLToolsExtension extension, CodegenSpec spec) {
         Map<String, String> result = new LinkedHashMap<>();
         result.put("the project directory", path(project.getProjectDir()));
-        for (File dir : spec.getSchemaDirs().getFiles()) {
+        for (File dir : GraphQLToolsPlugin.effectiveSchemaDirs(project, extension, spec).getFiles()) {
             result.put("the schema directory " + relative(project, dir), path(dir));
         }
         for (File dir : spec.getClient().getOperations().getDirs().getFiles()) {

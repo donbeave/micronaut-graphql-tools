@@ -24,11 +24,7 @@ import java.util.List;
 @GraphQLRootResolver
 public class BookQuery {
 
-    public Book book(String id) {
-        return new Book(id, "Title " + id);
-    }
-
-    public List<Book> books(Integer limit) {
+    public List<Book> books() {
         return List.of(new Book("1", "First"));
     }
 
