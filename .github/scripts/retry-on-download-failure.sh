@@ -38,6 +38,8 @@ only_download_failures() {
       in_failure = 1
       download = 0
       failed_task = ""
+      guarded_task = 0
+      direct_cause = 0
       next
     }
     in_failure && /^\* (Try|Exception is):$|^=+$/ {
@@ -49,7 +51,12 @@ only_download_failures() {
       failed_task = $2
       task_name = failed_task
       sub(/^.*:/, "", task_name)
-      if (task_name != "checkPom" && task_name ~ /[Tt]est|check/) exit 1
+      guarded_task = task_name != "checkPom" && task_name ~ /[Tt]est|check/
+      if (guarded_task && !in_failure) exit 1
+    }
+    in_failure && guarded_task && /^> / {
+      direct_cause = 1
+      if ($0 !~ /^> Could not resolve all (files|artifacts|dependencies) for configuration /) exit 1
     }
     # checkPom emits diagnostics with its task output, then only a report path in its failure description.
     in_failure && /^> POM verification failed\./ && unresolved_pom[failed_task] && !invalid_pom[failed_task] { download = 1 }
@@ -57,7 +64,7 @@ only_download_failures() {
       cause = $0
       sub(/^[[:blank:]]*(>[[:blank:]]+)?/, "", cause)
       if (cause ~ /^Compilation (failed|error)/) exit 1
-      if (cause ~ "^(" download_failure ")" || cause ~ /^POM .*declares a non-resolvable dependency/) download = 1
+      if ((!guarded_task || direct_cause) && (cause ~ "^(" download_failure ")" || cause ~ /^POM .*declares a non-resolvable dependency/)) download = 1
     }
     END { if (in_failure && !download) exit 1 }
   ' "$log"

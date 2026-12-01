@@ -45,6 +45,22 @@ expect mixed 1 1 "failing tests"
 stub failedtask "Execution failed for task ':test-suite-java:test'.
 > Could not resolve com.example:x:1" 1
 expect failedtask 1 1 "Execution failed"
+for task in test compileTestJava check; do
+  stub "resolution-$task" "* What went wrong:
+Execution failed for task ':example:$task'.
+> Could not resolve all files for configuration ':example:testRuntimeClasspath'.
+   > Could not GET 'https://repo.maven.apache.org/x'. Received status code 429
+
+* Try:" 1
+  expect "resolution-$task" 0 2 recovered
+done
+stub nestedtest "* What went wrong:
+Execution failed for task ':example:test'.
+> Test execution failed.
+   > Could not GET 'https://repo.maven.apache.org/x'. Received status code 429
+
+* Try:" 1
+expect nestedtest 1 1 "Test execution failed"
 resolution_failure="1: Task failed with an exception.
 -----------
 * What went wrong:
