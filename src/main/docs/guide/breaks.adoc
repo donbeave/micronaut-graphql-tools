@@ -64,4 +64,4 @@ Released as 1.0.0-M5. The changes below follow the previous tagged milestone, 1.
 
 == 1.0.0-M6
 
-Tagged `1.0.0-M6` and published to GitHub Packages. No change to a type or a key that 1.0.0-M5 published is breaking: the release adds the modules `micronaut-graphql-tools-client`, `micronaut-graphql-tools-codegen`, `micronaut-graphql-tools-maven-plugin` and `micronaut-graphql-tools-gradle-plugin`, which have no earlier release.
+Not released yet. No change to a type or a key that 1.0.0-M5 published is breaking: the release adds the modules `micronaut-graphql-tools-client`, `micronaut-graphql-tools-codegen`, `micronaut-graphql-tools-maven-plugin` and `micronaut-graphql-tools-gradle-plugin`, which have no earlier release.
