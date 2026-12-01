@@ -35,7 +35,11 @@ class ClientSourceSetsFunctionalSpec extends ClientProjectsFunctionalSpec {
             mode = Mode.CLIENT
             packageName = "example.library"
             schemaDirs.from("src/main/graphql/schema")
-            operationDirs.from("src/main/graphql/operations", "../shared")
+            client {
+                operations {
+                    dirs.from("src/main/graphql/operations", "../shared")
+                }
+            }
         }
     '''
     private static final List<String> INTROSPECTIONS = ['$GetBookBook$Introspection.class', '$GetBookVariables$Introspection.class',

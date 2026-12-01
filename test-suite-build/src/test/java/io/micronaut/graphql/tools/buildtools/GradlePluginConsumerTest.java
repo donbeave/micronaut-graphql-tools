@@ -225,7 +225,7 @@ class GradlePluginConsumerTest {
                 }
                 codegen('legacy') {
                     mode = 'CLIENT'
-                    clientStyle = 'APOLLO_LEGACY'
+                    client { style = io.micronaut.graphql.tools.gradle.options.client.ClientStyle.APOLLO_LEGACY }
                     packageName = 'example.legacy'
                     schemaDirs.setFrom('src/main/graphql/catalog')
                 }

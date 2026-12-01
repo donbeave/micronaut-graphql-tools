@@ -37,11 +37,11 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
   (`Language`, `Mode`, `Compatibility`, `ModelStyle`, `SealedAbstractTypes`, `InputOmission`, `RootContracts`, `TypeContracts`,
   `UnmappedScalars`, `NameConstants`, `ClientStyle`, `ClientPackageLayout`, `OperationPackages`, `DuplicateTypes`, `DuplicateOperations`,
   `DeprecatedRequiredInputs`); the plugin cannot use the generator's enums, which run behind a class loader boundary, so it mirrors them
-  and converts a constant to its name for the option map of the task. The Kotlin DSL assigns the constant (`clientStyle = ClientStyle.APOLLO_LEGACY`);
+  and converts a constant to its name for the option map of the task. The Kotlin DSL assigns the constant (`client { style = ClientStyle.APOLLO_LEGACY }`);
   the Groovy DSL assigns it too, and Gradle also converts the name as a string. An option that is not set has the default of the generator.
-  A spec test reads the `Options` record and fails when a component has no property, a property has no component, or an enum component has
+  The options that only client mode reads are in the nested block `client { }` (`style`, `packageLayout`, `operationPackages`, `typePackage`, `fragmentPackage`, `interfaceName`, `id`, `schema`, `generateInterface`, `duplicateOperations`, `deprecatedRequiredInputs`, `unmappedScalars` and `operations { dirs; includes; excludes }`). The plugin flattens the block to the generator's option keys, so the options map, the cache key and the Maven parameters do not change, and a client option set while `mode` is `SERVER` fails the task with its path, for example `client.style`. The server-only contract options stay flat. A spec test maps each nested name to the component of the `Options` record explicitly and reads the `Options` record and fails when a component has no property, a property has no component, or an enum component has
   no mirror enum with the same constants in the same order. The spec also has
-  `schemaDirs` (default `graphqlTools.schemaDirs`, which defaults to `src/main/resources/graphql`), `operationDirs` (client mode: the
+  `schemaDirs` (default `graphqlTools.schemaDirs`, which defaults to `src/main/resources/graphql`), `client { operations { dirs } }` (client mode: the
   directories of the operation documents, which may be outside the project; empty means `schemaDirs`; the property is no option), `outputDirectory`
   (default `build/generated/sources/graphqlTools/<name>`), `resourcesDirectory`, `enabled` (default `true`; a disabled spec skips its task and
   adds no source directory, resource and dependency, for switching a spec off, not for an unused `main`, which is not there) and

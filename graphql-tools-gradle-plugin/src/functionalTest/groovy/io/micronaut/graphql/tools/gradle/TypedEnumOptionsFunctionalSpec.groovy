@@ -46,16 +46,22 @@ class TypedEnumOptionsFunctionalSpec extends ClientProjectsFunctionalSpec {
             codegen("client") {
                 packageName = "example.client"
                 schemaDirs.from("src/main/graphql/schema")
-                operationDirs.from("src/main/graphql/operations")
+                client {
+                    operations {
+                        dirs.from("src/main/graphql/operations")
+                    }
+                }
                 publishTypeMappings = false
                 language = Language.JAVA
                 mode = Mode.CLIENT
-                unmappedScalars = UnmappedScalars.OBJECT
-                clientStyle = ClientStyle.APOLLO_LEGACY
-                clientPackageLayout = ClientPackageLayout.SPLIT
-                operationPackages = OperationPackages.SOURCE
-                duplicateOperations = DuplicateOperations.DEDUPLICATE
-                deprecatedRequiredInputs = DeprecatedRequiredInputs.ALLOW
+                client {
+                    unmappedScalars = UnmappedScalars.OBJECT
+                    style = ClientStyle.APOLLO_LEGACY
+                    packageLayout = ClientPackageLayout.SPLIT
+                    operationPackages = OperationPackages.SOURCE
+                    duplicateOperations = DuplicateOperations.DEDUPLICATE
+                    deprecatedRequiredInputs = DeprecatedRequiredInputs.ALLOW
+                }
             }
     '''
 
@@ -212,7 +218,7 @@ class TypedEnumOptionsFunctionalSpec extends ClientProjectsFunctionalSpec {
     def "a constant that the enum does not have is a compile error that names it in the Kotlin DSL on Gradle #gradle"() {
         given:
         sources()
-        write('build.gradle.kts', kotlinBuild('codegen { packageName = "example"; clientStyle = ClientStyle.LEGACY_APOLLO }'))
+        write('build.gradle.kts', kotlinBuild('codegen { packageName = "example"; client { style = ClientStyle.LEGACY_APOLLO } }'))
 
         when:
         def result = buildAndFail(gradle, 'generateGraphQL')
@@ -227,7 +233,7 @@ class TypedEnumOptionsFunctionalSpec extends ClientProjectsFunctionalSpec {
     @Unroll
     def "a wrong constant is a configuration error that names the constant and the enum in the Groovy DSL on Gradle #gradle"() {
         given:
-        groovyDsl("codegen { packageName = 'example'; clientStyle = ClientStyle.LEGACY_APOLLO }")
+        groovyDsl("codegen { packageName = 'example'; client { style = ClientStyle.LEGACY_APOLLO } }")
 
         when:
         def result = buildAndFail(gradle, 'generateGraphQL')

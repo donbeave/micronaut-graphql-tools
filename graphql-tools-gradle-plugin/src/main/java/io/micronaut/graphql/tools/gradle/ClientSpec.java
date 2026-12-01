@@ -1,0 +1,203 @@
+/*
+ * Copyright 2021-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.micronaut.graphql.tools.gradle;
+
+import io.micronaut.graphql.tools.gradle.options.client.ClientPackageLayout;
+import io.micronaut.graphql.tools.gradle.options.client.ClientStyle;
+import io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs;
+import io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations;
+import io.micronaut.graphql.tools.gradle.options.client.OperationPackages;
+import io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars;
+import org.gradle.api.Action;
+import org.gradle.api.provider.Property;
+import org.gradle.api.tasks.Nested;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The options that only client mode reads, in {@code codegen { client { } }}. Each one is flattened to the generator's option of the
+ * same meaning ({@code style} is {@code clientStyle}, {@code operations.dirs} is the operation directories), so the options map of the task
+ * and its cache key are the ones of the generator and the Maven goal. The generator rejects them in server mode, and the task fails
+ * the build with the path of the option, for example {@code client.style}.
+ */
+public abstract class ClientSpec {
+
+    /** The generator's option key of each client option that is a string option, with its path in the build script. */
+    static final Map<String, String> PATHS = paths();
+
+    private static Map<String, String> paths() {
+        Map<String, String> paths = new LinkedHashMap<>();
+        paths.put("clientStyle", "client.style");
+        paths.put("clientPackageLayout", "client.packageLayout");
+        paths.put("operationPackages", "client.operationPackages");
+        paths.put("typePackage", "client.typePackage");
+        paths.put("fragmentPackage", "client.fragmentPackage");
+        paths.put("clientInterface", "client.interfaceName");
+        paths.put("clientId", "client.id");
+        paths.put("clientSchema", "client.schema");
+        paths.put("generateInterface", "client.generateInterface");
+        paths.put("duplicateOperations", "client.duplicateOperations");
+        paths.put("deprecatedRequiredInputs", "client.deprecatedRequiredInputs");
+        paths.put("unmappedScalars", "client.unmappedScalars");
+        paths.put("operationIncludes", "client.operations.includes");
+        paths.put("operationExcludes", "client.operations.excludes");
+        paths.put("operationDirs", "client.operations.dirs");
+        return java.util.Collections.unmodifiableMap(paths);
+    }
+
+    /**
+     * The shapes of the generated client: {@code DEFAULT} (the default) or {@code APOLLO_LEGACY}.
+     *
+     * @return the property
+     */
+    public abstract Property<ClientStyle> getStyle();
+
+    /**
+     * Where the generated types of an {@code APOLLO_LEGACY} client are written: {@code FLAT} (the default) or {@code SPLIT}, which writes
+     * the inputs, the enums and the scalar codecs to {@link #getTypePackage()} and the fragments to {@link #getFragmentPackage()}.
+     *
+     * @return the property
+     */
+    public abstract Property<ClientPackageLayout> getPackageLayout();
+
+    /**
+     * The package of the request classes of an {@code APOLLO_LEGACY} client: {@code MODEL} (the default) or {@code SOURCE}, which adds the
+     * dotted directory of the operation document, relative to its operation directory.
+     *
+     * @return the property
+     */
+    public abstract Property<OperationPackages> getOperationPackages();
+
+    /**
+     * The package of the inputs, enums and scalar codecs of a {@code SPLIT} client. The default is {@code <modelPackage>.type}.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getTypePackage();
+
+    /**
+     * The package of the fragments of a {@code SPLIT} client. The default is {@code <modelPackage>.fragment}.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getFragmentPackage();
+
+    /**
+     * The simple name of the generated interface. The default is {@code Client}.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getInterfaceName();
+
+    /**
+     * The service id or the URL of the server, the {@code id} of the annotation of the generated interface.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getId();
+
+    /**
+     * The name of the client schema, the {@code schema} of the annotation of the generated interface.
+     *
+     * @return the property
+     */
+    public abstract Property<String> getSchema();
+
+    /**
+     * Whether client mode also generates a {@code @GraphQLClient} interface with one method for each operation.
+     *
+     * @return the property
+     */
+    public abstract Property<Boolean> getGenerateInterface();
+
+    /**
+     * What to do with an operation defined in more than one operation document: {@code ERROR} (the default), or {@code DEDUPLICATE} to
+     * drop identical definitions.
+     *
+     * @return the property
+     */
+    public abstract Property<DuplicateOperations> getDuplicateOperations();
+
+    /**
+     * What to do with a deprecated required input field or argument: {@code ERROR} (the default), or {@code ALLOW} to pass it with a
+     * warning.
+     *
+     * @return the property
+     */
+    public abstract Property<DeprecatedRequiredInputs> getDeprecatedRequiredInputs();
+
+    /**
+     * What to do with a custom scalar that has no Java class: {@code ERROR} (the default) or {@code OBJECT}, which makes it
+     * {@code Object} with a warning.
+     *
+     * @return the property
+     */
+    public abstract Property<UnmappedScalars> getUnmappedScalars();
+
+    /**
+     * The operation documents: their directories and the globs that select them.
+     *
+     * @return the operation documents
+     */
+    @Nested
+    public abstract OperationsSpec getOperations();
+
+    /**
+     * Configures the operation documents.
+     *
+     * @param action the configuration
+     */
+    public void operations(Action<? super OperationsSpec> action) {
+        action.execute(getOperations());
+    }
+
+    void putInto(Map<String, String> map) {
+        CodegenSpec.put(map, "clientStyle", getStyle());
+        CodegenSpec.put(map, "clientPackageLayout", getPackageLayout());
+        CodegenSpec.put(map, "operationPackages", getOperationPackages());
+        CodegenSpec.put(map, "typePackage", getTypePackage());
+        CodegenSpec.put(map, "fragmentPackage", getFragmentPackage());
+        CodegenSpec.put(map, "clientInterface", getInterfaceName());
+        CodegenSpec.put(map, "clientId", getId());
+        CodegenSpec.put(map, "clientSchema", getSchema());
+        CodegenSpec.put(map, "generateInterface", getGenerateInterface());
+        CodegenSpec.put(map, "duplicateOperations", getDuplicateOperations());
+        CodegenSpec.put(map, "deprecatedRequiredInputs", getDeprecatedRequiredInputs());
+        CodegenSpec.put(map, "unmappedScalars", getUnmappedScalars());
+        CodegenSpec.putList(map, "operationIncludes", getOperations().getIncludes());
+        CodegenSpec.putList(map, "operationExcludes", getOperations().getExcludes());
+    }
+
+    /**
+     * The paths in the build script of the options that are set, in the order of the generator's keys.
+     *
+     * @return the paths
+     */
+    List<String> setPaths() {
+        Map<String, String> options = new java.util.TreeMap<>();
+        putInto(options);
+        List<String> set = new ArrayList<>();
+        PATHS.forEach((key, path) -> {
+            if (options.containsKey(key) || options.containsKey(key + ".size") || key.equals("operationDirs") && !getOperations().getDirs().isEmpty()) {
+                set.add(path);
+            }
+        });
+        return set;
+    }
+}

@@ -9,7 +9,11 @@ graphqlTools {
         mode = Mode.CLIENT
         packageName = "example.b"
         schemaDirs.from(rootProject.file("canonical/schema"))
-        operationDirs.from(rootProject.file("canonical/operations"))
+        client {
+            operations {
+                dirs.from(rootProject.file("canonical/operations"))
+            }
+        }
     }
 }
 // end::canonical[]

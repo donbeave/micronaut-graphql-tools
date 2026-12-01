@@ -8,7 +8,11 @@ graphqlTools {
         mode = Mode.CLIENT
         packageName = "example.catalog"
         schemaDirs.from("src/main/graphql/shared-schema")
-        operationDirs.from("src/main/graphql/client/catalog")
+        client {
+            operations {
+                dirs.from("src/main/graphql/client/catalog")
+            }
+        }
     }
     codegen("inventory") {
         mode = Mode.CLIENT
@@ -20,7 +24,11 @@ graphqlTools {
         mode = Mode.CLIENT
         packageName = "example.reports"
         schemaDirs.from("src/main/graphql/shared-schema")      // the schema of the catalog, other operations
-        operationDirs.from("src/main/graphql/client/reports")
+        client {
+            operations {
+                dirs.from("src/main/graphql/client/reports")
+            }
+        }
         publishTypeMappings = false
     }
 }
