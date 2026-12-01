@@ -23,13 +23,14 @@ import org.gradle.api.file.FileSystemOperations;
 import org.gradle.api.file.ProjectLayout;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.MapProperty;
+import org.gradle.api.provider.SetProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.CacheableTask;
 import org.gradle.api.tasks.Classpath;
 import org.gradle.api.tasks.Input;
+import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.IgnoreEmptyDirectories;
 import org.gradle.api.tasks.InputFiles;
-import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
@@ -105,6 +106,16 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
      */
     @Input
     public abstract MapProperty<String, String> getOptions();
+
+    /**
+     * The keys of the {@code typeMappings} property of the spec. They are in {@link #getOptions()} too, but the options do not tell a
+     * key of {@code typeMappings} from one that {@code scalars} sets, so the keys are an input of their own: the worker fails the build
+     * when a key is a custom scalar of the schema, and an up-to-date or cached result must not skip that check.
+     *
+     * @return the keys
+     */
+    @Input
+    public abstract SetProperty<String> getTypeMappingKeys();
 
     /**
      * The class path of the generator.
@@ -229,6 +240,7 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
             parameters.getResourcesDirectory().set(getResourcesDirectory());
             parameters.getDependencies().setFrom(getDependencyClasspath());
             parameters.getOptions().set(getOptions());
+            parameters.getTypeMappingKeys().set(getTypeMappingKeys());
         });
         queue.await();
     }
