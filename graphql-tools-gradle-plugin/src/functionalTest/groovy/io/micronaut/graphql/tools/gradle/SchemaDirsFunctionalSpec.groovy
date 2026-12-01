@@ -155,6 +155,37 @@ type Item {
         [gradle, dsl] << [GRADLE_VERSIONS, ['Kotlin', 'Groovy']].combinations()
     }
 
+    def "a spec schema directory overrides the extension for Java generation"() {
+        given:
+        settings()
+        schema(SCHEMA, 'src/main/graphql/books/schema.graphqls')
+        schema('''type Query {
+  library: Library
+}
+
+type Library {
+  name: String!
+}
+''', 'src/main/graphql/library/schema.graphqls')
+        write('build.gradle.kts', kotlinBuild('''
+            schemaDirs.from("src/main/graphql/books")
+            codegen {
+                schemaDirs.from("src/main/graphql/library")
+                packageName = "example"
+                language = Language.JAVA
+            }
+        '''))
+
+        when:
+        def result = build(CURRENT, 'generateGraphQL', '--rerun-tasks')
+        def text = generatedText('main')
+
+        then:
+        result.task(':generateGraphQL').outcome.name() == 'SUCCESS'
+        exists('build/generated/sources/graphqlTools/main/example/model/Library.java')
+        !text.contains('Book')
+    }
+
     def "the compile-time wiring gets the schema directories of the spec main, else graphqlTools.schemaDirs, else the default"() {
         given:
         settings()
