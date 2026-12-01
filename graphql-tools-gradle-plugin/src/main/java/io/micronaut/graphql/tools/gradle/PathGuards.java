@@ -55,7 +55,7 @@ final class PathGuards {
         for (File dir : spec.getSchemaDirs().getFiles()) {
             result.put("the schema directory " + relative(project, dir), path(dir));
         }
-        for (File dir : spec.getOperationDirs().getFiles()) {
+        for (File dir : spec.getClient().getOperations().getDirs().getFiles()) {
             result.put("the operation directory " + relative(project, dir), path(dir));
         }
         for (CodegenSpec other : extension.getCodegenSpecs()) {

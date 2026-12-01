@@ -98,7 +98,11 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
             mode = Mode.CLIENT
             packageName = "example.client"
             schemaDirs.from("src/main/graphql/schema")
-            operationDirs.from("src/main/graphql/catalog")
+            client {
+                operations {
+                    dirs.from("src/main/graphql/catalog")
+                }
+            }
         }
     '''
 
@@ -107,14 +111,22 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
             mode = Mode.CLIENT
             packageName = "example.catalog"
             schemaDirs.from("src/main/graphql/schema")
-            operationDirs.from("src/main/graphql/catalog")
+            client {
+                operations {
+                    dirs.from("src/main/graphql/catalog")
+                }
+            }
         }
         codegen("inventory") {
             mode = Mode.CLIENT
             packageName = "example.inventory"
             publishTypeMappings = false
             schemaDirs.from("src/main/graphql/schema")
-            operationDirs.from("src/main/graphql/inventory")
+            client {
+                operations {
+                    dirs.from("src/main/graphql/inventory")
+                }
+            }
         }
     '''
 
@@ -123,7 +135,11 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
             mode = Mode.CLIENT
             packageName = 'example.client'
             schemaDirs.from('src/main/graphql/schema')
-            operationDirs.from('src/main/graphql/catalog')
+            client {
+                operations {
+                    dirs.from('src/main/graphql/catalog')
+                }
+            }
         }
     '''
 
@@ -132,14 +148,22 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
             mode = Mode.CLIENT
             packageName = 'example.catalog'
             schemaDirs.from('src/main/graphql/schema')
-            operationDirs.from('src/main/graphql/catalog')
+            client {
+                operations {
+                    dirs.from('src/main/graphql/catalog')
+                }
+            }
         }
         codegen('inventory') {
             mode = Mode.CLIENT
             packageName = 'example.inventory'
             publishTypeMappings = false
             schemaDirs.from('src/main/graphql/schema')
-            operationDirs.from('src/main/graphql/inventory')
+            client {
+                operations {
+                    dirs.from('src/main/graphql/inventory')
+                }
+            }
         }
     '''
 
@@ -225,7 +249,11 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
                 mode = Mode.CLIENT
                 packageName = "example.main"
                 schemaDirs.from("src/main/graphql/schema")
-                operationDirs.from("src/main/graphql/catalog")
+                client {
+                    operations {
+                        dirs.from("src/main/graphql/catalog")
+                    }
+                }
             }
             codegen("main") { publishTypeMappings = false }
             tasks.register("names") { val names = graphqlTools.codegenSpecs.names; doLast { println("SPECS=" + names.toList()) } }

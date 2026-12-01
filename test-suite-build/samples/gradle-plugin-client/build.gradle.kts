@@ -49,7 +49,9 @@ graphqlTools {
 graphqlTools {
     codegen("legacy") {
         mode = Mode.CLIENT
-        clientStyle = ClientStyle.APOLLO_LEGACY
+        client {
+            style = ClientStyle.APOLLO_LEGACY
+        }
         packageName = "example.legacy"
         schemaDirs.from("src/main/graphql/catalog")
     }

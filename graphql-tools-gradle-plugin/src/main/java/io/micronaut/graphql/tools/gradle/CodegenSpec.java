@@ -25,12 +25,6 @@ import io.micronaut.graphql.tools.gradle.options.NameConstants;
 import io.micronaut.graphql.tools.gradle.options.RootContracts;
 import io.micronaut.graphql.tools.gradle.options.SealedAbstractTypes;
 import io.micronaut.graphql.tools.gradle.options.TypeContracts;
-import io.micronaut.graphql.tools.gradle.options.client.ClientPackageLayout;
-import io.micronaut.graphql.tools.gradle.options.client.ClientStyle;
-import io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs;
-import io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations;
-import io.micronaut.graphql.tools.gradle.options.client.OperationPackages;
-import io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars;
 import org.gradle.api.Action;
 import org.gradle.api.Named;
 import org.gradle.api.NamedDomainObjectContainer;
@@ -39,6 +33,7 @@ import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.MapProperty;
 import org.gradle.api.provider.Property;
+import org.gradle.api.tasks.Nested;
 
 import javax.inject.Inject;
 import java.util.List;
@@ -101,18 +96,6 @@ public abstract class CodegenSpec implements Named {
      * @return the directories
      */
     public abstract ConfigurableFileCollection getSchemaDirs();
-
-    /**
-     * The directories that hold the operation documents of client mode. A directory can be outside the project, for example a
-     * directory that several clients share. The documents are the files that match {@code operationIncludes} and not
-     * {@code operationExcludes}, relative to their directory; the order of the directories and of the files does not change the
-     * generated sources. With no directory the task reads the documents from {@code schemaDirs}, so a client whose schema and operations share a directory
-     * sets nothing. A directory that is set replaces that default.
-     * Server mode does not read them, and they are no input of its task.
-     *
-     * @return the directories
-     */
-    public abstract ConfigurableFileCollection getOperationDirs();
 
     /**
      * The directory that the task writes the generated sources to, and that is added to the main source set. The task recreates it
@@ -388,14 +371,6 @@ public abstract class CodegenSpec implements Named {
     public abstract MapProperty<String, String> getTypeMappings();
 
     /**
-     * What client mode does with a custom scalar that has no Java class: {@code ERROR} (the default) or {@code OBJECT}, which makes it
-     * {@code Object} with a warning.
-     *
-     * @return the property
-     */
-    public abstract Property<UnmappedScalars> getUnmappedScalars();
-
-    /**
      * The custom scalars of client mode, each with its Java class, wire form and codec: {@code scalars { register("Big") { type =
      * "java.lang.Long"; wireForm = ScalarWireForm.STRING } }}. They are the generator's {@code typeMappings.Big},
      * {@code scalarWireForms.Big} and {@code scalarCodecs.Big}.
@@ -452,85 +427,6 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<Boolean> getCommentsAsDescriptions();
 
     /**
-     * The globs that select the operation documents of client mode, relative to the directory that holds them.
-     *
-     * @return the property
-     */
-    public abstract ListProperty<String> getOperationIncludes();
-
-    /**
-     * The globs that remove operation documents from the selection.
-     *
-     * @return the property
-     */
-    public abstract ListProperty<String> getOperationExcludes();
-
-    /**
-     * Whether client mode also generates a {@code @GraphQLClient} interface with one method for each operation.
-     *
-     * @return the property
-     */
-    public abstract Property<Boolean> getGenerateInterface();
-
-    /**
-     * The shapes of the generated client: {@code DEFAULT} (the default) or {@code APOLLO_LEGACY}. Client mode only.
-     *
-     * @return the property
-     */
-    public abstract Property<ClientStyle> getClientStyle();
-
-    /**
-     * Where the generated types of an {@code APOLLO_LEGACY} client are written: {@code FLAT} (the default) or {@code SPLIT}, which writes
-     * the inputs, the enums and the scalar codecs to {@link #getTypePackage()} and the fragments to {@link #getFragmentPackage()}.
-     *
-     * @return the property
-     */
-    public abstract Property<ClientPackageLayout> getClientPackageLayout();
-
-    /**
-     * The package of the request classes of an {@code APOLLO_LEGACY} client: {@code MODEL} (the default) or {@code SOURCE}, which adds the
-     * dotted directory of the operation document, relative to its operation directory.
-     *
-     * @return the property
-     */
-    public abstract Property<OperationPackages> getOperationPackages();
-
-    /**
-     * The package of the inputs, enums and scalar codecs of a {@code SPLIT} client. The default is {@code <modelPackage>.type}.
-     *
-     * @return the property
-     */
-    public abstract Property<String> getTypePackage();
-
-    /**
-     * The package of the fragments of a {@code SPLIT} client. The default is {@code <modelPackage>.fragment}.
-     *
-     * @return the property
-     */
-    public abstract Property<String> getFragmentPackage();
-
-    /**
-     * The simple name of the generated interface.
-     *
-     * @return the property
-     */
-    public abstract Property<String> getClientInterface();
-
-    /**
-     * The service id or the URL of the server, the {@code id} of the annotation of the generated interface.
-     *
-     * @return the property
-     */
-    public abstract Property<String> getClientId();
-
-    /**
-     * The name of the client schema, the {@code schema} of the annotation of the generated interface.
-     *
-     * @return the property
-     */
-    public abstract Property<String> getClientSchema();
-
-    /**
      * What to do with a type defined in more than one schema file: {@code ERROR} (the default), or {@code MERGE} to merge
      * identical definitions.
      *
@@ -539,20 +435,24 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<DuplicateTypes> getDuplicateTypes();
 
     /**
-     * What to do with an operation defined in more than one operation document, in client mode: {@code ERROR} (the default), or
-     * {@code DEDUPLICATE} to drop identical definitions.
+     * The options of client mode: the style and the packages of the generated client, its interface, the operation documents and
+     * what to do with an unmapped scalar, a duplicate operation or a deprecated required input. They are the generator's options
+     * {@code clientStyle}, {@code operationPackages} and the others, which the generator rejects in server mode; {@code mode} stays
+     * a setting of the spec.
      *
-     * @return the property
+     * @return the options of client mode
      */
-    public abstract Property<DuplicateOperations> getDuplicateOperations();
+    @Nested
+    public abstract ClientSpec getClient();
 
     /**
-     * What to do with a deprecated required input field or argument, in client mode: {@code ERROR} (the default), or
-     * {@code ALLOW} to pass it with a warning.
+     * Configures the options of client mode.
      *
-     * @return the property
+     * @param action the configuration
      */
-    public abstract Property<DeprecatedRequiredInputs> getDeprecatedRequiredInputs();
+    public void client(Action<? super ClientSpec> action) {
+        action.execute(getClient());
+    }
 
     /**
      * The options in their string form: the keys of the generator's {@code Options.fromMap}, only for the options that are set.
@@ -609,36 +509,23 @@ public abstract class CodegenSpec implements Named {
             }
         }
         put(map, "typeMappingsFromDependencies", getTypeMappingsFromDependencies());
-        put(map, "unmappedScalars", getUnmappedScalars());
         put(map, "nameConstants", getNameConstants());
         putList(map, "includes", getIncludes());
         putList(map, "excludes", getExcludes());
         put(map, "commentsAsDescriptions", getCommentsAsDescriptions());
-        putList(map, "operationIncludes", getOperationIncludes());
-        putList(map, "operationExcludes", getOperationExcludes());
-        put(map, "generateInterface", getGenerateInterface());
-        put(map, "clientStyle", getClientStyle());
-        put(map, "clientPackageLayout", getClientPackageLayout());
-        put(map, "operationPackages", getOperationPackages());
-        put(map, "typePackage", getTypePackage());
-        put(map, "fragmentPackage", getFragmentPackage());
-        put(map, "clientInterface", getClientInterface());
-        put(map, "clientId", getClientId());
-        put(map, "clientSchema", getClientSchema());
         put(map, "duplicateTypes", getDuplicateTypes());
-        put(map, "duplicateOperations", getDuplicateOperations());
-        put(map, "deprecatedRequiredInputs", getDeprecatedRequiredInputs());
+        getClient().putInto(map);
         return map;
     }
 
-    private static void put(Map<String, String> map, String key, Property<?> property) {
+    static void put(Map<String, String> map, String key, Property<?> property) {
         if (property.isPresent()) {
             Object value = property.get();
             map.put(key, value instanceof Enum<?> constant ? constant.name() : String.valueOf(value));
         }
     }
 
-    private static void putList(Map<String, String> map, String key, ListProperty<String> property) {
+    static void putList(Map<String, String> map, String key, ListProperty<String> property) {
         List<String> values = property.get();
         if (!values.isEmpty()) {
             map.put(key + ".size", String.valueOf(values.size()));

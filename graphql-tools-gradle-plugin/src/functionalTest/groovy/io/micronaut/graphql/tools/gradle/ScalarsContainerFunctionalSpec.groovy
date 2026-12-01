@@ -120,7 +120,11 @@ public class MoneyCodec extends ScalarCodec<Money> {
                 mode = Mode.CLIENT
                 packageName = "example.billing"
                 schemaDirs.from("src/main/graphql/schema")
-                operationDirs.from("src/main/graphql/operations")
+                client {
+                    operations {
+                        dirs.from("src/main/graphql/operations")
+                    }
+                }
                 $scalars
             }
         """
@@ -298,7 +302,11 @@ public class MoneyCodec extends ScalarCodec<Money> {
                 mode = Mode.CLIENT
                 packageName = "example.billing"
                 schemaDirs.from("src/main/graphql/schema")
-                operationDirs.from("src/main/graphql/operations")
+                client {
+                    operations {
+                        dirs.from("src/main/graphql/operations")
+                    }
+                }
                 publishTypeMappings = false
                 $KTS_SCALARS
             }
@@ -306,7 +314,11 @@ public class MoneyCodec extends ScalarCodec<Money> {
                 mode = Mode.CLIENT
                 packageName = "example.billing"
                 schemaDirs.from("src/main/graphql/schema")
-                operationDirs.from("src/main/graphql/operations")
+                client {
+                    operations {
+                        dirs.from("src/main/graphql/operations")
+                    }
+                }
                 publishTypeMappings = false
             }
         """) + '''

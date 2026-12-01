@@ -130,10 +130,12 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
             task.onlyIf("the spec '" + spec.getName() + "' is enabled", t -> enabled.get());
             task.getSchemaDirectories().from(effectiveSchemaDirs(project, extension, spec));
             task.getOperationDirectories().from(spec.getMode().orElse(Mode.SERVER).map(mode ->
-                    mode == Mode.CLIENT ? (FileCollection) spec.getOperationDirs() : project.files()));
-            task.getOperationDirectoriesConfigured().set(spec.getMode().orElse(Mode.SERVER).zip(spec.getOperationDirs().getElements(),
+                    mode == Mode.CLIENT ? (FileCollection) spec.getClient().getOperations().getDirs() : project.files()));
+            task.getOperationDirectoriesConfigured().set(spec.getMode().orElse(Mode.SERVER).zip(spec.getClient().getOperations().getDirs().getElements(),
                     (mode, directories) -> mode == Mode.CLIENT && !directories.isEmpty()));
             task.getOptions().set(project.provider(spec::toOptionMap));
+            task.getClientOptionsSetInServerMode().set(project.provider(() ->
+                    spec.getMode().getOrElse(Mode.SERVER) == Mode.CLIENT ? List.<String>of() : spec.getClient().setPaths()));
             task.getTypeMappingKeys().set(spec.getTypeMappings().map(Map::keySet).orElse(Set.of()));
             task.getPluginVersion().set(pluginVersion());
             task.getResolvedToolsArtifacts().set(project.provider(() -> VersionAlignment.resolved(project)));
