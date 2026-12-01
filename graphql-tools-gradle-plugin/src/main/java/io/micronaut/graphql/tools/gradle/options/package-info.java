@@ -15,7 +15,7 @@
  */
 /**
  * The enums of the Gradle plugin that mirror the enum options of the generator's {@code Options} that both modes read (the client-only ones are in the package {@code client}): a {@code codegen} spec sets
- * {@code clientStyle = ClientStyle.APOLLO_LEGACY} instead of a string. Each enum has the constants of the generator's enum of the same name,
+ * {@code language = Language.KOTLIN} instead of a string. Each enum has the constants of the generator's enum of the same name,
  * and a test fails when they differ.
  *
  * <p><b>Audience.</b> Public. A build script imports the enums to set the options of a spec.</p>

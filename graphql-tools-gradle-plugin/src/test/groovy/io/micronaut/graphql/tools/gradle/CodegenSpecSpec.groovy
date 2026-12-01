@@ -61,19 +61,36 @@ import java.lang.reflect.Method
 class CodegenSpecSpec extends Specification {
 
     /** The getters of the spec that are not options: the plugin's own paths and flags, and the name. */
-    private static final Set<String> NOT_OPTIONS = ['Name', 'SchemaDirs', 'OperationDirs', 'Enabled', 'PublishTypeMappings', 'OutputDirectory', 'ResourcesDirectory', 'Class', 'Scalars'] as Set
+    private static final Set<String> NOT_OPTIONS = ['Name', 'SchemaDirs', 'Enabled', 'PublishTypeMappings', 'OutputDirectory', 'ResourcesDirectory', 'Class', 'Scalars', 'Client'] as Set
 
     /** The options that the spec sets through a container instead of a property of the same name, with the group that sets each. */
     private static final Map<String, String> GROUPED = [scalarWireForms: 'scalars', scalarCodecs: 'scalars'].asImmutable()
+
+    /** The options of client mode: the component of the Options record, and the path of its property in the client block. */
+    private static final Map<String, String> CLIENT = [
+            clientStyle: 'style', clientPackageLayout: 'packageLayout', operationPackages: 'operationPackages', typePackage: 'typePackage',
+            fragmentPackage: 'fragmentPackage', clientInterface: 'interfaceName', clientId: 'id', clientSchema: 'schema',
+            generateInterface: 'generateInterface', duplicateOperations: 'duplicateOperations',
+            deprecatedRequiredInputs: 'deprecatedRequiredInputs', unmappedScalars: 'unmappedScalars',
+            operationIncludes: 'operations.includes', operationExcludes: 'operations.excludes'].asImmutable()
+
+    /** The getters of the client block that are not options. */
+    private static final Set<String> CLIENT_NOT_OPTIONS = ['Class', 'Operations'] as Set
 
     def "the spec has one property for each component of the Options record, and nothing else"() {
         given:
         def components = Options.recordComponents.collect { it.name } as Set
         def properties = optionGetters().collect { name(it) } as Set
+        def clientProperties = (ClientSpec.methods.findAll { it.name.startsWith('get') && it.parameterCount == 0 &&
+                !(it.name.substring(3) in CLIENT_NOT_OPTIONS) }.collect { it.name.substring(3).uncapitalize() } +
+                OperationsSpec.methods.findAll { it.name.startsWith('get') && it.parameterCount == 0 && it.name != 'getClass' && it.name != 'getDirs' }
+                        .collect { 'operations.' + it.name.substring(3).uncapitalize() }) as Set
 
         expect:
-        ((components - GROUPED.keySet()) - properties) == [] as Set
+        (((components - GROUPED.keySet()) - CLIENT.keySet()) - properties) == [] as Set
         (properties - components) == [] as Set
+        CLIENT.keySet().every { it in components && !(it in properties) }
+        CLIENT.values() as Set == clientProperties
         GROUPED.keySet().every { it in components && !(it in properties) }
         GROUPED.values().every { group -> CodegenSpec.methods.any { it.name == 'get' + group.capitalize() } }
     }
@@ -86,7 +103,7 @@ class CodegenSpecSpec extends Specification {
     def "the type of each property is the string form of the component, and the plugin enum of an enum component"() {
         expect:
         Options.recordComponents.every { component ->
-            def getter = optionGetters().find { name(it) == component.name }
+            def getter = clientGetter(component.name) ?: optionGetters().find { name(it) == component.name }
             if (getter == null) {
                 return component.name in GROUPED.keySet()
             }
@@ -119,7 +136,7 @@ class CodegenSpecSpec extends Specification {
         Options.recordComponents.findAll { it.type.enum }.every { component ->
             def spec = newSpec()
             pluginEnum(component.type).enumConstants.every { constant ->
-                spec."${component.name}".set(constant)
+                property(spec, component.name).set(constant)
                 Options.fromMap(spec.toOptionMap() + [packageName: 'com.example']).options()."${component.name}"() ==
                         component.type.valueOf(constant.name())
             }
@@ -195,20 +212,20 @@ class CodegenSpecSpec extends Specification {
         spec.excludes.set(['**/internal/**'])
         spec.commentsAsDescriptions.set(true)
         spec.typeMappingsFromDependencies.set(false)
-        spec.operationIncludes.set(['ops/**/*.graphql'])
-        spec.operationExcludes.set(['**/draft/**'])
-        spec.generateInterface.set(true)
-        spec.clientStyle.set(PluginClientStyle.APOLLO_LEGACY)
-        spec.clientPackageLayout.set(PluginClientPackageLayout.SPLIT)
-        spec.operationPackages.set(PluginOperationPackages.SOURCE)
-        spec.typePackage.set('example.types')
-        spec.fragmentPackage.set('example.parts')
-        spec.clientInterface.set('BookClient')
-        spec.clientId.set('books')
-        spec.clientSchema.set('books-schema')
+        spec.client.operations.includes.set(['ops/**/*.graphql'])
+        spec.client.operations.excludes.set(['**/draft/**'])
+        spec.client.generateInterface.set(true)
+        spec.client.style.set(PluginClientStyle.APOLLO_LEGACY)
+        spec.client.packageLayout.set(PluginClientPackageLayout.SPLIT)
+        spec.client.operationPackages.set(PluginOperationPackages.SOURCE)
+        spec.client.typePackage.set('example.types')
+        spec.client.fragmentPackage.set('example.parts')
+        spec.client.interfaceName.set('BookClient')
+        spec.client.id.set('books')
+        spec.client.schema.set('books-schema')
         spec.duplicateTypes.set(PluginDuplicateTypes.MERGE)
-        spec.duplicateOperations.set(PluginDuplicateOperations.DEDUPLICATE)
-        spec.deprecatedRequiredInputs.set(PluginDeprecatedRequiredInputs.ALLOW)
+        spec.client.duplicateOperations.set(PluginDuplicateOperations.DEDUPLICATE)
+        spec.client.deprecatedRequiredInputs.set(PluginDeprecatedRequiredInputs.ALLOW)
 
         when:
         def result = Options.fromMap(spec.toOptionMap())
@@ -262,7 +279,7 @@ class CodegenSpecSpec extends Specification {
         def spec = newSpec()
         spec.packageName.set('com.example')
         spec.mode.set(PluginMode.CLIENT)
-        spec.unmappedScalars.set(PluginUnmappedScalars.OBJECT)
+        spec.client.unmappedScalars.set(PluginUnmappedScalars.OBJECT)
         spec.scalars.register('Color') { it.codec.set('com.example.ColorCodec') }
 
         when:
@@ -302,6 +319,52 @@ class CodegenSpecSpec extends Specification {
         Options.fromMap(container.toOptionMap()).diagnostics().empty
     }
 
+    def "the client block flattens to the option map that the flat properties gave, so the cache key does not move"() {
+        given:
+        def spec = newSpec()
+        spec.packageName.set('example.legacy')
+        spec.mode.set(PluginMode.CLIENT)
+        spec.client {
+            it.style.set(PluginClientStyle.APOLLO_LEGACY)
+            it.packageLayout.set(PluginClientPackageLayout.SPLIT)
+            it.operationPackages.set(PluginOperationPackages.SOURCE)
+            it.typePackage.set('example.t')
+            it.fragmentPackage.set('example.f')
+            it.interfaceName.set('LegacyClient')
+            it.id.set('legacy')
+            it.schema.set('server')
+            it.generateInterface.set(true)
+            it.duplicateOperations.set(PluginDuplicateOperations.DEDUPLICATE)
+            it.deprecatedRequiredInputs.set(PluginDeprecatedRequiredInputs.ALLOW)
+            it.unmappedScalars.set(PluginUnmappedScalars.OBJECT)
+            it.operations {
+                it.dirs.from('ops')
+                it.includes.add('**/*.gql')
+                it.excludes.add('**/draft/**')
+            }
+        }
+
+        expect:
+        spec.toOptionMap() == [
+                packageName: 'example.legacy', mode: 'CLIENT', clientStyle: 'APOLLO_LEGACY', clientPackageLayout: 'SPLIT',
+                operationPackages: 'SOURCE', typePackage: 'example.t', fragmentPackage: 'example.f', clientInterface: 'LegacyClient',
+                clientId: 'legacy', clientSchema: 'server', generateInterface: 'true', duplicateOperations: 'DEDUPLICATE',
+                deprecatedRequiredInputs: 'ALLOW', unmappedScalars: 'OBJECT', 'operationIncludes.size': '1', 'operationIncludes.0': '**/*.gql',
+                'operationExcludes.size': '1', 'operationExcludes.0': '**/draft/**']
+        spec.toOptionMap().keySet() as List == spec.toOptionMap().keySet().sort() as List
+        spec.client.setPaths() == ['client.style', 'client.packageLayout', 'client.operationPackages', 'client.typePackage',
+                'client.fragmentPackage', 'client.interfaceName', 'client.id', 'client.schema', 'client.generateInterface',
+                'client.duplicateOperations', 'client.deprecatedRequiredInputs', 'client.unmappedScalars', 'client.operations.includes',
+                'client.operations.excludes', 'client.operations.dirs']
+        Options.fromMap(spec.toOptionMap()).diagnostics().empty
+    }
+
+    def "an untouched client block sets no path and no option"() {
+        expect:
+        newSpec().client.setPaths() == []
+        newSpec().toOptionMap().isEmpty()
+    }
+
     def "typeMappings keeps field coordinates and the classes of types, which the option map carries unchanged"() {
         given:
         def spec = newSpec()
@@ -332,6 +395,18 @@ class CodegenSpecSpec extends Specification {
         ['io.micronaut.graphql.tools.gradle.options.', 'io.micronaut.graphql.tools.gradle.options.client.'].findResult {
             try { Class.forName(it + generatorEnum.simpleName) } catch (ClassNotFoundException ignored) { null }
         } ?: { throw new AssertionError("No plugin enum mirrors ${generatorEnum.name}") }()
+    }
+
+    private static Method clientGetter(String component) {
+        def path = CLIENT[component]
+        path == null ? null : (path.contains('.') ? OperationsSpec : ClientSpec).methods.find {
+            it.name == 'get' + path.substring(path.lastIndexOf('.') + 1).capitalize()
+        }
+    }
+
+    private static Object property(CodegenSpec spec, String component) {
+        def path = CLIENT[component]
+        path == null ? spec."$component" : path.split('\\.').inject(spec.client) { owner, part -> owner."$part" }
     }
 
     private static CodegenSpec newSpec() {

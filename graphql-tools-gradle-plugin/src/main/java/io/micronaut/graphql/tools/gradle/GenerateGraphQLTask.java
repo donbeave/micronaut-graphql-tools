@@ -69,7 +69,7 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
     /**
      * The operation directories of client mode, empty for server mode. Like the schema directories they are inputs by the relative
      * path and the content of their files, not by their location, so a directory that moves keeps the cache key. The worker selects
-     * the files in them with the options {@code operationIncludes} and {@code operationExcludes}.
+     * the files in them with the options {@code client.operations.includes} and {@code client.operations.excludes}.
      *
      * @return the operation directories
      */
@@ -106,6 +106,15 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
      */
     @Input
     public abstract MapProperty<String, String> getOptions();
+
+    /**
+     * The paths of the client options that the spec sets while its mode is not {@code CLIENT}, for example {@code client.style}. The
+     * task fails the build with them before it runs the generator, whose own diagnostic names the generator's option keys.
+     *
+     * @return the paths, empty for a valid spec
+     */
+    @Input
+    public abstract ListProperty<String> getClientOptionsSetInServerMode();
 
     /**
      * The keys of the {@code typeMappings} property of the spec. They are in {@link #getOptions()} too, but the options do not tell a
@@ -217,6 +226,11 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
     @TaskAction
     public void generate() {
         VersionAlignment.verify(getPluginVersion().get(), getResolvedToolsArtifacts().get());
+        List<String> clientOptions = getClientOptionsSetInServerMode().getOrElse(List.of());
+        if (!clientOptions.isEmpty()) {
+            throw new GradleException("The spec '" + getSpecName().get() + "' sets " + String.join(", ", clientOptions)
+                    + ", which needs mode = Mode.CLIENT; the mode is SERVER. Set the mode or remove the client option.");
+        }
         File output = getOutputDirectory().get().getAsFile();
         File resources = getResourcesDirectory().get().getAsFile();
         verifyDirectories(output, resources);

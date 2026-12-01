@@ -1,6 +1,24 @@
+public abstract class io.micronaut.graphql.tools.gradle.ClientSpec {
+  public abstract io.micronaut.graphql.tools.gradle.OperationsSpec getOperations();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.ClientPackageLayout> getPackageLayout();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.ClientStyle> getStyle();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs> getDeprecatedRequiredInputs();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations> getDuplicateOperations();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.OperationPackages> getOperationPackages();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars> getUnmappedScalars();
+  public abstract org.gradle.api.provider.Property<java.lang.Boolean> getGenerateInterface();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getFragmentPackage();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getId();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getInterfaceName();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getSchema();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getTypePackage();
+  public io.micronaut.graphql.tools.gradle.ClientSpec();
+  public void operations(org.gradle.api.Action<? super io.micronaut.graphql.tools.gradle.OperationsSpec>);
+}
+
 public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements org.gradle.api.Named {
+  public abstract io.micronaut.graphql.tools.gradle.ClientSpec getClient();
   public abstract org.gradle.api.NamedDomainObjectContainer<io.micronaut.graphql.tools.gradle.ScalarSpec> getScalars();
-  public abstract org.gradle.api.file.ConfigurableFileCollection getOperationDirs();
   public abstract org.gradle.api.file.ConfigurableFileCollection getSchemaDirs();
   public abstract org.gradle.api.file.DirectoryProperty getOutputDirectory();
   public abstract org.gradle.api.file.DirectoryProperty getResourcesDirectory();
@@ -12,8 +30,6 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getInterfaceTypes();
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getModelAnnotations();
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getOmissionFields();
-  public abstract org.gradle.api.provider.ListProperty<java.lang.String> getOperationExcludes();
-  public abstract org.gradle.api.provider.ListProperty<java.lang.String> getOperationIncludes();
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getResolverFields();
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getDirectiveAnnotations();
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getTypeMappings();
@@ -27,16 +43,9 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.RootContracts> getRootContracts();
   public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.SealedAbstractTypes> getSealedAbstractTypes();
   public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.TypeContracts> getTypeContracts();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.ClientPackageLayout> getClientPackageLayout();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.ClientStyle> getClientStyle();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs> getDeprecatedRequiredInputs();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations> getDuplicateOperations();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.OperationPackages> getOperationPackages();
-  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars> getUnmappedScalars();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getCommentsAsDescriptions();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getEnabled();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getEnvironmentParameter();
-  public abstract org.gradle.api.provider.Property<java.lang.Boolean> getGenerateInterface();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getInterfaceContracts();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getKotlinSuspend();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getOptionalForNullable();
@@ -44,11 +53,7 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getPublishTypeMappings();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getThrowsException();
   public abstract org.gradle.api.provider.Property<java.lang.Boolean> getTypeMappingsFromDependencies();
-  public abstract org.gradle.api.provider.Property<java.lang.String> getClientId();
-  public abstract org.gradle.api.provider.Property<java.lang.String> getClientInterface();
-  public abstract org.gradle.api.provider.Property<java.lang.String> getClientSchema();
   public abstract org.gradle.api.provider.Property<java.lang.String> getContractNameTemplate();
-  public abstract org.gradle.api.provider.Property<java.lang.String> getFragmentPackage();
   public abstract org.gradle.api.provider.Property<java.lang.String> getGeneratedAnnotation();
   public abstract org.gradle.api.provider.Property<java.lang.String> getModelPackage();
   public abstract org.gradle.api.provider.Property<java.lang.String> getNamesPackage();
@@ -60,10 +65,10 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.Property<java.lang.String> getTypeContractNameTemplate();
   public abstract org.gradle.api.provider.Property<java.lang.String> getTypeNamePrefix();
   public abstract org.gradle.api.provider.Property<java.lang.String> getTypeNameSuffix();
-  public abstract org.gradle.api.provider.Property<java.lang.String> getTypePackage();
   public io.micronaut.graphql.tools.gradle.CodegenSpec(java.lang.String);
   public java.lang.String getName();
   public static final java.lang.String MAIN = "main";
+  public void client(org.gradle.api.Action<? super io.micronaut.graphql.tools.gradle.ClientSpec>);
   public void scalars(org.gradle.api.Action<? super org.gradle.api.NamedDomainObjectContainer<io.micronaut.graphql.tools.gradle.ScalarSpec>>);
 }
 
@@ -82,6 +87,7 @@ public abstract class io.micronaut.graphql.tools.gradle.GenerateGraphQLTask exte
   public abstract org.gradle.api.file.ConfigurableFileCollection getSchemaDirectories();
   public abstract org.gradle.api.file.DirectoryProperty getOutputDirectory();
   public abstract org.gradle.api.file.DirectoryProperty getResourcesDirectory();
+  public abstract org.gradle.api.provider.ListProperty<java.lang.String> getClientOptionsSetInServerMode();
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getResolvedToolsArtifacts();
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getOptions();
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getProtectedDirectories();
@@ -124,6 +130,13 @@ public class io.micronaut.graphql.tools.gradle.GraphQLToolsPlugin implements org
   public static final java.lang.String PLUGIN_ID = "io.micronaut.graphql.tools";
   public void apply(java.lang.Object);
   public void apply(org.gradle.api.Project);
+}
+
+public abstract class io.micronaut.graphql.tools.gradle.OperationsSpec {
+  public abstract org.gradle.api.file.ConfigurableFileCollection getDirs();
+  public abstract org.gradle.api.provider.ListProperty<java.lang.String> getExcludes();
+  public abstract org.gradle.api.provider.ListProperty<java.lang.String> getIncludes();
+  public io.micronaut.graphql.tools.gradle.OperationsSpec();
 }
 
 public abstract class io.micronaut.graphql.tools.gradle.ScalarSpec implements org.gradle.api.Named {

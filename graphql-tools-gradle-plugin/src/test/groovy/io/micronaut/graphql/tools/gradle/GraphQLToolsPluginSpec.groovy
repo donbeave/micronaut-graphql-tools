@@ -143,7 +143,7 @@ class GraphQLToolsPluginSpec extends Specification {
         extension.codegen('split') {
             it.mode.set(Mode.CLIENT)
             it.schemaDirs.from(project.file('sdl'))
-            it.operationDirs.from(operations, project.file('../shared-operations'))
+            it.client.operations.dirs.from(operations, project.file('../shared-operations'))
         }
 
         then:
