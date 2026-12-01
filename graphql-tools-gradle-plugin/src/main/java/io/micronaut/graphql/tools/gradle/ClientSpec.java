@@ -25,6 +25,7 @@ import org.gradle.api.Action;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Nested;
 
+import javax.inject.Inject;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,8 +39,29 @@ import java.util.Map;
  */
 public abstract class ClientSpec {
 
+    static final String DEFAULT_INTERFACE_NAME = "Client";
+
     /** The generator's option key of each client option that is a string option, with its path in the build script. */
     static final Map<String, String> PATHS = paths();
+
+    /**
+     * Creates the options with the defaults of the generator as conventions.
+     */
+    @Inject
+    public ClientSpec() {
+        getStyle().convention(ClientStyle.DEFAULT);
+        getPackageLayout().convention(ClientPackageLayout.FLAT);
+        getOperationPackages().convention(OperationPackages.MODEL);
+        getTypePackage().convention("");
+        getFragmentPackage().convention("");
+        getInterfaceName().convention(DEFAULT_INTERFACE_NAME);
+        getId().convention("");
+        getSchema().convention("");
+        getGenerateInterface().convention(false);
+        getDuplicateOperations().convention(DuplicateOperations.ERROR);
+        getDeprecatedRequiredInputs().convention(DeprecatedRequiredInputs.ERROR);
+        getUnmappedScalars().convention(UnmappedScalars.ERROR);
+    }
 
     private static Map<String, String> paths() {
         Map<String, String> paths = new LinkedHashMap<>();
@@ -173,19 +195,19 @@ public abstract class ClientSpec {
      * @param map the generator's options to fill
      */
     void putInto(Map<String, String> map) {
-        CodegenSpec.put(map, "clientStyle", getStyle());
-        CodegenSpec.put(map, "clientPackageLayout", getPackageLayout());
-        CodegenSpec.put(map, "operationPackages", getOperationPackages());
-        CodegenSpec.put(map, "typePackage", getTypePackage());
-        CodegenSpec.put(map, "fragmentPackage", getFragmentPackage());
-        CodegenSpec.put(map, "clientInterface", getInterfaceName());
-        CodegenSpec.put(map, "clientId", getId());
-        CodegenSpec.put(map, "clientSchema", getSchema());
-        CodegenSpec.put(map, "generateInterface", getGenerateInterface());
-        CodegenSpec.put(map, "duplicateOperations", getDuplicateOperations());
-        CodegenSpec.put(map, "deprecatedRequiredInputs", getDeprecatedRequiredInputs());
-        CodegenSpec.put(map, "unmappedScalars", getUnmappedScalars());
-        CodegenSpec.putList(map, "operationIncludes", getOperations().getIncludes());
+        CodegenSpec.put(map, "clientStyle", getStyle(), ClientStyle.DEFAULT);
+        CodegenSpec.put(map, "clientPackageLayout", getPackageLayout(), ClientPackageLayout.FLAT);
+        CodegenSpec.put(map, "operationPackages", getOperationPackages(), OperationPackages.MODEL);
+        CodegenSpec.put(map, "typePackage", getTypePackage(), "");
+        CodegenSpec.put(map, "fragmentPackage", getFragmentPackage(), "");
+        CodegenSpec.put(map, "clientInterface", getInterfaceName(), DEFAULT_INTERFACE_NAME);
+        CodegenSpec.put(map, "clientId", getId(), "");
+        CodegenSpec.put(map, "clientSchema", getSchema(), "");
+        CodegenSpec.put(map, "generateInterface", getGenerateInterface(), false);
+        CodegenSpec.put(map, "duplicateOperations", getDuplicateOperations(), DuplicateOperations.ERROR);
+        CodegenSpec.put(map, "deprecatedRequiredInputs", getDeprecatedRequiredInputs(), DeprecatedRequiredInputs.ERROR);
+        CodegenSpec.put(map, "unmappedScalars", getUnmappedScalars(), UnmappedScalars.ERROR);
+        CodegenSpec.putList(map, "operationIncludes", getOperations().getIncludes(), OperationsSpec.DEFAULT_INCLUDES);
         CodegenSpec.putList(map, "operationExcludes", getOperations().getExcludes());
     }
 

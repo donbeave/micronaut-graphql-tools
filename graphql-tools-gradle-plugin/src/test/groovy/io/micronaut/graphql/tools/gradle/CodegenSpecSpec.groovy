@@ -53,6 +53,7 @@ import io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars as Plugi
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.Provider
 import org.gradle.testfixtures.ProjectBuilder
 import spock.lang.Specification
 
@@ -386,9 +387,86 @@ class CodegenSpecSpec extends Specification {
         Options.fromMap(spec.toOptionMap()).options().includes() == Options.DEFAULT_INCLUDES
     }
 
+    def "the convention of every option is the default of the generator"() {
+        given:
+        def spec = newSpec()
+        def defaults = Options.builder().build()
+
+        expect:
+        conventionComponents().every { name ->
+            effective(property(spec, name)) == effective(defaults."$name"())
+        }
+        !spec.packageName.present
+        defaults.packageName() == ''
+        spec.mode.get() == PluginMode.SERVER
+        spec.includes.get() == Options.DEFAULT_INCLUDES
+        spec.client.unmappedScalars.get() == PluginUnmappedScalars.ERROR
+    }
+
+    def "the conventions of the options that depend on a preset or on the mode follow them"() {
+        expect:
+        [Compatibility.NONE, Compatibility.THIRD_PARTY_CODEGEN].every { compatibility ->
+            [Mode.SERVER, Mode.CLIENT].every { mode ->
+                def spec = newSpec()
+                spec.compatibility.set(PluginCompatibility.valueOf(compatibility.name()))
+                spec.mode.set(PluginMode.valueOf(mode.name()))
+                def defaults = Options.builder().compatibility(compatibility).mode(mode).build()
+                conventionComponents().every { name -> effective(property(spec, name)) == effective(defaults."$name"()) }
+            }
+        }
+    }
+
+    def "an explicit value wins over the convention that the preset gives, and the option map sends it"() {
+        given:
+        def spec = newSpec()
+        spec.compatibility.set(PluginCompatibility.THIRD_PARTY_CODEGEN)
+        spec.modelStyle.set(PluginModelStyle.RECORD)
+        spec.resolverReturnType.set('PLAIN')
+
+        expect:
+        spec.modelStyle.get() == PluginModelStyle.RECORD
+        spec.throwsException.get()
+        spec.toOptionMap() == [compatibility: 'THIRD_PARTY_CODEGEN', modelStyle: 'RECORD', resolverReturnType: 'PLAIN']
+    }
+
+    def "a value equal to its convention is not sent, so the option map and the cache key are the ones of a spec that sets nothing"() {
+        given:
+        def spec = newSpec()
+        spec.language.set(PluginLanguage.JAVA)
+        spec.mode.set(PluginMode.SERVER)
+        spec.compatibility.set(PluginCompatibility.NONE)
+        spec.modelStyle.set(PluginModelStyle.RECORD)
+        spec.includes.set(Options.DEFAULT_INCLUDES)
+        spec.nameConstants.set(PluginNameConstants.FIELDS)
+        spec.throwsException.set(false)
+        spec.client.operations.includes.set(Options.DEFAULT_OPERATION_INCLUDES)
+        spec.client.interfaceName.set('Client')
+
+        expect:
+        spec.toOptionMap().isEmpty()
+    }
+
+    def "a list that is added to starts from nothing, as before the conventions"() {
+        given:
+        def spec = newSpec()
+        spec.includes.add('**/*.gql')
+
+        expect:
+        spec.includes.get() == ['**/*.gql']
+        spec.toOptionMap() == ['includes.size': '1', 'includes.0': '**/*.gql']
+    }
+
     def "the default includes are the ones of the generator"() {
         expect:
         CodegenSpec.DEFAULT_INCLUDES == Options.DEFAULT_INCLUDES
+    }
+
+    private static Set<String> conventionComponents() {
+        (Options.recordComponents*.name as Set) - (GROUPED.keySet() + ['packageName', 'typeMappings', 'directiveAnnotations'])
+    }
+
+    private static Object effective(Object value) {
+        value instanceof Provider ? effective(value.get()) : value instanceof Enum ? value.name() : value
     }
 
     private static Class<?> pluginEnum(Class<?> generatorEnum) {
