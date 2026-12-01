@@ -23,7 +23,7 @@ graphqlTools {
 }
 ```
 
-The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option that is an enum takes a constant of an enum of the plugin (`import io.micronaut.graphql.tools.gradle.options.Mode`, then `mode = Mode.CLIENT`). Gradle 8.14 and the current 9.x are supported.
+The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option that is an enum takes a constant of an enum of the plugin (`import io.micronaut.graphql.tools.gradle.options.Mode`, then `mode = Mode.CLIENT`). A custom scalar of client mode is one block with its class, wire form and codec, `scalars { register("Big") { type = "java.lang.Long"; wireForm = ScalarWireForm.STRING } }` (Groovy: `scalars { Big { type = 'java.lang.Long' } }`), which the plugin turns into the generator options `typeMappings.Big`, `scalarWireForms.Big` and `scalarCodecs.Big`; `typeMappings` holds the field coordinates (`Type.field`) only, and a scalar name there fails the build. Gradle 8.14 and the current 9.x are supported.
 
 ## Responsibility
 

@@ -18,6 +18,7 @@ package io.micronaut.graphql.tools.gradle;
 import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.provider.MapProperty;
+import org.gradle.api.provider.SetProperty;
 import org.gradle.workers.WorkParameters;
 
 /**
@@ -75,4 +76,11 @@ public interface GenerateParameters extends WorkParameters {
      * @return the options
      */
     MapProperty<String, String> getOptions();
+
+    /**
+     * The keys of the {@code typeMappings} property of the spec, which the worker checks against the custom scalars of the schema.
+     *
+     * @return the keys
+     */
+    SetProperty<String> getTypeMappingKeys();
 }
