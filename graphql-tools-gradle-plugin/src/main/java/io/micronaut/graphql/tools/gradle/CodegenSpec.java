@@ -51,7 +51,21 @@ public abstract class CodegenSpec implements Named {
     /** The name of the spec that {@code codegen { }} configures. */
     public static final String MAIN = "main";
 
-    private static final List<String> DEFAULT_INCLUDES = List.of("**/*.graphqls", "**/*.graphql");
+    static final List<String> DEFAULT_INCLUDES = List.of("**/*.graphqls", "**/*.graphql");
+
+    static final String DEFAULT_GENERATED_ANNOTATION = "javax.annotation.processing.Generated";
+
+    static final String DEFAULT_SERVER_NULLABLE_ANNOTATION = "io.micronaut.core.annotation.Nullable";
+
+    static final String DEFAULT_CLIENT_NULLABLE_ANNOTATION = "org.jspecify.annotations.Nullable";
+
+    static final String DEFAULT_CONTRACT_NAME_TEMPLATE = "{Field}{Operation}Resolver";
+
+    static final String DEFAULT_SUBSCRIPTION_RETURN_TYPE = "org.reactivestreams.Publisher";
+
+    static final String RESOLVER_RETURN_PLAIN = "PLAIN";
+
+    static final String RESOLVER_RETURN_COMPLETION_STAGE = "COMPLETION_STAGE";
 
     private final String name;
 
@@ -63,6 +77,58 @@ public abstract class CodegenSpec implements Named {
     @Inject
     public CodegenSpec(String name) {
         this.name = name;
+        applyConventions();
+    }
+
+    private void applyConventions() {
+        getEnabled().convention(true);
+        getPublishTypeMappings().convention(true);
+        getLanguage().convention(Language.JAVA);
+        getCompatibility().convention(Compatibility.NONE);
+        getMode().convention(Mode.SERVER);
+        getModelPackage().convention("");
+        getResolverPackage().convention("");
+        getNamesPackage().convention("");
+        getGeneratedAnnotation().convention(DEFAULT_GENERATED_ANNOTATION);
+        getModelStyle().convention(getCompatibility().map(CodegenSpec::modelStyleOf));
+        getSealedAbstractTypes().convention(SealedAbstractTypes.AUTO);
+        getInputOmission().convention(InputOmission.NONE);
+        getTypeNamePrefix().convention("");
+        getTypeNameSuffix().convention("");
+        getNullableAnnotation().convention(getMode().map(CodegenSpec::nullableAnnotationOf));
+        getRootContracts().convention(RootContracts.PER_FIELD);
+        getContractNameTemplate().convention(DEFAULT_CONTRACT_NAME_TEMPLATE);
+        getTypeContractNameTemplate().convention("");
+        getKotlinSuspend().convention(false);
+        getSubscriptionReturnType().convention(DEFAULT_SUBSCRIPTION_RETURN_TYPE);
+        getResolverReturnType().convention(getCompatibility().map(CodegenSpec::resolverReturnTypeOf));
+        getEnvironmentParameter().convention(getCompatibility().map(CodegenSpec::presetOf));
+        getThrowsException().convention(getCompatibility().map(CodegenSpec::presetOf));
+        getOptionalForNullable().convention(false);
+        getTypeContracts().convention(TypeContracts.PER_TYPE);
+        getParameterizedFieldResolvers().convention(true);
+        getInterfaceContracts().convention(false);
+        getTypeMappingsFromDependencies().convention(true);
+        getNameConstants().convention(NameConstants.FIELDS);
+        getIncludes().convention(DEFAULT_INCLUDES);
+        getCommentsAsDescriptions().convention(false);
+        getDuplicateTypes().convention(DuplicateTypes.ERROR);
+    }
+
+    private static boolean presetOf(Compatibility compatibility) {
+        return compatibility == Compatibility.THIRD_PARTY_CODEGEN;
+    }
+
+    private static ModelStyle modelStyleOf(Compatibility compatibility) {
+        return presetOf(compatibility) ? ModelStyle.BEAN : ModelStyle.RECORD;
+    }
+
+    private static String resolverReturnTypeOf(Compatibility compatibility) {
+        return presetOf(compatibility) ? RESOLVER_RETURN_COMPLETION_STAGE : RESOLVER_RETURN_PLAIN;
+    }
+
+    private static String nullableAnnotationOf(Mode mode) {
+        return mode == Mode.CLIENT ? DEFAULT_CLIENT_NULLABLE_ANNOTATION : DEFAULT_SERVER_NULLABLE_ANNOTATION;
     }
 
     @Override
@@ -461,40 +527,41 @@ public abstract class CodegenSpec implements Named {
      */
     Map<String, String> toOptionMap() {
         Map<String, String> map = new TreeMap<>();
-        put(map, "language", getLanguage());
-        put(map, "compatibility", getCompatibility());
-        put(map, "mode", getMode());
+        Compatibility compatibility = getCompatibility().get();
+        put(map, "language", getLanguage(), Language.JAVA);
+        put(map, "compatibility", getCompatibility(), Compatibility.NONE);
+        put(map, "mode", getMode(), Mode.SERVER);
         put(map, "packageName", getPackageName());
-        put(map, "modelPackage", getModelPackage());
-        put(map, "resolverPackage", getResolverPackage());
-        put(map, "namesPackage", getNamesPackage());
-        put(map, "generatedAnnotation", getGeneratedAnnotation());
-        put(map, "modelStyle", getModelStyle());
+        put(map, "modelPackage", getModelPackage(), "");
+        put(map, "resolverPackage", getResolverPackage(), "");
+        put(map, "namesPackage", getNamesPackage(), "");
+        put(map, "generatedAnnotation", getGeneratedAnnotation(), DEFAULT_GENERATED_ANNOTATION);
+        put(map, "modelStyle", getModelStyle(), modelStyleOf(compatibility));
         putList(map, "interfaceTypes", getInterfaceTypes());
-        put(map, "sealedAbstractTypes", getSealedAbstractTypes());
-        put(map, "inputOmission", getInputOmission());
+        put(map, "sealedAbstractTypes", getSealedAbstractTypes(), SealedAbstractTypes.AUTO);
+        put(map, "inputOmission", getInputOmission(), InputOmission.NONE);
         putList(map, "omissionFields", getOmissionFields());
-        put(map, "typeNamePrefix", getTypeNamePrefix());
-        put(map, "typeNameSuffix", getTypeNameSuffix());
-        put(map, "nullableAnnotation", getNullableAnnotation());
-        put(map, "rootContracts", getRootContracts());
-        put(map, "contractNameTemplate", getContractNameTemplate());
-        put(map, "typeContractNameTemplate", getTypeContractNameTemplate());
-        put(map, "kotlinSuspend", getKotlinSuspend());
-        put(map, "subscriptionReturnType", getSubscriptionReturnType());
-        put(map, "resolverReturnType", getResolverReturnType());
+        put(map, "typeNamePrefix", getTypeNamePrefix(), "");
+        put(map, "typeNameSuffix", getTypeNameSuffix(), "");
+        put(map, "nullableAnnotation", getNullableAnnotation(), nullableAnnotationOf(getMode().get()));
+        put(map, "rootContracts", getRootContracts(), RootContracts.PER_FIELD);
+        put(map, "contractNameTemplate", getContractNameTemplate(), DEFAULT_CONTRACT_NAME_TEMPLATE);
+        put(map, "typeContractNameTemplate", getTypeContractNameTemplate(), "");
+        put(map, "kotlinSuspend", getKotlinSuspend(), false);
+        put(map, "subscriptionReturnType", getSubscriptionReturnType(), DEFAULT_SUBSCRIPTION_RETURN_TYPE);
+        put(map, "resolverReturnType", getResolverReturnType(), resolverReturnTypeOf(compatibility));
         putList(map, "asyncResolverFields", getAsyncResolverFields());
-        put(map, "environmentParameter", getEnvironmentParameter());
-        put(map, "throwsException", getThrowsException());
-        put(map, "optionalForNullable", getOptionalForNullable());
+        put(map, "environmentParameter", getEnvironmentParameter(), presetOf(compatibility));
+        put(map, "throwsException", getThrowsException(), presetOf(compatibility));
+        put(map, "optionalForNullable", getOptionalForNullable(), false);
         putList(map, "dataFetcherResultFields", getDataFetcherResultFields());
         getDirectiveAnnotations().getOrElse(Map.of()).forEach((key, value) -> map.put("directiveAnnotations." + key, value));
         putList(map, "contractAnnotations", getContractAnnotations());
         putList(map, "modelAnnotations", getModelAnnotations());
-        put(map, "typeContracts", getTypeContracts());
+        put(map, "typeContracts", getTypeContracts(), TypeContracts.PER_TYPE);
         putList(map, "resolverFields", getResolverFields());
-        put(map, "parameterizedFieldResolvers", getParameterizedFieldResolvers());
-        put(map, "interfaceContracts", getInterfaceContracts());
+        put(map, "parameterizedFieldResolvers", getParameterizedFieldResolvers(), true);
+        put(map, "interfaceContracts", getInterfaceContracts(), false);
         getTypeMappings().getOrElse(Map.of()).forEach((key, value) -> map.put("typeMappings." + key, value));
         for (ScalarSpec scalar : getScalars()) {
             String scalarName = scalar.getName();
@@ -508,26 +575,39 @@ public abstract class CodegenSpec implements Named {
                 map.put("scalarCodecs." + scalarName, scalar.getCodec().get());
             }
         }
-        put(map, "typeMappingsFromDependencies", getTypeMappingsFromDependencies());
-        put(map, "nameConstants", getNameConstants());
-        putList(map, "includes", getIncludes());
+        put(map, "typeMappingsFromDependencies", getTypeMappingsFromDependencies(), true);
+        put(map, "nameConstants", getNameConstants(), NameConstants.FIELDS);
+        putList(map, "includes", getIncludes(), DEFAULT_INCLUDES);
         putList(map, "excludes", getExcludes());
-        put(map, "commentsAsDescriptions", getCommentsAsDescriptions());
-        put(map, "duplicateTypes", getDuplicateTypes());
+        put(map, "commentsAsDescriptions", getCommentsAsDescriptions(), false);
+        put(map, "duplicateTypes", getDuplicateTypes(), DuplicateTypes.ERROR);
         getClient().putInto(map);
         return map;
     }
 
     static void put(Map<String, String> map, String key, Property<?> property) {
         if (property.isPresent()) {
-            Object value = property.get();
-            map.put(key, value instanceof Enum<?> constant ? constant.name() : String.valueOf(value));
+            map.put(key, text(property.get()));
         }
     }
 
+    static void put(Map<String, String> map, String key, Property<?> property, Object defaultValue) {
+        if (property.isPresent() && !text(property.get()).equals(text(defaultValue))) {
+            map.put(key, text(property.get()));
+        }
+    }
+
+    private static String text(Object value) {
+        return value instanceof Enum<?> constant ? constant.name() : String.valueOf(value);
+    }
+
     static void putList(Map<String, String> map, String key, ListProperty<String> property) {
+        putList(map, key, property, List.of());
+    }
+
+    static void putList(Map<String, String> map, String key, ListProperty<String> property, List<String> defaultValues) {
         List<String> values = property.get();
-        if (!values.isEmpty()) {
+        if (!values.isEmpty() && !values.equals(defaultValues)) {
             map.put(key + ".size", String.valueOf(values.size()));
             for (int i = 0; i < values.size(); i++) {
                 map.put(key + "." + i, values.get(i));
