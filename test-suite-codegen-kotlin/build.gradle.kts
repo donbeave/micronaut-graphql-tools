@@ -1,10 +1,25 @@
+import com.google.devtools.ksp.gradle.KspExtension
 import io.micronaut.graphql.tools.codegen.GenerateServerCode
+import org.jetbrains.kotlin.gradle.plugin.KaptExtension
 
 plugins {
     id("io.micronaut.build.internal.graphql-tools-license")
     id("io.micronaut.application")
     id("org.jetbrains.kotlin.jvm")
-    id("com.google.devtools.ksp")
+}
+
+val processor = providers.gradleProperty("codegen.kotlin.processor").getOrElse("ksp")
+when (processor) {
+    "ksp" -> pluginManager.apply("com.google.devtools.ksp")
+    "kapt" -> {
+        layout.buildDirectory.set(layout.projectDirectory.dir("build/kapt"))
+        pluginManager.apply("org.jetbrains.kotlin.kapt")
+    }
+    else -> throw GradleException("Unsupported -Pcodegen.kotlin.processor=$processor. Supported processors: ksp, kapt.")
+}
+val otherProcessorPlugin = if (processor == "ksp") "org.jetbrains.kotlin.kapt" else "com.google.devtools.ksp"
+pluginManager.withPlugin(otherProcessorPlugin) {
+    throw GradleException("Unexpected plugin $otherProcessorPlugin for -Pcodegen.kotlin.processor=$processor.")
 }
 
 repositories {
@@ -16,8 +31,8 @@ val sharedSchemaRoot = rootProject.layout.projectDirectory.dir("config/codegen-s
 val sharedSchema = sharedSchemaRoot.dir("graphql")
 
 // The Kotlin counterpart of test-suite-codegen-java (#187): the sources of the application's contracts and models are the Kotlin output of
-// the code generator, written by an internal build task and compiled with this module by Kotlin with KSP2, whose Micronaut processor and the
-// compile-time checks of the library run over them like over any source. The resolvers in `example` only implement the generated contracts.
+// the code generator, written by an internal build task and compiled with this module by Kotlin. The selected processor runs Micronaut
+// and the compile-time checks over them like over any source. The resolvers in `example` only implement the generated contracts.
 dependencies {
     implementation(projects.micronautGraphqlTools)
     implementation(projects.micronautGraphqlToolsScalars)
@@ -27,8 +42,8 @@ dependencies {
     implementation(mn.kotlinx.coroutines.core)
     implementation(mn.kotlinx.coroutines.reactive)
     runtimeOnly(mn.micronaut.jackson.databind)
-    ksp(mn.micronaut.inject.kotlin)
-    ksp(projects.micronautGraphqlToolsProcessor)
+    add(processor, if (processor == "ksp") mn.micronaut.inject.kotlin else mn.micronaut.inject.java)
+    add(processor, projects.micronautGraphqlToolsProcessor)
     testImplementation(projects.micronautGraphqlToolsCodegen)
     runtimeOnly(mnLogging.logback.classic)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -44,7 +59,7 @@ java {
 }
 
 // The runtime library follows the Kotlin compiler plugin, as in test-suite-kotlin.
-configurations.matching { !it.name.startsWith("ksp") }.configureEach {
+configurations.matching { !it.name.startsWith(processor) }.configureEach {
     resolutionStrategy.eachDependency {
         if (requested.group == "org.jetbrains.kotlin" && (requested.name.startsWith("kotlin-stdlib") || requested.name == "kotlin-reflect")) {
             useVersion(org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion(logger))
@@ -106,24 +121,45 @@ sourceSets.main {
     resources.srcDir(sharedSchemaRoot)
 }
 
-// The directory that the checks read the schema from; KSP does not track the schema files by itself.
+// The directory that the checks read the schema from; neither processor tracks the schema files by itself.
 val graphqlSchemaDirs = files(sharedSchema)
-ksp {
-    arg("micronaut.graphql.tools.processor.schema.dirs", graphqlSchemaDirs.files.joinToString(File.pathSeparator) { it.absolutePath })
-    arg("micronaut.graphql.tools.processor.module.dir", layout.projectDirectory.asFile.absolutePath)
+val processorOptions = mapOf(
+    "micronaut.graphql.tools.processor.schema.dirs" to graphqlSchemaDirs.files.joinToString(File.pathSeparator) { it.absolutePath },
+    "micronaut.graphql.tools.processor.module.dir" to layout.projectDirectory.asFile.absolutePath,
+)
+if (processor == "ksp") {
+    extensions.configure<KspExtension> {
+        processorOptions.forEach { (key, value) -> arg(key, value) }
+    }
+} else {
+    extensions.configure<KaptExtension> {
+        arguments {
+            processorOptions.forEach { (key, value) -> arg(key, value) }
+        }
+    }
 }
-tasks.matching { it.name.startsWith("ksp") && it.name.endsWith("Kotlin") }.configureEach {
+tasks.matching { it.name.startsWith(processor) && it.name.endsWith("Kotlin") }.configureEach {
     inputs.files(graphqlSchemaDirs).withPropertyName("graphqlSchemaDirs").withPathSensitivity(PathSensitivity.RELATIVE)
 }
-// KSP gives kspTest the processors of ksp in releases before 2.3, and the checks cover main only.
-configurations.matching { it.name == "kspTest" }.configureEach {
-    val processor = project(projects.micronautGraphqlToolsProcessor.path)
-    exclude(group = processor.group.toString(), module = processor.name)
+// The GraphQL checks cover main only. Keep Micronaut's own test processors.
+configurations.named("${processor}Test") {
+    val graphqlProcessor = project(projects.micronautGraphqlToolsProcessor.path)
+    exclude(group = graphqlProcessor.group.toString(), module = graphqlProcessor.name)
 }
 
 // -Pmanifest.update rewrites the golden binding manifest (GeneratedManifestTest)
 tasks.named<Test>("test") {
-    providers.gradleProperty("manifest.update").orNull?.let {
+    val update = providers.gradleProperty("manifest.update").isPresent
+    val capture = providers.gradleProperty("codegen.kotlin.manifest.capture").isPresent
+    if (update && capture) {
+        throw GradleException("-Pcodegen.kotlin.manifest.capture requires the golden check. Remove -Pmanifest.update.")
+    }
+    if (update) {
         systemProperty("manifest.update", layout.projectDirectory.dir("src/test/resources/manifest").asFile.absolutePath)
+    }
+    if (capture) {
+        val manifest = layout.buildDirectory.file("reports/binding-manifest.txt").get().asFile
+        outputs.file(manifest)
+        systemProperty("codegen.kotlin.manifest.output", manifest.absolutePath)
     }
 }

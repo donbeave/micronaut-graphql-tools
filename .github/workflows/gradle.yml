@@ -52,6 +52,31 @@ jobs:
           GRADLE_ENTERPRISE_CACHE_USERNAME: ${{ secrets.GRADLE_ENTERPRISE_CACHE_USERNAME }}
           GRADLE_ENTERPRISE_CACHE_PASSWORD: ${{ secrets.GRADLE_ENTERPRISE_CACHE_PASSWORD }}
           PREDICTIVE_TEST_SELECTION: 'false'
+      - name: Compare generated Kotlin bindings under KSP2 and kapt
+        if: matrix.java == '25' && matrix.graphql-java == 'default'
+        shell: bash
+        run: |
+          status=0
+          mkdir -p "$RUNNER_TEMP/kotlin-processor-parity"
+          for processor in ksp kapt; do
+            case "$processor" in
+              ksp) other=kapt ;;
+              kapt) other=ksp ;;
+            esac
+            log="$RUNNER_TEMP/kotlin-processor-parity/$processor.log"
+            .github/scripts/retry-on-download-failure.sh ./gradlew :test-suite-codegen-kotlin:test --no-daemon --console=plain \
+              -PgraphqlJavaLeg=default -Pcodegen.kotlin.processor="$processor" -Pcodegen.kotlin.manifest.capture | tee "$log" || status=1
+            if ! grep -Eq "^> Task :test-suite-codegen-kotlin:${processor}Kotlin( (UP-TO-DATE|FROM-CACHE))?$" "$log" ||
+              grep -Eq "^> Task :test-suite-codegen-kotlin:$other" "$log"; then
+              echo "::error::Expected the ${processor}Kotlin task and no $other tasks in the generated Kotlin suite"
+              status=1
+            fi
+          done
+          diff -u test-suite-codegen-kotlin/build/reports/binding-manifest.txt \
+            test-suite-codegen-kotlin/build/kapt/reports/binding-manifest.txt || status=1
+          exit "$status"
+        env:
+          PREDICTIVE_TEST_SELECTION: 'false'
       # The compile time of each example suite with the compile-time checks on (config/compile-time-report.gradle.kts): javac,
       # KSP and the Groovy compiler, one line per compile task that ran.
       - name: Report the compile time of the suites
@@ -73,6 +98,11 @@ jobs:
             **/build/test-results/serdeTest/TEST-*.xml
             **/build/reports/tests/test/
             **/build/reports/tests/serdeTest/
+            test-suite-codegen-kotlin/build/reports/binding-manifest.txt
+            test-suite-codegen-kotlin/build/kapt/reports/binding-manifest.txt
+            test-suite-codegen-kotlin/build/kapt/test-results/test/TEST-*.xml
+            test-suite-codegen-kotlin/build/kapt/reports/tests/test/
+            ${{ runner.temp }}/kotlin-processor-parity/*.log
           if-no-files-found: ignore
           retention-days: 7
 

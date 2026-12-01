@@ -29,7 +29,11 @@ class GeneratedManifestTest {
 
     @Test
     fun theStartupManifestOfTheGeneratedBindingMatchesTheGoldenFile() {
-        val lines = ApplicationContext.run().use { it.getBean(BindingManifest::class.java).lines }
+        val lines = ApplicationContext.run().use { context ->
+            val manifest = context.getBean(BindingManifest::class.java)
+            System.getProperty("codegen.kotlin.manifest.output")?.let { manifest.write(Path.of(it)) }
+            manifest.lines
+        }
         assertFalse(lines.any { it.startsWith("!") }, "a finding in the manifest: $lines")
         val actual = lines.joinToString("\n") + "\n"
         val update = System.getProperty("manifest.update")
