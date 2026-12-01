@@ -56,6 +56,7 @@ jobs:
         if: matrix.java == '25' && matrix.graphql-java == 'default'
         shell: bash
         run: |
+          set -o pipefail
           status=0
           mkdir -p "$RUNNER_TEMP/kotlin-processor-parity"
           for processor in ksp kapt; do
@@ -64,16 +65,36 @@ jobs:
               kapt) other=ksp ;;
             esac
             log="$RUNNER_TEMP/kotlin-processor-parity/$processor.log"
-            .github/scripts/retry-on-download-failure.sh ./gradlew :test-suite-codegen-kotlin:test --no-daemon --console=plain \
+            if [[ "$processor" == ksp ]]; then
+              manifest=test-suite-codegen-kotlin/build/reports/binding-manifest.txt
+            else
+              manifest=test-suite-codegen-kotlin/build/kapt/reports/binding-manifest.txt
+            fi
+            rm -f "$manifest"
+            if [[ "$processor" == ksp ]]; then
+              rerun_tasks=(:test-suite-codegen-kotlin:kspKotlin --rerun)
+            else
+              rerun_tasks=(:test-suite-codegen-kotlin:kaptGenerateStubsKotlin --rerun :test-suite-codegen-kotlin:kaptKotlin --rerun)
+            fi
+            .github/scripts/retry-on-download-failure.sh ./gradlew "${rerun_tasks[@]}" :test-suite-codegen-kotlin:test --rerun --no-daemon --console=plain --no-build-cache \
               -PgraphqlJavaLeg=default -Pcodegen.kotlin.processor="$processor" -Pcodegen.kotlin.manifest.capture | tee "$log" || status=1
-            if ! grep -Eq "^> Task :test-suite-codegen-kotlin:${processor}Kotlin( (UP-TO-DATE|FROM-CACHE))?$" "$log" ||
+            if ! grep -Fxq "> Task :test-suite-codegen-kotlin:${processor}Kotlin" "$log" ||
               grep -Eq "^> Task :test-suite-codegen-kotlin:$other" "$log"; then
               echo "::error::Expected the ${processor}Kotlin task and no $other tasks in the generated Kotlin suite"
               status=1
             fi
           done
-          diff -u test-suite-codegen-kotlin/build/reports/binding-manifest.txt \
-            test-suite-codegen-kotlin/build/kapt/reports/binding-manifest.txt || status=1
+          ksp_manifest=test-suite-codegen-kotlin/build/reports/binding-manifest.txt
+          kapt_manifest=test-suite-codegen-kotlin/build/kapt/reports/binding-manifest.txt
+          if [[ ! -s "$ksp_manifest" || ! -s "$kapt_manifest" ]]; then
+            echo "::error::Both processor runs must produce nonempty binding manifests"
+            status=1
+          elif [[ "$ksp_manifest" -ef "$kapt_manifest" ]]; then
+            echo "::error::Processor runs must produce separate binding manifest files"
+            status=1
+          else
+            diff -u "$ksp_manifest" "$kapt_manifest" || status=1
+          fi
           exit "$status"
         env:
           PREDICTIVE_TEST_SELECTION: 'false'
