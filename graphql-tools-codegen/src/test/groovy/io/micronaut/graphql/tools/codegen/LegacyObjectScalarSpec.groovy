@@ -15,7 +15,6 @@
  */
 package io.micronaut.graphql.tools.codegen
 
-import io.micronaut.serde.ObjectMapper
 import spock.lang.Specification
 import spock.lang.TempDir
 
@@ -43,7 +42,11 @@ class LegacyObjectScalarSpec extends Specification {
         when:
         def result = generate(schema, operation, [YearMonth: 'java.lang.Object'], 'object')
         def data = result.files().find { it.path().endsWith('BooksQuery.java') }.content()
-        def compiled = ClientCompilation.plain(dir.resolve('compiled'), result.files())
+        def compiled = ClientCompilation.checked(dir.resolve('compiled'), result.files(), [:], dir)
+        def decoded = withMapper(compiled.isolated()) { mapper ->
+            def dataType = Thread.currentThread().contextClassLoader.loadClass('example.books.model.BooksQuery$Data')
+            mapper.readValue('''{"__typename":"Query","books":[{"__typename":"Book","title":"Example Book","published":"2026-12"}]}''', dataType)
+        }
 
         then:
         defaults.diagnostics().empty
@@ -53,7 +56,20 @@ class LegacyObjectScalarSpec extends Specification {
         data.contains('Object published')
         result.files().every { !it.path().endsWith('YearMonthWire.java') }
         compiled.success
-        ObjectMapper.getDefault().readValue('"2026-12"', Object) == '2026-12'
+        decoded.books()[0].published() instanceof String
+        decoded.books()[0].published() == '2026-12'
+    }
+
+    private static <T> T withMapper(ClassLoader loader, Closure<T> action) {
+        def contextLoader = Thread.currentThread().contextClassLoader
+        Thread.currentThread().contextClassLoader = loader
+        def context = loader.loadClass('io.micronaut.context.ApplicationContext').builder().classLoader(loader).start()
+        try {
+            action.call(context.getBean(loader.loadClass('io.micronaut.serde.ObjectMapper')))
+        } finally {
+            context.close()
+            Thread.currentThread().contextClassLoader = contextLoader
+        }
     }
 
     private GenerationResult generate(Path schema, Path operation, Map<String, String> mappings, String output) {
