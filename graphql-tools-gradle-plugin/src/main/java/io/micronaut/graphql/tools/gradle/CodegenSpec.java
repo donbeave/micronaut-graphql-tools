@@ -31,7 +31,9 @@ import io.micronaut.graphql.tools.gradle.options.client.DeprecatedRequiredInputs
 import io.micronaut.graphql.tools.gradle.options.client.DuplicateOperations;
 import io.micronaut.graphql.tools.gradle.options.client.OperationPackages;
 import io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars;
+import org.gradle.api.Action;
 import org.gradle.api.Named;
+import org.gradle.api.NamedDomainObjectContainer;
 import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.provider.ListProperty;
@@ -378,19 +380,12 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<Boolean> getInterfaceContracts();
 
     /**
-     * The classes of custom scalars and of single fields, keyed by the SDL name or by a field coordinate.
+     * The classes of single fields, keyed by the field coordinate {@code Type.field}. A custom scalar is set in {@code scalars}; a key
+     * that is a scalar name fails the build.
      *
      * @return the property
      */
     public abstract MapProperty<String, String> getTypeMappings();
-
-    /**
-     * The wire form of a custom scalar in client mode, keyed by the SDL name of the scalar: {@code STRING}, {@code NUMBER},
-     * {@code NUMBER_OR_STRING}, {@code EPOCH_MILLIS} or {@code EPOCH_SECONDS}. Empty by default, plus the presets of the generator.
-     *
-     * @return the property
-     */
-    public abstract MapProperty<String, String> getScalarWireForms();
 
     /**
      * What client mode does with a custom scalar that has no Java class: {@code ERROR} (the default) or {@code OBJECT}, which makes it
@@ -401,12 +396,22 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<UnmappedScalars> getUnmappedScalars();
 
     /**
-     * The codec class of a custom scalar in client mode, keyed by the SDL name of the scalar: the qualified name of a
-     * {@code ScalarCodec} subclass with a public constructor without parameters. It replaces the generated wire codec. Empty by default.
+     * The custom scalars of client mode, each with its Java class, wire form and codec: {@code scalars { register("Big") { type =
+     * "java.lang.Long"; wireForm = ScalarWireForm.STRING } }}. They are the generator's {@code typeMappings.Big},
+     * {@code scalarWireForms.Big} and {@code scalarCodecs.Big}.
      *
-     * @return the property
+     * @return the container
      */
-    public abstract MapProperty<String, String> getScalarCodecs();
+    public abstract NamedDomainObjectContainer<ScalarSpec> getScalars();
+
+    /**
+     * Configures the custom scalars.
+     *
+     * @param action the configuration
+     */
+    public void scalars(Action<? super NamedDomainObjectContainer<ScalarSpec>> action) {
+        action.execute(getScalars());
+    }
 
     /**
      * {@code NONE}, {@code TYPES} or {@code FIELDS} (the default).
@@ -591,10 +596,20 @@ public abstract class CodegenSpec implements Named {
         put(map, "parameterizedFieldResolvers", getParameterizedFieldResolvers());
         put(map, "interfaceContracts", getInterfaceContracts());
         getTypeMappings().getOrElse(Map.of()).forEach((key, value) -> map.put("typeMappings." + key, value));
+        for (ScalarSpec scalar : getScalars()) {
+            String scalarName = scalar.getName();
+            if (scalar.getType().isPresent()) {
+                map.put("typeMappings." + scalarName, scalar.getType().get());
+            }
+            if (scalar.getWireForm().isPresent()) {
+                map.put("scalarWireForms." + scalarName, scalar.getWireForm().get().name());
+            }
+            if (scalar.getCodec().isPresent()) {
+                map.put("scalarCodecs." + scalarName, scalar.getCodec().get());
+            }
+        }
         put(map, "typeMappingsFromDependencies", getTypeMappingsFromDependencies());
-        getScalarWireForms().getOrElse(Map.of()).forEach((key, value) -> map.put("scalarWireForms." + key, value));
         put(map, "unmappedScalars", getUnmappedScalars());
-        getScalarCodecs().getOrElse(Map.of()).forEach((key, value) -> map.put("scalarCodecs." + key, value));
         put(map, "nameConstants", getNameConstants());
         putList(map, "includes", getIncludes());
         putList(map, "excludes", getExcludes());

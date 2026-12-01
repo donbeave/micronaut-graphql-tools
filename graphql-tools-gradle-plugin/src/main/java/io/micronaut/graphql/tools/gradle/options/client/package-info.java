@@ -15,7 +15,7 @@
  */
 /**
  * The enums of the Gradle plugin for the options that only the client mode of the generator reads: {@code clientStyle},
- * {@code clientPackageLayout}, {@code operationPackages}, {@code unmappedScalars}, {@code duplicateOperations} and
+ * {@code clientPackageLayout}, {@code operationPackages}, {@code unmappedScalars}, the wire form of a {@code scalars} entry, {@code duplicateOperations} and
  * {@code deprecatedRequiredInputs}. Each has the constants of the generator's enum of the same name.
  *
  * <p><b>Audience.</b> Public. A build script imports the enums to set the options of a client spec.</p>

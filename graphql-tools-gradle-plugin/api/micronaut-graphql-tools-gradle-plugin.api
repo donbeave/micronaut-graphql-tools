@@ -1,4 +1,5 @@
 public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements org.gradle.api.Named {
+  public abstract org.gradle.api.NamedDomainObjectContainer<io.micronaut.graphql.tools.gradle.ScalarSpec> getScalars();
   public abstract org.gradle.api.file.ConfigurableFileCollection getOperationDirs();
   public abstract org.gradle.api.file.ConfigurableFileCollection getSchemaDirs();
   public abstract org.gradle.api.file.DirectoryProperty getOutputDirectory();
@@ -15,8 +16,6 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getOperationIncludes();
   public abstract org.gradle.api.provider.ListProperty<java.lang.String> getResolverFields();
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getDirectiveAnnotations();
-  public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getScalarCodecs();
-  public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getScalarWireForms();
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getTypeMappings();
   public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.Compatibility> getCompatibility();
   public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.DuplicateTypes> getDuplicateTypes();
@@ -65,6 +64,7 @@ public abstract class io.micronaut.graphql.tools.gradle.CodegenSpec implements o
   public io.micronaut.graphql.tools.gradle.CodegenSpec(java.lang.String);
   public java.lang.String getName();
   public static final java.lang.String MAIN = "main";
+  public void scalars(org.gradle.api.Action<? super org.gradle.api.NamedDomainObjectContainer<io.micronaut.graphql.tools.gradle.ScalarSpec>>);
 }
 
 public abstract class io.micronaut.graphql.tools.gradle.GenerateAction implements org.gradle.workers.WorkAction<io.micronaut.graphql.tools.gradle.GenerateParameters> {
@@ -89,6 +89,7 @@ public abstract class io.micronaut.graphql.tools.gradle.GenerateGraphQLTask exte
   public abstract org.gradle.api.provider.Property<java.lang.String> getMissingLanguagePlugin();
   public abstract org.gradle.api.provider.Property<java.lang.String> getPluginVersion();
   public abstract org.gradle.api.provider.Property<java.lang.String> getSpecName();
+  public abstract org.gradle.api.provider.SetProperty<java.lang.String> getTypeMappingKeys();
   public io.micronaut.graphql.tools.gradle.GenerateGraphQLTask();
   public java.util.List<java.lang.String> getMissingOperationDirectories();
   public void generate();
@@ -102,6 +103,7 @@ public interface io.micronaut.graphql.tools.gradle.GenerateParameters extends or
   public abstract org.gradle.api.file.DirectoryProperty getProjectDirectory();
   public abstract org.gradle.api.file.DirectoryProperty getResourcesDirectory();
   public abstract org.gradle.api.provider.MapProperty<java.lang.String, java.lang.String> getOptions();
+  public abstract org.gradle.api.provider.SetProperty<java.lang.String> getTypeMappingKeys();
 }
 
 public abstract class io.micronaut.graphql.tools.gradle.GraphQLToolsExtension {
@@ -122,6 +124,14 @@ public class io.micronaut.graphql.tools.gradle.GraphQLToolsPlugin implements org
   public static final java.lang.String PLUGIN_ID = "io.micronaut.graphql.tools";
   public void apply(java.lang.Object);
   public void apply(org.gradle.api.Project);
+}
+
+public abstract class io.micronaut.graphql.tools.gradle.ScalarSpec implements org.gradle.api.Named {
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.options.client.ScalarWireForm> getWireForm();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getCodec();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getType();
+  public io.micronaut.graphql.tools.gradle.ScalarSpec(java.lang.String);
+  public java.lang.String getName();
 }
 
 public abstract class io.micronaut.graphql.tools.gradle.SchemaDirsArguments implements org.gradle.process.CommandLineArgumentProvider {
@@ -238,6 +248,16 @@ public final class io.micronaut.graphql.tools.gradle.options.client.OperationPac
   public static final io.micronaut.graphql.tools.gradle.options.client.OperationPackages SOURCE;
   public static io.micronaut.graphql.tools.gradle.options.client.OperationPackages valueOf(java.lang.String);
   public static io.micronaut.graphql.tools.gradle.options.client.OperationPackages[] values();
+}
+
+public final class io.micronaut.graphql.tools.gradle.options.client.ScalarWireForm extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.client.ScalarWireForm> {
+  public static final io.micronaut.graphql.tools.gradle.options.client.ScalarWireForm STRING;
+  public static final io.micronaut.graphql.tools.gradle.options.client.ScalarWireForm NUMBER;
+  public static final io.micronaut.graphql.tools.gradle.options.client.ScalarWireForm NUMBER_OR_STRING;
+  public static final io.micronaut.graphql.tools.gradle.options.client.ScalarWireForm EPOCH_MILLIS;
+  public static final io.micronaut.graphql.tools.gradle.options.client.ScalarWireForm EPOCH_SECONDS;
+  public static io.micronaut.graphql.tools.gradle.options.client.ScalarWireForm valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.options.client.ScalarWireForm[] values();
 }
 
 public final class io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.client.UnmappedScalars> {
