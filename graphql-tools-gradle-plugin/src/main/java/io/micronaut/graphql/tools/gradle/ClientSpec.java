@@ -189,6 +189,11 @@ public abstract class ClientSpec {
         action.execute(getOperations());
     }
 
+    /**
+     * Puts non-default client options into the generator's options map under the generator's keys.
+     *
+     * @param map the generator's options to fill
+     */
     void putInto(Map<String, String> map) {
         CodegenSpec.put(map, "clientStyle", getStyle(), ClientStyle.DEFAULT);
         CodegenSpec.put(map, "clientPackageLayout", getPackageLayout(), ClientPackageLayout.FLAT);
