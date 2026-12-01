@@ -108,7 +108,7 @@ class GraphQLHttpClientSpec extends Specification {
         }
 
         where:
-        [status, kind] << [[200, 294, 400, 401, 404, 405, 500, 503, 300, 304], StubController.KIND_NAMES].combinations()
+        [status, kind] << [[200, 294, 400, 401, 403, 404, 405, 429, 500, 503, 300, 302, 304], StubController.KIND_NAMES].combinations()
         expected = classify(status, kind)
     }
 
@@ -143,7 +143,7 @@ class GraphQLHttpClientSpec extends Specification {
         if (status in [200, 294]) {
             return graphql ? 'a response' : kind in ['truncated', 'wrong-shape'] ? 'a decode error' : 'a transport failure'
         }
-        if (status in [400, 401, 405, 500, 503]) {
+        if (status in [400, 401, 403, 405, 429, 500, 503]) {
             return graphql ? 'a response' : 'a transport failure'
         }
         'a transport failure'
