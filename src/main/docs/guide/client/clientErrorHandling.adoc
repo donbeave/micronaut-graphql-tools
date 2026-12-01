@@ -31,7 +31,7 @@ A response is classified by its status and its body. A body is a GraphQL body wh
 
 === The matrix by status
 
-The same rules, status by status. "GraphQL body" is a body that is a GraphQL response as defined above, and "other body" is anything else, including an empty body. On a 2xx status, a body that starts with a JSON object but cannot be decoded as a GraphQL response raises `GraphQLClientException` with the code `decode-error`. A failure is always a `GraphQLTransportException`, and it carries the status, the headers and the start of the body whatever the status is.
+The same rules, status by status. "GraphQL body" is a body that is a GraphQL response as defined above, and "other body" is anything else, including an empty body. On a 2xx status, a body that starts with a JSON object but cannot be decoded as a GraphQL response raises `GraphQLClientException` with the code `decode-error`. A transport failure is always a `GraphQLTransportException`, and it carries the status, the headers and the start of the body whatever the status is.
 
 [cols="2,3,3", options="header"]
 |===
