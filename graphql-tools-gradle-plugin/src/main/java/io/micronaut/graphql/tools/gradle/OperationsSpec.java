@@ -18,11 +18,24 @@ package io.micronaut.graphql.tools.gradle;
 import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.provider.ListProperty;
 
+import javax.inject.Inject;
+import java.util.List;
+
 /**
  * The operation documents of client mode, in {@code codegen { client { operations { } } }}: the directories that hold them and the
  * globs that select them.
  */
 public abstract class OperationsSpec {
+
+    static final List<String> DEFAULT_INCLUDES = List.of("**/*.graphql");
+
+    /**
+     * Creates the operation documents with the default includes.
+     */
+    @Inject
+    public OperationsSpec() {
+        getIncludes().convention(DEFAULT_INCLUDES);
+    }
 
     /**
      * The directories that hold the operation documents. A directory can be outside the project, for example a directory that several

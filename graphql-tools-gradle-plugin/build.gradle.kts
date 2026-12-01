@@ -18,6 +18,10 @@ dependencies {
 
 tasks.named<Test>("test") {
     systemProperty("plugin.version", project.version.toString())
+    // the option reference of the guide, whose default column the conventions are checked against
+    val optionsPage = rootProject.layout.projectDirectory.file("src/main/docs/guide/codegen/generatorOptions.adoc")
+    inputs.file(optionsPage).withPathSensitivity(PathSensitivity.NONE).withPropertyName("optionsPage")
+    systemProperty("plugin.options-page", optionsPage.asFile.absolutePath)
 }
 
 val functionalTest = sourceSets.create("functionalTest")
