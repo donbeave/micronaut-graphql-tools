@@ -29,7 +29,7 @@ import java.util.Collection;
 import java.util.stream.Collectors;
 
 /**
- * Passes {@code graphqlTools.schemaDirs} to the compile-time processor for the compiler that the project uses: {@code javac},
+ * Passes the effective schema directories of the spec {@code main} (its {@code schemaDirs}, else {@code graphqlTools.schemaDirs}, else {@code src/main/resources/graphql}) to the compile-time processor for the compiler that the project uses: {@code javac},
  * KSP, kapt and the Groovy compiler. A compiler is wired only when the processor is declared for it, so a project that only
  * generates code gets no unused compiler option. Kotlin's own plugins are reached by name and reflection, so the plugin has no
  * dependency on them.
@@ -46,7 +46,7 @@ final class CompileTimeWiring {
 
     static void wire(Project project, GraphQLToolsExtension extension) {
         project.afterEvaluate(evaluated -> {
-            FileCollection dirs = extension.getSchemaDirs();
+            FileCollection dirs = GraphQLToolsPlugin.effectiveSchemaDirs(evaluated, extension, extension.getCodegenSpecs().findByName(CodegenSpec.MAIN));
             if (declares(evaluated, "annotationProcessor")) {
                 evaluated.getTasks().matching(task -> task.getName().equals("compileJava")).configureEach(task -> {
                     SchemaDirsArguments arguments = evaluated.getObjects().newInstance(SchemaDirsArguments.class);
