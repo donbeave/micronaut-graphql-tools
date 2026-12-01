@@ -139,6 +139,12 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
                     read ? (FileCollection) project.getConfigurations().getByName(DEPENDENCY_CLASSPATH_CONFIGURATION) : project.files()));
             task.getOutputDirectory().set(spec.getOutputDirectory());
             task.getResourcesDirectory().set(spec.getResourcesDirectory());
+            task.getSpecName().set(spec.getName());
+            task.getProtectedDirectories().set(project.provider(() -> PathGuards.protectedDirectories(project, extension, spec)));
+            task.getMissingLanguagePlugin().set(spec.getLanguage().map(language -> {
+                String id = PathGuards.missingPlugin(project, language);
+                return id == null ? "" : id;
+            }));
         });
     }
 
@@ -179,6 +185,7 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
     }
 
     static String taskName(String specName) {
+        PathGuards.checkSpecName(specName);
         if (CodegenSpec.MAIN.equals(specName)) {
             return "generateGraphQL";
         }

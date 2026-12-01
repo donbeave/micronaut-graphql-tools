@@ -39,6 +39,15 @@ With Java output, the lines below apply as written. With `language = Language.KO
 The `GeneratedSourceSetsFunctionalSpec` scenarios build a Java, a Kotlin plus KSP, a Kotlin plus kapt and a Groovy project this way. Each project compiles a source file of its own against the enum, the records and the sealed interfaces that the generator wrote for a schema with an interface and a union, and the scenarios check that Micronaut writes the introspection of the generated records and of the generated interface in each. A second Groovy project sets `language = Language.GROOVY` and compiles its source against the generated Groovy classes. The samples `kotlin-ksp-generated` and `kotlin-kapt-generated` of `test-suite-build` build a project with `language = Language.KOTLIN` and a resolver that implements a generated contract, with KSP and with kapt, and check that a schema edit regenerates the data class and that a resolver that does not follow it fails the compilation.
 
 
+[[codegenGradlePluginGuards]]
+== Checks before the task deletes anything
+
+The task deletes its output and resources directories before every run, so the plugin checks the configuration first and fails with a message that names the option and the spec:
+
+* An output or resources directory must not equal or contain the project directory, a schema or operation directory, a source root of the main source set that the plugin did not add (such as `src/main/java`), or the output or resources directory of another spec. The check runs when the task runs, before the delete, and a directory below `build/` always passes. Set `outputDirectory` or `resourcesDirectory` to a directory that only the task writes to.
+* The name of a spec must match `[a-z][A-Za-z0-9]*`, because it becomes part of the task name. The build fails when the spec is created.
+* `language = Language.KOTLIN` needs the plugin `org.jetbrains.kotlin.jvm` and `language = Language.GROOVY` needs `groovy`. The task fails naming the plugin when it is not applied; a plugin applied after the `graphqlTools` block counts.
+
 [[codegenGradlePluginCaches]]
 == Up-to-date checks, the build cache and the configuration cache
 

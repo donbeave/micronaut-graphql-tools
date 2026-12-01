@@ -22,6 +22,7 @@ import io.micronaut.http.annotation.ResponseFilter
 import io.micronaut.http.annotation.ServerFilter
 import org.opentest4j.AssertionFailedError
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Records every request and response of the GraphQL endpoint with its time and thread, so that a failed test explains itself:
@@ -46,12 +47,32 @@ class AttemptTimeline {
         events.add("${stamp()} server answered ${response.status.code}")
     }
 
+    /**
+     * Runs the body on the calling thread. A coroutine that waits for a Micronaut call cannot be cancelled, so a deadline inside
+     * the body never fires; this watchdog thread takes the report when the deadline passes and interrupts the calling thread.
+     */
     inline fun <T> diagnose(test: String, body: () -> T): T {
         begin()
+        val caller = Thread.currentThread()
+        val stuck = AtomicReference<String?>()
+        val watchdog = Thread {
+            try {
+                Thread.sleep(DEADLINE_MILLIS)
+                stuck.set("the call did not finish in $DEADLINE_MILLIS ms\n" + report())
+                caller.interrupt()
+            } catch (_: InterruptedException) {
+            }
+        }
+        watchdog.isDaemon = true
+        watchdog.start()
         try {
             return body()
         } catch (failure: Throwable) {
-            throw failed(test, failure)
+            throw failed(test, failure, stuck.get())
+        } finally {
+            watchdog.interrupt()
+            watchdog.join()
+            Thread.interrupted()
         }
     }
 
@@ -60,11 +81,10 @@ class AttemptTimeline {
         started = System.nanoTime()
     }
 
-    fun failed(test: String, failure: Throwable): AssertionFailedError =
-        AssertionFailedError(
-            "$test failed after ${elapsed()} ms on ${Thread.currentThread().name}: $failure\nserver timeline:\n${events.joinToString("\n")}\nthreads:\n${threads()}",
-            failure
-        )
+    fun failed(test: String, failure: Throwable, atDeadline: String? = null): AssertionFailedError =
+        AssertionFailedError("$test failed after ${elapsed()} ms on ${Thread.currentThread().name}: $failure\n${atDeadline ?: report()}", failure)
+
+    fun report(): String = "server timeline:\n${events.joinToString("\n")}\nthreads:\n${threads()}"
 
     private fun stamp() = "%6d ms [%s]".format(elapsed(), Thread.currentThread().name)
 
@@ -72,7 +92,11 @@ class AttemptTimeline {
 
     private fun threads() = Thread.getAllStackTraces().entries
         .filter { it.key.name.matches(Regex(".*(EventLoop|executor|Test worker|scheduled|Dispatcher|pool).*")) }
-        .map { e -> "${e.key.name} ${e.key.state} " + e.value.take(4).joinToString(" < ") }
+        .map { e -> "${e.key.name} ${e.key.state} " + e.value.take(14).joinToString(" < ") }
         .sorted()
         .joinToString("\n")
+
+    companion object {
+        const val DEADLINE_MILLIS = 60_000L
+    }
 }
