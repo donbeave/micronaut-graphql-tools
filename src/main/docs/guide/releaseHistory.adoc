@@ -1,5 +1,14 @@
 This page records what each tagged milestone changed. The breaking changes of each release and their numbers are on the Breaking Changes page. Milestones are published to the GitHub Packages Maven registry of this repository by the `Release` workflow; they are not on Maven Central and there is no GitHub Release.
 
+== 1.0.0-M6
+
+=== What this release changes
+
+* GraphQL client (#688, #696): the module `micronaut-graphql-tools-client` is a client for applications that call a GraphQL server. It has a low-level `GraphQLHttpClient` (reactive, future and blocking calls, GET queries, a response classifier, a cookie and header `GraphQLSession`), a declarative client (`@GraphQLClient`, `@GraphQLOperation`, `@GraphQLVariable`) checked at compile time by the visitor (`client.dirs`, `client.checks`), `InputValue` for omitted, null and present variables, and public request, response, error and exception types. It runs on the Netty and JDK HTTP clients and is covered by native tests. See the Client pages.
+* Code generator (#208, #212, #206, #190, #131): the module `micronaut-graphql-tools-codegen` generates Java, Kotlin or Groovy sources from a schema. In server mode it emits enums, records or bean models, input types, sealed interfaces for unions and interfaces, root and type resolver contracts, name constants and a type dictionary, with naming, annotation, return-type and type-mapping options and a compatibility preset. In client mode it emits the operation models, optional `GraphQLClient` interfaces, per-client scalar mappings and the `APOLLO_LEGACY` client style. The generated sources bind end to end, in the three languages, in JVM and native tests. See the Code Generation page.
+* Build plugins (#203): the module `micronaut-graphql-tools-maven-plugin` (goal `generate`, with a fingerprint skip and an ownership manifest) and the module `micronaut-graphql-tools-gradle-plugin` (plugin id `io.micronaut.graphql.tools`, a cacheable task in an isolated worker, the wiring of the generated sources into the Java, Kotlin (KSP, kapt) and Groovy source sets, and a version alignment check) run the generator. Generation performance is measured by gradle-profiler scenarios. See the Gradle plugin and Maven plugin sections of the Code Generation page.
+* Migration guide (#964): a guide for services that come from a generated-types GraphQL client, with compiled examples in the three languages.
+
 == 1.0.0-M5
 
 === What this release changes
