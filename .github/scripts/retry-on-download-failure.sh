@@ -19,8 +19,50 @@ attempts=3
 budget=${RETRY_BUDGET_SECONDS:-900}
 unit=${RETRY_WAIT_SECONDS:-60}
 log=$(mktemp)
-filtered=$(mktemp)
-trap 'rm -f "$log" "$filtered"' EXIT
+trap 'rm -f "$log"' EXIT
+download_failure='Could not (GET|HEAD|download|transfer|resolve) |declares a non-resolvable dependency'
+
+only_download_failures() {
+  # Gradle reports each failure separately under --continue. Each description must give a download cause.
+  awk -F "'" -v download_failure="$download_failure" '
+    /^> Task / {
+      split($0, banner, /[[:space:]]+/)
+      pom_task = banner[3] ~ /:checkPom$/ && banner[4] == "FAILED" ? banner[3] : ""
+    }
+    pom_task && /^(POM|BOM) / {
+      if (/declares a non-resolvable dependency/) unresolved_pom[pom_task] = 1
+      else invalid_pom[pom_task] = 1
+    }
+    /^\* What went wrong:$/ {
+      if (in_failure && !download) exit 1
+      in_failure = 1
+      download = 0
+      failed_task = ""
+      next
+    }
+    in_failure && /^\* (Try|Exception is):$|^=+$/ {
+      if (!download) exit 1
+      in_failure = 0
+    }
+    /There were failing tests|^.* > .* FAILED$|[0-9]+ tests completed, [0-9]+ failed/ { exit 1 }
+    /^Execution failed for task / {
+      failed_task = $2
+      task_name = failed_task
+      sub(/^.*:/, "", task_name)
+      if (task_name != "checkPom" && task_name ~ /[Tt]est|check/) exit 1
+    }
+    # checkPom emits diagnostics with its task output, then only a report path in its failure description.
+    in_failure && /^> POM verification failed\./ && unresolved_pom[failed_task] && !invalid_pom[failed_task] { download = 1 }
+    in_failure {
+      cause = $0
+      sub(/^[[:blank:]]*(>[[:blank:]]+)?/, "", cause)
+      if (cause ~ /^Compilation (failed|error)/) exit 1
+      if (cause ~ "^(" download_failure ")" || cause ~ /^POM .*declares a non-resolvable dependency/) download = 1
+    }
+    END { if (in_failure && !download) exit 1 }
+  ' "$log"
+}
+
 start=$SECONDS
 refresh=()
 for attempt in $(seq 1 "$attempts"); do
@@ -30,11 +72,8 @@ for attempt in $(seq 1 "$attempts"); do
     exit 0
   fi
   wait=$((unit * attempt))
-  # Filter into a file first: with pipefail, grep -q closing a pipe early would make the left grep die of SIGPIPE.
-  grep -v 'Execution failed for task [^ ]*checkPom' "$log" >"$filtered" || true
-  if [ "$attempt" -eq "$attempts" ] || [ $((SECONDS - start + wait)) -ge "$budget" ] || grep -qE \
-    'There were failing tests|Execution failed for task .*([Tt]est|check)|^.* > .* FAILED$|[0-9]+ tests completed, [0-9]+ failed' "$filtered" || ! grep -qE \
-    'Could not (GET|HEAD|download|transfer|resolve) |declares a non-resolvable dependency' "$log"; then
+  if [ "$attempt" -eq "$attempts" ] || [ $((SECONDS - start + wait)) -ge "$budget" ] || \
+    ! grep -qE "$download_failure" "$log" || ! only_download_failures; then
     exit "$status"
   fi
   if [ "$(basename "$1")" = gradlew ] && grep -qE 'Could not find [^ ]+|declares a non-resolvable dependency' "$log"; then

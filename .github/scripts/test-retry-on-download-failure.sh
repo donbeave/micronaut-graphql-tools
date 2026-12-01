@@ -45,6 +45,80 @@ expect mixed 1 1 "failing tests"
 stub failedtask "Execution failed for task ':test-suite-java:test'.
 > Could not resolve com.example:x:1" 1
 expect failedtask 1 1 "Execution failed"
+resolution_failure="1: Task failed with an exception.
+-----------
+* What went wrong:
+Execution failed for task ':test-suite-example:compileJava' (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin').
+> Could not resolve all files for configuration ':test-suite-example:compileClasspath'.
+   > Could not GET 'https://repo.maven.apache.org/x'. Received status code 429
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+=============================================================================="
+stub resolutiontasks "> Task :test-suite-example:compileJava FAILED
+> Task :test-suite-example:inspectRuntimeClasspath FAILED
+
+FAILURE: Build completed with 2 failures.
+
+$resolution_failure
+
+2: Task failed with an exception.
+-----------
+* What went wrong:
+Execution failed for task ':test-suite-example:inspectRuntimeClasspath'.
+> Could not resolve all files for configuration ':test-suite-example:runtimeClasspath'.
+
+* Try:
+> Run with --stacktrace option to get the stack trace." 6
+expect resolutiontasks 0 2 recovered
+stub resolutionandcompile "> Task :test-suite-example:compileJava FAILED
+> Task :test-suite-other:compileJava FAILED
+
+FAILURE: Build completed with 2 failures.
+
+$resolution_failure
+
+2: Task failed with an exception.
+-----------
+* What went wrong:
+Execution failed for task ':test-suite-other:compileJava'.
+> Compilation failed; see the compiler output below.
+  Example.java:5: error: cannot find symbol
+    missing(\"Could not resolve operation\");
+
+* Try:
+> Run with --info option to get more log output." 7
+expect resolutionandcompile 7 1 "Compilation failed"
+stub resolutionandcheck "FAILURE: Build completed with 2 failures.
+
+$resolution_failure
+
+2: Task failed with an exception.
+-----------
+* What went wrong:
+Execution failed for task ':example:checkRuntimeClasspath'.
+> Dependency constraints were violated.
+
+* Try:
+> Run with --stacktrace option to get the stack trace." 8
+expect resolutionandcheck 8 1 "Dependency constraints were violated"
+stub resolutionandpomcheck "> Task :example:checkPom FAILED
+POM example:x:1 declares a non-resolvable dependency: com.example:y:1
+POM example:x:1 declares a SNAPSHOT dependency on com.example:z:1-SNAPSHOT
+
+FAILURE: Build completed with 2 failures.
+
+$resolution_failure
+
+2: Task failed with an exception.
+-----------
+* What went wrong:
+Execution failed for task ':example:checkPom'.
+> POM verification failed. See report in report-checkPom.txt
+
+* Try:
+> Run with --stacktrace option to get the stack trace." 9
+expect resolutionandpomcheck 9 1 "declares a SNAPSHOT dependency"
 stub japicmp "Could not determine the dependencies of task ':micronaut-graphql-tools:japiCmp'.
 > Could not resolve all dependencies for configuration ':micronaut-graphql-tools:runtimeClasspath'.
    > Could not find any matches for com.graphql-java:graphql-java:[1.0,1000) as no versions of com.graphql-java:graphql-java are available." 1
@@ -72,9 +146,13 @@ cat > "$work/bin/gradlew" <<STUB
 #!/usr/bin/env bash
 echo \$(( \$(cat "$work/checkpom.count" 2>/dev/null || echo 0) + 1 )) > "$work/checkpom.count"
 if [ "\$(cat "$work/checkpom.count")" -eq 1 ]; then
-  echo "> Task :micronaut-graphql-tools:checkPom FAILED"
-  echo "Execution failed for task ':micronaut-graphql-tools:checkPom'."
-  echo "> POM micronaut-graphql-tools-1.0.0.pom declares a non-resolvable dependency io.micronaut:micronaut-core:4.0.0"
+  echo "> Task :example:checkPom FAILED"
+  echo "POM example:x:1 declares a non-resolvable dependency: com.example:y:1"
+  echo "FAILURE: Build failed with an exception."
+  echo "* What went wrong:"
+  echo "Execution failed for task ':example:checkPom'."
+  echo "> POM verification failed. See report in report-checkPom.txt"
+  echo "* Try:"
   exit 1
 fi
 echo "retried with: \$*"
