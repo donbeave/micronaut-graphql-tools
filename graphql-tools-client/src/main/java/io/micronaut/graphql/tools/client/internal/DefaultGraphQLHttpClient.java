@@ -42,6 +42,7 @@ import org.reactivestreams.Publisher;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -82,7 +83,17 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
 
     @Override
     public GraphQLSession newSession(Map<String, String> headers) {
-        return new DefaultGraphQLSession(this, path, headers, Clock.systemUTC());
+        return newSession(headers, List.of());
+    }
+
+    @Override
+    public GraphQLSession newSession(List<GraphQLSession.Cookie> cookies) {
+        return newSession(Map.of(), cookies);
+    }
+
+    @Override
+    public GraphQLSession newSession(Map<String, String> headers, List<GraphQLSession.Cookie> cookies) {
+        return new DefaultGraphQLSession(this, path, headers, cookies, Clock.systemUTC());
     }
 
     @Override
