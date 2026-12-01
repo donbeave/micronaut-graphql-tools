@@ -117,10 +117,8 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
     }
 
     private static void configure(Project project, GraphQLToolsExtension extension, CodegenSpec spec) {
-        // The default is Java in every project: a Kotlin or Groovy project that keeps it compiles the Java output (mixed compilation).
-        spec.getEnabled().convention(true);
-        spec.getPublishTypeMappings().convention(true);
-        spec.getLanguage().convention(Language.JAVA);
+        // The conventions of the options are set by the spec itself; the language default is Java in every project: a Kotlin or Groovy
+        // project that keeps it compiles the Java output (mixed compilation).
         spec.getOutputDirectory().convention(project.getLayout().getBuildDirectory().dir("generated/sources/graphqlTools/" + spec.getName()));
         spec.getResourcesDirectory().convention(project.getLayout().getBuildDirectory().dir("generated/resources/graphqlTools/" + spec.getName()));
         project.getTasks().register(taskName(spec.getName()), GenerateGraphQLTask.class, task -> {
@@ -129,18 +127,18 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
             Provider<Boolean> enabled = spec.getEnabled();
             task.onlyIf("the spec '" + spec.getName() + "' is enabled", t -> enabled.get());
             task.getSchemaDirectories().from(effectiveSchemaDirs(project, extension, spec));
-            task.getOperationDirectories().from(spec.getMode().orElse(Mode.SERVER).map(mode ->
+            task.getOperationDirectories().from(spec.getMode().map(mode ->
                     mode == Mode.CLIENT ? (FileCollection) spec.getClient().getOperations().getDirs() : project.files()));
-            task.getOperationDirectoriesConfigured().set(spec.getMode().orElse(Mode.SERVER).zip(spec.getClient().getOperations().getDirs().getElements(),
+            task.getOperationDirectoriesConfigured().set(spec.getMode().zip(spec.getClient().getOperations().getDirs().getElements(),
                     (mode, directories) -> mode == Mode.CLIENT && !directories.isEmpty()));
             task.getOptions().set(project.provider(spec::toOptionMap));
             task.getClientOptionsSetInServerMode().set(project.provider(() ->
-                    spec.getMode().getOrElse(Mode.SERVER) == Mode.CLIENT ? List.<String>of() : spec.getClient().setPaths()));
+                    spec.getMode().get() == Mode.CLIENT ? List.<String>of() : spec.getClient().setPaths()));
             task.getTypeMappingKeys().set(spec.getTypeMappings().map(Map::keySet).orElse(Set.of()));
             task.getPluginVersion().set(pluginVersion());
             task.getResolvedToolsArtifacts().set(project.provider(() -> VersionAlignment.resolved(project)));
             task.getGeneratorClasspath().from(project.getConfigurations().named(CODEGEN_CLASSPATH_CONFIGURATION));
-            task.getDependencyClasspath().from(spec.getTypeMappingsFromDependencies().orElse(true).map(read ->
+            task.getDependencyClasspath().from(spec.getTypeMappingsFromDependencies().map(read ->
                     read ? (FileCollection) project.getConfigurations().getByName(DEPENDENCY_CLASSPATH_CONFIGURATION) : project.files()));
             task.getOutputDirectory().set(spec.getOutputDirectory());
             task.getResourcesDirectory().set(spec.getResourcesDirectory());
@@ -202,7 +200,7 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
             if (!add) {
                 return project.getProviders().provider(() -> null);
             }
-            return spec.getMode().orElse(Mode.SERVER).map(mode -> coordinate(mode == Mode.CLIENT ? CLIENT_ARTIFACT : RUNTIME_ARTIFACT, version));
+            return spec.getMode().map(mode -> coordinate(mode == Mode.CLIENT ? CLIENT_ARTIFACT : RUNTIME_ARTIFACT, version));
         });
         project.getDependencies().addProvider("implementation", notation);
     }
