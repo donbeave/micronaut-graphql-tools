@@ -36,7 +36,11 @@ class ClientModeFunctionalSpec extends ClientProjectsFunctionalSpec {
                 mode = Mode.CLIENT
                 packageName = "example.library"
                 schemaDirs.from("src/main/graphql/schema")
-                operationDirs.from("src/main/graphql/operations", "../shared")
+                client {
+                    operations {
+                        dirs.from("src/main/graphql/operations", "../shared")
+                    }
+                }
                 $extra
             }
         """.stripIndent()
@@ -85,8 +89,12 @@ class ClientModeFunctionalSpec extends ClientProjectsFunctionalSpec {
         canonicalProject('''
                 includes = listOf("**/*.graphqls")
                 excludes = listOf("**/internal/**")
-                operationIncludes = listOf("**/*.graphql")
-                operationExcludes = listOf("**/drafts/**", "**/*.wip.graphql")
+                client {
+                    operations {
+                        includes = listOf("**/*.graphql")
+                        excludes = listOf("**/drafts/**", "**/*.wip.graphql")
+                    }
+                }
         ''')
         // in no selection: a second Book that would clash, a draft that selects a field the schema does not have, work in progress
         write('src/main/graphql/schema/internal/Legacy.graphqls', 'type Book {\n  legacy: Boolean\n}\n')
@@ -105,7 +113,11 @@ class ClientModeFunctionalSpec extends ClientProjectsFunctionalSpec {
         when: 'the exclude of the drafts is removed, the draft is an operation and its error fails the build'
         write('build.gradle.kts', generationBuild(spec('''
                 excludes = listOf("**/internal/**")
-                operationExcludes = listOf("**/*.wip.graphql")
+                client {
+                    operations {
+                        excludes = listOf("**/*.wip.graphql")
+                    }
+                }
         ''')))
         def failed = buildAndFail(gradle, 'generateGraphQL')
 
@@ -297,7 +309,7 @@ class ClientModeFunctionalSpec extends ClientProjectsFunctionalSpec {
         assert outcome(build(gradle, 'generateGraphQL'), ':generateGraphQL') == TaskOutcome.SUCCESS
 
         when: 'the documents of the schema directory are no longer read, because an empty directory is the only operation directory'
-        configure('operationDirs.from("src/main/graphql/empty")')
+        configure('client { operations { dirs.from("src/main/graphql/empty") } }')
         def result = buildAndFail(gradle, 'generateGraphQL')
 
         then:
@@ -314,7 +326,7 @@ class ClientModeFunctionalSpec extends ClientProjectsFunctionalSpec {
         assert outcome(build(gradle, 'generateGraphQL'), ':generateGraphQL') == TaskOutcome.SUCCESS
 
         when:
-        write('build.gradle.kts', generationBuild(spec('operationDirs.from("src/main/graphql/gone")')))
+        write('build.gradle.kts', generationBuild(spec('client { operations { dirs.from("src/main/graphql/gone") } }')))
         def result = buildAndFail(gradle, 'generateGraphQL')
 
         then:

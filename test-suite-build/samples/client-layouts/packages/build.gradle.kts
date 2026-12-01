@@ -9,15 +9,19 @@ import io.micronaut.graphql.tools.gradle.options.client.OperationPackages
 graphqlTools {
     codegen("flat") {
         mode = Mode.CLIENT
-        clientStyle = ClientStyle.APOLLO_LEGACY
+        client {
+            style = ClientStyle.APOLLO_LEGACY
+        }
         packageName = "example.flat"
         modelPackage = "example.flat"
     }
     codegen("split") {
         mode = Mode.CLIENT
-        clientStyle = ClientStyle.APOLLO_LEGACY
-        clientPackageLayout = ClientPackageLayout.SPLIT   // the inputs and enums in example.split.type, the fragments in example.split.fragment
-        operationPackages = OperationPackages.SOURCE    // query/FindBook.graphql gives example.split.query.FindBookQuery
+        client {
+            style = ClientStyle.APOLLO_LEGACY
+            packageLayout = ClientPackageLayout.SPLIT   // the inputs and enums in example.split.type, the fragments in example.split.fragment
+            operationPackages = OperationPackages.SOURCE    // query/FindBook.graphql gives example.split.query.FindBookQuery
+        }
         packageName = "example.split"
         modelPackage = "example.split"
         publishTypeMappings = false          // a module has one type mappings file: one spec publishes it
