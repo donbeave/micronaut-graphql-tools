@@ -18,6 +18,9 @@ package io.micronaut.graphql.tools.buildtools;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.Map;
+import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -107,17 +110,28 @@ class JavaMavenPluginSampleTest extends MavenPluginSampleContract {
         MavenSample sample = MavenSample.copyOf(sample(), "second-compile");
         MavenSample.Result first = sample.run("compile");
         assertEquals(0, first.exitCode(), first.output());
-        Path model = sample.file(MODEL + "Product.java");
+        Path output = sample.file("target/generated-sources/graphql-tools");
+        Map<Path, FileTime> generated = fileTimes(output);
+        assertTrue(generated.containsKey(Path.of("java/example/api/model/Product.java")));
         Path compiled = sample.file("target/classes/example/api/model/Product.class");
-        java.nio.file.attribute.FileTime generatedAt = java.nio.file.Files.getLastModifiedTime(model);
         java.nio.file.attribute.FileTime compiledAt = java.nio.file.Files.getLastModifiedTime(compiled);
 
         MavenSample.Result second = sample.run("compile");
 
         assertEquals(0, second.exitCode(), second.output());
         assertTrue(second.output().contains("up to date, skipped"), second.output());
-        assertEquals(generatedAt, java.nio.file.Files.getLastModifiedTime(model), "the generated source was not rewritten");
+        assertEquals(generated, fileTimes(output), "the generated files were not changed");
         assertEquals(compiledAt, java.nio.file.Files.getLastModifiedTime(compiled), "the compiler had nothing to recompile");
+    }
+
+    private static Map<Path, FileTime> fileTimes(Path root) throws java.io.IOException {
+        Map<Path, FileTime> times = new TreeMap<>();
+        try (var paths = java.nio.file.Files.walk(root)) {
+            for (Path path : paths.filter(java.nio.file.Files::isRegularFile).toList()) {
+                times.put(root.relativize(path), java.nio.file.Files.getLastModifiedTime(path));
+            }
+        }
+        return times;
     }
 
     @Test
