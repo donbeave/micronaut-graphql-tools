@@ -193,8 +193,10 @@ import io.micronaut.graphql.tools.gradle.options.client.ClientStyle
 graphqlTools {
     codegen {
         mode = Mode.CLIENT
-        clientStyle = ClientStyle.APOLLO_LEGACY
         packageName = "example.books"
+        client {
+            style = ClientStyle.APOLLO_LEGACY
+        }
         scalars {
             register("YearMonth") {
                 type = "java.lang.Object"
