@@ -190,7 +190,7 @@ public abstract class ClientSpec {
     }
 
     /**
-     * Puts the client options that are set into the generator's options, under the generator's keys.
+     * Puts non-default client options into the generator's options map under the generator's keys.
      *
      * @param map the generator's options to fill
      */
