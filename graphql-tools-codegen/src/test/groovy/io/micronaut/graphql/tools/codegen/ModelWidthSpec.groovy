@@ -39,6 +39,41 @@ class ModelWidthSpec extends Specification {
         wide(Language.KOTLIN, ModelStyle.RECORD, fields(255, 'String'))
     }
 
+    def "Kotlin data class synthetic constructor parameters are included in the 255 slot limit"() {
+        when: "all defaults cross the first mask and marker boundary"
+        def oversized = generate(Language.KOTLIN, ModelStyle.RECORD, fields(246, 'String'))
+
+        then:
+        oversized.diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
+        if (!oversized.files().isEmpty()) {
+            org.junit.jupiter.api.Assertions.assertThrows(ClassFormatError) {
+                new KotlinInMemoryCompiler().assertLoads(oversized.files(), 'com.example.model.W')
+            }
+        }
+
+        and: "the largest one-slot shape loads"
+        new KotlinInMemoryCompiler().assertLoads(
+                generate(Language.KOTLIN, ModelStyle.RECORD, fields(245, 'String')).files(), 'com.example.model.W')
+    }
+
+    def "Kotlin data class primitive width includes masks while references take one slot"() {
+        when:
+        def oversized = generate(Language.KOTLIN, ModelStyle.RECORD, fields(125, 'Float!'))
+
+        then:
+        oversized.diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
+        if (!oversized.files().isEmpty()) {
+            org.junit.jupiter.api.Assertions.assertThrows(ClassFormatError) {
+                new KotlinInMemoryCompiler().assertLoads(oversized.files(), 'com.example.model.W')
+            }
+        }
+
+        and:
+        new KotlinInMemoryCompiler().assertLoads(
+                generate(Language.KOTLIN, ModelStyle.RECORD, fields(124, 'Float!') + '\n  label: String').files(),
+                'com.example.model.W')
+    }
+
     def "a non-null Float in a Kotlin data class takes two JVM parameter slots"() {
         expect:
         new KotlinInMemoryCompiler().assertCompiles(generate(Language.KOTLIN, ModelStyle.RECORD, fields(127, 'Float!')).files())
