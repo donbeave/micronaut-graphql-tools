@@ -16,7 +16,5 @@
 package example.library
 
 import example.generated.model.Tag
-import io.micronaut.core.annotation.Introspected
 
-@Introspected
 data class TagEntity(override val id: String, override val label: String) : Tag
