@@ -139,6 +139,29 @@ class FieldResolverCoordinateText implements FieldResolverCoordinateSection {
 }
 
 @CompileStatic
+@Introspected
+class FieldResolverBookPage {
+    final String id
+
+    FieldResolverBookPage(String id) {
+        this.id = id
+    }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLTypeResolver(FieldResolverBookPage.class)
+@Requires(property = 'tck.scenario', value = 'interface-field-resolver')
+class FieldResolverBookPageResolver {
+    List<FieldResolverBeforeSection> sections(FieldResolverBookPage book) {
+        if (book.id == 'unknown') {
+            return [new FieldResolverBeforeText(), new FieldResolverUnknownSection()]
+        }
+        return [new FieldResolverBeforeText(), new FieldResolverBeforeMedia()]
+    }
+}
+
+@CompileStatic
 @GraphQLTypeResolver(FieldResolverCoordinateSection)
 interface FieldResolverCoordinateResolverContract {
     @GraphQLSchemaCoordinate('InterfaceResolverCoordinateSection.summary')
@@ -235,6 +258,7 @@ class InterfaceFieldResolverMappings implements TckTypeMappings {
                 .registerType('InterfaceResolverBaseNode', FieldResolverBaseNode)
                 .registerType('InterfaceResolverMedia', FieldResolverInheritedMedia)
                 .registerType('InterfaceResolverCoordinateSection', FieldResolverCoordinateSection)
+                .registerType('InterfaceResolverBookPage', FieldResolverBookPage)
                 .registerType('InterfaceResolverBlock', FieldResolverBlock)
                 .registerType('InterfaceResolverBlockKind', FieldResolverBlockKind)
                 .registerType('InterfaceResolverShelf', FieldResolverShelf)
@@ -282,6 +306,10 @@ class InterfaceFieldResolverQueries {
 
     List<FieldResolverCoordinateSection> interfaceResolverCoordinateSections() {
         return [new FieldResolverCoordinateText()]
+    }
+
+    FieldResolverBookPage interfaceResolverBook(String id) {
+        return new FieldResolverBookPage(id)
     }
 
     FieldResolverShelf interfaceResolverShelf() {

@@ -99,6 +99,11 @@ type InterfaceResolverBannerBlock implements InterfaceResolverBlock {
   imageUrl: String!
 }
 
+type InterfaceResolverBookPage {
+  id: ID!
+  sections: [InterfaceResolverBefore!]!
+}
+
 type InterfaceResolverBook {
   id: ID!
   title: String!
@@ -114,6 +119,7 @@ extend type Query {
   interfaceResolverMedia: [InterfaceResolverMedia!]!
   interfaceResolverNode(id: ID!): InterfaceResolverBaseNode!
   interfaceResolverCoordinateSections: [InterfaceResolverCoordinateSection!]!
+  interfaceResolverBook(id: ID!): InterfaceResolverBookPage
   interfaceResolverShelf: InterfaceResolverShelf!
   interfaceResolverUnknown: InterfaceResolverBefore!
 }

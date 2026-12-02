@@ -1,10 +1,10 @@
 {
-  "data": { "interfaceResolverUnknown": null },
+  "data": { "interfaceResolverBook": null },
   "errors": [
     {
       "message": "@any",
-      "locations": [{ "line": 2, "column": 3 }],
-      "path": ["interfaceResolverUnknown"]
+      "locations": [{ "line": 3, "column": 5 }],
+      "path": ["interfaceResolverBook", "sections", 1]
     }
   ]
 }

@@ -118,6 +118,21 @@ data class FieldResolverCoordinateText(
     val text: String = "Some text",
 ) : FieldResolverCoordinateSection
 
+@Introspected
+data class FieldResolverBookPage(val id: String)
+
+@Singleton
+@GraphQLTypeResolver(FieldResolverBookPage::class)
+@Requires(property = "tck.scenario", value = SCENARIO)
+class FieldResolverBookPageResolver {
+    fun sections(book: FieldResolverBookPage): List<FieldResolverBeforeSection> =
+        if (book.id == "unknown") {
+            listOf(FieldResolverBeforeText(), FieldResolverUnknownSection())
+        } else {
+            listOf(FieldResolverBeforeText(), FieldResolverBeforeMedia())
+        }
+}
+
 @GraphQLTypeResolver(FieldResolverCoordinateSection::class)
 interface FieldResolverCoordinateResolverContract {
     @GraphQLSchemaCoordinate("InterfaceResolverCoordinateSection.summary")
@@ -197,6 +212,7 @@ class InterfaceFieldResolverMappings : TckTypeMappings {
             .registerType("InterfaceResolverBaseNode", FieldResolverBaseNode::class.java)
             .registerType("InterfaceResolverMedia", FieldResolverInheritedMedia::class.java)
             .registerType("InterfaceResolverCoordinateSection", FieldResolverCoordinateSection::class.java)
+            .registerType("InterfaceResolverBookPage", FieldResolverBookPage::class.java)
             .registerType("InterfaceResolverBlock", FieldResolverBlock::class.java)
             .registerType("InterfaceResolverBlockKind", FieldResolverBlockKind::class.java)
             .registerType("InterfaceResolverShelf", FieldResolverShelf::class.java)
@@ -235,6 +251,8 @@ class InterfaceFieldResolverQueries {
 
     fun interfaceResolverCoordinateSections(): List<FieldResolverCoordinateSection> =
         listOf(FieldResolverCoordinateText())
+
+    fun interfaceResolverBook(id: String): FieldResolverBookPage = FieldResolverBookPage(id)
 
     fun interfaceResolverShelf(): FieldResolverShelf = FieldResolverShelf()
 

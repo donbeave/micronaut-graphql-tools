@@ -227,6 +227,31 @@ public final class InterfaceFieldResolverScenario {
         }
     }
 
+    @Introspected
+    public static final class BookPage {
+        private final String id;
+
+        public BookPage(String id) {
+            this.id = id;
+        }
+
+        public String getId() {
+            return id;
+        }
+    }
+
+    @Singleton
+    @GraphQLTypeResolver(BookPage.class)
+    @Requires(property = "tck.scenario", value = SCENARIO)
+    public static class BookPageResolver {
+        public List<BeforeSection> sections(BookPage book) {
+            if ("unknown".equals(book.getId())) {
+                return List.of(new BeforeText(), new UnknownSection());
+            }
+            return List.of(new BeforeText(), new BeforeMedia());
+        }
+    }
+
     @GraphQLTypeResolver(CoordinateSection.class)
     public interface CoordinateSectionResolverContract {
         @GraphQLSchemaCoordinate("InterfaceResolverCoordinateSection.summary")
@@ -368,6 +393,7 @@ public final class InterfaceFieldResolverScenario {
                     .registerType("InterfaceResolverBaseNode", BaseNode.class)
                     .registerType("InterfaceResolverMedia", InheritedMedia.class)
                     .registerType("InterfaceResolverCoordinateSection", CoordinateSection.class)
+                    .registerType("InterfaceResolverBookPage", BookPage.class)
                     .registerType("InterfaceResolverBlock", Block.class)
                     .registerType("InterfaceResolverBlockKind", BlockKind.class)
                     .registerType("InterfaceResolverShelf", Shelf.class)
@@ -414,6 +440,10 @@ public final class InterfaceFieldResolverScenario {
 
         public List<CoordinateSection> interfaceResolverCoordinateSections() {
             return List.of(new CoordinateText());
+        }
+
+        public BookPage interfaceResolverBook(String id) {
+            return new BookPage(id);
         }
 
         public Shelf interfaceResolverShelf() {
