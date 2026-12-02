@@ -438,6 +438,41 @@ A custom scalar is the Java class that `typeMappings` names for it, and in clien
 * A form that the class of the scalar does not support, such as `NUMBER` for a `YearMonth`, fails the generation with `client-scalar-conflict` and the name of the option, an unmapped custom scalar fails with `unmapped-scalar` and the option that maps it, and an entry for a scalar that no operation reaches is a warning, `unused-scalar-wire-form`.
 
 * The date-time forms (`STRING` of `OffsetDateTime`, `ZonedDateTime`, `LocalDateTime` and `Instant`) read an ISO local date-time such as `2020-01-02T03:04:05` (as UTC), an offset date-time such as `2020-01-02T03:04:05+02:00` and an instant such as `2020-01-02T01:04:05Z`, and normalise the value to the mapped class (a `LocalDateTime` or an `Instant` holds the UTC time of an offset value). Writing stays strict, the ISO text of the class. A value of no form fails with the Micronaut Serialization error that names the class and the text.
+* The offset of a date-time value is handled by the class that the scalar maps to and by the way it is read. The example values are `2020-01-02T03:04:05+02:00`, `2020-01-02T03:04:05Z` and `2020-01-02T03:04:05-05:00`:
++
+[cols="1,2,2,2"]
+|===
+| Class | Default read (Micronaut Serialization) | `STRING` | `scalarCodecs` class of the recipe below
+
+| `OffsetDateTime`
+| Keeps the offset of the text; a local value without an offset fails.
+| Keeps the offset of the text; a local value is read as UTC.
+| Not applicable: the class holds an offset.
+
+| `ZonedDateTime`
+| Keeps the offset of the text as the zone; a local value without an offset fails.
+| Keeps the offset of the text; a local value is read as UTC.
+| Not applicable: the class holds a zone.
+
+| `LocalDateTime`
+| Drops the offset and keeps the wall clock: `2020-01-02T03:04:05` for all three values.
+| Converts to UTC: `2020-01-02T01:04:05`, `2020-01-02T03:04:05` and `2020-01-02T08:04:05`.
+| Drops the offset and keeps the wall clock: `2020-01-02T03:04:05` for all three values.
+
+| `Instant`
+| Converts to the instant: `2020-01-02T01:04:05Z`, `2020-01-02T03:04:05Z` and `2020-01-02T08:04:05Z`; a local value without an offset fails.
+| Converts to the instant: `2020-01-02T01:04:05Z`, `2020-01-02T03:04:05Z` and `2020-01-02T08:04:05Z`.
+| Not applicable: the class holds no wall clock.
+|===
++
+So a `LocalDateTime` scalar read without `scalarWireForms` and the same scalar read as `STRING` give different values for the same text. To keep the wall clock of the text with a wire of the build, write a `ScalarCodec` that parses the text with `DateTimeFormatter.ISO_DATE_TIME` and projects it to a `LocalDateTime`, and name it in `scalarCodecs` (it wins over `scalarWireForms`). It writes the ISO text of the class, and reads the three values above, and a local value, as `2020-01-02T03:04:05`:
++
+[source,java]
+----
+include::{suites}/codegen/WallClockCodec.java[tags=codec]
+----
++
+snippet::example.client.WallClockScalarTest[project-base="test-suite", source="serdeTest", tags="wall-clock", indent="0"]
 * With `unmappedScalars` set to `OBJECT`, a custom scalar that no mapping gives a class is `Object` in the generated Java, the `unmapped-scalar` error is the warning `unmapped-scalar-object` that names the scalar, and the value is whatever Micronaut Serialization reads for the JSON token (a string, a number, a boolean, a list or a map). The default `ERROR` is the failure above.
 * An entry of `scalarCodecs` maps a scalar name to a subclass of api:io.micronaut.graphql.tools.client.ScalarCodec[] that is public and not final, with a public constructor without parameters. The generated `<Scalar>Wire` class extends it as a singleton bean, so the class needs no annotation of its own, and the record components of the scalar use it for read and write instead of a wire form; it wins over `scalarWireForms`, and the scalar still needs its class in `typeMappings`. A class that is not such a `ScalarCodec` fails the generation with `invalid-scalar-codec` and the name of the option, when the dependencies of the generator hold the class (the compiler checks a class of the module being built).
 
