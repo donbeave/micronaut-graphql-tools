@@ -153,7 +153,7 @@ Generated code often needs annotations of other libraries (validation, security,
 * The two lists take no placeholders. The three options apply to mode `SERVER` only.
 * A placeholder that names no argument at a use of the directive, including an optional argument that the use leaves out, is the error `unknown-annotation-placeholder`, reported at the place of the schema that applies the directive. A `directiveAnnotations` entry whose directive no annotated element applies is the warning `unused-directive-annotation`.
 
-For the built-in `deprecated` directive, its mapping also annotates enum values and emitted resolver parameters. The `{{reason}}` placeholder uses the explicit non-null reason or `No longer supported` when omitted or null, alongside the standard generated deprecation annotations and documentation.
+For the built-in `deprecated` directive, its mapping also annotates enum values and emitted resolver parameters. The `{{reason}}` placeholder uses the explicit non-null reason or `No longer supported` when omitted or null. Generated Javadoc, KDoc, and Groovydoc keep the reason. When `directiveAnnotations.deprecated` maps to the platform annotation for the generated language (`java.lang.Deprecated` for Java and Groovy, or `kotlin.Deprecated` for Kotlin), it replaces the automatic deprecation annotation on the same declaration. Other mappings are added alongside the automatic annotation. `kotlin.Deprecated` cannot target value parameters. For Kotlin resolver arguments, the generator omits that annotation and writes the reason in the resolver method's KDoc `@param` entry.
 
 For the schema
 
