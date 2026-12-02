@@ -20,8 +20,10 @@ import org.gradle.api.GradleException;
 import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.RegularFileProperty;
+import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Classpath;
+import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.Nested;
 import org.gradle.api.tasks.OutputFile;
@@ -54,6 +56,12 @@ public abstract class VerifyGraphQLTask extends DefaultTask {
     @Classpath
     public abstract ConfigurableFileCollection getRuntimeClasspath();
 
+    @Input
+    public abstract Property<String> getPluginVersion();
+
+    @Input
+    public abstract ListProperty<String> getResolvedToolsArtifacts();
+
     @OutputFile
     public abstract RegularFileProperty getManifestFile();
 
@@ -73,6 +81,7 @@ public abstract class VerifyGraphQLTask extends DefaultTask {
         Path stagedManifest;
         try {
             Files.deleteIfExists(manifest);
+            VersionAlignment.verify(getPluginVersion().get(), getResolvedToolsArtifacts().get());
             Files.createDirectories(manifest.toAbsolutePath().getParent());
             stagingDirectory = Files.createTempDirectory(manifest.toAbsolutePath().getParent(), "graphql-tools-binding-");
             stagedManifest = stagingDirectory.resolve("binding.manifest");

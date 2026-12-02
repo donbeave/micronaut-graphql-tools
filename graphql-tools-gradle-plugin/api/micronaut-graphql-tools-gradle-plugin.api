@@ -154,6 +154,18 @@ public abstract class io.micronaut.graphql.tools.gradle.SchemaDirsArguments impl
   public java.lang.Iterable<java.lang.String> asArguments();
 }
 
+public abstract class io.micronaut.graphql.tools.gradle.VerifyGraphQLTask extends org.gradle.api.DefaultTask {
+  protected abstract org.gradle.process.ExecOperations getExecOperations();
+  public abstract org.gradle.api.file.ConfigurableFileCollection getRuntimeClasspath();
+  public abstract org.gradle.api.file.DirectoryProperty getWorkingDirectory();
+  public abstract org.gradle.api.file.RegularFileProperty getManifestFile();
+  public abstract org.gradle.api.provider.ListProperty<java.lang.String> getResolvedToolsArtifacts();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getPluginVersion();
+  public abstract org.gradle.api.provider.Property<org.gradle.jvm.toolchain.JavaLauncher> getJavaLauncher();
+  public io.micronaut.graphql.tools.gradle.VerifyGraphQLTask();
+  public void verify();
+}
+
 public final class io.micronaut.graphql.tools.gradle.options.Compatibility extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.Compatibility> {
   public static final io.micronaut.graphql.tools.gradle.options.Compatibility NONE;
   public static final io.micronaut.graphql.tools.gradle.options.Compatibility THIRD_PARTY_CODEGEN;

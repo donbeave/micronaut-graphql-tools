@@ -29,7 +29,7 @@ final class PostCompileVerificationWiring {
     private PostCompileVerificationWiring() {
     }
 
-    static void wire(Project project) {
+    static void wire(Project project, String version) {
         project.getPluginManager().withPlugin("java", ignored -> {
             JavaPluginExtension java = project.getExtensions().getByType(JavaPluginExtension.class);
             SourceSet main = java.getSourceSets().getByName(SourceSet.MAIN_SOURCE_SET_NAME);
@@ -40,6 +40,8 @@ final class PostCompileVerificationWiring {
                 task.setGroup("verification");
                 task.dependsOn(JavaPlugin.CLASSES_TASK_NAME);
                 task.getRuntimeClasspath().from(main.getRuntimeClasspath());
+                task.getPluginVersion().set(version);
+                task.getResolvedToolsArtifacts().set(project.provider(() -> VersionAlignment.runtime(project)));
                 task.getJavaLauncher().convention(launcher);
                 task.getManifestFile().convention(project.getLayout().getBuildDirectory()
                         .file("reports/graphql-tools/binding.manifest"));

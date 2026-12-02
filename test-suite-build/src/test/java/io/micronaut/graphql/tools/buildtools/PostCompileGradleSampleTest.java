@@ -31,6 +31,52 @@ class PostCompileGradleSampleTest {
     private static final String MANIFEST = "build/reports/graphql-tools/binding.manifest";
 
     @Test
+    void verifierRejectsAnotherVersionOnTheRuntimeClasspath() throws Exception {
+        GradleSample sample = GradleSample.copyOfForPostCompileVerification("java-gradle", "postcompile-runtime-version")
+                .withArguments("--configuration-cache");
+        Path repository = sample.file("mismatched-repository");
+        GradlePluginConsumerTest.publishEmptyArtifact(repository, "micronaut-graphql-tools-scalars", "9.9.9");
+        Files.replace(sample.file("settings.gradle.kts"), "dependencyResolutionManagement {\n    repositories {\n",
+                "dependencyResolutionManagement {\n    repositories {\n        maven { url = uri(\"mismatched-repository\") }\n");
+        Files.replace(sample.file("build.gradle.kts"), "dependencies {\n",
+                "dependencies {\n    runtimeOnly(\"io.micronaut.graphql.tools:micronaut-graphql-tools-scalars:9.9.9\")\n");
+        java.nio.file.Files.createDirectories(sample.file(MANIFEST).getParent());
+        java.nio.file.Files.writeString(sample.file(MANIFEST), "stale manifest");
+
+        BuildResult failed = sample.buildAndFail("verifyGraphQL");
+
+        assertEquals(TaskOutcome.FAILED, GradleSample.outcome(failed, ":verifyGraphQL"), failed.getOutput());
+        assertTrue(failed.getTasks().stream().noneMatch(task -> task.getPath().contains("generateGraphQL")), failed.getOutput());
+        assertTrue(failed.getOutput().contains("do not have one version. The plugin io.micronaut.graphql.tools is "
+                + Environment.GRAPHQL_TOOLS_VERSION), failed.getOutput());
+        assertTrue(failed.getOutput().contains("runtimeClasspath: micronaut-graphql-tools-scalars 9.9.9"), failed.getOutput());
+        assertTrue(failed.getOutput().contains("gradle dependencyInsight --configuration runtimeClasspath --dependency micronaut-graphql-tools-scalars"),
+                failed.getOutput());
+        assertFalse(java.nio.file.Files.exists(sample.file(MANIFEST)), failed.getOutput());
+
+        BuildResult reused = sample.buildAndFail("verifyGraphQL");
+        assertTrue(reused.getOutput().contains("Configuration cache entry reused."), reused.getOutput());
+        assertEquals(TaskOutcome.FAILED, GradleSample.outcome(reused, ":verifyGraphQL"), reused.getOutput());
+        assertTrue(reused.getOutput().contains("runtimeClasspath: micronaut-graphql-tools-scalars 9.9.9"), reused.getOutput());
+    }
+
+    @Test
+    void verifierAlsoRejectsAnotherGeneratorVersion() {
+        GradleSample sample = GradleSample.copyOfForPostCompileVerification("java-gradle", "postcompile-generator-version");
+        GradlePluginConsumerTest.publishEmptyArtifact(sample.file("mismatched-repository"), "micronaut-graphql-tools-codegen", "9.9.9");
+        Files.replace(sample.file("settings.gradle.kts"), "dependencyResolutionManagement {\n    repositories {\n",
+                "dependencyResolutionManagement {\n    repositories {\n        maven { url = uri(\"mismatched-repository\") }\n");
+        Files.replace(sample.file("build.gradle.kts"), "dependencies {\n",
+                "dependencies {\n    add(\"graphqlToolsCodegen\", \"io.micronaut.graphql.tools:micronaut-graphql-tools-codegen:9.9.9\")\n");
+
+        BuildResult failed = sample.buildAndFail("verifyGraphQL");
+
+        assertEquals(TaskOutcome.FAILED, GradleSample.outcome(failed, ":verifyGraphQL"), failed.getOutput());
+        assertTrue(failed.getTasks().stream().noneMatch(task -> task.getPath().contains("generateGraphQL")), failed.getOutput());
+        assertTrue(failed.getOutput().contains("graphqlToolsCodegenClasspath: micronaut-graphql-tools-codegen 9.9.9"), failed.getOutput());
+    }
+
+    @Test
     void verifiesJavaOutputAfterCompilation() {
         assertVerified("java-gradle", ":compileJava");
     }
