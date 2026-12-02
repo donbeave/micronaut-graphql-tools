@@ -371,14 +371,14 @@ public final class ArgumentsScenario {
     @GraphQLInput
     public static class WeightInput {
         private String name;
-        private Float grams;
+        private float grams;
         private Double ratio;
         private int count;
 
         public String getName() { return name; }
         public void setName(String name) { this.name = name; }
-        public Float getGrams() { return grams; }
-        public void setGrams(Float grams) { this.grams = grams; }
+        public float getGrams() { return grams; }
+        public void setGrams(float grams) { this.grams = grams; }
         public Double getRatio() { return ratio; }
         public void setRatio(Double ratio) { this.ratio = ratio; }
         public int getCount() { return count; }
@@ -390,18 +390,18 @@ public final class ArgumentsScenario {
         private final String label;
         private final int size;
         private String note;
-        private ArgumentValue<String> tag;
+        private final ArgumentValue<String> tag;
 
-        public MixedInput(String label, int size) {
+        public MixedInput(String label, int size, ArgumentValue<String> tag) {
             this.label = label;
             this.size = size;
+            this.tag = tag;
         }
 
         public String getLabel() { return label; }
         public int getSize() { return size; }
         public String getNote() { return note; }
         public void setNote(String note) { this.note = note; }
-        public void setTag(ArgumentValue<String> tag) { this.tag = tag; }
 
         public String describe() {
             return label + " " + size + " note=" + note + " tag=" + describeArgumentValue(tag);
@@ -672,8 +672,12 @@ public final class ArgumentsScenario {
     @GraphQLTypeResolver(Shop.class)
     @Requires(property = "tck.scenario", value = "arguments")
     public static class ShopResolvers {
-        public String prices(Shop shop, List<PriceSelection> selections, DataFetchingEnvironment environment) {
-            return shop.getName() + ": " + selections.stream().map(ArgumentsScenario::describe).collect(Collectors.joining(" "))
+        public String prices(Shop shop,
+                             @GraphQLArgument("second") List<PriceSelection> second,
+                             @GraphQLArgument("first") List<PriceSelection> first,
+                             DataFetchingEnvironment environment) {
+            return shop.getName() + ": first=" + first.stream().map(ArgumentsScenario::describe).collect(Collectors.joining(" "))
+                    + " second=" + second.stream().map(ArgumentsScenario::describe).collect(Collectors.joining(" "))
                     + ":" + environment.getFieldDefinition().getName();
         }
     }

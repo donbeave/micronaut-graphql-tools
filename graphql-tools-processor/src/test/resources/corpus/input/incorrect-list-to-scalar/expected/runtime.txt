@@ -1,1 +1,1 @@
-incorrect-class-mapping TestInput.from schema.graphqls:11:3
+incorrect-class-mapping TestInput.from schema.graphqls:10:3

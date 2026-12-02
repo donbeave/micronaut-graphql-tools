@@ -1,6 +1,6 @@
 {
   uniqueSelections(selections: [{ country: "US" }, { country: "US" }])
   shop {
-    prices(selections: [{ country: "US" }])
+    prices(first: [{ country: "US" }], second: [{ country: "GB", currency: "GBP" }])
   }
 }

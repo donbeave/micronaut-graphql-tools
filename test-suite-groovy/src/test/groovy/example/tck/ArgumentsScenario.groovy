@@ -226,7 +226,7 @@ class TreeInput {
 @GraphQLInput
 class WeightInput {
     String name
-    Float grams
+    float grams
     Double ratio
     int count
 }
@@ -237,19 +237,16 @@ class MixedInput {
     final String label
     final int size
     String note
-    private ArgumentValue<String> storedTag
+    final ArgumentValue<String> tag
 
-    MixedInput(String label, int size) {
+    MixedInput(String label, int size, ArgumentValue<String> tag) {
         this.label = label
         this.size = size
-    }
-
-    void setTag(ArgumentValue<String> tag) {
-        storedTag = tag
+        this.tag = tag
     }
 
     String describe() {
-        return "${label} ${size} note=${note} tag=${TckArgumentValueDescription.describe(storedTag)}".toString()
+        return "${label} ${size} note=${note} tag=${TckArgumentValueDescription.describe(tag)}".toString()
     }
 }
 
@@ -534,11 +531,17 @@ class ArgumentsQueries implements RenamedArguments {
 @GraphQLTypeResolver(Shop)
 @Requires(property = 'tck.scenario', value = 'arguments')
 class ShopResolvers {
-    String prices(Shop shop, List<PriceSelection> selections, DataFetchingEnvironment environment) {
-        List<String> descriptions = selections.collect { PriceSelection selection ->
+    String prices(Shop shop,
+                  @GraphQLArgument('second') List<PriceSelection> second,
+                  @GraphQLArgument('first') List<PriceSelection> first,
+                  DataFetchingEnvironment environment) {
+        List<String> firstDescriptions = first.collect { PriceSelection selection ->
             "PriceSelection:${selection.country}${selection.currency == null ? '' : '/' + selection.currency}".toString()
         }
-        return "${shop.name}: ${descriptions.join(' ')}:${environment.fieldDefinition.name}".toString()
+        List<String> secondDescriptions = second.collect { PriceSelection selection ->
+            "PriceSelection:${selection.country}${selection.currency == null ? '' : '/' + selection.currency}".toString()
+        }
+        return "${shop.name}: first=${firstDescriptions.join(' ')} second=${secondDescriptions.join(' ')}:${environment.fieldDefinition.name}".toString()
     }
 }
 

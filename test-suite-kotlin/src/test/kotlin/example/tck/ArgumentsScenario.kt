@@ -156,21 +156,16 @@ class TreeInput {
 @GraphQLInput
 class WeightInput {
     lateinit var name: String
-    var grams: Float? = null
+    var grams: Float = 0f
     var ratio: Double? = null
     var count: Int = 0
 }
 
 @GraphQLInput
-class MixedInput(val label: String, val size: Int) {
+class MixedInput(val label: String, val size: Int, private val tag: ArgumentValue<String>) {
     var note: String? = null
-    private var storedTag: ArgumentValue<String>? = null
 
-    fun setTag(tag: ArgumentValue<String>) {
-        storedTag = tag
-    }
-
-    fun describe(): String = "${label} ${size} note=${note} tag=${describeArgumentValue(storedTag)}"
+    fun describe(): String = "${label} ${size} note=${note} tag=${describeArgumentValue(tag)}"
 }
 
 @GraphQLInput
@@ -354,11 +349,17 @@ class ArgumentsQueries : RenamedArguments {
 @GraphQLTypeResolver(Shop::class)
 @Requires(property = "tck.scenario", value = "arguments")
 class ShopResolvers {
-    fun prices(shop: Shop, selections: List<PriceSelection>, environment: DataFetchingEnvironment): String {
-        val descriptions = selections.joinToString(" ") { selection ->
+    fun prices(
+        shop: Shop,
+        @GraphQLArgument("second") second: List<PriceSelection>,
+        @GraphQLArgument("first") first: List<PriceSelection>,
+        environment: DataFetchingEnvironment,
+    ): String {
+        val describe: (PriceSelection) -> String = { selection ->
             "PriceSelection:${selection.country}${selection.currency?.let { currency -> "/$currency" } ?: ""}"
         }
-        return "${shop.name}: $descriptions:${environment.fieldDefinition.name}"
+        return "${shop.name}: first=${first.joinToString(" ", transform = describe)} " +
+            "second=${second.joinToString(" ", transform = describe)}:${environment.fieldDefinition.name}"
     }
 }
 
