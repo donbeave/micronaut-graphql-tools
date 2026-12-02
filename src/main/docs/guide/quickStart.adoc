@@ -6,14 +6,14 @@ The library is for Micronaut 4. Micronaut Launch offers Micronaut 5 by default, 
 +
 dependency:micronaut-graphql-tools[groupId=io.micronaut.graphql.tools,version=1.0.0-M6]
 +
-Milestone previews are published to the https://github.com/donbeave/micronaut-graphql-tools/packages[GitHub Packages] Maven registry of the repository, not to Maven Central, so the build also needs that repository. GitHub Packages needs a token with the `read:packages` scope even to download a public package (see <<compatibility,Compatibility>>). In Gradle:
+Milestone previews are published to the https://github.com/tailrocks/micronaut-graphql-tools/packages[GitHub Packages] Maven registry of the repository, not to Maven Central, so the build also needs that repository. GitHub Packages needs a token with the `read:packages` scope even to download a public package (see <<compatibility,Compatibility>>). In Gradle:
 +
 [source,groovy]
 ----
 repositories {
     mavenCentral()
     maven {
-        url = uri("https://maven.pkg.github.com/donbeave/micronaut-graphql-tools")
+        url = uri("https://maven.pkg.github.com/tailrocks/micronaut-graphql-tools")
         credentials {
             username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
             password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
@@ -30,7 +30,7 @@ In Maven, add the repository with the id `graphql-tools`; the `<server>` entry w
 <repositories>
   <repository>
     <id>graphql-tools</id>
-    <url>https://maven.pkg.github.com/donbeave/micronaut-graphql-tools</url>
+    <url>https://maven.pkg.github.com/tailrocks/micronaut-graphql-tools</url>
   </repository>
 </repositories>
 ----

@@ -104,6 +104,8 @@ A cookie is kept by its name and path, with its value and its expiry. A response
 
 A response stores its cookies before the call completes, so the next call sees them, including the cookies of a 4xx or 5xx response. A session is thread safe: concurrent calls each send the cookies that were stored when they started. The fixed headers are set first and the cookie header after them, and the customizer of a call runs last, so it can replace either. `newSession()` on a session starts a new, independent session.
 
+Each session holds up to 50 cookies by default. Before storing a new cookie, the session drops expired cookies. If the session still has no room, it evicts the oldest stored cookie. Replacing a cookie preserves its position. By default, the session accepts a cookie for storage only if its name, value and path total at most 4096 UTF-8 bytes. Set `micronaut.graphql.tools.client.max-session-cookies` or `micronaut.graphql.tools.client.max-session-cookie-bytes` to a positive integer to change either limit.
+
 === Starting with cookies
 
 A session that must begin authenticated or tagged starts with cookies: `newSession(List<GraphQLSession.Cookie>)`, or `newSession(Map<String, String>, List<GraphQLSession.Cookie>)` together with fixed headers. `GraphQLSession.Cookie.of(name, value)` makes a cookie for the whole endpoint, `Cookie.of(name, value, path)` one for a path, and `expiringAt(instant)` gives a copy that is dropped once the instant has passed. The session copies the list, so changing it later changes nothing.

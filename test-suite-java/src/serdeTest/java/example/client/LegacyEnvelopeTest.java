@@ -17,9 +17,16 @@ package example.client;
 
 import example.codegen.legacy.model.AllBooksQuery;
 import example.codegen.legacy.model.PartialQuery;
+import io.micronaut.context.annotation.Property;
 import io.micronaut.graphql.tools.client.GraphQLHttpClient;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
+import io.micronaut.graphql.tools.client.GraphQLSession;
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient;
+import io.micronaut.http.HttpHeaders;
+import io.micronaut.http.HttpRequest;
+import io.micronaut.http.MutableHttpResponse;
+import io.micronaut.http.annotation.ResponseFilter;
+import io.micronaut.http.annotation.ServerFilter;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
@@ -34,6 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The envelope of a legacy-style call and the wrapper of the application over a session.
  */
 @MicronautTest
+@Property(name = "micronaut.graphql.tools.client.max-session-cookies", value = "2")
+@Property(name = "micronaut.graphql.tools.client.max-session-cookie-bytes", value = "8")
 class LegacyEnvelopeTest {
 
     @Inject
@@ -42,6 +51,21 @@ class LegacyEnvelopeTest {
 
     @Inject
     RequestRecorder recorder;
+
+    @Test
+    void aSessionRejectsOversizedCookiesAndEvictsTheOldestAtItsConfiguredLimit() {
+        GraphQLSession session = http.newSession();
+        AllBooksQuery operation = AllBooksQuery.builder().build();
+
+        session.executeBlocking(operation, request -> request.header("X-Test-Set-Cookie", "a=1"));
+        session.executeBlocking(operation, request -> request.header("X-Test-Set-Cookie", "b=2"));
+        session.executeBlocking(operation, request -> request.header("X-Test-Set-Cookie", "big=12345"));
+        session.executeBlocking(operation, request -> request.header("X-Test-Set-Cookie", "c=3"));
+        assertEquals("a=1; b=2", recorder.header("Cookie"));
+
+        session.executeBlocking(operation);
+        assertEquals("b=2; c=3", recorder.header("Cookie"));
+    }
 
     @Test
     void aCleanResponseHasNoErrorsAndAResponseWithErrorsHasThemAndThePartialData() {
@@ -86,4 +110,11 @@ class LegacyEnvelopeTest {
         // end::wrapper-use[]
     }
 
+    @ServerFilter("/graphql")
+    static class CookieResponse {
+        @ResponseFilter
+        void setCookie(HttpRequest<?> request, MutableHttpResponse<?> response) {
+            request.getHeaders().getAll("X-Test-Set-Cookie").forEach(cookie -> response.header(HttpHeaders.SET_COOKIE, cookie));
+        }
+    }
 }
