@@ -32,10 +32,12 @@ interface Media {
 interface Lookup
 
 @GraphQLType
-class Song(override val title: String, override val seconds: Int, val artist: String) : Media, Lookup
+open class Song(override val title: String, override val seconds: Int, val artist: String) : Media, Lookup
 
 @GraphQLType
-class Podcast(override val title: String, override val seconds: Int, val host: String) : Media, Lookup
+open class Podcast(override val title: String, override val seconds: Int, open val host: String) : Media, Lookup
+
+class AbstractTypesNamedSong(title: String, seconds: Int, artist: String) : Song(title, seconds, artist)
 
 @GraphQLType
 class Missing(val reason: String) : Lookup
@@ -148,4 +150,13 @@ class AbstractTypesQueries {
         AbstractTypesShelfPayload(if (unknown) AbstractTypesPlainUnknownError() else AbstractTypesPlainServerError())
 
     fun abstractTypesChoice(): AbstractTypesWrapper = AbstractTypesMarkedAndStamped()
+
+    fun abstractTypesSubclassedLookup(kind: String): Lookup =
+        when (kind) {
+            "named" -> AbstractTypesNamedSong("Aria (live)", 245, "Ada")
+            "anonymous" -> object : Podcast("Weekly (proxy)", 1800, "Grace") {
+                override val host: String = "Grace (proxy)"
+            }
+            else -> Podcast("Weekly", 1800, "Grace")
+        }
 }

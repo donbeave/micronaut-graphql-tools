@@ -63,6 +63,13 @@ class Podcast implements Media, Lookup {
 }
 
 @CompileStatic
+class AbstractTypesNamedSong extends Song {
+    AbstractTypesNamedSong(String title, int seconds, String artist) {
+        super(title, seconds, artist)
+    }
+}
+
+@CompileStatic
 @GraphQLType
 class Missing implements Lookup {
     final String reason
@@ -216,5 +223,20 @@ class AbstractTypesQueries {
 
     AbstractTypesWrapper abstractTypesChoice() {
         return new AbstractTypesMarkedAndStamped()
+    }
+
+    Lookup abstractTypesSubclassedLookup(String kind) {
+        if (kind == 'named') {
+            return new AbstractTypesNamedSong('Aria (live)', 245, 'Ada')
+        }
+        if (kind == 'anonymous') {
+            return new Podcast('Weekly (proxy)', 1800, 'Grace') {
+                @Override
+                String getHost() {
+                    return 'Grace (proxy)'
+                }
+            }
+        }
+        return new Podcast('Weekly', 1800, 'Grace')
     }
 }

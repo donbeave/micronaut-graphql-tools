@@ -96,6 +96,12 @@ public final class AbstractTypesScenario {
         }
     }
 
+    public static final class AbstractTypesNamedSong extends Song {
+        public AbstractTypesNamedSong(String title, int seconds, String artist) {
+            super(title, seconds, artist);
+        }
+    }
+
     @GraphQLType
     public static class Missing implements Lookup {
         private final String reason;
@@ -271,6 +277,21 @@ public final class AbstractTypesScenario {
 
         public AbstractTypesWrapper abstractTypesChoice() {
             return new AbstractTypesMarkedAndStamped();
+        }
+
+        public Lookup abstractTypesSubclassedLookup(String kind) {
+            if ("named".equals(kind)) {
+                return new AbstractTypesNamedSong("Aria (live)", 245, "Ada");
+            }
+            if ("anonymous".equals(kind)) {
+                return new Podcast("Weekly (proxy)", 1800, "Grace") {
+                    @Override
+                    public String getHost() {
+                        return "Grace (proxy)";
+                    }
+                };
+            }
+            return new Podcast("Weekly", 1800, "Grace");
         }
     }
 
