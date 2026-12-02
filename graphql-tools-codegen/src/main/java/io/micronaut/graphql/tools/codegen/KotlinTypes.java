@@ -18,12 +18,14 @@ package io.micronaut.graphql.tools.codegen;
 import com.squareup.kotlinpoet.ClassName;
 import com.squareup.kotlinpoet.ParameterizedTypeName;
 import com.squareup.kotlinpoet.TypeName;
+import com.squareup.kotlinpoet.TypeNames;
 import io.micronaut.graphql.tools.codegen.ir.ContractMethod;
 import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The Kotlin type of an IR type reference. Nullability is the Kotlin {@code ?}: a nullable position is {@code T?}, everything else
@@ -54,6 +56,9 @@ final class KotlinTypes {
             Map.entry("java.lang.Character", new ClassName("kotlin", "Char")),
             Map.entry("java.lang.Number", new ClassName("kotlin", "Number")),
             Map.entry("java.lang.CharSequence", new ClassName("kotlin", "CharSequence")));
+
+    private static final Set<String> RAW_GENERIC_TYPES = Set.of(
+            "java.lang.Iterable", "java.util.List", "java.util.Optional");
 
     /**
      * The type of a value in a direct position.
@@ -129,7 +134,7 @@ final class KotlinTypes {
         return mapped != null ? mapped : ClassName.bestGuess(qualifiedName);
     }
 
-    private static ClassName erased(TypeRef type) {
+    private static TypeName erased(TypeRef type) {
         if (type instanceof TypeRef.Builtin builtin) {
             return switch (builtin.scalar()) {
                 case ID, STRING -> STRING;
@@ -138,9 +143,20 @@ final class KotlinTypes {
                 case BOOLEAN -> BOOLEAN;
             };
         } else if (type instanceof TypeRef.Mapped mapped) {
-            return of(mapped.className());
+            return mappedType(mapped.className());
         }
         TypeRef.Reference reference = (TypeRef.Reference) type;
         return className(reference.target().packageName(), reference.target().simpleName());
+    }
+
+    private static TypeName mappedType(String qualifiedName) {
+        ClassName javaLang = JAVA_LANG.get(qualifiedName);
+        if (javaLang != null) {
+            return javaLang;
+        }
+        ClassName mapped = ClassName.bestGuess(qualifiedName);
+        return RAW_GENERIC_TYPES.contains(qualifiedName)
+                ? ParameterizedTypeName.get(mapped, TypeNames.STAR)
+                : mapped;
     }
 }

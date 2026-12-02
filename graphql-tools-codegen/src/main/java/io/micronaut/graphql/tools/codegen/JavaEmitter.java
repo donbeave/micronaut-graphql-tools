@@ -54,6 +54,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The Java emitter: writes the enums, the unions and interfaces (as sealed interfaces where the IR seals them), the object
@@ -76,6 +78,11 @@ final class JavaEmitter implements Emitter {
     private static final ClassName ENVIRONMENT = ClassName.get("graphql.schema", "DataFetchingEnvironment");
     private static final ClassName COMPILE_STATIC = ClassName.get("groovy.transform", "CompileStatic");
     private static final String JSPECIFY = "org.jspecify.annotations";
+    private static final String JAVA_IDENTIFIER = "[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*";
+    private static final Pattern GROOVY_QUALIFIED_TYPE_ANNOTATION = Pattern.compile(
+            "(" + JAVA_IDENTIFIER + "(?:\\." + JAVA_IDENTIFIER + ")*)\\.\\s*"
+                    + "(@" + JAVA_IDENTIFIER + "(?:\\." + JAVA_IDENTIFIER + ")*)\\s+"
+                    + "(" + JAVA_IDENTIFIER + ")");
 
     private final boolean groovy;
 
@@ -195,7 +202,7 @@ final class JavaEmitter implements Emitter {
         if (groovy) {
             spec.addAnnotation(COMPILE_STATIC);
         }
-        return write(packageName, spec, generatedTypesByPackage.getOrDefault(packageName, Set.of()));
+        return write(packageName, spec, generatedTypesByPackage.getOrDefault(packageName, Set.of()), groovy);
     }
 
     private String enumFile(EnumType type, Options options, Map<String, Set<String>> generatedTypesByPackage) {
@@ -545,6 +552,90 @@ final class JavaEmitter implements Emitter {
             return javaFile(packageName, type, true).toString();
         }
         return retainCollidingJavaLangImports(javaFile(packageName, type, false).toString(), generatedTypes);
+    }
+
+    private static String write(String packageName, TypeSpec.Builder spec, Set<String> generatedTypes, boolean groovy) {
+        String source = write(packageName, spec, generatedTypes);
+        return groovy ? groovyQualifiedTypeAnnotations(source) : source;
+    }
+
+    static String groovyQualifiedTypeAnnotations(String source) {
+        StringBuilder normalized = new StringBuilder(source.length());
+        Matcher matcher = GROOVY_QUALIFIED_TYPE_ANNOTATION.matcher(source);
+        boolean inBlockComment = false;
+        int index = 0;
+        while (index < source.length()) {
+            if (inBlockComment) {
+                if (source.startsWith("*/", index)) {
+                    normalized.append("*/");
+                    index += 2;
+                    inBlockComment = false;
+                } else {
+                    normalized.append(source.charAt(index++));
+                }
+                continue;
+            }
+            if (source.startsWith("/*", index)) {
+                normalized.append("/*");
+                index += 2;
+                inBlockComment = true;
+                continue;
+            }
+            if (source.startsWith("//", index)) {
+                int lineEnd = source.indexOf('\n', index);
+                if (lineEnd < 0) {
+                    normalized.append(source, index, source.length());
+                    break;
+                }
+                normalized.append(source, index, lineEnd + 1);
+                index = lineEnd + 1;
+                continue;
+            }
+            char current = source.charAt(index);
+            if (current == '\'' || current == '"') {
+                index = appendGroovyQuotedText(source, index, normalized);
+                continue;
+            }
+            matcher.region(index, source.length());
+            int previousCodePoint = index == 0 ? -1 : source.codePointBefore(index);
+            boolean typeTokenStart = index == 0 || (!Character.isJavaIdentifierPart(previousCodePoint)
+                    && previousCodePoint != '.');
+            if (typeTokenStart && matcher.lookingAt()) {
+                normalized.append(matcher.group(2)).append(' ').append(matcher.group(1)).append('.')
+                        .append(matcher.group(3));
+                index = matcher.end();
+            } else {
+                normalized.append(current);
+                index++;
+            }
+        }
+        return normalized.toString();
+    }
+
+    private static int appendGroovyQuotedText(String source, int start, StringBuilder target) {
+        char quote = source.charAt(start);
+        boolean tripleQuoted = start + 2 < source.length() && source.charAt(start + 1) == quote
+                && source.charAt(start + 2) == quote;
+        int delimiterLength = tripleQuoted ? 3 : 1;
+        target.append(source, start, start + delimiterLength);
+        int index = start + delimiterLength;
+        while (index < source.length()) {
+            char current = source.charAt(index);
+            if (current == '\\' && index + 1 < source.length()) {
+                target.append(current).append(source.charAt(index + 1));
+                index += 2;
+            } else if (current == quote && (!tripleQuoted || source.startsWith(String.valueOf(quote).repeat(3), index))) {
+                target.append(source, index, index + delimiterLength);
+                return index + delimiterLength;
+            } else if (!tripleQuoted && current == '\n') {
+                target.append(current);
+                return index + 1;
+            } else {
+                target.append(current);
+                index++;
+            }
+        }
+        return index;
     }
 
     private static JavaFile javaFile(String packageName, TypeSpec spec, boolean skipJavaLangImports) {

@@ -30,8 +30,9 @@ import java.util.Locale
  * Java names that also occur in the platform packages must not change the types of generated fields. The legal SDL type names are
  * emitted together, and reference records use each type in nullable and list positions. Separate wrapper carriers exercise mapped and
  * built-in Java types in the same package. The main matrix treats String, Boolean and Float as built-in scalars; separate probes record
- * how the parser handles those names when they are declared as an SDL type kind. Client mode supports Java only and emits records for both modelStyle values; Groovy server object
- * models use immutable properties for RECORD and mutable properties for BEAN.
+ * how the parser handles those names when they are declared as an SDL type kind. Client cases reference platform-named enums and inputs
+ * from operation results, variables, and input records. A typed Kotlin consumer and Java/Groovy reflection checks verify mapped carrier
+ * identities. Client mode supports Java only; Groovy server models use immutable properties for RECORD and mutable properties for BEAN.
  */
 class JavaWrapperNameCollisionSpec extends Specification {
 
@@ -40,6 +41,14 @@ class JavaWrapperNameCollisionSpec extends Specification {
             'Record', 'Override', 'Deprecated'
     ]
     static final List<String> SDL_TYPE_NAMES = JAVA_NAMES.findAll { !(it in ['String', 'Boolean', 'Float']) }
+    static final List<String> CLIENT_ENUM_NAMES = SDL_TYPE_NAMES.take(SDL_TYPE_NAMES.size().intdiv(2))
+    static final List<String> CLIENT_INPUT_NAMES = SDL_TYPE_NAMES.drop(CLIENT_ENUM_NAMES.size())
+    static final Map<String, String> KOTLIN_PLATFORM_TYPES = [
+            String: 'kotlin.String', Integer: 'kotlin.Int', Long: 'kotlin.Long', Boolean: 'kotlin.Boolean',
+            Double: 'kotlin.Double', Float: 'kotlin.Float', Object: 'kotlin.Any', Number: 'kotlin.Number',
+            Iterable: 'java.lang.Iterable<*>', List: 'java.util.List<*>', Optional: 'java.util.Optional<*>',
+            Void: 'java.lang.Void', Record: 'java.lang.Record', Override: 'java.lang.Override', Deprecated: 'java.lang.Deprecated'
+    ]
     static final Map<String, String> JAVA_TYPES = [
             String     : 'java.lang.String',
             Integer    : 'java.lang.Integer',
@@ -57,6 +66,32 @@ class JavaWrapperNameCollisionSpec extends Specification {
             Override   : 'java.lang.Override',
             Deprecated : 'java.lang.Deprecated'
     ]
+
+    def "Groovy qualified type annotations support Unicode names without changing comments or literals"() {
+        given:
+        String supplementary = new String(Character.toChars(0x10400))
+        String unicodeAnnotation = "org.jspecify.${supplementary}.Nullable"
+        String unicodePackage = "${supplementary}.example"
+        String source = [
+                'java.util.@org.jspecify.annotations.Nullable List<é.example.@org.jspecify.annotations.Nullable Item> value;',
+                "void accepts(java.util.@${unicodeAnnotation} List<${unicodePackage}.@${unicodeAnnotation} Item> value);",
+                '// java.util.@org.jspecify.annotations.Nullable List',
+                'String literal = "java.util.@org.jspecify.annotations.Nullable List";',
+                'String tripleQuoted = """java.util.@org.jspecify.annotations.Nullable List""";',
+                '/* java.util.@org.jspecify.annotations.Nullable List */'
+        ].join('\n')
+        String expected = [
+                '@org.jspecify.annotations.Nullable java.util.List<@org.jspecify.annotations.Nullable é.example.Item> value;',
+                "void accepts(@${unicodeAnnotation} java.util.List<@${unicodeAnnotation} ${unicodePackage}.Item> value);",
+                '// java.util.@org.jspecify.annotations.Nullable List',
+                'String literal = "java.util.@org.jspecify.annotations.Nullable List";',
+                'String tripleQuoted = """java.util.@org.jspecify.annotations.Nullable List""";',
+                '/* java.util.@org.jspecify.annotations.Nullable List */'
+        ].join('\n')
+
+        expect:
+        JavaEmitter.groovyQualifiedTypeAnnotations(source) == expected
+    }
 
     @TempDir Path dir
 
@@ -100,8 +135,10 @@ class JavaWrapperNameCollisionSpec extends Specification {
                 optionsBuilder.unmappedScalars(UnmappedScalars.OBJECT)
             }
         }
-        def schema = Files.writeString(dir.resolve('schema.graphqls'), client ? clientSchema() : serverSchema(kind, mapped, exact))
-        def operations = client ? clientOperations(clientStyle, exactFragments) : null
+        def schema = Files.writeString(dir.resolve('schema.graphqls'), client
+                ? clientSchema(!exactFragments && !exactOperations, swapClientKinds)
+                : serverSchema(kind, mapped, exact))
+        def operations = client ? clientOperations(clientStyle, exactFragments, exactOperations, swapClientKinds) : null
         def builder = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('out'))
                 .withOptions(optionsBuilder.build())
         if (client) {
@@ -113,19 +150,30 @@ class JavaWrapperNameCollisionSpec extends Specification {
 
         then:
         errors(result).empty
-        def loader = compile(language, result.files())
+        def generatedFiles = result.files()
+        if (language == Language.KOTLIN) {
+            generatedFiles = generatedFiles + [kotlinCarrierAssertions(mapped)]
+        }
+        def loader = compile(language, generatedFiles)
         if (scenario in ['mapped', 'unmapped'] && language in [Language.JAVA, Language.GROOVY]) {
             assertServerReferenceTypes(loader, kind, modelStyle, language)
+        }
+        if (scenario == 'mapped' && language in [Language.JAVA, Language.GROOVY]) {
+            assertServerCarrierTypes(loader)
+        }
+        if (scenario == 'unmapped' && language in [Language.JAVA, Language.GROOVY]) {
+            assertUnmappedServerCarrierTypes(loader)
         }
         if (scenario == 'mapped' && kind == 'object' && language == Language.JAVA && modelStyle == ModelStyle.RECORD) {
             assertJavaObjectTypes(loader)
         }
         if (client && language == Language.JAVA) {
-            assertClientTypes(loader, clientStyle, mapped, exactFragments)
+            assertClientTypes(loader, clientStyle, mapped, exactFragments, exactOperations, swapClientKinds)
         }
 
         where:
-        [label, scenario, kind, language, modelStyle, clientStyle, mapped, exact, exactFragments] << matrixCases()
+        [label, scenario, kind, language, modelStyle, clientStyle, mapped, exact, exactFragments, exactOperations,
+         swapClientKinds] << matrixCases()
     }
 
     private static List<List<Object>> matrixCases() {
@@ -144,7 +192,7 @@ class JavaWrapperNameCollisionSpec extends Specification {
                 emitters.each { row ->
                     String label = "${kind} ${row[0]} ${scenario}"
                     boolean exact = mapped && kind == 'object' && row[1] == Language.JAVA && row[2] == ModelStyle.RECORD
-                    cases << [label, scenario, kind, row[1], row[2], null, mapped, exact, false]
+                    cases << [label, scenario, kind, row[1], row[2], null, mapped, exact, false, false, false]
                 }
             }
         }
@@ -152,13 +200,22 @@ class JavaWrapperNameCollisionSpec extends Specification {
             [ModelStyle.RECORD, ModelStyle.BEAN].each { style ->
                 ['mapped', 'unmapped'].each { scenario ->
                     boolean mapped = scenario == 'mapped'
-                    cases << ["client ${client[1]} ${style} ${scenario}", 'client', null, Language.JAVA, style,
-                              client[0], mapped, false, false]
+                    [false, true].each { swapClientKinds ->
+                        String label = "client ${client[1]} ${style} ${scenario}${swapClientKinds ? ' swapped' : ''}"
+                        cases << [label, 'client', null, Language.JAVA, style,
+                                  client[0], mapped, false, false, false, swapClientKinds]
+                    }
                 }
             }
         }
         cases << ['client default exact fragments', 'client', null, Language.JAVA, ModelStyle.RECORD,
-                  ClientStyle.DEFAULT, true, false, true]
+                  ClientStyle.DEFAULT, true, false, true, false, false]
+        cases << ['client legacy exact fragments', 'client', null, Language.JAVA, ModelStyle.RECORD,
+                  ClientStyle.APOLLO_LEGACY, true, false, true, false, false]
+        cases << ['client default exact operations', 'client', null, Language.JAVA, ModelStyle.RECORD,
+                  ClientStyle.DEFAULT, true, false, false, true, false]
+        cases << ['client legacy exact operations', 'client', null, Language.JAVA, ModelStyle.RECORD,
+                  ClientStyle.APOLLO_LEGACY, true, false, false, true, false]
         cases
     }
 
@@ -233,9 +290,8 @@ class JavaWrapperNameCollisionSpec extends Specification {
     }
 
     private static String builtinShapes() {
-        [['Int', 'int'], ['Float', 'float'], ['Boolean', 'boolean'], ['String', 'string']].collectMany { scalar ->
-            def name = scalar[0]
-            def field = scalar[1]
+        ['Int', 'Float', 'Boolean', 'String'].collectMany { name ->
+            def field = "value${name}"
             ["nullable${name}: ${name}", "required${name}: ${name}!", "nullable${name}List: [${name}]",
              "required${name}ListWithNullableElement: [${name}]!", "${field}ListWithRequiredElement: [${name}!]",
              "required${name}ListWithRequiredElement: [${name}!]!"]
@@ -244,22 +300,50 @@ class JavaWrapperNameCollisionSpec extends Specification {
 
     private static String referenceFields() {
         SDL_TYPE_NAMES.collectMany { name ->
-            def field = decapitalize(name)
+            String field = "value${name}".toString()
             ["${field}: ${name}", "${field}Required: ${name}!", "${field}List: [${name}]",
              "${field}RequiredListWithNullableElement: [${name}]!", "${field}ListWithRequiredElement: [${name}!]",
              "${field}RequiredListWithRequiredElement: [${name}!]!"]
         }.join('\n')
     }
 
-    private String clientSchema() {
+    private static List<String> clientEnumNames(boolean swapClientKinds) {
+        swapClientKinds ? CLIENT_INPUT_NAMES : CLIENT_ENUM_NAMES
+    }
+
+    private static List<String> clientInputNames(boolean swapClientKinds) {
+        swapClientKinds ? CLIENT_ENUM_NAMES : CLIENT_INPUT_NAMES
+    }
+
+    private String clientSchema(boolean includePlatformNameTypes, boolean swapClientKinds) {
         def definitions = JAVA_NAMES.collect { "scalar Mapped${it}" }
-        definitions << "input Filter {\n${mappedInputFields()}\n}"
-        definitions.addAll(JAVA_NAMES.collect { name -> "type Echo${name} {\n${clientValueShapes(name).collect { it[0] + ': ' + it[1] }.join('\n')}\n}" })
-        definitions << "type Query {\n${JAVA_NAMES.collect { name ->
+        if (includePlatformNameTypes) {
+            definitions.addAll(clientEnumNames(swapClientKinds).collect { name -> "enum ${name} { VALUE }" })
+            definitions.addAll(clientInputNames(swapClientKinds).collect { name -> "input ${name} { label: String }" })
+        }
+        String exactInputFields = includePlatformNameTypes
+                ? "\n${clientInputShapes(swapClientKinds).collect { it[0] + ': ' + it[1] }.join('\n')}"
+                : ''
+        definitions << "input Filter {\n${mappedInputFields()}${exactInputFields}\n}"
+        definitions.addAll(JAVA_NAMES.collect { name ->
+            def fields = clientValueShapes(name).collect { it[0] + ': ' + it[1] }
+            if (includePlatformNameTypes && name == 'String') {
+                fields.addAll(clientEnumShapes(swapClientKinds).collect { it[0] + ': ' + it[1] })
+            }
+            "type Echo${name} {\n${fields.join('\n')}\n}"
+        })
+        def queryFields = JAVA_NAMES.collect { name ->
             def arguments = clientValueShapes(name).collect { "    ${it[0]}: ${it[1]}" }
             arguments << '    filter: Filter!'
             "  echo${name}(\n${arguments.join('\n')}\n  ): Echo${name}!"
-        }.join('\n')}\n  echo(id: ID!): EchoString!\n}"
+        }
+        queryFields << '  echo(id: ID!): EchoString!'
+        if (includePlatformNameTypes) {
+            String inputArguments = clientInputNames(swapClientKinds).collect { "  input${it}: ${it}" }.join(',\n')
+            queryFields << "  platformTypes(\n${inputArguments}\n  ): EchoString!"
+            queryFields << '  platformEnums: EchoString!'
+        }
+        definitions << "type Query {\n${queryFields.join('\n')}\n}"
         definitions.join('\n')
     }
 
@@ -272,6 +356,32 @@ class JavaWrapperNameCollisionSpec extends Specification {
                 ['listWithRequiredElement', "[Mapped${name}!]"],
                 ['requiredListWithRequiredElement', "[Mapped${name}!]!"]
         ]
+    }
+
+    private static List<List<String>> clientInputShapes(boolean swapClientKinds) {
+        clientInputNames(swapClientKinds).collectMany { name ->
+            [
+                    ["input${name}".toString(), name],
+                    ["requiredInput${name}".toString(), "${name}!".toString()],
+                    ["nullableInput${name}List".toString(), "[${name}]".toString()],
+                    ["requiredInput${name}NullableElementList".toString(), "[${name}]!".toString()],
+                    ["input${name}ListWithRequiredElement".toString(), "[${name}!]".toString()],
+                    ["requiredInput${name}ListWithRequiredElement".toString(), "[${name}!]!".toString()]
+            ]
+        }
+    }
+
+    private static List<List<String>> clientEnumShapes(boolean swapClientKinds) {
+        clientEnumNames(swapClientKinds).collectMany { name ->
+            [
+                    ["value${name}".toString(), name],
+                    ["requiredValue${name}".toString(), "${name}!".toString()],
+                    ["value${name}List".toString(), "[${name}]".toString()],
+                    ["requiredValue${name}NullableElementList".toString(), "[${name}]!".toString()],
+                    ["value${name}ListWithRequiredElement".toString(), "[${name}!]".toString()],
+                    ["requiredValue${name}ListWithRequiredElement".toString(), "[${name}!]!".toString()]
+            ]
+        }
     }
 
     private static String builtInNameSchema(String kind, String name) {
@@ -298,7 +408,7 @@ class JavaWrapperNameCollisionSpec extends Specification {
     }
 
     private static String referenceFields(String name) {
-        def field = decapitalize(name)
+        String field = "value${name}".toString()
         ["${field}: ${name}", "${field}Required: ${name}!", "${field}List: [${name}]",
          "${field}RequiredListWithNullableElement: [${name}]!", "${field}ListWithRequiredElement: [${name}!]",
          "${field}RequiredListWithRequiredElement: [${name}!]!"].join('\n')
@@ -325,10 +435,10 @@ class JavaWrapperNameCollisionSpec extends Specification {
         }
     }
 
-    private String clientOperations(ClientStyle style, boolean exactFragments) {
+    private String clientOperations(ClientStyle style, boolean exactFragments, boolean exactOperations, boolean swapClientKinds) {
         def operations = JAVA_NAMES.collect { name ->
-            def operation = exactFragments && style == ClientStyle.DEFAULT ? "Operation${name}" : name
-            def fragment = style == ClientStyle.APOLLO_LEGACY || exactFragments ? name : "${name}Fields"
+            def operation = exactOperations ? name : "Operation${name}"
+            def fragment = exactFragments ? name : "${name}Fields"
             def variables = clientValueShapes(name).collect { "\$${it[0]}: ${it[1]}" }
             variables << '$filter: Filter!'
             def arguments = clientValueShapes(name).collect { "${it[0]}: \$${it[0]}" }
@@ -336,12 +446,16 @@ class JavaWrapperNameCollisionSpec extends Specification {
             "query ${operation}(\n${variables.join(',\n')}\n) { echo${name}(\n${arguments.join(',\n')}\n) { ...${fragment} } }"
         }
         def fragments = JAVA_NAMES.collect { name ->
-            def fragment = style == ClientStyle.APOLLO_LEGACY || exactFragments ? name : "${name}Fields"
+            def fragment = exactFragments ? name : "${name}Fields"
             "fragment ${fragment} on Echo${name} { ${clientValueShapes(name).collect { it[0] }.join(' ')} }"
         }
         if (style == ClientStyle.APOLLO_LEGACY) {
             operations << 'query Q($id: ID!) { echo(id: $id) { ...IllegalStateException } }'
             fragments << 'fragment IllegalStateException on EchoString { value }'
+        }
+        if (!exactFragments && !exactOperations) {
+            operations << "query PlatformInputTypes(\n${clientInputNames(swapClientKinds).collect { "  \$input${it}: ${it}" }.join(',\n')}\n) {\n  platformTypes(\n${clientInputNames(swapClientKinds).collect { "    input${it}: \$input${it}" }.join(',\n')}\n  ) { value }\n}"
+            operations << "query PlatformNamedEnums { platformEnums { ${clientEnumShapes(swapClientKinds).collect { it[0] }.join(' ')} } }"
         }
         (operations + fragments).join('\n')
     }
@@ -368,6 +482,48 @@ class JavaWrapperNameCollisionSpec extends Specification {
         }
     }
 
+    private static GeneratedFile kotlinCarrierAssertions(boolean mapped) {
+        List<String> checks = []
+        ['holder', 'input'].each { carrier ->
+            if (mapped) {
+                JAVA_NAMES.each { name ->
+                    String type = KOTLIN_PLATFORM_TYPES[name]
+                    checks << kotlinTypeCheck("${carrier}.mapped${name}", "${type}?")
+                    checks << kotlinTypeCheck("${carrier}.requiredMapped${name}", type)
+                    checks << kotlinTypeCheck("${carrier}.nullableMapped${name}List", "kotlin.collections.List<${type}?>?")
+                    checks << kotlinTypeCheck("${carrier}.requiredMapped${name}NullableElementList", "kotlin.collections.List<${type}?>")
+                    checks << kotlinTypeCheck("${carrier}.mapped${name}ListWithRequiredElement", "kotlin.collections.List<${type}>?")
+                    checks << kotlinTypeCheck("${carrier}.mapped${name}List", "kotlin.collections.List<${type}>")
+                }
+            } else {
+                [Int: 'kotlin.Int', Float: 'kotlin.Double', Boolean: 'kotlin.Boolean', String: 'kotlin.String'].each { name, type ->
+                    checks << kotlinTypeCheck("${carrier}.nullable${name}", "${type}?")
+                    checks << kotlinTypeCheck("${carrier}.required${name}", type)
+                    checks << kotlinTypeCheck("${carrier}.nullable${name}List", "kotlin.collections.List<${type}?>?")
+                    checks << kotlinTypeCheck("${carrier}.required${name}ListWithNullableElement", "kotlin.collections.List<${type}?>")
+                    checks << kotlinTypeCheck("${carrier}.value${name}ListWithRequiredElement", "kotlin.collections.List<${type}>?")
+                    checks << kotlinTypeCheck("${carrier}.required${name}ListWithRequiredElement", "kotlin.collections.List<${type}>")
+                }
+            }
+        }
+        String assertions = '''package com.example.model
+
+private class TypeWitness<T>(val value: T)
+
+private fun <T> requireSameType(actual: TypeWitness<T>, expected: TypeWitness<T>) = Unit
+
+private fun verifyPlatformTypes(holder: Holder, input: HolderInput) {
+''' + checks.join('\n') + '''
+}
+'''
+        new GeneratedFile('com/example/model/WrapperTypeAssertions.kt', assertions)
+    }
+
+    private static String kotlinTypeCheck(String expression, String expectedType) {
+        String actual = "actual_${expression.replace('.', '_')}"
+        "    val ${actual} = TypeWitness(${expression})\n    requireSameType(${actual}, TypeWitness<${expectedType}>(error(\"unreachable\")))"
+    }
+
     private static void assertJavaObjectTypes(ClassLoader loader) {
         def book = loader.loadClass('com.example.model.Book')
         def generatedInteger = loader.loadClass('com.example.model.Integer')
@@ -376,13 +532,13 @@ class JavaWrapperNameCollisionSpec extends Specification {
 
         def holder = loader.loadClass('com.example.model.Holder')
         assertBuiltinShapes(holder, Integer, int.class, 'nullableInt', 'requiredInt', 'nullableIntList',
-                'requiredIntListWithNullableElement', 'intListWithRequiredElement', 'requiredIntListWithRequiredElement')
+                'requiredIntListWithNullableElement', 'valueIntListWithRequiredElement', 'requiredIntListWithRequiredElement')
         assertBuiltinShapes(holder, Double, double.class, 'nullableFloat', 'requiredFloat', 'nullableFloatList',
-                'requiredFloatListWithNullableElement', 'floatListWithRequiredElement', 'requiredFloatListWithRequiredElement')
+                'requiredFloatListWithNullableElement', 'valueFloatListWithRequiredElement', 'requiredFloatListWithRequiredElement')
         assertBuiltinShapes(holder, Boolean, boolean.class, 'nullableBoolean', 'requiredBoolean', 'nullableBooleanList',
-                'requiredBooleanListWithNullableElement', 'booleanListWithRequiredElement', 'requiredBooleanListWithRequiredElement')
+                'requiredBooleanListWithNullableElement', 'valueBooleanListWithRequiredElement', 'requiredBooleanListWithRequiredElement')
         assertBuiltinShapes(holder, String, null, 'nullableString', 'requiredString', 'nullableStringList',
-                'requiredStringListWithNullableElement', 'stringListWithRequiredElement', 'requiredStringListWithRequiredElement')
+                'requiredStringListWithNullableElement', 'valueStringListWithRequiredElement', 'requiredStringListWithRequiredElement')
         JAVA_NAMES.each { name ->
             def expected = Class.forName(JAVA_TYPES[name])
             assertFieldShapes(holder, "mapped${name}", expected, "requiredMapped${name}", "nullableMapped${name}List",
@@ -391,13 +547,13 @@ class JavaWrapperNameCollisionSpec extends Specification {
 
         def input = loader.loadClass('com.example.model.HolderInput')
         assertBuiltinShapes(input, Integer, int.class, 'nullableInt', 'requiredInt', 'nullableIntList',
-                'requiredIntListWithNullableElement', 'intListWithRequiredElement', 'requiredIntListWithRequiredElement')
+                'requiredIntListWithNullableElement', 'valueIntListWithRequiredElement', 'requiredIntListWithRequiredElement')
         assertBuiltinShapes(input, Double, double.class, 'nullableFloat', 'requiredFloat', 'nullableFloatList',
-                'requiredFloatListWithNullableElement', 'floatListWithRequiredElement', 'requiredFloatListWithRequiredElement')
+                'requiredFloatListWithNullableElement', 'valueFloatListWithRequiredElement', 'requiredFloatListWithRequiredElement')
         assertBuiltinShapes(input, Boolean, boolean.class, 'nullableBoolean', 'requiredBoolean', 'nullableBooleanList',
-                'requiredBooleanListWithNullableElement', 'booleanListWithRequiredElement', 'requiredBooleanListWithRequiredElement')
+                'requiredBooleanListWithNullableElement', 'valueBooleanListWithRequiredElement', 'requiredBooleanListWithRequiredElement')
         assertBuiltinShapes(input, String, null, 'nullableString', 'requiredString', 'nullableStringList',
-                'requiredStringListWithNullableElement', 'stringListWithRequiredElement', 'requiredStringListWithRequiredElement')
+                'requiredStringListWithNullableElement', 'valueStringListWithRequiredElement', 'requiredStringListWithRequiredElement')
         JAVA_NAMES.each { name ->
             def expected = Class.forName(JAVA_TYPES[name])
             assertFieldShapes(input, "mapped${name}", expected, "requiredMapped${name}", "nullableMapped${name}List",
@@ -411,7 +567,7 @@ class JavaWrapperNameCollisionSpec extends Specification {
             assert references.isRecord() == (language != Language.GROOVY && modelStyle == ModelStyle.RECORD)
             SDL_TYPE_NAMES.each { name ->
                 def expected = loader.loadClass("com.example.model.${name}")
-                def field = decapitalize(name)
+                String field = "value${name}".toString()
                 assertFieldShapes(references, field, expected, "${field}Required", "${field}List",
                         "${field}RequiredListWithNullableElement", "${field}ListWithRequiredElement",
                         "${field}RequiredListWithRequiredElement")
@@ -422,7 +578,7 @@ class JavaWrapperNameCollisionSpec extends Specification {
             assert references.isRecord() == (language != Language.GROOVY)
             SDL_TYPE_NAMES.each { name ->
                 def expected = loader.loadClass("com.example.model.${name}")
-                def field = decapitalize(name)
+                String field = "value${name}".toString()
                 assertFieldShapes(references, field, expected, "${field}Required", "${field}List",
                         "${field}RequiredListWithNullableElement", "${field}ListWithRequiredElement",
                         "${field}RequiredListWithRequiredElement")
@@ -430,11 +586,35 @@ class JavaWrapperNameCollisionSpec extends Specification {
         }
     }
 
+    private static void assertServerCarrierTypes(ClassLoader loader) {
+        [loader.loadClass('com.example.model.Holder'), loader.loadClass('com.example.model.HolderInput')].each { carrier ->
+            JAVA_NAMES.each { name ->
+                def expected = Class.forName(JAVA_TYPES[name])
+                assertFieldShapes(carrier, "mapped${name}", expected, "requiredMapped${name}",
+                        "nullableMapped${name}List", "requiredMapped${name}NullableElementList",
+                        "mapped${name}ListWithRequiredElement", "mapped${name}List")
+            }
+        }
+    }
+
+    private static void assertUnmappedServerCarrierTypes(ClassLoader loader) {
+        [loader.loadClass('com.example.model.Holder'), loader.loadClass('com.example.model.HolderInput')].each { carrier ->
+            assertBuiltinShapes(carrier, Integer, int.class, 'nullableInt', 'requiredInt', 'nullableIntList',
+                    'requiredIntListWithNullableElement', 'valueIntListWithRequiredElement', 'requiredIntListWithRequiredElement')
+            assertBuiltinShapes(carrier, Double, double.class, 'nullableFloat', 'requiredFloat', 'nullableFloatList',
+                    'requiredFloatListWithNullableElement', 'valueFloatListWithRequiredElement', 'requiredFloatListWithRequiredElement')
+            assertBuiltinShapes(carrier, Boolean, boolean.class, 'nullableBoolean', 'requiredBoolean', 'nullableBooleanList',
+                    'requiredBooleanListWithNullableElement', 'valueBooleanListWithRequiredElement', 'requiredBooleanListWithRequiredElement')
+            assertBuiltinShapes(carrier, String, null, 'nullableString', 'requiredString', 'nullableStringList',
+                    'requiredStringListWithNullableElement', 'valueStringListWithRequiredElement', 'requiredStringListWithRequiredElement')
+        }
+    }
+
     private static void assertBuiltInReferenceTypes(ClassLoader loader, String name, String kind) {
         def references = loader.loadClass('com.example.model.References')
         Class expected = name == 'String' ? String : name == 'Boolean' ? Boolean : Double
         Class primitive = name == 'Boolean' ? boolean.class : name == 'Float' ? double.class : null
-        def field = decapitalize(name)
+        String field = "value${name}".toString()
         assertBuiltinShapes(references, expected, primitive, field, "${field}Required", "${field}List",
                 "${field}RequiredListWithNullableElement", "${field}ListWithRequiredElement",
                 "${field}RequiredListWithRequiredElement")
@@ -490,10 +670,11 @@ class JavaWrapperNameCollisionSpec extends Specification {
         }
     }
 
-    private static void assertClientTypes(ClassLoader loader, ClientStyle style, boolean mapped, boolean exactFragments) {
+    private static void assertClientTypes(ClassLoader loader, ClientStyle style, boolean mapped, boolean exactFragments,
+            boolean exactOperations, boolean swapClientKinds) {
         JAVA_NAMES.each { name ->
             Class expected = mapped ? Class.forName(JAVA_TYPES[name]) : Object
-            String operation = exactFragments && style == ClientStyle.DEFAULT ? "Operation${name}" : name
+            String operation = exactOperations ? name : "Operation${name}"
             def requestName = style == ClientStyle.APOLLO_LEGACY ? "${operation}Query" : operation
             def request = loader.loadClass("com.example.model.${requestName}")
             def variableName = style == ClientStyle.APOLLO_LEGACY
@@ -506,7 +687,7 @@ class JavaWrapperNameCollisionSpec extends Specification {
                 assertClientInputType(variables, shape[0], expected, shape[1].startsWith('['), !shape[1].endsWith('!'))
             }
 
-            def fragmentName = style == ClientStyle.APOLLO_LEGACY || exactFragments ? name : "${name}Fields"
+            def fragmentName = exactFragments ? name : "${name}Fields"
             def fragment = loader.loadClass("com.example.model.${fragmentName}")
             assert fragment.isInterface() == (style == ClientStyle.DEFAULT)
             assert fragment.isRecord() == (style == ClientStyle.APOLLO_LEGACY)
@@ -522,16 +703,36 @@ class JavaWrapperNameCollisionSpec extends Specification {
             }
         }
 
+        if (!exactFragments && !exactOperations) {
+            def platformVariablesRequest = loadClientOperation(loader, style, 'PlatformInputTypes')
+            def platformVariables = platformVariablesRequest.getDeclaredMethod('getVariables').returnType
+            clientInputNames(swapClientKinds).each { name ->
+                def expected = loader.loadClass("com.example.model.${name}")
+                assertClientInputType(platformVariables, "input${name}", expected, false, true)
+            }
+
+            def platformEnumsRequest = loadClientOperation(loader, style, 'PlatformNamedEnums')
+            Class<?> platformPayload = resultType(platformEnumsRequest)
+            Class<?> platformResult = findSelectionModel(platformPayload, clientEnumShapes(swapClientKinds)*.first(), new HashSet<>())
+            assert platformResult != null: "Could not find platform-named enum result fields from ${platformPayload.name}"
+            clientEnumNames(swapClientKinds).each { name ->
+                def expected = loader.loadClass("com.example.model.${name}")
+                clientEnumShapes(swapClientKinds).findAll { it[0].contains(name) }.each { shape ->
+                    assertFieldType(platformResult, shape[0], expected, shape[1].startsWith('['))
+                }
+            }
+        }
+
         def filter = loader.loadClass('com.example.model.Filter')
         assert filter.isRecord()
         assertClientBuiltinInputShapes(filter, Integer, int.class, 'nullableInt', 'requiredInt', 'nullableIntList',
-                'requiredIntListWithNullableElement', 'intListWithRequiredElement', 'requiredIntListWithRequiredElement')
+                'requiredIntListWithNullableElement', 'valueIntListWithRequiredElement', 'requiredIntListWithRequiredElement')
         assertClientBuiltinInputShapes(filter, Double, double.class, 'nullableFloat', 'requiredFloat', 'nullableFloatList',
-                'requiredFloatListWithNullableElement', 'floatListWithRequiredElement', 'requiredFloatListWithRequiredElement')
+                'requiredFloatListWithNullableElement', 'valueFloatListWithRequiredElement', 'requiredFloatListWithRequiredElement')
         assertClientBuiltinInputShapes(filter, Boolean, boolean.class, 'nullableBoolean', 'requiredBoolean', 'nullableBooleanList',
-                'requiredBooleanListWithNullableElement', 'booleanListWithRequiredElement', 'requiredBooleanListWithRequiredElement')
+                'requiredBooleanListWithNullableElement', 'valueBooleanListWithRequiredElement', 'requiredBooleanListWithRequiredElement')
         assertClientBuiltinInputShapes(filter, String, null, 'nullableString', 'requiredString', 'nullableStringList',
-                'requiredStringListWithNullableElement', 'stringListWithRequiredElement', 'requiredStringListWithRequiredElement')
+                'requiredStringListWithNullableElement', 'valueStringListWithRequiredElement', 'requiredStringListWithRequiredElement')
         JAVA_NAMES.each { name ->
             Class expected = mapped ? Class.forName(JAVA_TYPES[name]) : Object
             assertClientInputType(filter, "mapped${name}", expected, false, true)
@@ -541,6 +742,20 @@ class JavaWrapperNameCollisionSpec extends Specification {
             assertClientInputType(filter, "mapped${name}ListWithRequiredElement", expected, true, true)
             assertClientInputType(filter, "mapped${name}List", expected, true, false)
         }
+        if (!exactFragments && !exactOperations) {
+            clientInputShapes(swapClientKinds).each { shape ->
+                String typeName = clientInputNames(swapClientKinds).find { name ->
+                    shape[1].replace('[', '').replace(']', '').replace('!', '') == name
+                }
+                def expected = loader.loadClass("com.example.model.${typeName}")
+                assertClientInputType(filter, shape[0], expected, shape[1].startsWith('['), !shape[1].endsWith('!'))
+            }
+        }
+    }
+
+    private static Class<?> loadClientOperation(ClassLoader loader, ClientStyle style, String operation) {
+        String generatedName = style == ClientStyle.APOLLO_LEGACY ? "${operation}Query" : operation
+        loader.loadClass("com.example.model.${generatedName}")
     }
 
     private static void assertClientBuiltinInputShapes(Class model, Class boxed, Class primitive, String nullable, String required,
@@ -610,10 +825,6 @@ class JavaWrapperNameCollisionSpec extends Specification {
         String capitalized = name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1)
         String getter = 'get' + capitalized
         model.declaredMethods.any { it.name in [name, getter] && it.parameterCount == 0 }
-    }
-
-    private static String decapitalize(String name) {
-        name.substring(0, 1).toLowerCase(Locale.ROOT) + name.substring(1)
     }
 
 }
