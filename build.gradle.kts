@@ -98,10 +98,24 @@ subprojects {
 // The guide takes its code examples from the docs-examples-* and test-suite-* sources with the `snippet::` macro. The macro reads them behind
 // Gradle's back, so without these inputs a changed or removed example would leave publishGuide up to date.
 tasks.named("publishGuide") {
+    dependsOn(
+        ":test-suite-codegen-java:compileJava",
+        ":test-suite-codegen-kotlin:compileKotlin",
+        ":test-suite-codegen-groovy:compileGroovy",
+    )
     inputs.files(fileTree(".") { include("test-suite-*/src/main/**", "test-suite-*/src/test/**", "test-suite-*/src/driftFixture/**", "test-suite-*/src/serdeTest/**",
         "docs-examples-*/src/main/**", "docs-examples-*/src/test/**") })
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("snippetSources")
+    inputs.dir(project(":test-suite-codegen-java").layout.buildDirectory.dir("generated/guideInputs/java"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("codegenJavaGeneratedSources")
+    inputs.dir(project(":test-suite-codegen-kotlin").layout.buildDirectory.dir("generated/guideInputs/kotlin"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("codegenKotlinGeneratedSources")
+    inputs.dir(project(":test-suite-codegen-groovy").layout.buildDirectory.dir("generated/guideInputs/groovy"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("codegenGroovyGeneratedSources")
 }
 
 // The `api:` macro of the guide links a type to its Javadoc page and does not fail on a type that is gone, so a renamed or removed

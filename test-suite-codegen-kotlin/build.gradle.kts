@@ -113,8 +113,32 @@ val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode"
     resourcesDirectory.set(layout.buildDirectory.dir("generated/serverCode/resources"))
     doFirst { cleanOutputs() }
 }
+val generateGuideInputs = tasks.register<GenerateServerCode>("generateGuideInputs") {
+    description = "Generates the input examples shown in the guide."
+    schemaDirectory.set(rootProject.layout.projectDirectory.dir("config/codegen-suites/guide-inputs"))
+    generatorOptions.set(listOf(
+        "language=KOTLIN",
+        "packageName=example.guide.inputs",
+        "inputOmission=ARGUMENT_VALUE",
+        "omissionFields.size=2", "omissionFields.0=ContactPatch.*", "omissionFields.1=Address.city"))
+    launcher.set(rootProject.layout.projectDirectory.file("config/server-codegen/GenerateServerCode.java"))
+    generatorClasspath.from(serverCodegen)
+    sourcesDirectory.set(layout.buildDirectory.dir("generated/guideInputs/kotlin"))
+    resourcesDirectory.set(layout.buildDirectory.dir("generated/guideInputs/resources"))
+    doFirst { cleanOutputs() }
+    doLast {
+        listOf("Contact", "ContactPatch").forEach { name ->
+            val source = sourcesDirectory.get().file("example/guide/inputs/model/$name.kt").asFile
+            val generated = source.readText()
+            if (!generated.contains("// tag::input[]")) {
+                source.writeText("// tag::input[]\n$generated\n// end::input[]\n")
+            }
+        }
+    }
+}
 kotlin.sourceSets.main {
     kotlin.srcDir(generateServerCode.flatMap { it.sourcesDirectory })
+    kotlin.srcDir(generateGuideInputs.flatMap { it.sourcesDirectory })
 }
 sourceSets.main {
     resources.srcDir(generateServerCode.flatMap { it.resourcesDirectory })
