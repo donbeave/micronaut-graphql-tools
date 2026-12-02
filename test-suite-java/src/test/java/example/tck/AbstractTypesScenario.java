@@ -16,6 +16,7 @@
 package example.tck;
 
 import io.micronaut.context.annotation.Requires;
+import io.micronaut.core.annotation.Introspected;
 import io.micronaut.graphql.tools.mapping.SchemaMappingDictionary;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
 import io.micronaut.graphql.tools.annotation.GraphQLType;
@@ -108,6 +109,90 @@ public final class AbstractTypesScenario {
         }
     }
 
+    public interface AbstractTypesAuthorError {
+    }
+
+    @Introspected
+    public enum AbstractTypesServerErrorCode {
+        INTERNAL
+    }
+
+    @Introspected
+    public enum AbstractTypesAccessErrorCode {
+        DENIED
+    }
+
+    @Introspected
+    public static final class AbstractTypesServerError implements AbstractTypesAuthorError {
+        public AbstractTypesServerErrorCode getCode() {
+            return AbstractTypesServerErrorCode.INTERNAL;
+        }
+
+        public String getMessage() {
+            return "boom";
+        }
+    }
+
+    @Introspected
+    public static final class AbstractTypesAccessError implements AbstractTypesAuthorError {
+        public AbstractTypesAccessErrorCode getCode() {
+            return AbstractTypesAccessErrorCode.DENIED;
+        }
+
+        public String getMessage() {
+            return "login required";
+        }
+    }
+
+    public interface AbstractTypesShelfError {
+    }
+
+    public interface AbstractTypesPlainAuthorError {
+    }
+
+    @Introspected
+    public static final class AbstractTypesPlainServerError
+            implements AbstractTypesShelfError, AbstractTypesPlainAuthorError {
+        public AbstractTypesServerErrorCode getCode() {
+            return AbstractTypesServerErrorCode.INTERNAL;
+        }
+
+        public String getMessage() {
+            return "boom";
+        }
+    }
+
+    @Introspected
+    public static final class AbstractTypesPlainAccessError implements AbstractTypesPlainAuthorError {
+        public AbstractTypesAccessErrorCode getCode() {
+            return AbstractTypesAccessErrorCode.DENIED;
+        }
+
+        public String getMessage() {
+            return "login required";
+        }
+    }
+
+    @Introspected
+    public static final class AbstractTypesPlainUnknownError implements AbstractTypesShelfError {
+        public String getMessage() {
+            return "unknown";
+        }
+    }
+
+    @Introspected
+    public static final class AbstractTypesShelfPayload {
+        private final AbstractTypesShelfError error;
+
+        public AbstractTypesShelfPayload(AbstractTypesShelfError error) {
+            this.error = error;
+        }
+
+        public AbstractTypesShelfError getError() {
+            return error;
+        }
+    }
+
 // tag::mappings[]
     @Singleton
     @Requires(property = "tck.scenario", value = "abstract-types")
@@ -117,7 +202,14 @@ public final class AbstractTypesScenario {
             dictionary
                     .registerType("Song", Song.class)
                     .registerType("Podcast", Podcast.class)
-                    .registerType("Missing", Missing.class);
+                    .registerType("Missing", Missing.class)
+                    .registerType("AbstractTypesServerError", AbstractTypesServerError.class)
+                    .registerType("AbstractTypesAccessError", AbstractTypesAccessError.class)
+                    .registerType("AbstractTypesServerErrorCode", AbstractTypesServerErrorCode.class)
+                    .registerType("AbstractTypesAccessErrorCode", AbstractTypesAccessErrorCode.class)
+                    .registerType("AbstractTypesPlainServerError", AbstractTypesPlainServerError.class)
+                    .registerType("AbstractTypesPlainAccessError", AbstractTypesPlainAccessError.class)
+                    .registerType("AbstractTypesShelfPayload", AbstractTypesShelfPayload.class);
         }
     }
 // end::mappings[]
@@ -142,6 +234,20 @@ public final class AbstractTypesScenario {
                     .map(Lookup.class::cast)
                     .findFirst()
                     .orElseGet(() -> new Missing("no media titled " + title));
+        }
+
+        public AbstractTypesAuthorError abstractTypesAuthorError(boolean access) {
+            return access ? new AbstractTypesAccessError() : new AbstractTypesServerError();
+        }
+
+        public AbstractTypesPlainAuthorError abstractTypesPlainAuthorError(boolean access) {
+            return access ? new AbstractTypesPlainAccessError() : new AbstractTypesPlainServerError();
+        }
+
+        public AbstractTypesShelfPayload abstractTypesShelfPayload(boolean unknown) {
+            return new AbstractTypesShelfPayload(unknown
+                    ? new AbstractTypesPlainUnknownError()
+                    : new AbstractTypesPlainServerError());
         }
     }
 

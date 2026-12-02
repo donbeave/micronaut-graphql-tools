@@ -1,0 +1,10 @@
+{
+  "data": { "unknown": { "error": null } },
+  "errors": [
+    {
+      "message": "@any",
+      "locations": [{ "line": 3, "column": 5 }],
+      "path": ["unknown", "error"]
+    }
+  ]
+}

@@ -17,6 +17,7 @@ package example.tck
 
 import groovy.transform.CompileStatic
 import io.micronaut.context.annotation.Requires
+import io.micronaut.core.annotation.Introspected
 import io.micronaut.graphql.tools.mapping.SchemaMappingDictionary
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
@@ -71,6 +72,72 @@ class Missing implements Lookup {
     }
 }
 
+@CompileStatic
+interface AbstractTypesAuthorError {
+}
+
+@Introspected
+enum AbstractTypesServerErrorCode {
+    INTERNAL
+}
+
+@Introspected
+enum AbstractTypesAccessErrorCode {
+    DENIED
+}
+
+@CompileStatic
+@Introspected
+class AbstractTypesServerError implements AbstractTypesAuthorError {
+    AbstractTypesServerErrorCode getCode() { AbstractTypesServerErrorCode.INTERNAL }
+    String getMessage() { 'boom' }
+}
+
+@CompileStatic
+@Introspected
+class AbstractTypesAccessError implements AbstractTypesAuthorError {
+    AbstractTypesAccessErrorCode getCode() { AbstractTypesAccessErrorCode.DENIED }
+    String getMessage() { 'login required' }
+}
+
+@CompileStatic
+interface AbstractTypesShelfError {
+}
+
+@CompileStatic
+interface AbstractTypesPlainAuthorError {
+}
+
+@CompileStatic
+@Introspected
+class AbstractTypesPlainServerError implements AbstractTypesShelfError, AbstractTypesPlainAuthorError {
+    AbstractTypesServerErrorCode getCode() { AbstractTypesServerErrorCode.INTERNAL }
+    String getMessage() { 'boom' }
+}
+
+@CompileStatic
+@Introspected
+class AbstractTypesPlainAccessError implements AbstractTypesPlainAuthorError {
+    AbstractTypesAccessErrorCode getCode() { AbstractTypesAccessErrorCode.DENIED }
+    String getMessage() { 'login required' }
+}
+
+@CompileStatic
+@Introspected
+class AbstractTypesPlainUnknownError implements AbstractTypesShelfError {
+    String getMessage() { 'unknown' }
+}
+
+@CompileStatic
+@Introspected
+class AbstractTypesShelfPayload {
+    final AbstractTypesShelfError error
+
+    AbstractTypesShelfPayload(AbstractTypesShelfError error) {
+        this.error = error
+    }
+}
+
 // tag::mappings[]
 @CompileStatic
 @Singleton
@@ -82,6 +149,13 @@ class AbstractTypesMappings implements TckTypeMappings {
                 .registerType('Song', Song)
                 .registerType('Podcast', Podcast)
                 .registerType('Missing', Missing)
+                .registerType('AbstractTypesServerError', AbstractTypesServerError)
+                .registerType('AbstractTypesAccessError', AbstractTypesAccessError)
+                .registerType('AbstractTypesServerErrorCode', AbstractTypesServerErrorCode)
+                .registerType('AbstractTypesAccessErrorCode', AbstractTypesAccessErrorCode)
+                .registerType('AbstractTypesPlainServerError', AbstractTypesPlainServerError)
+                .registerType('AbstractTypesPlainAccessError', AbstractTypesPlainAccessError)
+                .registerType('AbstractTypesShelfPayload', AbstractTypesShelfPayload)
     }
 }
 // end::mappings[]
@@ -105,5 +179,18 @@ class AbstractTypesQueries {
     Lookup find(String title) {
         Media found = library.find { it.title == title }
         return found != null ? (Lookup) found : new Missing("no media titled $title".toString())
+    }
+
+    AbstractTypesAuthorError abstractTypesAuthorError(boolean access) {
+        return access ? new AbstractTypesAccessError() : new AbstractTypesServerError()
+    }
+
+    AbstractTypesPlainAuthorError abstractTypesPlainAuthorError(boolean access) {
+        return access ? new AbstractTypesPlainAccessError() : new AbstractTypesPlainServerError()
+    }
+
+    AbstractTypesShelfPayload abstractTypesShelfPayload(boolean unknown) {
+        return new AbstractTypesShelfPayload(
+                unknown ? new AbstractTypesPlainUnknownError() : new AbstractTypesPlainServerError())
     }
 }

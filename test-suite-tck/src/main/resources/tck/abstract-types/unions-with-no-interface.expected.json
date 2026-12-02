@@ -1,0 +1,7 @@
+{
+  "data": {
+    "shelf": { "error": { "__typename": "AbstractTypesPlainServerError", "code": "INTERNAL", "message": "boom" } },
+    "access": { "__typename": "AbstractTypesPlainAccessError", "code": "DENIED", "message": "login required" },
+    "server": { "__typename": "AbstractTypesPlainServerError", "code": "INTERNAL", "message": "boom" }
+  }
+}
