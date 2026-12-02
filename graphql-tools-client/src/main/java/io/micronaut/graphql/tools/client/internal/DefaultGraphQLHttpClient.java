@@ -44,17 +44,21 @@ import org.reactivestreams.Publisher;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 
 /**
- * Sends the requests of {@link GraphQLHttpClient} over a Micronaut HTTP client that the registry owns.
+ * Sends the requests of {@link GraphQLHttpClient} over a Micronaut HTTP client. Its transport lifecycle is set by the caller that
+ * creates this client.
  */
 @Internal
-public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
+public class DefaultGraphQLHttpClient implements GraphQLHttpClient {
 
     static final ClientRequestObserver[] EMPTY_OBSERVERS = new ClientRequestObserver[0];
     private static final Argument<byte[]> BYTES = Argument.of(byte[].class);
@@ -65,6 +69,8 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
     private final String path;
     private final CookieJar.Limits cookieLimits;
     private final ClientRequestObserver[] observers;
+    private final Map<String, String> defaultSessionHeaders;
+    private final Clock sessionClock;
 
     /**
      * Creates a client.
@@ -88,12 +94,19 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
 
     DefaultGraphQLHttpClient(HttpClient transport, GraphQLCodec codec, String endpoint, String path, CookieJar.Limits cookieLimits,
                              ClientRequestObserver[] observers) {
+        this(transport, codec, endpoint, path, cookieLimits, observers, Map.of(), Clock.systemUTC());
+    }
+
+    DefaultGraphQLHttpClient(HttpClient transport, GraphQLCodec codec, String endpoint, String path, CookieJar.Limits cookieLimits,
+                             ClientRequestObserver[] observers, Map<String, String> defaultSessionHeaders, Clock sessionClock) {
         this.transport = transport;
         this.codec = codec;
         this.endpoint = endpoint;
         this.path = path;
         this.cookieLimits = cookieLimits;
         this.observers = observers;
+        this.defaultSessionHeaders = immutableHeaders(defaultSessionHeaders);
+        this.sessionClock = Objects.requireNonNull(sessionClock, "sessionClock");
     }
 
     static ClientRequestObserver[] snapshotObservers(List<ClientRequestObserver> observers) {
@@ -117,7 +130,39 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
 
     @Override
     public GraphQLSession newSession(Map<String, String> headers, List<GraphQLSession.Cookie> cookies) {
-        return new DefaultGraphQLSession(this, path, headers, cookies, Clock.systemUTC());
+        Map<String, String> sessionHeaders = headers;
+        if (defaultSessionHeaders.isEmpty()) {
+            return new DefaultGraphQLSession(this, path, sessionHeaders, cookies, sessionClock);
+        }
+        if (!headers.isEmpty()) {
+            LinkedHashMap<String, String> merged = new LinkedHashMap<>(defaultSessionHeaders);
+            headers.forEach((name, value) -> {
+                if (name == null) {
+                    throw new IllegalArgumentException("session headers must have names");
+                }
+                merged.keySet().removeIf(defaultName -> defaultName.equalsIgnoreCase(name));
+                merged.put(name, value);
+            });
+            sessionHeaders = merged;
+        } else {
+            sessionHeaders = defaultSessionHeaders;
+        }
+        return new DefaultGraphQLSession(this, path, sessionHeaders, cookies, sessionClock);
+    }
+
+    static Map<String, String> immutableHeaders(Map<String, String> headers) {
+        Objects.requireNonNull(headers, "sessionHeaders must not be null");
+        LinkedHashMap<String, String> copy = new LinkedHashMap<>();
+        headers.forEach((name, value) -> {
+            if (name == null || name.isBlank()) {
+                throw new IllegalArgumentException("sessionHeaders must contain non-empty header names");
+            }
+            if (value == null) {
+                throw new IllegalArgumentException("sessionHeaders must not contain null values");
+            }
+            copy.put(name, value);
+        });
+        return Collections.unmodifiableMap(copy);
     }
 
     CookieJar.Limits cookieLimits() {

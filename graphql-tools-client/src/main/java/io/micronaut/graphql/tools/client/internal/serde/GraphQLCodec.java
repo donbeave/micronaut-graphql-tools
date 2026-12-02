@@ -31,6 +31,7 @@ import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Encodes requests and decodes responses with the application's Micronaut Serialization {@link ObjectMapper}. It fails when it is
@@ -53,6 +54,21 @@ public final class GraphQLCodec {
                     + "Add the module io.micronaut.serde:micronaut-serde-jackson, which provides the JSON mapper of the client.");
         }
         this.mapper = mappers.get();
+    }
+
+    /**
+     * Creates a codec for a programmatic client.
+     *
+     * @param mapper the mapper
+     * @return the codec
+     */
+    @Internal
+    public static GraphQLCodec create(ObjectMapper mapper) {
+        return new GraphQLCodec(Objects.requireNonNull(mapper, "mapper"));
+    }
+
+    private GraphQLCodec(ObjectMapper mapper) {
+        this.mapper = mapper;
     }
 
     /**
