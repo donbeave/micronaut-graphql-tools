@@ -248,13 +248,14 @@ final class ExecutionExpectation {
             int value = 0
             for (int count = 0; count < 4; count++) {
                 char digit = source.charAt(index++)
+                int codePoint = (int) digit
                 int hex
-                if (digit >= ('0' as char) && digit <= ('9' as char)) {
-                    hex = digit - ('0' as char)
-                } else if (digit >= ('a' as char) && digit <= ('f' as char)) {
-                    hex = digit - ('a' as char) + 10
-                } else if (digit >= ('A' as char) && digit <= ('F' as char)) {
-                    hex = digit - ('A' as char) + 10
+                if (codePoint >= 48 && codePoint <= 57) {
+                    hex = codePoint - 48
+                } else if (codePoint >= 97 && codePoint <= 102) {
+                    hex = codePoint - 97 + 10
+                } else if (codePoint >= 65 && codePoint <= 70) {
+                    hex = codePoint - 65 + 10
                 } else {
                     throw invalidJson()
                 }
