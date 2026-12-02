@@ -32,6 +32,7 @@ import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.codegen.RootContracts
 import io.micronaut.graphql.tools.codegen.TypeContracts
 import io.micronaut.graphql.tools.codegen.UnmappedScalars
+import org.apache.maven.model.io.xpp3.MavenXpp3Reader
 import org.apache.maven.plugin.MojoFailureException
 import org.apache.maven.plugin.testing.MojoRule
 import org.junit.Rule
@@ -88,9 +89,10 @@ class GenerateMojoSpec extends Specification {
     }
 
     def "every option of a configuration reaches the options record"() {
-        when:
+        given:
         def built = MojoProject.create(rule, dir, '''
             <language>KOTLIN</language>
+            <mode>SERVER</mode>
             <compatibility>THIRD_PARTY_CODEGEN</compatibility>
             <packageName>example.api</packageName>
             <modelPackage>example.m</modelPackage>
@@ -124,6 +126,10 @@ class GenerateMojoSpec extends Specification {
             <parameterizedFieldResolvers>false</parameterizedFieldResolvers>
             <interfaceContracts>true</interfaceContracts>
             <typeMappings><Date>java.time.LocalDate</Date><Book.title>example.Title</Book.title></typeMappings>
+            <typeMappingsFromDependencies>false</typeMappingsFromDependencies>
+            <scalarWireForms><Moment>EPOCH_MILLIS</Moment></scalarWireForms>
+            <unmappedScalars>OBJECT</unmappedScalars>
+            <scalarCodecs><Color>example.ColorCodec</Color></scalarCodecs>
             <nameConstants>TYPES</nameConstants>
             <includes><include>**/*.gql</include></includes>
             <excludes><exclude>**/draft/**</exclude></excludes>
@@ -143,8 +149,13 @@ class GenerateMojoSpec extends Specification {
             <duplicateOperations>DEDUPLICATE</duplicateOperations>
             <deprecatedRequiredInputs>ALLOW</deprecatedRequiredInputs>
         ''')
+        def optionNames = Options.recordComponents*.name as Set
+        def pom = Files.newBufferedReader(dir.resolve('pom.xml')).withCloseable { new MavenXpp3Reader().read(it) }
+        def plugin = pom.build.plugins.find { it.artifactId == 'micronaut-graphql-tools-maven-plugin' }
 
-        then:
+        expect:
+        (plugin.configuration.children*.name as Set) == optionNames
+        (built.mojo.optionMap().keySet().collect { it.tokenize('.')[0] } as Set) == optionNames
         built.mojo.options() == Options.builder()
                 .language(Language.KOTLIN).compatibility(Compatibility.THIRD_PARTY_CODEGEN).mode(Mode.SERVER).packageName('example.api').modelPackage('example.m')
                 .resolverPackage('example.r').namesPackage('example.n').generatedAnnotation('jakarta.annotation.Generated')
@@ -159,7 +170,8 @@ class GenerateMojoSpec extends Specification {
                 .modelAnnotations(['example.Documented'])
                 .typeContracts(TypeContracts.PER_FIELD).resolverFields(['Book.author', '@lazy']).parameterizedFieldResolvers(false)
                 .interfaceContracts(true)
-                .typeMappings([Date: 'java.time.LocalDate', 'Book.title': 'example.Title'])
+                .typeMappings([Date: 'java.time.LocalDate', 'Book.title': 'example.Title']).typeMappingsFromDependencies(false)
+                .scalarWireForms([Moment: 'EPOCH_MILLIS']).unmappedScalars(UnmappedScalars.OBJECT).scalarCodecs([Color: 'example.ColorCodec'])
                 .nameConstants(NameConstants.TYPES).includes(['**/*.gql']).excludes(['**/draft/**'])
                 .commentsAsDescriptions(true).operationIncludes(['ops/**/*.graphql']).operationExcludes(['**/draft/**'])
                 .generateInterface(true).clientStyle(ClientStyle.APOLLO_LEGACY).clientPackageLayout(ClientPackageLayout.SPLIT)
