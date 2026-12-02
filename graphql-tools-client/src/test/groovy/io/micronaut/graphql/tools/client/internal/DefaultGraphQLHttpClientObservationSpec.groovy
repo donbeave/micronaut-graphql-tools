@@ -215,6 +215,29 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         !cancelThread.isAlive()
     }
 
+    void "a synchronous future continuation sees the published outcome"() {
+        given:
+        def observer = new RecordingObserver()
+        def publisher = new DelayedPublisher()
+        def transport = Mock(HttpClient)
+        1 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> publisher
+        def client = client(transport, observer)
+
+        when:
+        CompletableFuture<?> future = client.executeAsync(request('Lookup', OperationType.QUERY))
+        def callbackOutcomes = new AtomicReference<List<ClientRequestOutcome>>()
+        def dependent = future.thenApply { result ->
+            callbackOutcomes.set(new ArrayList<>(observer.outcomes))
+            result
+        }
+        publisher.respond()
+
+        then:
+        callbackOutcomes.get() == [ClientRequestOutcome.SUCCESS]
+        observer.outcomes == [ClientRequestOutcome.SUCCESS]
+        dependent.get(1, TimeUnit.SECONDS).data() == [a: 1]
+    }
+
     void "an observer cannot cancel a successful transport result from its end hook"() {
         given:
         def observer = new ReentrantCancellationObserver()
