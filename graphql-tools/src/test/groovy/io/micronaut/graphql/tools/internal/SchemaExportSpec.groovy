@@ -160,7 +160,7 @@ class SchemaExportSpec extends Specification {
         }
 
         when:
-        SchemaExportDocuments documents = SchemaExport.render(protectedSchema, JsonMapper.createDefault())
+        SchemaExportDocuments documents = SchemaExport.render(protectedSchema, jsonMapper())
 
         then:
         documents.introspectionJson().contains('"__schema"')
