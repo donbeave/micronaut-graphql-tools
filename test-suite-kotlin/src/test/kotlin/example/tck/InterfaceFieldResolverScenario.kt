@@ -206,7 +206,7 @@ data class FieldResolverShelf(
 @Requires(property = "tck.scenario", value = SCENARIO)
 class FieldResolverBookListBlockResolver {
     fun subtitle(block: FieldResolverBookListBlock, environment: DataFetchingEnvironment): String =
-        "localContext=${environment.localContext}"
+        "localContext=${environment.getLocalContext<String>()}"
 }
 
 @Introspected
