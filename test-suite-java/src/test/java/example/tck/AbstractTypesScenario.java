@@ -194,17 +194,14 @@ public final class AbstractTypesScenario {
     }
 
     public interface AbstractTypesWrapper {
-    }
-
-    @GraphQLType
-    public interface AbstractTypesMarked extends AbstractTypesWrapper {
         String getLabel();
     }
 
     @GraphQLType
-    public interface AbstractTypesStamped extends AbstractTypesWrapper {
-        String getLabel();
-    }
+    public interface AbstractTypesMarked extends AbstractTypesWrapper {}
+
+    @GraphQLType
+    public interface AbstractTypesStamped extends AbstractTypesWrapper {}
 
     @GraphQLType(AbstractTypesMarked.class)
     @Introspected

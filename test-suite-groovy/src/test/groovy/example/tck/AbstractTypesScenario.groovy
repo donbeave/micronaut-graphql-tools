@@ -140,19 +140,16 @@ class AbstractTypesShelfPayload {
 
 @CompileStatic
 interface AbstractTypesWrapper {
-}
-
-@CompileStatic
-@GraphQLType
-interface AbstractTypesMarked extends AbstractTypesWrapper {
     String getLabel()
 }
 
 @CompileStatic
 @GraphQLType
-interface AbstractTypesStamped extends AbstractTypesWrapper {
-    String getLabel()
-}
+interface AbstractTypesMarked extends AbstractTypesWrapper {}
+
+@CompileStatic
+@GraphQLType
+interface AbstractTypesStamped extends AbstractTypesWrapper {}
 
 @CompileStatic
 @Introspected

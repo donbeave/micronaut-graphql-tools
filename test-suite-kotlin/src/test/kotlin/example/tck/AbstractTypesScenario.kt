@@ -86,17 +86,15 @@ data class AbstractTypesPlainUnknownError(val message: String = "unknown") : Abs
 @Introspected
 data class AbstractTypesShelfPayload(val error: AbstractTypesShelfError)
 
-interface AbstractTypesWrapper
-
-@GraphQLType
-interface AbstractTypesMarked : AbstractTypesWrapper {
+interface AbstractTypesWrapper {
     val label: String
 }
 
 @GraphQLType
-interface AbstractTypesStamped : AbstractTypesWrapper {
-    val label: String
-}
+interface AbstractTypesMarked : AbstractTypesWrapper
+
+@GraphQLType
+interface AbstractTypesStamped : AbstractTypesWrapper
 
 @Introspected
 @GraphQLType(AbstractTypesMarked::class)
