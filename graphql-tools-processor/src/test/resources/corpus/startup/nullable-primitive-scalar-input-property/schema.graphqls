@@ -1,0 +1,9 @@
+scalar Count
+
+type Query {
+  repeat(input: RepeatInput): String
+}
+
+input RepeatInput {
+  times: Count
+}
