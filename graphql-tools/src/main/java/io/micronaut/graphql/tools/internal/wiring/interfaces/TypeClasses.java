@@ -78,16 +78,31 @@ final class TypeClasses {
      * @param declaredClass  the Java type that the field declares for the union or interface
      * @param mappingContext where the failure is reported
      * @return its class: the dictionary entry, else the derived class, else the permitted subclass of a sealed
-     * {@code declaredClass}, else {@code null}
+     * {@code declaredClass} or of a sealed type that it extends, else {@code null}
      * @throws AmbiguousTypeClassException if no dictionary entry exists and several classes match
      */
     @Nullable
     Class<?> find(TypeDefinition<?> type, Class<?> declaredClass, MappingContext mappingContext) {
         Class<?> found = find(type, mappingContext);
-        if (found != null || !declaredClass.isSealed()) {
+        if (found != null || !hasSealedAncestor(declaredClass)) {
             return found;
         }
         return findPermitted(type, declaredClass, mappingContext);
+    }
+
+    // An open type that extends a sealed type is a member of the sealed hierarchy: its implementations are the introspected
+    // classes it is assignable from, as for the sealed type itself
+    private static boolean hasSealedAncestor(Class<?> type) {
+        if (type.isSealed()) {
+            return true;
+        }
+        for (Class<?> parent : type.getInterfaces()) {
+            if (hasSealedAncestor(parent)) {
+                return true;
+            }
+        }
+        Class<?> superclass = type.getSuperclass();
+        return superclass != null && hasSealedAncestor(superclass);
     }
 
     // Every subclass of a sealed type is one of its permitted subclasses, so the introspected classes that the sealed type
