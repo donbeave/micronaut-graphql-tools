@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Keeps the names of the Spock specs and of the Java test methods consistent.
 
-A Groovy test class is named `*Spec` (a Spock specification, or the abstract base of one), never `*Test`. The one exception is a class that
-the guide includes with `snippet::`: the macro looks the class up by the same name in the Java, Kotlin and Groovy suites, so the Groovy
-class keeps the `*Test` name of its Java and Kotlin twins.
+A Groovy test class is named `*Spec` (a Spock specification, or the abstract base of one), never `*Test`. The only current
+exception is `test-suite-groovy/src/test/groovy/example/observability/ObservabilityTest.groovy`, pending its site-file coordination.
 A Java test method is a short sentence such as `rejectsAnUnknownUser`, never `testX`.
 
   check-test-names.py            fails and lists every name that breaks the rule
@@ -34,18 +33,8 @@ METHODS = {
 }
 
 GROOVY_TEST_CLASS = re.compile(r"^[\w/.-]*src/test/groovy/.*?(\w+)Test\.groovy$")
+GROOVY_TEST_EXCEPTIONS = {"test-suite-groovy/src/test/groovy/example/observability/ObservabilityTest.groovy"}
 JAVA_TEST_METHOD = re.compile(r"\bvoid (test[A-Z]\w*)\(")
-
-
-SNIPPET = re.compile(r"snippet::([\w.]+)\[")
-
-
-def snippet_classes(files):
-    names = set()
-    for f in files:
-        if f.startswith("src/main/docs/") and f.endswith(".adoc"):
-            names.update(SNIPPET.findall(Path(f).read_text()))
-    return names
 
 
 def tracked():
@@ -58,11 +47,10 @@ def main():
     files = tracked()
     problems = []
 
-    included = snippet_classes(files)
     groovy = {}
     for f in files:
         m = GROOVY_TEST_CLASS.match(f)
-        if m and f.split("src/test/groovy/")[1][: -len(".groovy")].replace("/", ".") not in included:
+        if m and f not in GROOVY_TEST_EXCEPTIONS:
             groovy[m.group(1) + "Test"] = m.group(1) + "Spec"
             problems.append(f"{f}: a Groovy test class is named *Spec")
 
