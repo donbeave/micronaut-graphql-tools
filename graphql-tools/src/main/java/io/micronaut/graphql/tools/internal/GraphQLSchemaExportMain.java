@@ -15,8 +15,10 @@
  */
 package io.micronaut.graphql.tools.internal;
 
+import graphql.GraphQL;
 import graphql.schema.GraphQLSchema;
 import io.micronaut.context.ApplicationContext;
+import io.micronaut.context.BeanContext;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.json.JsonMapper;
 
@@ -30,6 +32,16 @@ public final class GraphQLSchemaExportMain {
     private GraphQLSchemaExportMain() {
     }
 
+    /**
+     * The schema that serves requests: the {@link GraphQL} engine applies builder customizers and may replace the schema bean.
+     *
+     * @param context the started application context
+     * @return the schema of the {@link GraphQL} engine
+     */
+    static GraphQLSchema engineSchema(BeanContext context) {
+        return context.getBean(GraphQL.class).getGraphQLSchema();
+    }
+
     public static void main(String[] args) throws IOException {
         if (args.length != 1) {
             throw new IllegalArgumentException("Expected one schema export output directory.");
@@ -37,7 +49,7 @@ public final class GraphQLSchemaExportMain {
         Path outputDirectory = Path.of(args[0]).toAbsolutePath();
         SchemaExport.clearOutputFiles(outputDirectory);
         try (ApplicationContext context = ApplicationContext.run()) {
-            GraphQLSchema schema = context.getBean(GraphQLSchema.class);
+            GraphQLSchema schema = engineSchema(context);
             JsonMapper jsonMapper = context.getBean(JsonMapper.class);
             SchemaExport.write(schema, jsonMapper, outputDirectory);
         } catch (IOException | RuntimeException | Error failure) {
