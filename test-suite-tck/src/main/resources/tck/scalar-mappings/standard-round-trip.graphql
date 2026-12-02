@@ -1,0 +1,21 @@
+query ($date: LocalDate!, $instant: Instant!, $json: JSON, $month: YearMonth, $duration: Duration!) {
+  event { day at payload }
+  echoDate(date: "2026-12-24")
+  echoDates(dates: ["2026-12-24", "2027-01-01"])
+  echoDateTime(value: "2026-12-24T10:15:30")
+  echoOffset(value: "2026-12-24T10:15:30+01:00")
+  echoInstant: scalarEchoInstant(value: "2026-12-24T10:15:30Z")
+  echoMonth(value: "2026-12")
+  echoDuration(value: "PT1H30M")
+  echoJson: scalarEchoJson(data: {a: 1, b: [true, null, "x", 2.5]})
+  echoAnyJson: scalarEchoJson(data: [1, "two"])
+  echoUuid(id: "123e4567-e89b-12d3-a456-426614174000")
+  echoUrl(url: "https://example.org/a?b=c")
+  echoCount(count: 3)
+  echoPrice(price: 2.5)
+  echoDateVariable: echoDate(date: $date)
+  echoInstantVariable: scalarEchoInstant(value: $instant)
+  echoJsonVariable: scalarEchoJson(data: $json)
+  echoMonthVariable: echoMonth(value: $month)
+  echoDurationVariable: echoDuration(value: $duration)
+}

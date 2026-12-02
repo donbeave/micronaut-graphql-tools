@@ -2,6 +2,8 @@
 # A suite without fixtures for a scenario lists it, with a reason, in its tck-exemptions.txt (the list only shrinks).
 arguments
 return-types
+scalar-mappings
+scalar-mappings-renamed
 abstract-types
 errors
 data-loader

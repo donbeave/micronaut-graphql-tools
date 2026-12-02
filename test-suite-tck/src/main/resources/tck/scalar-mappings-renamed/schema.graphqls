@@ -1,0 +1,6 @@
+scalar Date
+
+extend type Query {
+  renamedDate(date: Date!): Date!
+  renamedInstant(value: Instant!): Instant!
+}

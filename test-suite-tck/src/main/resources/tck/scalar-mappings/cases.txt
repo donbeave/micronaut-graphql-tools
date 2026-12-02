@@ -1,0 +1,13 @@
+standard-round-trip
+standard-input-object
+mapped-fields
+mapped-round-trip
+mapped-input-object
+mapped-subclass
+mapped-primitive
+json-bean
+float-measurement
+float-root-values
+float-input-values
+invalid-date-variable
+invalid-positive-int
