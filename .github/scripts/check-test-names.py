@@ -3,8 +3,9 @@
 
 A Groovy class under `src/test/groovy` is named `*Spec` (a Spock specification, or the abstract base of one), never `*Test`. The one
 exception is a class that the guide includes from a test source set with `snippet::`: the macro looks the class up by the same name in
-the Java, Kotlin and Groovy suites, so the Groovy class keeps the `*Test` name of its Java and Kotlin twins. Java and Kotlin test methods
-in test source sets are short sentences such as `rejectsAnUnknownUser`, never `testX`.
+the Java, Kotlin and Groovy suites, so the Groovy class keeps the `*Test` name of its Java and Kotlin twins. The Groovy `serdeTest` source
+set intentionally keeps matching `*Test` names across languages, so it is outside this check. Java and Kotlin test methods in test
+source sets are short sentences such as `rejectsAnUnknownUser`, never `testX`.
 
   check-test-names.py            fails and lists every name that breaks the rule
   check-test-names.py --rename   renames them in place (git mv for files) and rewrites the references
@@ -34,7 +35,7 @@ METHODS = {
 }
 
 GROOVY_TEST_CLASS = re.compile(r"^[\w/.-]*src/test/groovy/.*?(\w+)Test\.groovy$")
-TEST_SOURCE = re.compile(r"/src/[^/]*test[^/]*/(?:java|kotlin)/", re.IGNORECASE)
+TEST_SOURCE = re.compile(r"(?:^|/)src/[^/]*test[^/]*/(?:java|kotlin)/", re.IGNORECASE)
 TEST_METHOD = re.compile(r"\b(?:void|fun)\s+(test[A-Z]\w*)\s*\(")
 
 
@@ -86,7 +87,7 @@ def main():
             print(f"::error title=check-test-names::{p}")
         if problems:
             sys.exit(1)
-        print("check-test-names: every Spock class is a *Spec or included from test sources, and no Java or Kotlin test method is named testX")
+        print("check-test-names: src/test/groovy classes are *Spec or included from test sources, and no Java or Kotlin test method is named testX")
         return
 
     for f in files:
