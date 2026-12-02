@@ -262,7 +262,8 @@ class CorpusRunnerSpec extends Specification {
 
     void "update mode rejects an execution result whose JSON keys collide after serialization before writing any golden"() {
         given:
-        Path root = corpus(['runtime.txt': UNBOUND.line() + '\n', 'execution.json': '{"data":{"value":"old"}}\n'],
+        Path root = corpus(['runtime.txt': UNBOUND.line() + '\n', 'compile.txt': UNBOUND.line() + '\n',
+                            'execution.json': '{"data":{"value":"old"}}\n'],
                 'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
         CorpusCase c = new Corpus(root).byName('a')
         Map<Object, Object> collidingKeys = new LinkedHashMap<>()
@@ -282,7 +283,8 @@ class CorpusRunnerSpec extends Specification {
 
     void "update mode rejects a non-finite execution result before writing any golden"() {
         given:
-        Path root = corpus(['runtime.txt': UNBOUND.line() + '\n', 'execution.json': '{"data":{"value":"old"}}\n'],
+        Path root = corpus(['runtime.txt': UNBOUND.line() + '\n', 'compile.txt': UNBOUND.line() + '\n',
+                            'execution.json': '{"data":{"value":"old"}}\n'],
                 'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
         CorpusCase c = new Corpus(root).byName('a')
         Verdict actual = Verdict.bound(null, null, [data: [value: Double.NaN]])
