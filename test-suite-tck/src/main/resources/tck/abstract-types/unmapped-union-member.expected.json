@@ -3,8 +3,8 @@
   "errors": [
     {
       "message": "@any",
-      "locations": [{ "line": 3, "column": 5 }],
-      "path": ["unknown", "error"]
+      "path": ["unknown", "error"],
+      "extensions": { "classification": "DataFetchingException" }
     }
   ]
 }

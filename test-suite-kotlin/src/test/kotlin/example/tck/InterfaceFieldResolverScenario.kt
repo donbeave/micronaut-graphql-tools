@@ -128,6 +128,9 @@ data class FieldResolverCoordinateText(
 ) : FieldResolverCoordinateSection
 
 @Introspected
+data class FieldResolverCoordinateMedia(override val title: String = "Cover") : FieldResolverCoordinateSection
+
+@Introspected
 data class FieldResolverBookPage(val id: String)
 
 @Singleton
@@ -142,16 +145,12 @@ class FieldResolverBookPageResolver {
         }
 }
 
-@GraphQLTypeResolver(FieldResolverCoordinateSection::class)
-interface FieldResolverCoordinateResolverContract {
-    @GraphQLSchemaCoordinate("InterfaceResolverCoordinateSection.summary")
-    fun summary(section: FieldResolverCoordinateSection): String
-}
-
 @Singleton
+@GraphQLTypeResolver(FieldResolverCoordinateSection::class)
 @Requires(property = "tck.scenario", value = SCENARIO)
-class FieldResolverCoordinateSectionResolver : FieldResolverCoordinateResolverContract {
-    override fun summary(section: FieldResolverCoordinateSection): String = "Contract summary of ${section.title}"
+class FieldResolverCoordinateSectionResolver {
+    @GraphQLSchemaCoordinate("InterfaceResolverCoordinateSection.summary")
+    fun summary(section: FieldResolverCoordinateSection): String = "Coordinate summary of ${section.title}"
 }
 
 interface FieldResolverBlock {
@@ -232,6 +231,7 @@ class InterfaceFieldResolverMappings : TckTypeMappings {
             .registerType("InterfaceResolverVideo", FieldResolverVideo::class.java)
             .registerType("InterfaceResolverPodcast", FieldResolverPodcast::class.java)
             .registerType("InterfaceResolverCoordinateText", FieldResolverCoordinateText::class.java)
+            .registerType("InterfaceResolverCoordinateMedia", FieldResolverCoordinateMedia::class.java)
             .registerType("InterfaceResolverBookListBlock", FieldResolverBookListBlock::class.java)
             .registerType("InterfaceResolverBannerBlock", FieldResolverBannerBlock::class.java)
     }
@@ -258,7 +258,7 @@ class InterfaceFieldResolverQueries {
         if (id == "p1") FieldResolverPodcast() else FieldResolverVideo()
 
     fun interfaceResolverCoordinateSections(): List<FieldResolverCoordinateSection> =
-        listOf(FieldResolverCoordinateText())
+        listOf(FieldResolverCoordinateText(), FieldResolverCoordinateMedia())
 
     fun interfaceResolverBook(id: String): FieldResolverBookPage = FieldResolverBookPage(id)
 

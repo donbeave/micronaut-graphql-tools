@@ -75,6 +75,11 @@ type InterfaceResolverCoordinateText implements InterfaceResolverCoordinateSecti
   text: String!
 }
 
+type InterfaceResolverCoordinateMedia implements InterfaceResolverCoordinateSection {
+  title: String!
+  summary: String!
+}
+
 type InterfaceResolverShelf {
   blocks: [InterfaceResolverBlock!]!
   hasNext: Boolean!

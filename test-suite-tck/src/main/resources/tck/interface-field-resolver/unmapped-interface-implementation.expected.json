@@ -3,8 +3,8 @@
   "errors": [
     {
       "message": "@any",
-      "locations": [{ "line": 3, "column": 5 }],
-      "path": ["interfaceResolverBook", "sections", 1]
+      "path": ["interfaceResolverBook", "sections", 1],
+      "extensions": { "classification": "DataFetchingException" }
     }
   ]
 }

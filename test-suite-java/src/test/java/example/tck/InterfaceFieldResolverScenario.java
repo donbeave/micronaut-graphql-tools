@@ -236,6 +236,16 @@ public final class InterfaceFieldResolverScenario {
     }
 
     @Introspected
+    public static final class CoordinateMedia implements CoordinateSection {
+        private final String title = "Cover";
+
+        @Override
+        public String getTitle() {
+            return title;
+        }
+    }
+
+    @Introspected
     public static final class BookPage {
         private final String id;
 
@@ -260,18 +270,13 @@ public final class InterfaceFieldResolverScenario {
         }
     }
 
-    @GraphQLTypeResolver(CoordinateSection.class)
-    public interface CoordinateSectionResolverContract {
-        @GraphQLSchemaCoordinate("InterfaceResolverCoordinateSection.summary")
-        String summary(CoordinateSection section);
-    }
-
     @Singleton
+    @GraphQLTypeResolver(CoordinateSection.class)
     @Requires(property = "tck.scenario", value = SCENARIO)
-    public static class CoordinateSectionResolver implements CoordinateSectionResolverContract {
-        @Override
+    public static class CoordinateSectionResolver {
+        @GraphQLSchemaCoordinate("InterfaceResolverCoordinateSection.summary")
         public String summary(CoordinateSection section) {
-            return "Contract summary of " + section.getTitle();
+            return "Coordinate summary of " + section.getTitle();
         }
     }
 
@@ -412,6 +417,7 @@ public final class InterfaceFieldResolverScenario {
                     .registerType("InterfaceResolverVideo", Video.class)
                     .registerType("InterfaceResolverPodcast", Podcast.class)
                     .registerType("InterfaceResolverCoordinateText", CoordinateText.class)
+                    .registerType("InterfaceResolverCoordinateMedia", CoordinateMedia.class)
                     .registerType("InterfaceResolverBookListBlock", BookListBlock.class)
                     .registerType("InterfaceResolverBannerBlock", BannerBlock.class);
         }
@@ -446,7 +452,7 @@ public final class InterfaceFieldResolverScenario {
         }
 
         public List<CoordinateSection> interfaceResolverCoordinateSections() {
-            return List.of(new CoordinateText());
+            return List.of(new CoordinateText(), new CoordinateMedia());
         }
 
         public BookPage interfaceResolverBook(String id) {

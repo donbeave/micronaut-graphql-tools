@@ -4,12 +4,12 @@
   }
   access: abstractTypesPlainAuthorError(access: true) {
     __typename
-    ... on AbstractTypesPlainAccessError { code message }
-    ... on AbstractTypesPlainServerError { code message }
+    ... on AbstractTypesPlainAccessError { accessCode: code message }
+    ... on AbstractTypesPlainServerError { serverCode: code message }
   }
   server: abstractTypesPlainAuthorError(access: false) {
     __typename
-    ... on AbstractTypesPlainAccessError { code message }
-    ... on AbstractTypesPlainServerError { code message }
+    ... on AbstractTypesPlainAccessError { accessCode: code message }
+    ... on AbstractTypesPlainServerError { serverCode: code message }
   }
 }

@@ -149,6 +149,12 @@ class FieldResolverCoordinateText implements FieldResolverCoordinateSection {
 
 @CompileStatic
 @Introspected
+class FieldResolverCoordinateMedia implements FieldResolverCoordinateSection {
+    final String title = 'Cover'
+}
+
+@CompileStatic
+@Introspected
 class FieldResolverBookPage {
     final String id
 
@@ -171,19 +177,13 @@ class FieldResolverBookPageResolver {
 }
 
 @CompileStatic
-@GraphQLTypeResolver(FieldResolverCoordinateSection)
-interface FieldResolverCoordinateResolverContract {
-    @GraphQLSchemaCoordinate('InterfaceResolverCoordinateSection.summary')
-    String summary(FieldResolverCoordinateSection section)
-}
-
-@CompileStatic
 @Singleton
+@GraphQLTypeResolver(FieldResolverCoordinateSection)
 @Requires(property = 'tck.scenario', value = 'interface-field-resolver')
-class FieldResolverCoordinateSectionResolver implements FieldResolverCoordinateResolverContract {
-    @Override
+class FieldResolverCoordinateSectionResolver {
+    @GraphQLSchemaCoordinate('InterfaceResolverCoordinateSection.summary')
     String summary(FieldResolverCoordinateSection section) {
-        return "Contract summary of ${section.title}"
+        return "Coordinate summary of ${section.title}"
     }
 }
 
@@ -278,6 +278,7 @@ class InterfaceFieldResolverMappings implements TckTypeMappings {
                 .registerType('InterfaceResolverVideo', FieldResolverVideo)
                 .registerType('InterfaceResolverPodcast', FieldResolverPodcast)
                 .registerType('InterfaceResolverCoordinateText', FieldResolverCoordinateText)
+                .registerType('InterfaceResolverCoordinateMedia', FieldResolverCoordinateMedia)
                 .registerType('InterfaceResolverBookListBlock', FieldResolverBookListBlock)
                 .registerType('InterfaceResolverBannerBlock', FieldResolverBannerBlock)
     }
@@ -313,7 +314,7 @@ class InterfaceFieldResolverQueries {
     }
 
     List<FieldResolverCoordinateSection> interfaceResolverCoordinateSections() {
-        return [new FieldResolverCoordinateText()]
+        return [new FieldResolverCoordinateText(), new FieldResolverCoordinateMedia()]
     }
 
     FieldResolverBookPage interfaceResolverBook(String id) {
