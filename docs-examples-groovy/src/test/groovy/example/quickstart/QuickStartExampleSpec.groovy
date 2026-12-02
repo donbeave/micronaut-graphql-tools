@@ -17,17 +17,17 @@ package example.quickstart
 
 import graphql.ExecutionResult
 import graphql.GraphQL
+import graphql.schema.GraphQLSchema
 import io.micronaut.context.ApplicationContext
-import io.micronaut.runtime.server.EmbeddedServer
 import spock.lang.Specification
 
-class QuickStartTest extends Specification {
+abstract class QuickStartExampleSpec extends Specification {
 
     // tag::query[]
     def 'the first query returns the books'() {
         given:
-        EmbeddedServer server = ApplicationContext.run(EmbeddedServer, ['micronaut.server.port': -1])
-        GraphQL graphQL = server.applicationContext.getBean(GraphQL)
+        ApplicationContext context = ApplicationContext.run()
+        GraphQL graphQL = context.getBean(GraphQL)
 
         when:
         ExecutionResult result = graphQL.execute('{ allBooks { id title } }')
@@ -37,8 +37,24 @@ class QuickStartTest extends Specification {
         result.<Map<String, List<Map>>> getData().allBooks.first().title == 'The Fractured Sage'
 
         cleanup:
-        server?.close()
+        context?.close()
     }
     // end::query[]
+
+    // tag::schema-build[]
+    def 'the schema builds'() {
+        given:
+        ApplicationContext context = ApplicationContext.run()
+
+        when:
+        GraphQLSchema schema = context.getBean(GraphQLSchema) // getting it builds the schema
+
+        then:
+        schema.queryType.getFieldDefinition('allBooks') != null
+
+        cleanup:
+        context?.close()
+    }
+    // end::schema-build[]
 
 }
