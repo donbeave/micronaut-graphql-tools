@@ -26,20 +26,29 @@ class CorpusExecutionFormatSpec extends Specification {
     @TempDir
     Path dir
 
-    void "an execution query and startup message assertion are valid optional case inputs"() {
+    void "layout validation accepts execution and startup message inputs on separate cases"() {
         given:
         write('corpus-divergences.txt', 'max-entries: 0\n')
         write('corpus-soundness-exceptions.txt', 'max-entries: 0\n')
         write('corpus-language-differences.txt', 'max-entries: 0\n')
-        write('rename/case.properties', 'description=rename\nmessage-contains=Expected failure detail\n')
-        write('rename/schema.graphqls', 'type Query { value: String }\n')
-        write('rename/java/example/Resolver.java', 'package example; class Resolver { }\n')
-        write('rename/execution.graphql', '{ value }\n')
-        write('rename/expected/runtime.txt', 'ok\n')
-        write('rename/expected/execution.json', '{"data":{"value":"ready"}}\n')
+        write('execution/case.properties', 'description=execution query\n')
+        write('execution/schema.graphqls', 'type Query { value: String }\n')
+        write('execution/java/example/Resolver.java', 'package example; class Resolver { }\n')
+        write('execution/execution.graphql', '{ value }\n')
+        write('execution/expected/runtime.txt', 'ok\n')
+        write('execution/expected/execution.json', '{"data":{"value":"ready"}}\n')
+        write('message/case.properties', 'description=startup message\nmessage-contains=Expected failure detail\n')
+        write('message/schema.graphqls', 'type Query { value: String }\n')
+        write('message/java/example/Resolver.java', 'package example; class Resolver { }\n')
+        write('message/expected/runtime.txt', 'field-not-bound Query.value\n')
 
-        expect:
-        new Corpus(dir).problems == []
+        when:
+        Corpus corpus = new Corpus(dir)
+
+        then:
+        corpus.problems == []
+        corpus.byName('execution').messageContains == null
+        corpus.byName('message').executionQuery == null
     }
 
     private void write(String relative, String text) {

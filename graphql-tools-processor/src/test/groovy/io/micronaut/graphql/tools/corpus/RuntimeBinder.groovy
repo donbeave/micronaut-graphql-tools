@@ -31,9 +31,20 @@ import java.util.jar.JarOutputStream
 final class RuntimeBinder implements Binder {
 
     private final boolean introspect
+    private final boolean executeCaseQuery
 
-    RuntimeBinder(boolean introspect = false) {
+    RuntimeBinder() {
+        this(false, true)
+    }
+
+    /** Keeps the original introspection-only mode used by the drift mutation runner. */
+    RuntimeBinder(boolean introspect) {
+        this(introspect, false)
+    }
+
+    RuntimeBinder(boolean introspect, boolean executeCaseQuery) {
         this.introspect = introspect
+        this.executeCaseQuery = executeCaseQuery
     }
 
     @Override
@@ -88,7 +99,8 @@ final class RuntimeBinder implements Binder {
             thread.contextClassLoader = loader
             Map<String, Object> result = (Map<String, Object>) loader.loadClass(CorpusStartup.name)
                     .getMethod('start', Map, List, List, boolean, String)
-                    .invoke(null, corpusCase.config, corpusCase.environments, locations, introspect, corpusCase.executionQuery)
+                    .invoke(null, corpusCase.config, corpusCase.environments, locations, introspect,
+                            executeCaseQuery ? corpusCase.executionQuery : null)
             if (result.containsKey('failure')) {
                 throw new AssertionError("${corpusCase.name} [${request.language.dir}]: the startup failed outside the bindings: ${result.get('failure')}".toString())
             }
