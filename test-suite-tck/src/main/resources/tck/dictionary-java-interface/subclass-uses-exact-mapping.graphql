@@ -1,0 +1,12 @@
+{
+  short: dictionaryMappingEssay(long: false) {
+    __typename
+    ... on DictionaryMappingEssay { title }
+    ... on DictionaryMappingLongEssay { title }
+  }
+  long: dictionaryMappingEssay(long: true) {
+    __typename
+    ... on DictionaryMappingEssay { title }
+    ... on DictionaryMappingLongEssay { title }
+  }
+}

@@ -121,5 +121,4 @@ extend type Query {
   interfaceResolverCoordinateSections: [InterfaceResolverCoordinateSection!]!
   interfaceResolverBook(id: ID!): InterfaceResolverBookPage
   interfaceResolverShelf: InterfaceResolverShelf!
-  interfaceResolverUnknown: InterfaceResolverBefore!
 }

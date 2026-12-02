@@ -450,9 +450,6 @@ public final class InterfaceFieldResolverScenario {
             return new Shelf();
         }
 
-        public BeforeSection interfaceResolverUnknown() {
-            return new UnknownSection();
-        }
     }
 
 }

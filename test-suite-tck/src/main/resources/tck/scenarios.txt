@@ -5,6 +5,7 @@ return-types
 abstract-types
 interface-inheritance
 dictionary-customizers
+dictionary-java-interface
 interface-field-resolver
 errors
 data-loader

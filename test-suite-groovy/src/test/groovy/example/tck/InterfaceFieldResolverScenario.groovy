@@ -316,7 +316,4 @@ class InterfaceFieldResolverQueries {
         return new FieldResolverShelf()
     }
 
-    FieldResolverBeforeSection interfaceResolverUnknown() {
-        return new FieldResolverUnknownSection()
-    }
 }

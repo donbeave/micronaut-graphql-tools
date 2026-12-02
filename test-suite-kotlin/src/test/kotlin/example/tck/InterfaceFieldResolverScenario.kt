@@ -256,5 +256,4 @@ class InterfaceFieldResolverQueries {
 
     fun interfaceResolverShelf(): FieldResolverShelf = FieldResolverShelf()
 
-    fun interfaceResolverUnknown(): FieldResolverBeforeSection = FieldResolverUnknownSection()
 }
