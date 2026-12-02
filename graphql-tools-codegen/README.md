@@ -159,9 +159,11 @@ Reading accepts the other JSON token of the form (a string for a number, a numbe
 | `java.time.Instant`, `java.time.Duration` | `STRING`, `EPOCH_MILLIS`, `EPOCH_SECONDS` | none |
 | `java.time.OffsetDateTime`, `ZonedDateTime`, `LocalDateTime`, `LocalDate`, `LocalTime`, `OffsetTime` | `STRING` (ISO-8601) | none |
 
-Generated codecs for `BigDecimal` and `BigInteger` limit the decoded value text to 512 decimal digits before the JDK number constructor parses it.
-The count includes fractional and exponent digits of a `BigDecimal`; signs, the decimal point and the exponent marker do not count. A value
-above the limit fails with a Serde exception that names the mapped class.
+Generated codecs for `BigDecimal` and `BigInteger` reject decoded value text with more than 512 decimal digits before constructing the mapped value.
+The text count includes fractional and exponent digits of a `BigDecimal`; signs, the decimal point and the exponent marker do not count. A parsed
+`BigDecimal` and its default `STRING` output must also expand to at most 512 plain decimal digits, including a leading zero. The output check runs
+before `toPlainString()` expands the value, so a compact exponent can pass the text limit but fail the expanded-value limit. The limit check throws a
+Serde exception that names the mapped class; the generated request encoder wraps an encoding failure in `GraphQLClientException`.
 
 A class without a preset keeps the form of Micronaut Serialization until `scalarWireForms` names one. The presets are the form
 that `ScalarWireForm.presetOf(className)` returns, and an entry of `scalarWireForms` replaces the preset of its scalar. An entry that

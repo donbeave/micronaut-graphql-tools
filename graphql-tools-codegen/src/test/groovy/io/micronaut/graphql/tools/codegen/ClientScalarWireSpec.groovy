@@ -372,6 +372,100 @@ class ClientScalarWireSpec extends Specification {
         compiled.errors.empty
     }
 
+    @Unroll
+    def "the default STRING codec rejects compact #sign exponents read from a #tokenForm token"() {
+        given:
+        def loader = compilation('first').isolated()
+        def responseType = loader.loadClass('com.example.first.model.EchoEcho')
+        def encodedAmount = tokenForm == 'quoted' ? '"' + exponent + '"' : exponent
+        def response = '{"month":"2020-02","amount":' + encodedAmount +
+                ',"big":1,"moment":"1970-01-01T00:00:00Z","months":[]}'
+
+        when:
+        def result = withMapper(loader) { mapper ->
+            try {
+                mapper.readValue(response, responseType)
+            } catch (Exception e) {
+                return [failure: e, failureMessage: generateMessage(e)]
+            }
+            [failure: null, failureMessage: '']
+        }
+
+        then:
+        result.failure?.class?.name == 'io.micronaut.serde.exceptions.SerdeException'
+        result.failureMessage.contains('java.math.BigDecimal')
+        result.failureMessage.contains('512')
+
+        where:
+        tokenForm | sign       | exponent
+        'quoted'  | 'positive' | '1e+1024'
+        'number'  | 'positive' | '1e+1024'
+        'quoted'  | 'negative' | '1e-1024'
+        'number'  | 'negative' | '1e-1024'
+    }
+
+    @Unroll
+    def "the default STRING codec handles the #boundary expanded BigDecimal digit count"() {
+        given:
+        def loader = compilation('first').isolated()
+        def echo = loader.loadClass('com.example.first.model.Echo')
+        def variables = loader.loadClass('com.example.first.model.EchoVariables')
+        def inputValue = loader.loadClass('io.micronaut.graphql.tools.client.InputValue')
+        def value = new BigDecimal(valueText)
+        def requestVariables = variables.constructors[0].newInstance(YearMonth.of(2020, 2), value, 1L, Instant.EPOCH, inputValue.omitted())
+        def request = echo.getConstructor(variables).newInstance(requestVariables)
+
+        when:
+        def result = withMapper(loader) { mapper ->
+            try {
+                byte[] bytes = request.encodeRequest(mapper)
+                String json = new String(bytes, java.nio.charset.StandardCharsets.UTF_8)
+                String variableJson = SyntheticServer.raw(json, 'variables')
+                String token = SyntheticServer.raw(variableJson, 'amount')
+                String plain = token != null && token.length() >= 2 ? token.substring(1, token.length() - 1) : null
+                String exactPlain = value.toPlainString()
+                [failure: null,
+                 failureMessage: '',
+                 failureTypes: [],
+                 quoted: token != null && token.startsWith('"') && token.endsWith('"'),
+                 exactPlainOutput: plain != null && plain == exactPlain,
+                 digitCount: plain == null ? -1 : plain.replaceAll('[^0-9]', '').length()]
+            } catch (Exception e) {
+                def failureTypes = []
+                for (Throwable cause = e; cause != null; cause = cause.cause) {
+                    failureTypes << cause.class.name
+                }
+                [failure: e, failureMessage: generateMessage(e), failureTypes: failureTypes, quoted: false,
+                 exactPlainOutput: false, digitCount: -1]
+            }
+        }
+
+        then:
+        if (accepted) {
+            assert result.failure == null
+            assert result.quoted
+            assert result.exactPlainOutput
+            assert result.digitCount == expectedDigits
+        } else {
+            assert result.failure?.class?.name == 'io.micronaut.graphql.tools.client.exceptions.GraphQLClientException'
+            assert result.failureTypes.contains('io.micronaut.serde.exceptions.SerdeException')
+            assert result.failureMessage.contains('java.math.BigDecimal')
+            assert result.failureMessage.contains('512')
+        }
+
+        where:
+        boundary                     | valueText | accepted | expectedDigits
+        'positive boundary'          | '1e+511'  | true     | 512
+        'negative boundary'          | '1e-511'  | true     | 512
+        'positive overflow'          | '1e+512'  | false    | 513
+        'negative overflow'          | '1e-512'  | false    | 513
+        'large positive overflow'    | '1e+1024' | false    | 1025
+        'large negative overflow'    | '1e-1024' | false    | 1025
+        'negative scale zero'        | '0e+600'  | true     | 1
+        'positive scale zero boundary' | '0e-511' | true     | 512
+        'positive scale zero overflow' | '0e-512' | false    | 513
+    }
+
     private static String generateMessage(Throwable e) {
         def messages = []
         for (Throwable t = e; t != null; t = t.cause) {

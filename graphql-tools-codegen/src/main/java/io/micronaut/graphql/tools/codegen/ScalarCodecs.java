@@ -36,6 +36,7 @@ final class ScalarCodecs {
     private static final ClassName SCALAR_CODEC = ClassName.get("io.micronaut.graphql.tools.client", "ScalarCodec");
     private static final ClassName ENCODER = ClassName.get("io.micronaut.serde", "Encoder");
     private static final ClassName DECODER = ClassName.get("io.micronaut.serde", "Decoder");
+    private static final ClassName SERDE_EXCEPTION = ClassName.get("io.micronaut.serde.exceptions", "SerdeException");
     private static final ClassName SINGLETON = ClassName.get("jakarta.inject", "Singleton");
     private static final ClassName FORMATTER = ClassName.get("java.time.format", "DateTimeFormatter");
     private static final ClassName TEMPORAL = ClassName.get("java.time.temporal", "TemporalAccessor");
@@ -95,6 +96,9 @@ final class ScalarCodecs {
         if (isBigNumber(scalar.className())) {
             spec.addMethod(bigNumberDigitCheck());
         }
+        if (isBigDecimal(scalar.className())) {
+            spec.addMethod(bigDecimalPlainDigitCheck());
+        }
         return spec;
     }
 
@@ -104,6 +108,10 @@ final class ScalarCodecs {
 
     private static boolean isBigNumber(String className) {
         return className.equals("java.math.BigDecimal") || className.equals("java.math.BigInteger");
+    }
+
+    private static boolean isBigDecimal(String className) {
+        return className.equals("java.math.BigDecimal");
     }
 
     private static MethodSpec bigNumberDigitCheck() {
@@ -127,6 +135,26 @@ final class ScalarCodecs {
                 .build();
     }
 
+    private static MethodSpec bigDecimalPlainDigitCheck() {
+        ClassName bigDecimal = ClassName.get("java.math", "BigDecimal");
+        return MethodSpec.methodBuilder("checkPlainDigitLimit")
+                .addModifiers(Modifier.PRIVATE, Modifier.STATIC)
+                .returns(bigDecimal)
+                .addParameter(bigDecimal, "value")
+                .addException(SERDE_EXCEPTION)
+                .addStatement("long scale = value.scale()")
+                .addStatement("long digits = value.precision()")
+                .beginControlFlow("if (scale < 0L && value.signum() != 0)")
+                .addStatement("digits -= scale")
+                .endControlFlow()
+                .beginControlFlow("if (scale >= $L || digits > $L)", MAX_BIG_NUMBER_DIGITS + "L", MAX_BIG_NUMBER_DIGITS + "L")
+                .addStatement("throw new $T($S)", SERDE_EXCEPTION,
+                        "The plain representation of java.math.BigDecimal may contain at most " + MAX_BIG_NUMBER_DIGITS + " decimal digits")
+                .endControlFlow()
+                .addStatement("return value")
+                .build();
+    }
+
     private static String describe(ScalarWireForm form) {
         return switch (form) {
             case STRING -> "a JSON string";
@@ -145,7 +173,7 @@ final class ScalarCodecs {
                 if (formatter != null) {
                     code.addStatement("encoder.encodeString($T.$L.format(value))", FORMATTER, formatter);
                 } else if (className.equals("java.math.BigDecimal")) {
-                    code.addStatement("encoder.encodeString(value.toPlainString())");
+                    code.addStatement("encoder.encodeString(checkPlainDigitLimit(value).toPlainString())");
                 } else {
                     code.addStatement("encoder.encodeString(value.toString())");
                 }
@@ -189,7 +217,8 @@ final class ScalarCodecs {
             case STRING, NUMBER, NUMBER_OR_STRING -> {
                 switch (className) {
                     case "java.lang.Long" -> code.addStatement("return $T.valueOf(decoder.decodeString())", type);
-                    case "java.math.BigDecimal", "java.math.BigInteger" -> code.addStatement("return new $T(checkDigitLimit(decoder.decodeString()))", type);
+                    case "java.math.BigDecimal" -> code.addStatement("return checkPlainDigitLimit(new $T(checkDigitLimit(decoder.decodeString())))", type);
+                    case "java.math.BigInteger" -> code.addStatement("return new $T(checkDigitLimit(decoder.decodeString()))", type);
                     case "java.time.Year" -> {
                         if (form == ScalarWireForm.NUMBER) {
                             code.addStatement("return $T.of($T.parseInt(decoder.decodeString()))", type, Integer.class);
