@@ -69,4 +69,20 @@ class SubjectResolver {
 @Requires(property = "tck.scenario", value = "type-resolver")
 class ClassSubjectResolver {
     fun avatar(subject: ResolverClassSubject): String = "${subject.username}.png"
+
+    fun testString(subject: ResolverClassSubject): String = "test"
+
+    fun testBoolean1(subject: ResolverClassSubject): Boolean = true
+
+    fun testBoolean2(subject: ResolverClassSubject): Boolean? = false
+
+    fun testInt1(subject: ResolverClassSubject): Int = Int.MAX_VALUE
+
+    fun testInt2(subject: ResolverClassSubject): Int? = Int.MIN_VALUE
+
+    fun testFloat1(subject: ResolverClassSubject): Float = Float.MAX_VALUE
+
+    fun testFloat2(subject: ResolverClassSubject): Float? = Float.MIN_VALUE
+
+    fun testID(subject: ResolverClassSubject): String = "id"
 }

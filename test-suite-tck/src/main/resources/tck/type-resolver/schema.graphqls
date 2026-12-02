@@ -18,4 +18,12 @@ extend type Query {
 type ResolverClassSubject {
   username: String!
   avatar: String!
+  testString: String
+  testBoolean1: Boolean
+  testBoolean2: Boolean
+  testInt1: Int
+  testInt2: Int
+  testFloat1: Float
+  testFloat2: Float
+  testID: ID
 }

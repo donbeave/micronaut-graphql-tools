@@ -1,0 +1,14 @@
+{
+  "data": {
+    "resolverClassSubject": {
+      "testString": "test",
+      "testBoolean1": true,
+      "testBoolean2": false,
+      "testInt1": 2147483647,
+      "testInt2": -2147483648,
+      "testFloat1": 3.4028234663852886E38,
+      "testFloat2": 1.401298464324817E-45,
+      "testID": "id"
+    }
+  }
+}

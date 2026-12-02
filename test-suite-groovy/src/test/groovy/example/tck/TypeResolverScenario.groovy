@@ -87,4 +87,36 @@ class ClassSubjectResolver {
     String avatar(ResolverClassSubject subject) {
         "${subject.username}.png"
     }
+
+    String testString(ResolverClassSubject subject) {
+        'test'
+    }
+
+    boolean testBoolean1(ResolverClassSubject subject) {
+        true
+    }
+
+    Boolean testBoolean2(ResolverClassSubject subject) {
+        false
+    }
+
+    int testInt1(ResolverClassSubject subject) {
+        Integer.MAX_VALUE
+    }
+
+    Integer testInt2(ResolverClassSubject subject) {
+        Integer.MIN_VALUE
+    }
+
+    float testFloat1(ResolverClassSubject subject) {
+        Float.MAX_VALUE
+    }
+
+    Float testFloat2(ResolverClassSubject subject) {
+        Float.MIN_VALUE
+    }
+
+    String testID(ResolverClassSubject subject) {
+        'id'
+    }
 }

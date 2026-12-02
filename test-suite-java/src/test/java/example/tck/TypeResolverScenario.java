@@ -108,5 +108,37 @@ public final class TypeResolverScenario {
         public String avatar(ResolverClassSubject subject) {
             return subject.getUsername() + ".png";
         }
+
+        public String testString(ResolverClassSubject subject) {
+            return "test";
+        }
+
+        public boolean testBoolean1(ResolverClassSubject subject) {
+            return true;
+        }
+
+        public Boolean testBoolean2(ResolverClassSubject subject) {
+            return false;
+        }
+
+        public int testInt1(ResolverClassSubject subject) {
+            return Integer.MAX_VALUE;
+        }
+
+        public Integer testInt2(ResolverClassSubject subject) {
+            return Integer.MIN_VALUE;
+        }
+
+        public float testFloat1(ResolverClassSubject subject) {
+            return Float.MAX_VALUE;
+        }
+
+        public Float testFloat2(ResolverClassSubject subject) {
+            return Float.MIN_VALUE;
+        }
+
+        public String testID(ResolverClassSubject subject) {
+            return "id";
+        }
     }
 }
