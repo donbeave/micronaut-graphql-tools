@@ -43,9 +43,12 @@ final class PostCompileParityBinder implements Binder {
         if (postCompile.skipped) {
             require(!startup.containsKey('message') && !startup.containsKey('manifest'), request,
                     'post-compile verification skipped although startup bound or rejected the schema')
-            return Verdict.bound()
+            return Verdict.bound((String) startup.get('manifest'), (String) startup.get('responses'),
+                    (Map<String, Object>) startup.get('execution'), (String) startup.get('message'))
         }
         String startupMessage = (String) startup.get('message')
+        String responses = (String) startup.get('responses')
+        Map<String, Object> executionResult = (Map<String, Object>) startup.get('execution')
         if (startupMessage != null) {
             require(!postCompile.bound, request, 'post-compile verification bound a schema that startup rejected')
             String difference = "post-compile failure differs from startup:\n  startup: ${startupMessage}\n" +
@@ -63,7 +66,9 @@ final class PostCompileParityBinder implements Binder {
 
         List<List<String>> lines = (List<List<String>>) startup.get('findings')
         List<Finding> findings = lines.collect { List<String> line -> new Finding(line[0], line[1], line[2]) }
-        return findings.empty ? Verdict.bound((String) startup.get('manifest')) : Verdict.failed(findings)
+        return findings.empty
+                ? Verdict.bound((String) startup.get('manifest'), responses, executionResult, startupMessage)
+                : Verdict.failed(findings, startupMessage)
     }
 
     private static void require(boolean condition, BindRequest request, String message) {
