@@ -220,11 +220,19 @@ final class ClientEmitter implements Emitter {
                 }
                 parent.spec().addType(nested.spec().build());
             }
+            Map<String, Set<String>> generatedTypesByPackage = new TreeMap<>();
+            for (Declared declared : specs.values()) {
+                if (!declared.nested()) {
+                    Names names = declared.names();
+                    generatedTypesByPackage.computeIfAbsent(names.packageName(), ignored -> new TreeSet<>()).add(names.simpleName());
+                }
+            }
             for (Declared declared : specs.values()) {
                 if (!declared.nested()) {
                     Names names = declared.names();
                     files.add(new GeneratedFile(JavaEmitter.path(names.packageName(), names.simpleName()),
-                            JavaEmitter.write(names.packageName(), declared.spec())));
+                            JavaEmitter.write(names.packageName(), declared.spec(),
+                                    generatedTypesByPackage.getOrDefault(names.packageName(), Set.of()))));
                     packages.add(names.packageName());
                 }
             }

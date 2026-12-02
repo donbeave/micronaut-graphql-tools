@@ -24,12 +24,14 @@ import spock.lang.TempDir
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Locale
 
 /**
  * Java names that also occur in the platform packages must not change the types of generated fields. The legal SDL type names are
- * emitted together, while independent wrapper carriers exercise the same package without referring to those types in their own source.
- * The main matrix treats String, Boolean and Float as built-in scalars; separate probes record how the parser handles those names when
- * they are declared as an SDL type kind.
+ * emitted together, and reference records use each type in nullable and list positions. Separate wrapper carriers exercise mapped and
+ * built-in Java types in the same package. The main matrix treats String, Boolean and Float as built-in scalars; separate probes record
+ * how the parser handles those names when they are declared as an SDL type kind. Client mode supports Java only and emits records for both modelStyle values; Groovy server object
+ * models use immutable properties for RECORD and mutable properties for BEAN.
  */
 class JavaWrapperNameCollisionSpec extends Specification {
 
@@ -78,6 +80,9 @@ class JavaWrapperNameCollisionSpec extends Specification {
             assert result.files()*.path().any { it.endsWith("/${name}.${extension(language)}") }
             def compiled = compile(language, result.files())
             assert compiled != null || language == Language.KOTLIN
+            if (language != Language.KOTLIN) {
+                assertBuiltInReferenceTypes(compiled, name, kind)
+            }
         }
 
         where:
@@ -91,9 +96,12 @@ class JavaWrapperNameCollisionSpec extends Specification {
                 .typeMappings(mapped ? mappings() : [:])
         if (client) {
             optionsBuilder.mode(Mode.CLIENT).clientStyle(clientStyle)
+            if (!mapped) {
+                optionsBuilder.unmappedScalars(UnmappedScalars.OBJECT)
+            }
         }
         def schema = Files.writeString(dir.resolve('schema.graphqls'), client ? clientSchema() : serverSchema(kind, mapped, exact))
-        def operations = client ? clientOperations(clientStyle) : null
+        def operations = client ? clientOperations(clientStyle, exactFragments) : null
         def builder = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('out'))
                 .withOptions(optionsBuilder.build())
         if (client) {
@@ -106,37 +114,52 @@ class JavaWrapperNameCollisionSpec extends Specification {
         then:
         errors(result).empty
         def loader = compile(language, result.files())
+        if (scenario in ['mapped', 'unmapped'] && language in [Language.JAVA, Language.GROOVY]) {
+            assertServerReferenceTypes(loader, kind, modelStyle, language)
+        }
         if (scenario == 'mapped' && kind == 'object' && language == Language.JAVA && modelStyle == ModelStyle.RECORD) {
             assertJavaObjectTypes(loader)
         }
         if (client && language == Language.JAVA) {
-            assertClientTypes(loader, clientStyle)
+            assertClientTypes(loader, clientStyle, mapped, exactFragments)
         }
 
         where:
-        label                         | scenario | kind    | language       | modelStyle       | clientStyle                 | mapped | exact
-        'objects, Java records'      | 'mapped' | 'object'| Language.JAVA  | ModelStyle.RECORD | null                         | true   | true
-        'objects, Java beans'        | 'mapped' | 'object'| Language.JAVA  | ModelStyle.BEAN   | null                         | true   | false
-        'objects, Kotlin records'    | 'mapped' | 'object'| Language.KOTLIN| ModelStyle.RECORD | null                         | true   | false
-        'objects, Kotlin beans'      | 'mapped' | 'object'| Language.KOTLIN| ModelStyle.BEAN   | null                         | true   | false
-        'objects, Groovy'            | 'mapped' | 'object'| Language.GROOVY| ModelStyle.RECORD | null                         | true   | false
-        'enums, Java records'        | 'mapped' | 'enum'  | Language.JAVA  | ModelStyle.RECORD | null                         | true   | false
-        'enums, Java beans'          | 'mapped' | 'enum'  | Language.JAVA  | ModelStyle.BEAN   | null                         | true   | false
-        'enums, Kotlin records'     | 'mapped' | 'enum'  | Language.KOTLIN| ModelStyle.RECORD | null                         | true   | false
-        'enums, Kotlin beans'       | 'mapped' | 'enum'  | Language.KOTLIN| ModelStyle.BEAN   | null                         | true   | false
-        'enums, Groovy'              | 'mapped' | 'enum'  | Language.GROOVY| ModelStyle.RECORD | null                         | true   | false
-        'inputs, Java records'       | 'mapped' | 'input' | Language.JAVA  | ModelStyle.RECORD | null                         | true   | false
-        'inputs, Java beans'         | 'mapped' | 'input' | Language.JAVA  | ModelStyle.BEAN   | null                         | true   | false
-        'inputs, Kotlin records'    | 'mapped' | 'input' | Language.KOTLIN| ModelStyle.RECORD | null                         | true   | false
-        'inputs, Kotlin beans'      | 'mapped' | 'input' | Language.KOTLIN| ModelStyle.BEAN   | null                         | true   | false
-        'inputs, Groovy'             | 'mapped' | 'input' | Language.GROOVY| ModelStyle.RECORD | null                         | true   | false
-        'built-in wrappers, Java'   | 'unmapped'| 'object'| Language.JAVA  | ModelStyle.RECORD | null                         | false  | false
-        'built-in wrappers, Kotlin' | 'unmapped'| 'object'| Language.KOTLIN| ModelStyle.RECORD | null                         | false  | false
-        'built-in wrappers, Groovy' | 'unmapped'| 'object'| Language.GROOVY| ModelStyle.RECORD | null                         | false  | false
-        'client default, records'    | 'client' | null    | Language.JAVA  | ModelStyle.RECORD | ClientStyle.DEFAULT          | true   | false
-        'client default, beans'      | 'client' | null    | Language.JAVA  | ModelStyle.BEAN   | ClientStyle.DEFAULT          | true   | false
-        'client legacy, records'     | 'client' | null    | Language.JAVA  | ModelStyle.RECORD | ClientStyle.APOLLO_LEGACY    | true   | false
-        'client legacy, beans'       | 'client' | null    | Language.JAVA  | ModelStyle.BEAN   | ClientStyle.APOLLO_LEGACY    | true   | false
+        [label, scenario, kind, language, modelStyle, clientStyle, mapped, exact, exactFragments] << matrixCases()
+    }
+
+    private static List<List<Object>> matrixCases() {
+        List<List<Object>> cases = []
+        ['object', 'enum', 'input'].each { kind ->
+            ['mapped', 'unmapped'].each { scenario ->
+                boolean mapped = scenario == 'mapped'
+                def emitters = [
+                        ['Java records', Language.JAVA, ModelStyle.RECORD],
+                        ['Java beans', Language.JAVA, ModelStyle.BEAN],
+                        ['Kotlin records', Language.KOTLIN, ModelStyle.RECORD],
+                        ['Kotlin beans', Language.KOTLIN, ModelStyle.BEAN],
+                        ['Groovy', Language.GROOVY, ModelStyle.RECORD]
+                ]
+                emitters << ['Groovy beans', Language.GROOVY, ModelStyle.BEAN]
+                emitters.each { row ->
+                    String label = "${kind} ${row[0]} ${scenario}"
+                    boolean exact = mapped && kind == 'object' && row[1] == Language.JAVA && row[2] == ModelStyle.RECORD
+                    cases << [label, scenario, kind, row[1], row[2], null, mapped, exact, false]
+                }
+            }
+        }
+        [[ClientStyle.DEFAULT, 'default'], [ClientStyle.APOLLO_LEGACY, 'legacy']].each { client ->
+            [ModelStyle.RECORD, ModelStyle.BEAN].each { style ->
+                ['mapped', 'unmapped'].each { scenario ->
+                    boolean mapped = scenario == 'mapped'
+                    cases << ["client ${client[1]} ${style} ${scenario}", 'client', null, Language.JAVA, style,
+                              client[0], mapped, false, false]
+                }
+            }
+        }
+        cases << ['client default exact fragments', 'client', null, Language.JAVA, ModelStyle.RECORD,
+                  ClientStyle.DEFAULT, true, false, true]
+        cases
     }
 
     private String serverSchema(String kind, boolean mapped, boolean exact) {
@@ -221,7 +244,7 @@ class JavaWrapperNameCollisionSpec extends Specification {
 
     private static String referenceFields() {
         SDL_TYPE_NAMES.collectMany { name ->
-            def field = name[0].toLowerCase() + name.substring(1)
+            def field = decapitalize(name)
             ["${field}: ${name}", "${field}Required: ${name}!", "${field}List: [${name}]",
              "${field}RequiredListWithNullableElement: [${name}]!", "${field}ListWithRequiredElement: [${name}!]",
              "${field}RequiredListWithRequiredElement: [${name}!]!"]
@@ -231,11 +254,24 @@ class JavaWrapperNameCollisionSpec extends Specification {
     private String clientSchema() {
         def definitions = JAVA_NAMES.collect { "scalar Mapped${it}" }
         definitions << "input Filter {\n${mappedInputFields()}\n}"
-        definitions.addAll(JAVA_NAMES.collect { name -> "type Echo${name} { value: Mapped${name}! }" })
+        definitions.addAll(JAVA_NAMES.collect { name -> "type Echo${name} {\n${clientValueShapes(name).collect { it[0] + ': ' + it[1] }.join('\n')}\n}" })
         definitions << "type Query {\n${JAVA_NAMES.collect { name ->
-            "  echo${name}(value: Mapped${name}!, filter: Filter!): Echo${name}!"
-        }.join('\n')}\n}"
+            def arguments = clientValueShapes(name).collect { "    ${it[0]}: ${it[1]}" }
+            arguments << '    filter: Filter!'
+            "  echo${name}(\n${arguments.join('\n')}\n  ): Echo${name}!"
+        }.join('\n')}\n  echo(id: ID!): EchoString!\n}"
         definitions.join('\n')
+    }
+
+    private static List<List<String>> clientValueShapes(String name) {
+        [
+                ['value', "Mapped${name}!"],
+                ['nullableValue', "Mapped${name}"],
+                ['nullableList', "[Mapped${name}]"],
+                ['requiredListWithNullableElement', "[Mapped${name}]!"],
+                ['listWithRequiredElement', "[Mapped${name}!]"],
+                ['requiredListWithRequiredElement', "[Mapped${name}!]!"]
+        ]
     }
 
     private static String builtInNameSchema(String kind, String name) {
@@ -253,7 +289,19 @@ class JavaWrapperNameCollisionSpec extends Specification {
             default:
                 throw new IllegalArgumentException("Unknown type kind: ${kind}")
         }
-        "${definition}\ntype Query { ok: Int }"
+        String references = referenceFields(name)
+        if (kind == 'input') {
+            "${definition}\ninput References {\n${references}\n}\ntype Query { references(value: References): Int }"
+        } else {
+            "${definition}\ntype References {\n${references}\n}\ntype Query { references: References }"
+        }
+    }
+
+    private static String referenceFields(String name) {
+        def field = decapitalize(name)
+        ["${field}: ${name}", "${field}Required: ${name}!", "${field}List: [${name}]",
+         "${field}RequiredListWithNullableElement: [${name}]!", "${field}ListWithRequiredElement: [${name}!]",
+         "${field}RequiredListWithRequiredElement: [${name}!]!"].join('\n')
     }
 
     private static List<List<Object>> builtInNameCases() {
@@ -277,20 +325,29 @@ class JavaWrapperNameCollisionSpec extends Specification {
         }
     }
 
-    private String clientOperations(ClientStyle style) {
+    private String clientOperations(ClientStyle style, boolean exactFragments) {
         def operations = JAVA_NAMES.collect { name ->
-            def fragment = style == ClientStyle.APOLLO_LEGACY ? name : "${name}Fields"
-            "query ${name}(\$value: Mapped${name}!, \$filter: Filter!) { echo${name}(value: \$value, filter: \$filter) { ...${fragment} } }"
+            def operation = exactFragments && style == ClientStyle.DEFAULT ? "Operation${name}" : name
+            def fragment = style == ClientStyle.APOLLO_LEGACY || exactFragments ? name : "${name}Fields"
+            def variables = clientValueShapes(name).collect { "\$${it[0]}: ${it[1]}" }
+            variables << '$filter: Filter!'
+            def arguments = clientValueShapes(name).collect { "${it[0]}: \$${it[0]}" }
+            arguments << 'filter: $filter'
+            "query ${operation}(\n${variables.join(',\n')}\n) { echo${name}(\n${arguments.join(',\n')}\n) { ...${fragment} } }"
         }
         def fragments = JAVA_NAMES.collect { name ->
-            def fragment = style == ClientStyle.APOLLO_LEGACY ? name : "${name}Fields"
-            "fragment ${fragment} on Echo${name} { value }"
+            def fragment = style == ClientStyle.APOLLO_LEGACY || exactFragments ? name : "${name}Fields"
+            "fragment ${fragment} on Echo${name} { ${clientValueShapes(name).collect { it[0] }.join(' ')} }"
+        }
+        if (style == ClientStyle.APOLLO_LEGACY) {
+            operations << 'query Q($id: ID!) { echo(id: $id) { ...IllegalStateException } }'
+            fragments << 'fragment IllegalStateException on EchoString { value }'
         }
         (operations + fragments).join('\n')
     }
 
     private static Map<String, String> mappings() {
-        JAVA_NAMES.collectEntries { name -> [("Mapped${name}"): JAVA_TYPES[name]] }
+        JAVA_NAMES.collectEntries { name -> [("Mapped${name}".toString()): JAVA_TYPES[name]] }
     }
 
     private static List<Diagnostic> errors(GenerationResult result) {
@@ -318,60 +375,245 @@ class JavaWrapperNameCollisionSpec extends Specification {
         assert book.recordComponents.find { it.name == 'integer' }.type == generatedInteger
 
         def holder = loader.loadClass('com.example.model.Holder')
-        assert holder.recordComponents.find { it.name == 'nullableInt' }.type == java.lang.Integer
-        assert holder.recordComponents.find { it.name == 'nullableFloat' }.type == java.lang.Double
-        assert holder.recordComponents.find { it.name == 'nullableBoolean' }.type == java.lang.Boolean
-        assert holder.recordComponents.find { it.name == 'nullableString' }.type == java.lang.String
-        ['nullableIntList', 'requiredIntListWithNullableElement', 'intListWithRequiredElement',
-         'requiredIntListWithRequiredElement'].each { field ->
-            assert holder.recordComponents.find { it.name == field }.genericType.actualTypeArguments[0] == java.lang.Integer
-        }
+        assertBuiltinShapes(holder, Integer, int.class, 'nullableInt', 'requiredInt', 'nullableIntList',
+                'requiredIntListWithNullableElement', 'intListWithRequiredElement', 'requiredIntListWithRequiredElement')
+        assertBuiltinShapes(holder, Double, double.class, 'nullableFloat', 'requiredFloat', 'nullableFloatList',
+                'requiredFloatListWithNullableElement', 'floatListWithRequiredElement', 'requiredFloatListWithRequiredElement')
+        assertBuiltinShapes(holder, Boolean, boolean.class, 'nullableBoolean', 'requiredBoolean', 'nullableBooleanList',
+                'requiredBooleanListWithNullableElement', 'booleanListWithRequiredElement', 'requiredBooleanListWithRequiredElement')
+        assertBuiltinShapes(holder, String, null, 'nullableString', 'requiredString', 'nullableStringList',
+                'requiredStringListWithNullableElement', 'stringListWithRequiredElement', 'requiredStringListWithRequiredElement')
         JAVA_NAMES.each { name ->
             def expected = Class.forName(JAVA_TYPES[name])
-            def scalar = holder.recordComponents.find { it.name == "mapped${name}" }
-            assert scalar.type == expected
-            ["nullableMapped${name}List", "requiredMapped${name}NullableElementList", "mapped${name}ListWithRequiredElement",
-             "mapped${name}List"].each { field ->
-                assert holder.recordComponents.find { it.name == field }.genericType.actualTypeArguments[0] == expected
-            }
+            assertFieldShapes(holder, "mapped${name}", expected, "requiredMapped${name}", "nullableMapped${name}List",
+                    "requiredMapped${name}NullableElementList", "mapped${name}ListWithRequiredElement", "mapped${name}List")
         }
 
         def input = loader.loadClass('com.example.model.HolderInput')
-        assert input.recordComponents.find { it.name == 'nullableInt' }.type == java.lang.Integer
+        assertBuiltinShapes(input, Integer, int.class, 'nullableInt', 'requiredInt', 'nullableIntList',
+                'requiredIntListWithNullableElement', 'intListWithRequiredElement', 'requiredIntListWithRequiredElement')
+        assertBuiltinShapes(input, Double, double.class, 'nullableFloat', 'requiredFloat', 'nullableFloatList',
+                'requiredFloatListWithNullableElement', 'floatListWithRequiredElement', 'requiredFloatListWithRequiredElement')
+        assertBuiltinShapes(input, Boolean, boolean.class, 'nullableBoolean', 'requiredBoolean', 'nullableBooleanList',
+                'requiredBooleanListWithNullableElement', 'booleanListWithRequiredElement', 'requiredBooleanListWithRequiredElement')
+        assertBuiltinShapes(input, String, null, 'nullableString', 'requiredString', 'nullableStringList',
+                'requiredStringListWithNullableElement', 'stringListWithRequiredElement', 'requiredStringListWithRequiredElement')
         JAVA_NAMES.each { name ->
             def expected = Class.forName(JAVA_TYPES[name])
-            def scalar = input.recordComponents.find { it.name == "mapped${name}" }
-            assert scalar.type == expected
-            ["nullableMapped${name}List", "requiredMapped${name}NullableElementList", "mapped${name}ListWithRequiredElement",
-             "mapped${name}List"].each { field ->
-                assert input.recordComponents.find { it.name == field }.genericType.actualTypeArguments[0] == expected
+            assertFieldShapes(input, "mapped${name}", expected, "requiredMapped${name}", "nullableMapped${name}List",
+                    "requiredMapped${name}NullableElementList", "mapped${name}ListWithRequiredElement", "mapped${name}List")
+        }
+    }
+
+    private static void assertServerReferenceTypes(ClassLoader loader, String kind, ModelStyle modelStyle, Language language) {
+        if (kind in ['object', 'enum']) {
+            def references = loader.loadClass('com.example.model.References')
+            assert references.isRecord() == (language != Language.GROOVY && modelStyle == ModelStyle.RECORD)
+            SDL_TYPE_NAMES.each { name ->
+                def expected = loader.loadClass("com.example.model.${name}")
+                def field = decapitalize(name)
+                assertFieldShapes(references, field, expected, "${field}Required", "${field}List",
+                        "${field}RequiredListWithNullableElement", "${field}ListWithRequiredElement",
+                        "${field}RequiredListWithRequiredElement")
+            }
+        }
+        if (kind in ['enum', 'input']) {
+            def references = loader.loadClass('com.example.model.ReferenceInputs')
+            assert references.isRecord() == (language != Language.GROOVY)
+            SDL_TYPE_NAMES.each { name ->
+                def expected = loader.loadClass("com.example.model.${name}")
+                def field = decapitalize(name)
+                assertFieldShapes(references, field, expected, "${field}Required", "${field}List",
+                        "${field}RequiredListWithNullableElement", "${field}ListWithRequiredElement",
+                        "${field}RequiredListWithRequiredElement")
             }
         }
     }
 
-    private static void assertClientTypes(ClassLoader loader, ClientStyle style) {
-        JAVA_NAMES.each { name ->
-            def requestName = style == ClientStyle.APOLLO_LEGACY ? "${name}Query" : name
-            loader.loadClass("com.example.model.${requestName}")
-            def variableName = style == ClientStyle.APOLLO_LEGACY
-                    ? "com.example.model.${name}Query\$Variables"
-                    : "com.example.model.${name}Variables"
-            def variables = loader.loadClass(variableName)
-            def value = variables.recordComponents.find { it.name == 'value' }
-            assert value.type == Class.forName(JAVA_TYPES[name])
+    private static void assertBuiltInReferenceTypes(ClassLoader loader, String name, String kind) {
+        def references = loader.loadClass('com.example.model.References')
+        Class expected = name == 'String' ? String : name == 'Boolean' ? Boolean : Double
+        Class primitive = name == 'Boolean' ? boolean.class : name == 'Float' ? double.class : null
+        def field = decapitalize(name)
+        assertBuiltinShapes(references, expected, primitive, field, "${field}Required", "${field}List",
+                "${field}RequiredListWithNullableElement", "${field}ListWithRequiredElement",
+                "${field}RequiredListWithRequiredElement")
+    }
 
-            def fragmentName = style == ClientStyle.APOLLO_LEGACY ? name : "${name}Fields"
+    private static void assertBuiltinShapes(Class model, Class boxed, Class primitive, String nullable, String required,
+            String nullableList, String requiredListNullableElement, String listRequiredElement, String requiredListRequiredElement) {
+        assertFieldType(model, nullable, boxed)
+        assertFieldType(model, required, primitive ?: boxed)
+        assertFieldType(model, nullableList, boxed, true)
+        assertFieldType(model, requiredListNullableElement, boxed, true)
+        assertFieldType(model, listRequiredElement, boxed, true)
+        assertFieldType(model, requiredListRequiredElement, boxed, true)
+    }
+
+    private static void assertFieldShapes(Class model, String first, Class expected, String required,
+            String nullableList, String requiredListNullableElement, String listRequiredElement, String requiredListRequiredElement) {
+        assertFieldType(model, first, expected)
+        assertFieldType(model, required, expected)
+        assertFieldType(model, nullableList, expected, true)
+        assertFieldType(model, requiredListNullableElement, expected, true)
+        assertFieldType(model, listRequiredElement, expected, true)
+        assertFieldType(model, requiredListRequiredElement, expected, true)
+    }
+
+    private static void assertFieldType(Class model, String field, Class expected, boolean list = false) {
+        assertValueType(fieldType(model, field), expected, list, "${model.name}.${field}")
+    }
+
+    private static java.lang.reflect.Type fieldType(Class model, String field) {
+        if (model.isRecord()) {
+            def component = model.recordComponents.find { it.name == field }
+            assert component != null: "Missing record component ${model.name}.${field}"
+            return component.genericType
+        }
+        String capitalized = field.substring(0, 1).toUpperCase(Locale.ROOT) + field.substring(1)
+        String getter = 'get' + capitalized
+        String booleanGetter = 'is' + capitalized
+        def accessor = model.declaredMethods.find {
+            it.name in [field, getter, booleanGetter] && it.parameterCount == 0
+        }
+        assert accessor != null: "Missing accessor ${model.name}.${field}"
+        accessor.genericReturnType
+    }
+
+    private static void assertValueType(java.lang.reflect.Type type, Class expected, boolean list, String label) {
+        if (list) {
+            assert type instanceof java.lang.reflect.ParameterizedType: "${label} is not parameterized: ${type}"
+            assert type.rawType == java.util.List: "${label} is not a java.util.List: ${type}"
+            assert type.actualTypeArguments[0] == expected: "${label} should contain ${expected.name}, got ${type.actualTypeArguments[0]}"
+        } else {
+            assert type == expected: "${label} should be ${expected.name}, got ${type}"
+        }
+    }
+
+    private static void assertClientTypes(ClassLoader loader, ClientStyle style, boolean mapped, boolean exactFragments) {
+        JAVA_NAMES.each { name ->
+            Class expected = mapped ? Class.forName(JAVA_TYPES[name]) : Object
+            String operation = exactFragments && style == ClientStyle.DEFAULT ? "Operation${name}" : name
+            def requestName = style == ClientStyle.APOLLO_LEGACY ? "${operation}Query" : operation
+            def request = loader.loadClass("com.example.model.${requestName}")
+            def variableName = style == ClientStyle.APOLLO_LEGACY
+                    ? "com.example.model.${operation}Query\$Variables"
+                    : "com.example.model.${operation}Variables"
+            def variables = loader.loadClass(variableName)
+            assert variables.isRecord()
+            assert request.getDeclaredMethod('getVariables').returnType == variables
+            clientValueShapes(name).each { shape ->
+                assertClientInputType(variables, shape[0], expected, shape[1].startsWith('['), !shape[1].endsWith('!'))
+            }
+
+            def fragmentName = style == ClientStyle.APOLLO_LEGACY || exactFragments ? name : "${name}Fields"
             def fragment = loader.loadClass("com.example.model.${fragmentName}")
-            def valueMethod = fragment.declaredMethods.find { it.name == 'value' }
-            assert valueMethod.returnType == Class.forName(JAVA_TYPES[name])
+            assert fragment.isInterface() == (style == ClientStyle.DEFAULT)
+            assert fragment.isRecord() == (style == ClientStyle.APOLLO_LEGACY)
+            clientValueShapes(name).each { shape ->
+                assertFieldType(fragment, shape[0], expected, shape[1].startsWith('['))
+            }
+
+            Class<?> payload = resultType(request)
+            Class<?> result = findSelectionModel(payload, clientValueShapes(name)*.first(), new HashSet<>())
+            assert result != null: "Could not find selected result fields for operation ${operation} from ${payload.name}"
+            clientValueShapes(name).each { shape ->
+                assertFieldType(result, shape[0], expected, shape[1].startsWith('['))
+            }
         }
 
         def filter = loader.loadClass('com.example.model.Filter')
+        assert filter.isRecord()
+        assertClientBuiltinInputShapes(filter, Integer, int.class, 'nullableInt', 'requiredInt', 'nullableIntList',
+                'requiredIntListWithNullableElement', 'intListWithRequiredElement', 'requiredIntListWithRequiredElement')
+        assertClientBuiltinInputShapes(filter, Double, double.class, 'nullableFloat', 'requiredFloat', 'nullableFloatList',
+                'requiredFloatListWithNullableElement', 'floatListWithRequiredElement', 'requiredFloatListWithRequiredElement')
+        assertClientBuiltinInputShapes(filter, Boolean, boolean.class, 'nullableBoolean', 'requiredBoolean', 'nullableBooleanList',
+                'requiredBooleanListWithNullableElement', 'booleanListWithRequiredElement', 'requiredBooleanListWithRequiredElement')
+        assertClientBuiltinInputShapes(filter, String, null, 'nullableString', 'requiredString', 'nullableStringList',
+                'requiredStringListWithNullableElement', 'stringListWithRequiredElement', 'requiredStringListWithRequiredElement')
         JAVA_NAMES.each { name ->
-            def component = filter.recordComponents.find { it.name == "mapped${name}" }
-            def required = filter.recordComponents.find { it.name == "requiredMapped${name}" }
-            assert component.genericType.actualTypeArguments[0] == Class.forName(JAVA_TYPES[name])
-            assert required.type == Class.forName(JAVA_TYPES[name])
+            Class expected = mapped ? Class.forName(JAVA_TYPES[name]) : Object
+            assertClientInputType(filter, "mapped${name}", expected, false, true)
+            assertClientInputType(filter, "requiredMapped${name}", expected, false, false)
+            assertClientInputType(filter, "nullableMapped${name}List", expected, true, true)
+            assertClientInputType(filter, "requiredMapped${name}NullableElementList", expected, true, false)
+            assertClientInputType(filter, "mapped${name}ListWithRequiredElement", expected, true, true)
+            assertClientInputType(filter, "mapped${name}List", expected, true, false)
         }
     }
+
+    private static void assertClientBuiltinInputShapes(Class model, Class boxed, Class primitive, String nullable, String required,
+            String nullableList, String requiredListNullableElement, String listRequiredElement, String requiredListRequiredElement) {
+        assertClientInputType(model, nullable, boxed, false, true)
+        assertClientInputType(model, required, primitive ?: boxed, false, false)
+        assertClientInputType(model, nullableList, boxed, true, true)
+        assertClientInputType(model, requiredListNullableElement, boxed, true, false)
+        assertClientInputType(model, listRequiredElement, boxed, true, true)
+        assertClientInputType(model, requiredListRequiredElement, boxed, true, false)
+    }
+
+    private static void assertClientInputType(Class model, String field, Class expected, boolean list, boolean optional) {
+        java.lang.reflect.Type type = fieldType(model, field)
+        if (optional) {
+            assert type instanceof java.lang.reflect.ParameterizedType: "${model.name}.${field} is not InputValue<T>: ${type}"
+            assert type.rawType.typeName == 'io.micronaut.graphql.tools.client.InputValue': "${model.name}.${field} is not InputValue<T>: ${type}"
+            type = type.actualTypeArguments[0]
+        }
+        assertValueType(type, expected, list, "${model.name}.${field}")
+    }
+
+    private static Class<?> resultType(Class request) {
+        def result = request.getDeclaredMethod('getResultType').genericReturnType
+        assert result instanceof java.lang.reflect.ParameterizedType
+        def payload = result.actualTypeArguments[0]
+        assert payload instanceof Class: "Expected a class result type, got ${payload}"
+        payload
+    }
+
+    private static Class<?> findSelectionModel(Class<?> model, List<String> fields, Set<Class<?>> visited) {
+        if (!visited.add(model)) {
+            return null
+        }
+        if (fields.every { hasField(model, it) }) {
+            return model
+        }
+        if (!model.isRecord()) {
+            return null
+        }
+        for (def component : model.recordComponents) {
+            Class<?> child = rawClass(component.genericType)
+            if (child != null && child.packageName == model.packageName && child.isRecord()) {
+                Class<?> found = findSelectionModel(child, fields, visited)
+                if (found != null) {
+                    return found
+                }
+            }
+        }
+        null
+    }
+
+    private static Class<?> rawClass(java.lang.reflect.Type type) {
+        if (type instanceof Class) {
+            return type
+        }
+        if (type instanceof java.lang.reflect.ParameterizedType && type.rawType instanceof Class) {
+            return type.rawType
+        }
+        null
+    }
+
+    private static boolean hasField(Class<?> model, String name) {
+        if (model.isRecord()) {
+            return model.recordComponents.any { it.name == name }
+        }
+        String capitalized = name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1)
+        String getter = 'get' + capitalized
+        model.declaredMethods.any { it.name in [name, getter] && it.parameterCount == 0 }
+    }
+
+    private static String decapitalize(String name) {
+        name.substring(0, 1).toLowerCase(Locale.ROOT) + name.substring(1)
+    }
+
 }
