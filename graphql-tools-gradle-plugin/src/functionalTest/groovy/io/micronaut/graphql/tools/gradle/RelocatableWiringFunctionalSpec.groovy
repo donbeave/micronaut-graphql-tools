@@ -15,7 +15,14 @@
  */
 package io.micronaut.graphql.tools.gradle
 
+import org.gradle.testkit.runner.TaskOutcome
+import spock.lang.TempDir
 import spock.lang.Unroll
+
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.jar.JarOutputStream
+import java.util.zip.ZipEntry
 
 /**
  * The compile-time wiring is not part of the cache key of a compile task, and it reads the schema directories and the processor
@@ -23,21 +30,27 @@ import spock.lang.Unroll
  */
 class RelocatableWiringFunctionalSpec extends PluginFunctionalSpec {
 
+    @TempDir
+    Path workspaceRepository
+
     private static final String PROCESSOR = 'io.micronaut.graphql.tools:micronaut-graphql-tools-processor:0'
 
     private static String inputsOf(String... tasks) {
         tasks.collect { name -> """
-                    tasks.getByName("$name").inputs.properties.forEach { (key, value) -> println("INPUT[$name] " + key + "=" + value) }""" }.join()
+                    tasks.getByName("$name").inputs.properties.forEach { entry -> println("INPUT[$name] " + entry.key + "=" + entry.value) }""" }.join()
     }
 
-    private static String kotlinPlugins(String extra) {
+    private static String kotlinPlugins(String extra, String repository) {
         """
             plugins {
                 id("org.jetbrains.kotlin.jvm") version "${System.getProperty('plugin.kotlin')}"
                 $extra
                 id("io.micronaut.graphql.tools")
             }
-            repositories { mavenCentral() }
+            repositories {
+                maven { url = uri("$repository") }
+                mavenCentral()
+            }
             graphqlTools { addRuntimeDependency = false }
         """
     }
@@ -73,11 +86,11 @@ class RelocatableWiringFunctionalSpec extends PluginFunctionalSpec {
         given:
         settings()
         schema()
-        write('build.gradle.kts', kotlinPlugins('id("com.google.devtools.ksp") version "' + System.getProperty('plugin.ksp') + '"') + """
+        write('build.gradle.kts', kotlinPlugins('id("com.google.devtools.ksp") version "' + System.getProperty('plugin.ksp') + '"', stubProcessorRepository()) + """
             dependencies { ksp("$PROCESSOR") }
             tasks.register("report") {
                 doLast {
-                    println("PROVIDERS=" + (project.extensions.getByName("ksp") as com.google.devtools.ksp.gradle.KspExtension).arguments)
+                    println("KSP=" + (project.extensions.getByName("ksp") as com.google.devtools.ksp.gradle.KspExtension).arguments)
                     ${inputsOf('kspKotlin')}
                 }
             }
@@ -88,6 +101,8 @@ class RelocatableWiringFunctionalSpec extends PluginFunctionalSpec {
 
         then:
         output.contains('INPUT[kspKotlin]')
+        output.contains('schema.dirs=src/main/resources/graphql')
+        !output.contains('processor.module.dir')
         !output.readLines().findAll { it.startsWith('INPUT[') }.any { it.contains(project.toRealPath().toString()) || it.contains(project.toString()) }
     }
 
@@ -95,7 +110,7 @@ class RelocatableWiringFunctionalSpec extends PluginFunctionalSpec {
         given:
         settings()
         schema()
-        write('build.gradle.kts', kotlinPlugins('id("org.jetbrains.kotlin.kapt") version "' + System.getProperty('plugin.kotlin') + '"') + """
+        write('build.gradle.kts', kotlinPlugins('id("org.jetbrains.kotlin.kapt") version "' + System.getProperty('plugin.kotlin') + '"', stubProcessorRepository()) + """
             dependencies { kapt("$PROCESSOR") }
             tasks.register("report") {
                 doLast {
@@ -109,6 +124,7 @@ class RelocatableWiringFunctionalSpec extends PluginFunctionalSpec {
 
         then:
         output.contains('INPUT[kaptKotlin]')
+        output.contains('INPUT[kaptGenerateStubsKotlin]')
         !output.readLines().findAll { it.startsWith('INPUT[') }.any { it.contains(project.toRealPath().toString()) || it.contains(project.toString()) }
     }
 
@@ -117,9 +133,9 @@ class RelocatableWiringFunctionalSpec extends PluginFunctionalSpec {
         given:
         settings()
         schema(SCHEMA, 'late/schema.graphqls')
-        write('later.gradle.kts', 'the<io.micronaut.graphql.tools.gradle.GraphQLToolsExtension>().schemaDirs.from("later")\n')
+        write('later.gradle', "graphqlTools.schemaDirs.from('later')\n")
         write('build.gradle.kts', kotlinBuild('codegen { packageName = "example" }', 'groovy') + """
-            apply(from = "later.gradle.kts")
+            apply(from = "later.gradle")
             afterEvaluate { graphqlTools.schemaDirs.from("late") }
             dependencies {
                 annotationProcessor("$PROCESSOR")
@@ -172,6 +188,66 @@ class RelocatableWiringFunctionalSpec extends PluginFunctionalSpec {
         ['JAVAC', 'GROOVY'].every { key ->
             output.readLines().find { it.startsWith(key + '=') }.contains("schema.dirs=${project.toRealPath()}/src/main/resources/graphql")
         }
+
+        where:
+        gradle << GRADLE_VERSIONS
+    }
+
+    /** A repository that holds an empty artifact with the name of the processor: the wiring reacts to the name, and nothing runs. */
+    private String stubProcessorRepository() {
+        def directory = workspaceRepository.resolve('io/micronaut/graphql/tools/micronaut-graphql-tools-processor/0')
+        Files.createDirectories(directory)
+        Files.writeString(directory.resolve('micronaut-graphql-tools-processor-0.pom'), '''<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>io.micronaut.graphql.tools</groupId>
+  <artifactId>micronaut-graphql-tools-processor</artifactId>
+  <version>0</version>
+</project>
+''')
+        new JarOutputStream(Files.newOutputStream(directory.resolve('micronaut-graphql-tools-processor-0.jar'))).withCloseable {
+            it.putNextEntry(new ZipEntry('stub.txt'))
+            it.write('stub'.bytes)
+            it.closeEntry()
+        }
+        workspaceRepository.toUri().toString()
+    }
+
+    private void groovyProject(String repository) {
+        settings()
+        schema()
+        write('src/main/groovy/example/App.groovy', 'package example\nclass App { static String name() { "app" } }\n')
+        write('build.gradle.kts', kotlinBuild('codegen { packageName = "example" }', 'groovy') + """
+            repositories { maven { url = uri("$repository") } }
+            dependencies {
+                implementation("org.apache.groovy:groovy:${System.getProperty('plugin.groovy')}")
+                compileOnly("io.micronaut.graphql.tools:micronaut-graphql-tools-processor:0")
+            }
+        """.stripIndent())
+    }
+
+    @Unroll
+    def "the same project in another directory takes compileGroovy from the shared build cache, and a schema edit reruns it, on Gradle #gradle"() {
+        given:
+        def repository = stubProcessorRepository()
+        groovyProject(repository)
+        def first = build(gradle, 'compileGroovy').task(':compileGroovy').outcome
+        def original = project
+        project = Files.createTempDirectory('relocated-groovy')
+        groovyProject(repository)
+
+        when:
+        def relocated = build(gradle, 'compileGroovy').task(':compileGroovy').outcome
+        schema(SCHEMA + '\ntype Extra {\n  id: ID!\n}\n')
+        def edited = build(gradle, 'compileGroovy').task(':compileGroovy').outcome
+
+        then:
+        project != original
+        first == TaskOutcome.SUCCESS
+        relocated == TaskOutcome.FROM_CACHE
+        edited == TaskOutcome.SUCCESS
+
+        cleanup:
+        project.toFile().deleteDir()
 
         where:
         gradle << GRADLE_VERSIONS

@@ -41,7 +41,7 @@ public abstract class SchemaDirsArguments implements CommandLineArgumentProvider
         ANNOTATION_PROCESSOR("-A"),
         /** {@code -Dkey=value}, a system property of the forked Groovy compiler. */
         SYSTEM_PROPERTY("-D"),
-        /** {@code key=value}, for KSP. */
+        /** {@code key=value} with the directories relative to the module and no module directory, for KSP, which keeps its options in the task inputs. */
         PLAIN("");
 
         private final String prefix;
@@ -79,6 +79,9 @@ public abstract class SchemaDirsArguments implements CommandLineArgumentProvider
     @Override
     public Iterable<String> asArguments() {
         String prefix = getStyle().get().prefix;
+        if (getStyle().get() == Style.PLAIN) {
+            return List.of(CompileTimeWiring.SCHEMA_DIRS + "=" + CompileTimeWiring.joinedRelative(getDirs().getFiles(), getModuleDir().get().getAsFile()));
+        }
         return List.of(
                 prefix + CompileTimeWiring.SCHEMA_DIRS + "=" + CompileTimeWiring.joined(getDirs().getFiles()),
                 prefix + CompileTimeWiring.MODULE_DIR + "=" + getModuleDir().get().getAsFile().getAbsolutePath());

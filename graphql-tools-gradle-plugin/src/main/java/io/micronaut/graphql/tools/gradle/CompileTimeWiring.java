@@ -25,6 +25,7 @@ import org.gradle.api.tasks.compile.JavaCompile;
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -121,6 +122,14 @@ final class CompileTimeWiring {
 
     static String joined(Collection<File> files) {
         return files.stream().map(File::getAbsolutePath).collect(Collectors.joining(File.pathSeparator));
+    }
+
+    static String joinedRelative(Collection<File> files, File module) {
+        Path base = module.toPath().toAbsolutePath().normalize();
+        return files.stream().map(file -> {
+            Path path = file.toPath().toAbsolutePath().normalize();
+            return path.startsWith(base) && !path.equals(base) ? base.relativize(path).toString().replace('\\', '/') : path.toString();
+        }).collect(Collectors.joining(File.pathSeparator));
     }
 
     private static void track(org.gradle.api.Task task, FileCollection dirs) {

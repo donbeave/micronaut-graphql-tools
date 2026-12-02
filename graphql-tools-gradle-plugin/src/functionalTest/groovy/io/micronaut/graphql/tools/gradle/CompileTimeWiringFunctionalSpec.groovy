@@ -115,7 +115,9 @@ class CompileTimeWiringFunctionalSpec extends PluginFunctionalSpec {
             dependencies { ksp("$PROCESSOR") }
             tasks.register("report") {
                 val ksp = project.extensions.getByName("ksp") as com.google.devtools.ksp.gradle.KspExtension
-                doLast { println("KSP=" + ksp.arguments + ksp.commandLineArgumentProviders.get().flatMap { it.asArguments() }) }
+                doLast { val task = tasks.getByName("kspKotlin")
+                    val providers = task.javaClass.getMethod("getCommandLineArgumentProviders").invoke(task) as org.gradle.api.provider.ListProperty<*>
+                    println("KSP=" + ksp.arguments + providers.get().flatMap { (it as org.gradle.process.CommandLineArgumentProvider).asArguments() }) }
             }
         """.stripIndent())
 
@@ -123,7 +125,7 @@ class CompileTimeWiringFunctionalSpec extends PluginFunctionalSpec {
         def output = build(CURRENT, 'report').output
 
         then:
-        output.contains("micronaut.graphql.tools.processor.schema.dirs=${project.toRealPath()}/src/main/resources/graphql")
+        output.contains("micronaut.graphql.tools.processor.schema.dirs=src/main/resources/graphql")
     }
 
     def "kapt gets the schema directory as an argument when the processor is declared"() {

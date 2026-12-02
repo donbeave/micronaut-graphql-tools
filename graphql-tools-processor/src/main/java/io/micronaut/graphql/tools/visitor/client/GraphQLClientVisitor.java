@@ -257,10 +257,11 @@ public final class GraphQLClientVisitor implements TypeElementVisitor<Object, Ob
         ClientOperations operations() {
             if (built == null) {
                 ModuleOwnership.Ownership ownership = ModuleOwnership.of(options.moduleDir(), context);
+                ProcessorOptions resolved = options.resolvedAgainst(ownership.moduleDir());
                 String foreign = ownership.foreignOutput() == null ? null : "the client directories and the schema directories belong "
                         + "to the module in " + ownership.moduleDir() + ", an earlier compilation of the same JVM, and this compilation "
                         + "writes to " + ownership.foreignOutput();
-                built = new ClientOperations(new ClientDirectories(options.clientDirs(), options.schemaDirs(), foreign), checks,
+                built = new ClientOperations(new ClientDirectories(resolved.clientDirs(), resolved.schemaDirs(), foreign), checks,
                         ClientSchemaBuilder.STACK_BYTES);
             }
             return built;
