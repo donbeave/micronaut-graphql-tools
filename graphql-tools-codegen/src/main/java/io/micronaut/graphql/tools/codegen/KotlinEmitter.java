@@ -63,6 +63,7 @@ import java.util.Set;
  */
 final class KotlinEmitter implements Emitter {
 
+    private static final String DEPRECATED_DIRECTIVE = "deprecated";
     private static final String GENERATOR = "io.micronaut.graphql.tools.codegen";
     private static final ClassName DEPRECATED = new ClassName("kotlin", "Deprecated");
     private static final ClassName THROWS = new ClassName("kotlin.jvm", "Throws");
@@ -125,6 +126,7 @@ final class KotlinEmitter implements Emitter {
 
     private static TypeSpec enumType(EnumType type, Options options) {
         TypeSpec.Builder spec = TypeSpec.enumBuilder(type.names().simpleName());
+        boolean mapDeprecated = options.directiveAnnotations().containsKey(DEPRECATED_DIRECTIVE);
         documentation(spec, type.docs());
         generated(spec, options);
         spec.addAnnotation(INTROSPECTED);
@@ -132,6 +134,9 @@ final class KotlinEmitter implements Emitter {
         for (EnumValue value : type.values()) {
             TypeSpec.Builder constant = TypeSpec.anonymousClassBuilder();
             documentation(constant, value.docs());
+            if (mapDeprecated) {
+                deprecatedDirectiveAnnotations(value.directives(), options).forEach(constant::addAnnotation);
+            }
             spec.addEnumConstant(value.name(), constant.build());
         }
         return spec.build();
@@ -319,6 +324,7 @@ final class KotlinEmitter implements Emitter {
         options.contractAnnotations().forEach(text -> spec.addAnnotation(annotation(AnnotationTemplate.parse(text), null)));
         ClassName marker = KotlinTypes.of(contract.marker());
         TypeName source = contract.source() == null ? null : KotlinTypes.of(contract.source());
+        boolean mapDeprecated = options.directiveAnnotations().containsKey(DEPRECATED_DIRECTIVE);
         extend(spec, source == null ? marker : ParameterizedTypeName.get(marker, source));
         for (ContractMethod method : contract.methods()) {
             boolean generic = method.wrapper().shape() == Wrapper.Shape.GENERIC;
@@ -342,7 +348,11 @@ final class KotlinEmitter implements Emitter {
                 builder.addParameter(sourceName, source);
             }
             for (Argument argument : method.arguments()) {
-                builder.addParameter(argument.name(), types.component(argument.type()));
+                ParameterSpec.Builder parameter = ParameterSpec.builder(argument.name(), types.component(argument.type()));
+                if (mapDeprecated) {
+                    deprecatedDirectiveAnnotations(argument.directives(), options).forEach(parameter::addAnnotation);
+                }
+                builder.addParameter(parameter.build());
             }
             if (method.environment()) {
                 builder.addParameter(parameterName("environment", method, sourceName), ENVIRONMENT);
@@ -425,6 +435,27 @@ final class KotlinEmitter implements Emitter {
             }
         }
         return specs;
+    }
+
+    private static List<AnnotationSpec> deprecatedDirectiveAnnotations(List<AppliedDirective> directives, Options options) {
+        String text = options.directiveAnnotations().get(DEPRECATED_DIRECTIVE);
+        if (text == null) {
+            return List.of();
+        }
+        AnnotationTemplate template = null;
+        List<AnnotationSpec> specs = null;
+        for (AppliedDirective directive : directives) {
+            if (directive.name().equals(DEPRECATED_DIRECTIVE)) {
+                if (template == null) {
+                    template = AnnotationTemplate.parse(text);
+                }
+                if (specs == null) {
+                    specs = new ArrayList<>();
+                }
+                specs.add(annotation(template.resolve(directive.arguments()), null));
+            }
+        }
+        return specs == null ? List.of() : specs;
     }
 
     private static AnnotationSpec annotation(AnnotationTemplate template, String target) {

@@ -29,7 +29,7 @@ import java.util.Objects;
  * @param names      the SDL name and the generated name
  * @param docs       the description and the deprecation
  * @param fields     the fields in schema order, the fields of an extension after those of the base definition
- * @param directives the applied directives, without {@code @deprecated}
+ * @param directives the applied directives of the input type
  * @param origin     where the type is defined
  */
 public record InputType(Names names, Docs docs, List<InputField> fields, List<AppliedDirective> directives, Origin origin) {

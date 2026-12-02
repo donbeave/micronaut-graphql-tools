@@ -64,6 +64,7 @@ import java.util.TreeSet;
  */
 final class JavaEmitter implements Emitter {
 
+    private static final String DEPRECATED_DIRECTIVE = "deprecated";
     static final ClassName DEPRECATED = ClassName.get(Deprecated.class);
     static final ClassName INTROSPECTED = ClassName.get("io.micronaut.core.annotation", "Introspected");
     static final ClassName GRAPHQL_TYPE = ClassName.get("io.micronaut.graphql.tools.annotation", "GraphQLType");
@@ -171,6 +172,7 @@ final class JavaEmitter implements Emitter {
 
     private String enumFile(EnumType type, Options options) {
         TypeSpec.Builder spec = TypeSpec.enumBuilder(type.names().simpleName()).addModifiers(Modifier.PUBLIC);
+        boolean mapDeprecated = options.directiveAnnotations().containsKey(DEPRECATED_DIRECTIVE);
         documentation(spec, type.docs());
         generated(spec, options);
         spec.addAnnotation(INTROSPECTED);
@@ -178,6 +180,9 @@ final class JavaEmitter implements Emitter {
         for (EnumValue value : type.values()) {
             TypeSpec.Builder constant = TypeSpec.anonymousClassBuilder("");
             documentation(constant, value.docs());
+            if (mapDeprecated) {
+                deprecatedDirectiveAnnotations(value.directives(), options).forEach(constant::addAnnotation);
+            }
             spec.addEnumConstant(value.name(), constant.build());
         }
         return source(type.names().packageName(), spec);
@@ -386,6 +391,7 @@ final class JavaEmitter implements Emitter {
         spec.addSuperinterface(source == null ? ClassName.bestGuess(contract.marker())
                 : ParameterizedTypeName.get(ClassName.bestGuess(contract.marker()), source));
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
+        boolean mapDeprecated = options.directiveAnnotations().containsKey(DEPRECATED_DIRECTIVE);
         for (ContractMethod method : contract.methods()) {
             boolean generic = method.wrapper().shape() == Wrapper.Shape.GENERIC;
             boolean subscription = contract.operation() == Operation.SUBSCRIPTION;
@@ -407,7 +413,11 @@ final class JavaEmitter implements Emitter {
                 builder.addParameter(source, sourceName);
             }
             for (Argument argument : method.arguments()) {
-                builder.addParameter(types.component(argument.type(), false), argument.name());
+                ParameterSpec.Builder parameter = ParameterSpec.builder(types.component(argument.type(), false), argument.name());
+                if (mapDeprecated) {
+                    deprecatedDirectiveAnnotations(argument.directives(), options).forEach(parameter::addAnnotation);
+                }
+                builder.addParameter(parameter.build());
             }
             if (method.environment()) {
                 builder.addParameter(ENVIRONMENT, parameterName("environment", method, sourceName));
@@ -434,6 +444,27 @@ final class JavaEmitter implements Emitter {
             }
         }
         return specs;
+    }
+
+    static List<AnnotationSpec> deprecatedDirectiveAnnotations(List<AppliedDirective> directives, Options options) {
+        String text = options.directiveAnnotations().get(DEPRECATED_DIRECTIVE);
+        if (text == null) {
+            return List.of();
+        }
+        AnnotationTemplate template = null;
+        List<AnnotationSpec> specs = null;
+        for (AppliedDirective directive : directives) {
+            if (directive.name().equals(DEPRECATED_DIRECTIVE)) {
+                if (template == null) {
+                    template = AnnotationTemplate.parse(text);
+                }
+                if (specs == null) {
+                    specs = new ArrayList<>();
+                }
+                specs.add(annotation(template.resolve(directive.arguments()), options));
+            }
+        }
+        return specs == null ? List.of() : specs;
     }
 
     private static AnnotationSpec annotation(AnnotationTemplate template, Options options) {
