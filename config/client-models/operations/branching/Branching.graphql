@@ -2,163 +2,108 @@ fragment BranchA0 on Book {
   id
 }
 
-fragment BranchB0 on Book {
-  title
-}
-
 fragment BranchA1 on Book {
-  ...BranchA0
-  ...BranchB0
-}
-
-fragment BranchB1 on Book {
-  ...BranchA0
-  ...BranchB0
+  title
 }
 
 fragment BranchA2 on Book {
   ...BranchA1
-  ...BranchB1
-}
-
-fragment BranchB2 on Book {
-  ...BranchA1
-  ...BranchB1
+  ...BranchA0
 }
 
 fragment BranchA3 on Book {
   ...BranchA2
-  ...BranchB2
-}
-
-fragment BranchB3 on Book {
-  ...BranchA2
-  ...BranchB2
+  ...BranchA1
 }
 
 fragment BranchA4 on Book {
   ...BranchA3
-  ...BranchB3
-}
-
-fragment BranchB4 on Book {
-  ...BranchA3
-  ...BranchB3
+  ...BranchA2
 }
 
 fragment BranchA5 on Book {
   ...BranchA4
-  ...BranchB4
-}
-
-fragment BranchB5 on Book {
-  ...BranchA4
-  ...BranchB4
+  ...BranchA3
 }
 
 fragment BranchA6 on Book {
   ...BranchA5
-  ...BranchB5
-}
-
-fragment BranchB6 on Book {
-  ...BranchA5
-  ...BranchB5
+  ...BranchA4
 }
 
 fragment BranchA7 on Book {
   ...BranchA6
-  ...BranchB6
-}
-
-fragment BranchB7 on Book {
-  ...BranchA6
-  ...BranchB6
+  ...BranchA5
 }
 
 fragment BranchA8 on Book {
   ...BranchA7
-  ...BranchB7
-}
-
-fragment BranchB8 on Book {
-  ...BranchA7
-  ...BranchB7
+  ...BranchA6
 }
 
 fragment BranchA9 on Book {
   ...BranchA8
-  ...BranchB8
-}
-
-fragment BranchB9 on Book {
-  ...BranchA8
-  ...BranchB8
+  ...BranchA7
 }
 
 fragment BranchA10 on Book {
   ...BranchA9
-  ...BranchB9
-}
-
-fragment BranchB10 on Book {
-  ...BranchA9
-  ...BranchB9
+  ...BranchA8
 }
 
 fragment BranchA11 on Book {
   ...BranchA10
-  ...BranchB10
-}
-
-fragment BranchB11 on Book {
-  ...BranchA10
-  ...BranchB10
+  ...BranchA9
 }
 
 fragment BranchA12 on Book {
   ...BranchA11
-  ...BranchB11
-}
-
-fragment BranchB12 on Book {
-  ...BranchA11
-  ...BranchB11
+  ...BranchA10
 }
 
 fragment BranchA13 on Book {
   ...BranchA12
-  ...BranchB12
-}
-
-fragment BranchB13 on Book {
-  ...BranchA12
-  ...BranchB12
+  ...BranchA11
 }
 
 fragment BranchA14 on Book {
   ...BranchA13
-  ...BranchB13
-}
-
-fragment BranchB14 on Book {
-  ...BranchA13
-  ...BranchB13
+  ...BranchA12
 }
 
 fragment BranchA15 on Book {
   ...BranchA14
-  ...BranchB14
+  ...BranchA13
 }
 
-fragment BranchB15 on Book {
+fragment BranchA16 on Book {
+  ...BranchA15
   ...BranchA14
-  ...BranchB14
+}
+
+fragment BranchA17 on Book {
+  ...BranchA16
+  ...BranchA15
+}
+
+fragment BranchA18 on Book {
+  ...BranchA17
+  ...BranchA16
+}
+
+fragment BranchA19 on Book {
+  ...BranchA18
+  ...BranchA17
+}
+
+fragment BranchA20 on Book {
+  ...BranchA19
+  ...BranchA18
 }
 
 query BranchingBooks {
   allBooks {
-    ...BranchA15
-    ...BranchB15
+    ...BranchA20
+    ...BranchA19
   }
 }

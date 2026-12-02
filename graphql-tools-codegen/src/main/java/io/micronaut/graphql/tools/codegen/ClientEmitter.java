@@ -143,6 +143,7 @@ final class ClientEmitter implements Emitter {
         private final Set<String> fragmentRecords = new HashSet<>();
         // the records that have a holder
         private final Set<String> readers = new HashSet<>();
+        private final Set<String> abstractTypes = new HashSet<>();
 
         Emission(Ir ir, Options options) {
             this.ir = ir;
@@ -178,6 +179,7 @@ final class ClientEmitter implements Emitter {
             }
             // a fragment on an abstract type is a sealed interface, and its members read the same object as the selection that spreads it
             for (AbstractType type : ir.abstractTypes()) {
+                abstractTypes.add(type.names().qualifiedName());
                 if (fragmentRecords.contains(type.names().qualifiedName())) {
                     type.members().forEach(member -> fragmentRecords.add(member.qualifiedName()));
                 }
@@ -472,21 +474,34 @@ final class ClientEmitter implements Emitter {
             ClassName wire = self.nestedClass(WIRE);
             ClassName holder = JavaTypes.className(type.fragments());
             ModelType held = holders.get(type.fragments().qualifiedName());
+            // a fragment is read once for an object only when a read of the object can reach it twice: a fragment class that is itself spread, or
+            // a record that spreads a fragment that has a reader of its own (or an abstract one); the other records read as plain deserializers
+            boolean scoped = fragmentRecords.contains(type.names().qualifiedName()) || held.fields().stream().anyMatch(fragment -> {
+                String target = ((TypeRef.Reference) fragment.type()).target().qualifiedName();
+                return readers.contains(target) || abstractTypes.contains(target);
+            });
             MethodSpec.Builder read = MethodSpec.methodBuilder("deserialize").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
                     .returns(self).addException(java.io.IOException.class)
                     .addParameter(DECODER, "decoder").addParameter(DECODER_CONTEXT, "context")
                     .addParameter(ParameterizedTypeName.get(ARGUMENT, WildcardTypeName.supertypeOf(self)), "type")
-                    .addStatement("$T node = decoder.decodeNode()", JSON_NODE)
-                    .addStatement("return $T.once(node, $T.class, scope -> read(node, scope))", FRAGMENT_READS, self);
-            MethodSpec.Builder body = MethodSpec.methodBuilder("read").addModifiers(Modifier.PRIVATE).returns(self)
-                    .addException(java.io.IOException.class).addParameter(JSON_NODE, "node")
-                    .addParameter(FRAGMENT_SCOPE, "scope")
-                    .addStatement("$T wire = mapper.readValueFromTree(node, $T.of($T.class))", wire, ARGUMENT, wire);
+                    .addStatement("$T node = decoder.decodeNode()", JSON_NODE);
+            MethodSpec.Builder body = read;
+            if (scoped) {
+                read.addStatement("return $T.once(node, $T.class, scope -> read(node, scope))", FRAGMENT_READS, self);
+                body = MethodSpec.methodBuilder("read").addModifiers(Modifier.PRIVATE).returns(self)
+                        .addException(java.io.IOException.class).addParameter(JSON_NODE, "node")
+                        .addParameter(FRAGMENT_SCOPE, "scope");
+            }
+            body.addStatement("$T wire = mapper.readValueFromTree(node, $T.of($T.class))", wire, ARGUMENT, wire);
             List<CodeBlock> fragmentValues = new ArrayList<>();
             for (Field fragment : held.fields()) {
                 ClassName record = JavaTypes.className(((TypeRef.Reference) fragment.type()).target());
                 String variable = "fragment" + fragmentValues.size();
-                body.addStatement("$T $L = scope.spread(() -> mapper.readValueFromTree(node, $T.of($T.class)))", record, variable, ARGUMENT, record);
+                if (scoped) {
+                    body.addStatement("$T $L = scope.spread(() -> mapper.readValueFromTree(node, $T.of($T.class)))", record, variable, ARGUMENT, record);
+                } else {
+                    body.addStatement("$T $L = mapper.readValueFromTree(node, $T.of($T.class))", record, variable, ARGUMENT, record);
+                }
                 fragmentValues.add(CodeBlock.of("$L", variable));
             }
             List<CodeBlock> values = new ArrayList<>();
@@ -495,14 +510,16 @@ final class ClientEmitter implements Emitter {
                         : CodeBlock.of("wire.$L()", ClientIdentifiers.of(field.name())));
             }
             body.addStatement("return new $T($L)", self, CodeBlock.join(values, ", "));
-            return TypeSpec.classBuilder(READER).addModifiers(Modifier.STATIC, Modifier.FINAL)
+            TypeSpec.Builder reader = TypeSpec.classBuilder(READER).addModifiers(Modifier.STATIC, Modifier.FINAL)
                     .addAnnotation(SINGLETON)
                     .addSuperinterface(ParameterizedTypeName.get(DESERIALIZER, self))
                     .addField(FieldSpec.builder(JSON_MAPPER, "mapper", Modifier.PRIVATE, Modifier.FINAL).build())
                     .addMethod(MethodSpec.constructorBuilder().addParameter(JSON_MAPPER, "mapper").addStatement("this.mapper = mapper").build())
-                    .addMethod(read.build())
-                    .addMethod(body.build())
-                    .build();
+                    .addMethod(read.build());
+            if (scoped) {
+                reader.addMethod(body.build());
+            }
+            return reader.build();
         }
 
         private void abstractType(AbstractType type) {
