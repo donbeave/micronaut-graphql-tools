@@ -133,7 +133,9 @@ final class KotlinEmitter implements Emitter {
         annotateModel(spec, type.directives(), options);
         for (EnumValue value : type.values()) {
             TypeSpec.Builder constant = TypeSpec.anonymousClassBuilder();
-            documentation(constant, value.docs());
+            boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(value.directives(), options,
+                    DeprecatedAnnotationMapping.KOTLIN_ANNOTATION);
+            documentation(constant, value.docs(), mappedDeprecated);
             if (mapDeprecated) {
                 deprecatedDirectiveAnnotations(value.directives(), options).forEach(constant::addAnnotation);
             }
@@ -341,7 +343,9 @@ final class KotlinEmitter implements Emitter {
             if (method.wrapper().shape() == Wrapper.Shape.SUSPEND) {
                 builder.addModifiers(KModifier.SUSPEND);
             }
-            documentation(builder, method.docs());
+            boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(method.directives(), options,
+                    DeprecatedAnnotationMapping.KOTLIN_ANNOTATION);
+            documentation(builder, method.docs(), mappedDeprecated);
             directiveAnnotations(method.directives(), options, null).forEach(builder::addAnnotation);
             String sourceName = source == null ? null : parameterName("source", method, null);
             if (source != null) {
@@ -499,11 +503,22 @@ final class KotlinEmitter implements Emitter {
     }
 
     private static void documentation(TypeSpec.Builder builder, Docs docs) {
+        documentation(builder, docs, false);
+    }
+
+    private static void documentation(TypeSpec.Builder builder, Docs docs, boolean mappedDeprecated) {
         if (docs.description() != null) {
             builder.addKdoc("%L\n", docs.description());
         }
         if (docs.deprecation() != null) {
-            builder.addAnnotation(deprecated(docs));
+            if (mappedDeprecated) {
+                if (docs.description() != null) {
+                    builder.addKdoc("\n");
+                }
+                builder.addKdoc("@deprecated %L\n", docs.deprecation().reason());
+            } else {
+                builder.addAnnotation(deprecated(docs));
+            }
         }
     }
 
@@ -516,12 +531,19 @@ final class KotlinEmitter implements Emitter {
         }
     }
 
-    private static void documentation(FunSpec.Builder builder, Docs docs) {
+    private static void documentation(FunSpec.Builder builder, Docs docs, boolean mappedDeprecated) {
         if (docs.description() != null) {
             builder.addKdoc("%L\n", docs.description());
         }
         if (docs.deprecation() != null) {
-            builder.addAnnotation(deprecated(docs));
+            if (mappedDeprecated) {
+                if (docs.description() != null) {
+                    builder.addKdoc("\n");
+                }
+                builder.addKdoc("@deprecated %L\n", docs.deprecation().reason());
+            } else {
+                builder.addAnnotation(deprecated(docs));
+            }
         }
     }
 

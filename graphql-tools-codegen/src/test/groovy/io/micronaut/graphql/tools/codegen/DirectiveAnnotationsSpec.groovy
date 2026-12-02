@@ -35,6 +35,8 @@ class DirectiveAnnotationsSpec extends Specification {
 
     static final String SECURED = 'com.example.Secured("{{role}}")'
     static final String DEPRECATED_ANNOTATION = 'com.example.Legacy("{{reason}}")'
+    static final String JAVA_DEPRECATED_ANNOTATION = 'java.lang.Deprecated(since = "schema")'
+    static final String KOTLIN_DEPRECATED_ANNOTATION = 'kotlin.Deprecated("Mapped: {{reason}}")'
 
     @Unroll
     def "#name matches the golden snapshot and compiles with the annotations on the classpath"() {
@@ -85,6 +87,66 @@ class DirectiveAnnotationsSpec extends Specification {
         target           | schema
         'enum value'     | 'enum State { OLD @deprecated }\ntype Query { state: State }\n'
         'field argument' | 'type Query { lookup(value: String @deprecated): String }\n'
+    }
+
+    @Unroll
+    def "the deprecated mapping can use the #name platform annotation on a #target"() {
+        given:
+        def schema = target == 'resolver method'
+                ? 'type Query { old: String @deprecated }\n'
+                : 'enum State { OLD @deprecated }\ntype Query { state: State }\n'
+        def result = run(schema, base().language(language).directiveAnnotations([deprecated: annotation]).build())
+
+        when:
+        def compiler = language == Language.JAVA ? new JavaInMemoryCompiler() : new KotlinInMemoryCompiler()
+        compiler.assertCompiles(result.files())
+
+        then:
+        !result.diagnostics().any { it.severity() == Diagnostic.Severity.ERROR }
+        def sourceName = target == 'resolver method' ? 'OldQueryResolver' : 'State'
+        def source = result.files().find { it.path().endsWith(sourceName + (language == Language.JAVA ? '.java' : '.kt')) }.content()
+        def annotationPattern = language == Language.JAVA
+                ? ~/@Deprecated\s*\(\s*since\s*=\s*"schema"\s*\)/
+                : ~/@Deprecated\s*\(\s*"Mapped: No longer supported"\s*\)/
+        source.find(annotationPattern) != null
+        source.contains('@deprecated No longer supported')
+
+        where:
+        name     | target           | language      | annotation
+        'Java'   | 'resolver method' | Language.JAVA | JAVA_DEPRECATED_ANNOTATION
+        'Java'   | 'enum value'      | Language.JAVA | JAVA_DEPRECATED_ANNOTATION
+        'Kotlin' | 'resolver method' | Language.KOTLIN | KOTLIN_DEPRECATED_ANNOTATION
+        'Kotlin' | 'enum value'      | Language.KOTLIN | KOTLIN_DEPRECATED_ANNOTATION
+    }
+
+    @Unroll
+    def "the deprecated platform mapping compiles on the #site"() {
+        given:
+        def result = run(schema, options)
+
+        when:
+        def compiler = options.language() == Language.GROOVY ? new GroovyInMemoryCompiler() : new JavaInMemoryCompiler()
+        compiler.assertCompiles(result.files())
+
+        then:
+        !result.diagnostics().any { it.severity() == Diagnostic.Severity.ERROR }
+        def annotationPattern = ~/@Deprecated\s*\(\s*since\s*=\s*"schema"\s*\)/
+        def mappedSource = result.files().find { it.content().find(annotationPattern) != null }?.content()
+        mappedSource != null
+        mappedSource.find(annotationPattern) != null
+        mappedSource.contains('No longer supported')
+        !site.startsWith('Groovy') || mappedSource.contains('@deprecated No longer supported')
+        site != 'Java bean getter' || mappedSource.contains('@Deprecated\n    public void setOldName')
+
+        where:
+        site                         | schema                                                                                                  | options
+        'Java interface accessor'    | '''interface Node { oldName: String @deprecated } type Item implements Node { oldName: String } type Query { item: Item }''' | base().directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
+        'Java bean getter'           | 'type Item { oldName: String @deprecated } type Query { item: Item }'                                  | base().modelStyle(ModelStyle.BEAN).directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
+        'Java record component'      | 'type Item { oldName: String @deprecated } type Query { item: Item }'                                  | base().directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
+        'Java input record component'| 'input Filter { oldName: String @deprecated } type Query { search(filter: Filter): String }'          | base().directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
+        'Groovy interface accessor'  | '''interface Node { oldName: String @deprecated } type Item implements Node { oldName: String } type Query { item: Item }''' | base().language(Language.GROOVY).directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
+        'Groovy model property'      | 'type Item { oldName: String @deprecated } type Query { item: Item }'                                  | base().language(Language.GROOVY).directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
+        'Groovy input property'      | 'input Filter { oldName: String @deprecated } type Query { search(filter: Filter): String }'          | base().language(Language.GROOVY).directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
     }
 
     def "an unknown placeholder fails with a diagnostic that names the option and the schema location"() {

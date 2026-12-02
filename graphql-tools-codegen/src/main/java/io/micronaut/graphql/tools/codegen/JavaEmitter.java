@@ -179,7 +179,9 @@ final class JavaEmitter implements Emitter {
         annotateModel(spec, type.directives(), options);
         for (EnumValue value : type.values()) {
             TypeSpec.Builder constant = TypeSpec.anonymousClassBuilder("");
-            documentation(constant, value.docs());
+            boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(value.directives(), options,
+                    DeprecatedAnnotationMapping.JAVA_ANNOTATION);
+            documentation(constant, value.docs(), mappedDeprecated);
             if (mapDeprecated) {
                 deprecatedDirectiveAnnotations(value.directives(), options).forEach(constant::addAnnotation);
             }
@@ -225,7 +227,9 @@ final class JavaEmitter implements Emitter {
             MethodSpec.Builder accessor = MethodSpec.methodBuilder(bean ? getter(field.name()) : field.name())
                     .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
                     .returns(types.component(field));
-            documentation(accessor, field.docs());
+            boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
+                    DeprecatedAnnotationMapping.JAVA_ANNOTATION);
+            documentation(accessor, field.docs(), mappedDeprecated);
             directiveAnnotations(field.directives(), options).forEach(accessor::addAnnotation);
             spec.addMethod(accessor.build());
         }
@@ -256,7 +260,8 @@ final class JavaEmitter implements Emitter {
         for (Field field : components) {
             ParameterSpec.Builder component = ParameterSpec.builder(types.component(field), field.name());
             directiveAnnotations(field.directives(), options).forEach(component::addAnnotation);
-            if (field.docs().deprecation() != null) {
+            if (field.docs().deprecation() != null && !DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
+                    DeprecatedAnnotationMapping.JAVA_ANNOTATION)) {
                 component.addAnnotation(DEPRECATED);
             }
             spec.addRecordComponent(component.build());
@@ -301,7 +306,9 @@ final class JavaEmitter implements Emitter {
                     .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
                     .returns(types.component(field))
                     .addStatement("return this.$N", field.name());
-            documentation(getter, field.docs());
+            boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
+                    DeprecatedAnnotationMapping.JAVA_ANNOTATION);
+            documentation(getter, field.docs(), mappedDeprecated);
             directiveAnnotations(field.directives(), options).forEach(getter::addAnnotation);
             spec.addMethod(getter.build());
             MethodSpec.Builder setter = MethodSpec.methodBuilder(setter(field.name()))
@@ -371,7 +378,8 @@ final class JavaEmitter implements Emitter {
             TypeName componentType = field.omission() ? omissionValue(types, field.type()) : types.component(field.type(), false);
             ParameterSpec.Builder component = ParameterSpec.builder(componentType, field.name());
             directiveAnnotations(field.directives(), options).forEach(component::addAnnotation);
-            if (field.docs().deprecation() != null) {
+            if (field.docs().deprecation() != null && !DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
+                    DeprecatedAnnotationMapping.JAVA_ANNOTATION)) {
                 component.addAnnotation(DEPRECATED);
             }
             spec.addRecordComponent(component.build());
@@ -406,7 +414,9 @@ final class JavaEmitter implements Emitter {
             MethodSpec.Builder builder = MethodSpec.methodBuilder(method.name())
                     .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
                     .returns(returned);
-            documentation(builder, method.docs());
+            boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(method.directives(), options,
+                    DeprecatedAnnotationMapping.JAVA_ANNOTATION);
+            documentation(builder, method.docs(), mappedDeprecated);
             directiveAnnotations(method.directives(), options).forEach(builder::addAnnotation);
             String sourceName = source == null ? null : parameterName("source", method, null);
             if (source != null) {
@@ -551,12 +561,14 @@ final class JavaEmitter implements Emitter {
         }
     }
 
-    private static void documentation(MethodSpec.Builder builder, Docs docs) {
+    private static void documentation(MethodSpec.Builder builder, Docs docs, boolean mappedDeprecated) {
         if (docs.description() != null) {
             builder.addJavadoc("$L\n", docs.description());
         }
         if (docs.deprecation() != null) {
-            builder.addAnnotation(DEPRECATED);
+            if (!mappedDeprecated) {
+                builder.addAnnotation(DEPRECATED);
+            }
             if (docs.description() != null) {
                 builder.addJavadoc("\n");
             }
@@ -565,11 +577,17 @@ final class JavaEmitter implements Emitter {
     }
 
     static void documentation(TypeSpec.Builder builder, Docs docs) {
+        documentation(builder, docs, false);
+    }
+
+    private static void documentation(TypeSpec.Builder builder, Docs docs, boolean mappedDeprecated) {
         if (docs.description() != null) {
             builder.addJavadoc("$L\n", docs.description());
         }
         if (docs.deprecation() != null) {
-            builder.addAnnotation(DEPRECATED);
+            if (!mappedDeprecated) {
+                builder.addAnnotation(DEPRECATED);
+            }
             builder.addJavadoc("@deprecated $L\n", docs.deprecation().reason());
         }
     }
