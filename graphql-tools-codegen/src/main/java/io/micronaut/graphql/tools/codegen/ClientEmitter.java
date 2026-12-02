@@ -652,7 +652,7 @@ final class ClientEmitter implements Emitter {
                 TypeName result = operation.kind() == Operation.SUBSCRIPTION
                         ? ParameterizedTypeName.get(PUBLISHER, types.plain(operation.result()))
                         : types.component(operation.result(), false);
-                String method = Character.toLowerCase(operation.names().sdlName().charAt(0)) + operation.names().sdlName().substring(1);
+                String method = ClientIdentifiers.of(operation.names().sdlName());
                 MethodSpec.Builder builder = MethodSpec.methodBuilder(method).addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
                         .addJavadoc("Runs the $L {@code $L}.\n", operation.kind().name().toLowerCase(java.util.Locale.ROOT), operation.names().sdlName())
                         .addAnnotation(operationAnnotation(request))
