@@ -69,6 +69,28 @@ input ResolverRequiredExtendedInput {
   testBigInteger: BigInteger!
 }
 
+type ResolverRequiredSubject {
+  username: String
+  avatar: String
+}
+
+type ResolverRequiredEnvironmentSubject {
+  username: String!
+  paymentMethodList: [ResolverPaymentMethod!]!
+}
+
+type ResolverPaymentMethod {
+  number: String!
+}
+
+type ResolverIntrospectedUser {
+  username: String
+  fullName: String
+}
+
 extend type Query {
   resolverRequiredScalarSubject: ResolverRequiredScalarSubject!
+  resolverRequiredSubject: ResolverRequiredSubject
+  resolverRequiredEnvironmentSubject: ResolverRequiredEnvironmentSubject
+  resolverIntrospectedUser: ResolverIntrospectedUser
 }

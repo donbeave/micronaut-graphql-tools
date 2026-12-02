@@ -16,6 +16,7 @@
 package example.tck
 
 import graphql.schema.DataFetchingEnvironment
+import graphql.schema.GraphQLNamedType
 import io.micronaut.context.annotation.Requires
 import io.micronaut.core.annotation.Introspected
 import io.micronaut.graphql.tools.annotation.GraphQLInput
@@ -48,6 +49,24 @@ class ResolverClassSubject {
 
 @GraphQLType
 class ResolverRequiredScalarSubject {
+}
+
+@GraphQLType
+class ResolverRequiredSubject {
+    final String username
+
+    ResolverRequiredSubject(String username) {
+        this.username = username
+    }
+}
+
+@GraphQLType
+class ResolverRequiredEnvironmentSubject {
+    final String username
+
+    ResolverRequiredEnvironmentSubject(String username) {
+        this.username = username
+    }
 }
 
 @Introspected
@@ -311,6 +330,18 @@ class RequiredScalarQueries {
     ResolverRequiredScalarSubject resolverRequiredScalarSubject() {
         new ResolverRequiredScalarSubject()
     }
+
+    ResolverRequiredSubject resolverRequiredSubject() {
+        new ResolverRequiredSubject('test')
+    }
+
+    ResolverRequiredEnvironmentSubject resolverRequiredEnvironmentSubject() {
+        new ResolverRequiredEnvironmentSubject('test')
+    }
+
+    ResolverIntrospectedUser resolverIntrospectedUser() {
+        new ResolverIntrospectedUser()
+    }
 }
 
 @Singleton
@@ -448,6 +479,42 @@ class RequiredScalarResolver {
         testLong1 == 123L && Long.valueOf(-123L).equals(testLong2) && testShort1 == 1 &&
                 Short.valueOf((short) -1).equals(testShort2) && testBigDecimal != null &&
                 testBigDecimal.compareTo(new BigDecimal('10.00')) == 0 && BigInteger.TEN.equals(testBigInteger)
+    }
+}
+
+@Singleton
+@GraphQLTypeResolver(ResolverRequiredSubject)
+@Requires(property = 'tck.scenario', value = 'type-resolver-required')
+class RequiredSubjectResolver {
+    String avatar(ResolverRequiredSubject subject) {
+        assert subject != null
+        assert subject.username == 'test'
+        'pig.png'
+    }
+}
+
+@Singleton
+@GraphQLTypeResolver(ResolverRequiredEnvironmentSubject)
+@Requires(property = 'tck.scenario', value = 'type-resolver-required')
+class RequiredEnvironmentResolver {
+    List<ResolverPaymentMethod> paymentMethodList(
+            ResolverRequiredEnvironmentSubject subject, DataFetchingEnvironment environment) {
+        assert subject != null
+        assert environment != null
+        assert environment.field.name == 'paymentMethodList'
+        assert ((GraphQLNamedType) environment.parentType).name == 'ResolverRequiredEnvironmentSubject'
+        [new ResolverPaymentMethod('123'), new ResolverPaymentMethod('456')]
+    }
+}
+
+@Singleton
+@GraphQLTypeResolver(ResolverIntrospectedUser)
+@Requires(property = 'tck.scenario', value = 'type-resolver-required')
+class RequiredIntrospectedUserResolver {
+    String fullName(ResolverIntrospectedUser user) {
+        assert user != null
+        assert user.username == 'test'
+        'Test User'
     }
 }
 

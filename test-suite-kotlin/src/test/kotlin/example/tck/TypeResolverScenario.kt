@@ -235,11 +235,23 @@ class ClassSubjectResolver {
 @GraphQLType
 class ResolverRequiredScalarSubject
 
+@GraphQLType
+class ResolverRequiredSubject(val username: String?)
+
+@GraphQLType
+class ResolverRequiredEnvironmentSubject(val username: String)
+
 @Singleton
 @GraphQLRootResolver
 @Requires(property = "tck.scenario", value = "type-resolver-required")
 class RequiredScalarQueries {
     fun resolverRequiredScalarSubject(): ResolverRequiredScalarSubject = ResolverRequiredScalarSubject()
+
+    fun resolverRequiredSubject(): ResolverRequiredSubject = ResolverRequiredSubject("test")
+
+    fun resolverRequiredEnvironmentSubject(): ResolverRequiredEnvironmentSubject = ResolverRequiredEnvironmentSubject("test")
+
+    fun resolverIntrospectedUser(): ResolverIntrospectedUser = ResolverIntrospectedUser()
 }
 
 @Singleton
@@ -329,6 +341,42 @@ class RequiredScalarResolver {
     ): String = if (extendedValues(input.testLong1, input.testLong2, input.testShort1, input.testShort2,
         input.testBigDecimal, input.testBigInteger)
     ) "valid" else "invalid"
+}
+
+@Singleton
+@GraphQLTypeResolver(ResolverRequiredSubject::class)
+@Requires(property = "tck.scenario", value = "type-resolver-required")
+class RequiredSubjectResolver {
+    fun avatar(subject: ResolverRequiredSubject): String {
+        checkNotNull(subject).also { check(it.username == "test") }
+        return "pig.png"
+    }
+}
+
+@Singleton
+@GraphQLTypeResolver(ResolverRequiredEnvironmentSubject::class)
+@Requires(property = "tck.scenario", value = "type-resolver-required")
+class RequiredEnvironmentResolver {
+    fun paymentMethodList(
+        subject: ResolverRequiredEnvironmentSubject,
+        environment: DataFetchingEnvironment,
+    ): List<ResolverPaymentMethod> {
+        checkNotNull(subject)
+        checkNotNull(environment)
+        check(environment.field.name == "paymentMethodList")
+        check((environment.parentType as GraphQLNamedType).name == "ResolverRequiredEnvironmentSubject")
+        return listOf(ResolverPaymentMethod("123"), ResolverPaymentMethod("456"))
+    }
+}
+
+@Singleton
+@GraphQLTypeResolver(ResolverIntrospectedUser::class)
+@Requires(property = "tck.scenario", value = "type-resolver-required")
+class RequiredIntrospectedUserResolver {
+    fun fullName(user: ResolverIntrospectedUser): String {
+        checkNotNull(user).also { check(it.username == "test") }
+        return "Test User"
+    }
 }
 
 @Singleton

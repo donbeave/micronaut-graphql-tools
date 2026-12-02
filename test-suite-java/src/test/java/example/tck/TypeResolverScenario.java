@@ -67,6 +67,32 @@ public final class TypeResolverScenario {
     public static final class ResolverRequiredScalarSubject {
     }
 
+    @GraphQLType
+    public static final class ResolverRequiredSubject {
+        private final String username;
+
+        public ResolverRequiredSubject(String username) {
+            this.username = username;
+        }
+
+        public String getUsername() {
+            return username;
+        }
+    }
+
+    @GraphQLType
+    public static final class ResolverRequiredEnvironmentSubject {
+        private final String username;
+
+        public ResolverRequiredEnvironmentSubject(String username) {
+            this.username = username;
+        }
+
+        public String getUsername() {
+            return username;
+        }
+    }
+
     @Introspected
     public static final class ResolverIntrospectedUser {
         public String getUsername() {
@@ -323,6 +349,18 @@ public final class TypeResolverScenario {
         public ResolverRequiredScalarSubject resolverRequiredScalarSubject() {
             return new ResolverRequiredScalarSubject();
         }
+
+        public ResolverRequiredSubject resolverRequiredSubject() {
+            return new ResolverRequiredSubject("test");
+        }
+
+        public ResolverRequiredEnvironmentSubject resolverRequiredEnvironmentSubject() {
+            return new ResolverRequiredEnvironmentSubject("test");
+        }
+
+        public ResolverIntrospectedUser resolverIntrospectedUser() {
+            return new ResolverIntrospectedUser();
+        }
     }
 
     @Singleton
@@ -447,6 +485,45 @@ public final class TypeResolverScenario {
             return ClassSubjectResolver.extendedValues(input.testLong1(), input.testLong2(),
                     input.testShort1(), input.testShort2(), input.testBigDecimal(),
                     input.testBigInteger()) ? "valid" : "invalid";
+        }
+    }
+
+    @Singleton
+    @GraphQLTypeResolver(ResolverRequiredSubject.class)
+    @Requires(property = "tck.scenario", value = "type-resolver-required")
+    public static final class RequiredSubjectResolver {
+        public String avatar(ResolverRequiredSubject subject) {
+            if (subject == null || !"test".equals(subject.getUsername())) {
+                throw new IllegalStateException("Unexpected source object");
+            }
+            return "pig.png";
+        }
+    }
+
+    @Singleton
+    @GraphQLTypeResolver(ResolverRequiredEnvironmentSubject.class)
+    @Requires(property = "tck.scenario", value = "type-resolver-required")
+    public static final class RequiredEnvironmentResolver {
+        public java.util.List<ResolverPaymentMethod> paymentMethodList(
+                ResolverRequiredEnvironmentSubject subject, DataFetchingEnvironment environment) {
+            if (environment == null || !environment.getField().getName().equals("paymentMethodList")
+                    || !((GraphQLNamedType) environment.getParentType()).getName()
+                            .equals("ResolverRequiredEnvironmentSubject")) {
+                throw new IllegalStateException("Unexpected data fetching environment");
+            }
+            return java.util.List.of(new ResolverPaymentMethod("123"), new ResolverPaymentMethod("456"));
+        }
+    }
+
+    @Singleton
+    @GraphQLTypeResolver(ResolverIntrospectedUser.class)
+    @Requires(property = "tck.scenario", value = "type-resolver-required")
+    public static final class RequiredIntrospectedUserResolver {
+        public String fullName(ResolverIntrospectedUser user) {
+            if (user == null || !"test".equals(user.getUsername())) {
+                throw new IllegalStateException("Unexpected introspected source object");
+            }
+            return "Test User";
         }
     }
 }
