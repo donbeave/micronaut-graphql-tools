@@ -116,8 +116,8 @@ final class CorpusRunner {
                 if (hasExecutionQuery && runtime.executionResult == null) {
                     throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because no execution result was returned".toString())
                 }
-                validateManifestUpdate(corpusCase, language, runtime)
                 CorpusCase fresh = CorpusCase.load(corpus.root, corpusCase.dir)
+                validateManifestUpdate(fresh, language, runtime)
                 write(fresh, corpusCase, language, 'runtime.txt', runtime.lines().join('\n') + '\n')
                 if (hasExecutionQuery) {
                     write(fresh, corpusCase, language, CorpusCase.EXECUTION_RESULT, JsonOutput.toJson(runtime.executionResult) + '\n')

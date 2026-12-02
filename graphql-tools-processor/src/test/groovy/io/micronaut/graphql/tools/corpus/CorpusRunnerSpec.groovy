@@ -872,6 +872,40 @@ class CorpusRunnerSpec extends Specification {
         !Files.exists(dir.resolve('a/expected/manifest.txt'))
     }
 
+    void "a later failing language uses the manifest ownership after an earlier update removes the base"() {
+        given:
+        String sharedManifest = 'Query.a: String -> java\n'
+        String groovyManifest = 'Query.a: String -> groovy\n'
+        String runtime = 'field-not-bound Query.missing schema.graphqls:3:3\n'
+        Path root = corpus(['runtime.txt': runtime, 'manifest.txt': sharedManifest],
+                'max-entries: 0\n', [
+                'a/groovy/example/A.groovy'     : 'package example\nclass A { }\n',
+                'a/expected/groovy/manifest.txt': groovyManifest,
+                'corpus-language-differences.txt': 'max-entries: 1\na groovy manifest.txt the Groovy binding is language-specific\n',
+        ])
+        Corpus original = new Corpus(root)
+        CorpusCase c = original.byName('a')
+        Map<Language, Verdict> outcomes = [
+                (Language.JAVA)  : Verdict.failed([MISSING]),
+                (Language.GROOVY): Verdict.failed([MISSING]),
+        ]
+        CorpusRunner corpusRunner = new CorpusRunner(original, [new StubCompiler(Language.JAVA), new StubCompiler(Language.GROOVY)],
+                new LanguageStubBinder(outcomes), new StubCompileTimeBinder(Verdict.unavailable()), true)
+
+        when:
+        String failure = message {
+            corpusRunner.run(c, Language.JAVA)
+            corpusRunner.run(c, Language.GROOVY)
+        }
+        Files.writeString(dir.resolve('corpus-language-differences.txt'), 'max-entries: 0\n')
+
+        then:
+        failure == null
+        !Files.exists(dir.resolve('a/expected/manifest.txt'))
+        !Files.exists(dir.resolve('a/expected/groovy/manifest.txt'))
+        new Corpus(root).problems == []
+    }
+
     void "a shared execution update removes converged overrides and keeps distinct language files"() {
         given:
         String oldBase = '{"data":{"value":"old"}}\n'
