@@ -110,7 +110,7 @@ final class CorpusCase {
         this.executionQuery = query
         this.executionQueryProblem = queryProblem
         String message = properties.getProperty(MESSAGE_CONTAINS)
-        this.messageContains = message == null ? null : message.readLines().collect { it.trim() }.findAll { !it.empty }
+        this.messageContains = message == null ? null : message.readLines().findAll { !it.isBlank() }
         Map<String, String> config = new TreeMap<>()
         Map<String, String> compile = new TreeMap<>()
         properties.stringPropertyNames().sort().each { String key ->

@@ -53,6 +53,33 @@ class CorpusExecutionFormatSpec extends Specification {
         corpus.byName('message').executionQuery == null
     }
 
+    void "message fragments preserve configured leading and trailing spaces"() {
+        given:
+        write('corpus-divergences.txt', 'max-entries: 0\n')
+        write('corpus-soundness-exceptions.txt', 'max-entries: 0\n')
+        write('corpus-language-differences.txt', 'max-entries: 0\n')
+        write('message/case.properties', 'description=startup message\nmessage-contains=\\ Query.value\\ \\n\\u2003\n')
+        write('message/schema.graphqls', 'type Query {\n  value: String\n}\n')
+        write('message/java/example/Resolver.java', 'package example; class Resolver { }\n')
+        write('message/expected/runtime.txt', 'field-not-bound Query.value schema.graphqls:2:3\n')
+        Corpus corpus = new Corpus(dir)
+        CorpusCase corpusCase = corpus.byName('message')
+        Verdict recorded = corpusCase.expectedVerdict(Language.JAVA, 'runtime.txt')
+        CorpusRunner runner = new CorpusRunner(corpus, [new JavaCaseCompiler()])
+        Verdict withoutSpaces = Verdict.failed(recorded.findings, 'GraphQL coordinate:Query.value(schema.graphqls, line 2, column 3)')
+        Verdict withSpaces = Verdict.failed(recorded.findings, 'GraphQL coordinate: Query.value (schema.graphqls, line 2, column 3)')
+
+        when:
+        List<String> missing = runner.compare(corpusCase, Language.JAVA, withoutSpaces, Verdict.unavailable())
+        List<String> matched = runner.compare(corpusCase, Language.JAVA, withSpaces, Verdict.unavailable())
+
+        then:
+        corpus.problems == []
+        corpusCase.messageContains == [' Query.value ']
+        missing.any { it.contains('startup message does not contain required text') }
+        matched == []
+    }
+
     void "invalid UTF-8 execution query is recorded without aborting discovery of a selected valid case"() {
         given:
         String originalOnly = System.getProperty('corpus.only')

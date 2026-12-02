@@ -441,6 +441,45 @@ class CorpusRunnerSpec extends Specification {
         }
     }
 
+    void "update does not preflight pruning a language directory that a planned write keeps nonempty"() {
+        given:
+        if (!Files.getFileStore(dir).supportsFileAttributeView('posix')) {
+            return
+        }
+        Path root = corpus(['runtime.txt': 'ok\n', 'compile.txt': 'ok\n'], 'max-entries: 0\n', [
+                'a/groovy/example/G.groovy'      : 'class G { }\n',
+                'a/expected/groovy/runtime.txt'  : UNBOUND.line() + '\n',
+                'a/expected/groovy/compile.txt'  : UNBOUND.line() + '\n',
+                'corpus-language-differences.txt': 'max-entries: 2\na groovy compile.txt language-specific compile expectation\na groovy runtime.txt language-specific runtime expectation\n',
+        ])
+        Path expected = dir.resolve('a/expected')
+        Path groovyExpected = expected.resolve('groovy')
+        Set<PosixFilePermission> originalPermissions = Files.getPosixFilePermissions(expected)
+        Set<PosixFilePermission> readOnlyPermissions = PosixFilePermissions.fromString('r-xr-xr-x')
+        boolean permissionsChanged = false
+        Files.setPosixFilePermissions(expected, readOnlyPermissions)
+        if (Files.isWritable(expected)) {
+            Files.setPosixFilePermissions(expected, originalPermissions)
+            return
+        }
+        permissionsChanged = true
+        Corpus observed = new Corpus(root)
+        CorpusCase c = observed.byName('a')
+
+        when:
+        runner(observed, Language.GROOVY, Verdict.failed([MISSING]), Verdict.bound(), true).run(c, Language.GROOVY)
+
+        then:
+        Files.readString(groovyExpected.resolve('runtime.txt')) == MISSING.line() + '\n'
+        !Files.exists(groovyExpected.resolve('compile.txt'))
+        Files.exists(expected.resolve('compile.txt'))
+
+        cleanup:
+        if (permissionsChanged && Files.exists(expected)) {
+            Files.setPosixFilePermissions(expected, originalPermissions)
+        }
+    }
+
     void "update rejects a symlinked case group before writing outside its corpus root"() {
         given:
         Path root = dir.resolve('configured-corpus/root')
@@ -467,6 +506,43 @@ class CorpusRunnerSpec extends Specification {
                 .run(c, Language.JAVA) }
 
         then:
+        failure.contains('case path linked-group is a symbolic link')
+        Files.readString(outsideGolden) == UNBOUND.line() + '\n'
+    }
+
+    void "update rejects a symlinked case below a corpus root with a symlinked parent traversal"() {
+        given:
+        Path configuredParent = dir.resolve('configured')
+        Files.createDirectories(configuredParent)
+        Path jumpTarget = outsideDir.resolve('deeper')
+        Files.createDirectories(jumpTarget)
+        Files.createSymbolicLink(configuredParent.resolve('jump'), jumpTarget)
+        Path root = configuredParent.resolve('jump/../corpus')
+        Path effectiveRoot = outsideDir.resolve('corpus')
+        Files.createDirectories(effectiveRoot)
+        Files.writeString(effectiveRoot.resolve(Corpus.DIVERGENCES), 'max-entries: 0\n')
+        Files.writeString(effectiveRoot.resolve(SoundnessExceptions.FILE), 'max-entries: 0\n')
+        Files.writeString(effectiveRoot.resolve(LanguageDifferences.FILE), 'max-entries: 0\n')
+        Files.writeString(effectiveRoot.resolve(MutationGaps.FILE), 'max-entries: 0\n')
+        Path outsideGroup = outsideDir.resolve('linked-group')
+        Path outsideCase = outsideGroup.resolve('a')
+        Files.createDirectories(outsideCase.resolve('java/example'))
+        Files.createDirectories(outsideCase.resolve('expected'))
+        Files.writeString(outsideCase.resolve('case.properties'), 'description=linked case\ntags=area:test\n')
+        Files.writeString(outsideCase.resolve('schema.graphqls'), 'type Query { a: String }\n')
+        Files.writeString(outsideCase.resolve('java/example/A.java'), 'package example; class A { }\n')
+        Path outsideGolden = outsideCase.resolve('expected/runtime.txt')
+        Files.writeString(outsideGolden, UNBOUND.line() + '\n')
+        Files.createSymbolicLink(effectiveRoot.resolve('linked-group'), outsideGroup)
+        Corpus observed = new Corpus(root)
+        CorpusCase c = observed.byName('linked-group/a')
+
+        when:
+        String failure = message { runner(observed, Language.JAVA, Verdict.bound(), Verdict.unavailable(), true)
+                .run(c, Language.JAVA) }
+
+        then:
+        observed.root == effectiveRoot.toRealPath()
         failure.contains('case path linked-group is a symbolic link')
         Files.readString(outsideGolden) == UNBOUND.line() + '\n'
     }

@@ -50,7 +50,7 @@ A case that says `compile.processor=absent` is compiled without the processor on
 
 `execution.graphql` contains one operation. The runner sends it to the started GraphQL instance. `expected/execution.json` contains the JSON object returned by `ExecutionResult.toSpecification()`. The runner compares parsed JSON values. Object key order does not matter. Array order does. The parser accepts at most 128 nested object or array levels and reports deeper documents with a nesting-depth error. A query and its expected result must appear together. Use `expected/<lang>/execution.json` when one language returns a different result.
 
-`message-contains` checks a startup failure message. Every nonempty line in its value must appear in that message. Use the Java properties escape `\n` to require multiple fragments. Cases without the property skip this check.
+`message-contains` checks a startup failure message. Each nonblank line in its value must appear literally in that message; leading and trailing spaces are significant. Use the Java properties escape `\ ` to include a leading or trailing space, and `\n` to require multiple fragments. Blank or whitespace-only lines are ignored. Cases without the property skip this check.
 
 `corpusUpdate` writes the result of `execution.graphql` to `expected/execution.json`, so it can create a missing result or replace invalid JSON or invalid UTF-8. It validates the serialized result before writing any golden. The query must be present and startup must bind. `message-contains` is an input assertion and must match during an update; it is never regenerated.
 

@@ -18,6 +18,7 @@ package io.micronaut.graphql.tools.corpus
 import groovy.json.JsonOutput
 import groovy.transform.CompileStatic
 
+import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -154,7 +155,8 @@ final class CorpusRunner {
                     }
                 }
                 CorpusCase fresh = CorpusCase.load(corpus.root, corpusCase.dir)
-                List<GoldenEdit> edits = planUpdate(fresh, corpusCase, language, runtime, compile, hasExecutionQuery, executionJson)
+                List<GoldenEdit> edits = planEmptyParentPrunes(
+                        planUpdate(fresh, corpusCase, language, runtime, compile, hasExecutionQuery, executionJson))
                 preflight(corpus.root, fresh, language, edits)
                 apply(fresh, edits)
                 return
@@ -369,9 +371,70 @@ final class CorpusRunner {
     private static void addDelete(List<GoldenEdit> edits, Path path, boolean pruneParent) {
         if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
             edits.add(new GoldenEdit(GoldenEditKind.DELETE, path, null, path.fileName.toString()))
+            if (pruneParent) {
+                edits.add(new GoldenEdit(GoldenEditKind.PRUNE_EMPTY_PARENT, path.parent, null, path.fileName.toString()))
+            }
         }
-        if (pruneParent) {
-            edits.add(new GoldenEdit(GoldenEditKind.PRUNE_EMPTY_PARENT, path.parent, null, path.fileName.toString()))
+    }
+
+    private static List<GoldenEdit> planEmptyParentPrunes(List<GoldenEdit> edits) {
+        List<GoldenEdit> fileEdits = []
+        Map<Path, GoldenEdit> pruneCandidates = new LinkedHashMap<>()
+        Map<Path, GoldenEditKind> finalActions = new LinkedHashMap<>()
+        edits.each { GoldenEdit edit ->
+            Path path = edit.path.toAbsolutePath().normalize()
+            if (edit.kind == GoldenEditKind.PRUNE_EMPTY_PARENT) {
+                if (!pruneCandidates.containsKey(path)) {
+                    pruneCandidates.put(path, edit)
+                }
+            } else {
+                fileEdits.add(edit)
+                finalActions.put(path, edit.kind)
+            }
+        }
+
+        List<GoldenEdit> result = new ArrayList<>(fileEdits)
+        Set<Path> candidatePaths = pruneCandidates.keySet()
+        pruneCandidates.each { Path path, GoldenEdit edit ->
+            if (projectedDirectoryEmpty(path, finalActions, candidatePaths)) {
+                result.add(edit)
+            }
+        }
+        return result
+    }
+
+    private static boolean projectedDirectoryEmpty(Path directory, Map<Path, GoldenEditKind> finalActions,
+                                                   Set<Path> pruneCandidates) {
+        Path normalizedDirectory = directory.toAbsolutePath().normalize()
+        if (!Files.isDirectory(normalizedDirectory, LinkOption.NOFOLLOW_LINKS)) {
+            return false
+        }
+        for (Map.Entry<Path, GoldenEditKind> action : finalActions.entrySet()) {
+            if (action.getValue() == GoldenEditKind.WRITE && normalizedDirectory.equals(action.getKey().parent)) {
+                return false
+            }
+        }
+        try (Stream<Path> children = Files.list(normalizedDirectory)) {
+            java.util.Iterator<Path> iterator = children.iterator()
+            while (iterator.hasNext()) {
+                Path child = iterator.next().toAbsolutePath().normalize()
+                GoldenEditKind action = finalActions.get(child)
+                if (action == GoldenEditKind.DELETE) {
+                    continue
+                }
+                if (action == GoldenEditKind.WRITE) {
+                    return false
+                }
+                if (Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS) && pruneCandidates.contains(child) &&
+                        projectedDirectoryEmpty(child, finalActions, pruneCandidates)) {
+                    continue
+                }
+                return false
+            }
+            return true
+        } catch (IOException ignored) {
+            // If the directory cannot be inspected, leave it in place; a leftover empty directory is harmless.
+            return false
         }
     }
 
