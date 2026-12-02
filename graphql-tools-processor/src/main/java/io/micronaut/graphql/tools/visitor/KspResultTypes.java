@@ -128,9 +128,10 @@ final class KspResultTypes {
             if (type.isError()) {
                 return null;
             }
+            KSType owner = type.makeNotNullable();
             if (property.getClass().getName().startsWith(KOTLIN_ELEMENTS)
                     && property.getNativeType() instanceof KotlinPropertyNativeElement nativeProperty) {
-                return cursor(nativeProperty.getDeclaration().asMemberOf(type), builtIns);
+                return cursor(nativeProperty.getDeclaration().asMemberOf(owner), builtIns);
             }
             if (!(type.getDeclaration() instanceof KSClassDeclaration declaration)) {
                 return null;
@@ -139,7 +140,7 @@ final class KspResultTypes {
             while (properties.hasNext()) {
                 KSPropertyDeclaration candidate = properties.next();
                 if (candidate.getSimpleName().asString().equals(property.getName())) {
-                    return cursor(candidate.asMemberOf(type), builtIns);
+                    return cursor(candidate.asMemberOf(owner), builtIns);
                 }
             }
             return null;
@@ -158,7 +159,7 @@ final class KspResultTypes {
                 KSDeclaration declaration = declarations.next();
                 if (declaration instanceof KSFunctionDeclaration function
                         && function.getSimpleName().asString().equals("iterator")) {
-                    KSFunction member = function.asMemberOf(type);
+                    KSFunction member = function.asMemberOf(type.makeNotNullable());
                     return cursor(typeArgument(member.getReturnType(), 0), builtIns);
                 }
             }
