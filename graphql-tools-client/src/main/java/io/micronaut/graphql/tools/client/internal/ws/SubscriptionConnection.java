@@ -188,8 +188,19 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
                 case "next" -> next(root);
                 case "error" -> error(root);
                 case "complete" -> {
-                    if (ours(root) && finish(null)) {
-                        closeNormally();
+                    if (ours(root)) {
+                        WebSocketSession current;
+                        boolean awaitingAck;
+                        synchronized (this) {
+                            current = session;
+                            awaitingAck = state == State.AWAITING_ACK;
+                        }
+                        if (awaitingAck && finish(State.AWAITING_ACK,
+                                new GraphQLSubscriptionException("A complete message arrived before connection_ack", BAD_REQUEST, null))) {
+                            close(current, new CloseReason(BAD_REQUEST, "Invalid message"));
+                        } else if (finish(State.ACTIVE, null)) {
+                            closeNormally();
+                        }
                     }
                 }
                 case "ping" -> reply(PONG);

@@ -17,6 +17,7 @@ package io.micronaut.graphql.tools.client.internal.ws
 
 import io.micronaut.context.ApplicationContext
 import io.micronaut.graphql.tools.client.GraphQLResponse
+import io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException
 import io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException
 import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec
 import io.micronaut.scheduling.TaskScheduler
@@ -105,6 +106,27 @@ class SubscriptionConnectionSpec extends Specification {
         0 * subscriber.onComplete()
         0 * subscriber.onError(_)
         1 * session.close(_)
+    }
+
+    void "a matching complete before acknowledgement is a protocol violation"() {
+        given:
+        def subscriber = Mock(Subscriber)
+        def session = Mock(WebSocketSession) {
+            isOpen() >> true
+            sendAsync(_) >> CompletableFuture.completedFuture(null)
+        }
+        Function decoder = { node -> new GraphQLResponse([:], true, [], [:], null) }
+        def connection = new SubscriptionConnection(null, null, codec, Mock(TaskScheduler), Duration.ofSeconds(5), 64, 'init', 'subscribe', decoder, subscriber)
+        connection.onOpen(session)
+
+        when:
+        connection.onMessage('{"id":"1","type":"complete"}')
+
+        then:
+        1 * subscriber.onError({ it instanceof GraphQLSubscriptionException && it.closeCode == 4400 })
+        0 * subscriber.onNext(_)
+        0 * subscriber.onComplete()
+        1 * session.close({ it.code == 4400 && it.reason == 'Invalid message' })
     }
 
     void "overflowing the pending result queue fails and closes with policy violation"() {
