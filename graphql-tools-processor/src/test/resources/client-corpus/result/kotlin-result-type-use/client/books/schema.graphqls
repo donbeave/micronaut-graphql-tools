@@ -1,0 +1,21 @@
+type Query {
+  direct: [String]!
+  nullableDirect: [String]!
+  primitiveArray: [Int!]
+  nullablePrimitiveArray: [Int!]
+  primitiveEnum: [Color!]!
+  boxed: Box!
+  nullableBoxed: Box!
+  inherited: Box!
+  nullableInherited: Box!
+  items: [String]!
+  nullableItems: [String]!
+}
+
+enum Color {
+  RED
+}
+
+type Box {
+  value: [String]!
+}
