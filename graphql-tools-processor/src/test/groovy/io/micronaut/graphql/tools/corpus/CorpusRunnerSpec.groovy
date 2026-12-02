@@ -830,6 +830,82 @@ class CorpusRunnerSpec extends Specification {
         message { runner(root, bound).run(new Corpus(root).byName('a'), Language.JAVA) } == null
     }
 
+    void "a failed language cannot delete a manifest base inherited by another language"() {
+        given:
+        String javaManifest = 'Query.a: String -> java\n'
+        String sharedManifest = 'Query.a: String -> shared\n'
+        Path root = corpus(['runtime.txt': 'ok\n', 'manifest.txt': sharedManifest], 'max-entries: 0\n', [
+                'a/groovy/example/A.groovy'  : 'package example\nclass A { }\n',
+                'a/expected/java/manifest.txt': javaManifest,
+        ])
+        CorpusCase c = new Corpus(root).byName('a')
+
+        when:
+        String failure = message { runner(root, Verdict.failed([MISSING]), Verdict.unavailable(), true).run(c, Language.JAVA) }
+
+        then:
+        failure.contains('another language inherits expected/manifest.txt')
+        Files.readString(dir.resolve('a/expected/java/manifest.txt')) == javaManifest
+        Files.readString(dir.resolve('a/expected/manifest.txt')) == sharedManifest
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == 'ok\n'
+    }
+
+    void "a failed language removes only its stale manifest when each language owns one"() {
+        given:
+        String javaManifest = 'Query.a: String -> java\n'
+        String groovyManifest = 'Query.a: String -> groovy\n'
+        String javaRuntime = 'field-not-bound Query.missing schema.graphqls:3:3\n'
+        Path root = corpus(['runtime.txt': 'ok\n'], 'max-entries: 0\n', [
+                'a/groovy/example/A.groovy'     : 'package example\nclass A { }\n',
+                'a/expected/java/runtime.txt'   : javaRuntime,
+                'a/expected/java/manifest.txt'  : javaManifest,
+                'a/expected/groovy/manifest.txt': groovyManifest,
+                'corpus-language-differences.txt': 'max-entries: 1\na java runtime.txt the Java startup has an unbound field\n',
+        ])
+
+        when:
+        runner(root, Verdict.failed([MISSING]), Verdict.unavailable(), true).run(new Corpus(root).byName('a'), Language.JAVA)
+
+        then:
+        !Files.exists(dir.resolve('a/expected/java/manifest.txt'))
+        Files.readString(dir.resolve('a/expected/groovy/manifest.txt')) == groovyManifest
+        !Files.exists(dir.resolve('a/expected/manifest.txt'))
+    }
+
+    void "a shared execution update removes converged overrides and keeps distinct language files"() {
+        given:
+        String oldBase = '{"data":{"value":"old"}}\n'
+        String javaOverride = '{\n  "data": { "value": "current" }\n}\n'
+        String kotlinOverride = '{"data":{"value":"kotlin"}}\n'
+        String javaManifest = 'Query.a: String -> java\n'
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': oldBase], 'max-entries: 0\n', [
+                'a/execution.graphql'                     : '{ value }\n',
+                'a/groovy/example/Resolver.groovy'         : 'package example\nclass Resolver { }\n',
+                'a/kotlin/example/Resolver.kt'             : 'package example\nclass Resolver\n',
+                'a/expected/java/execution.json'           : javaOverride,
+                'a/expected/java/manifest.txt'             : javaManifest,
+                'a/expected/kotlin/execution.json'         : kotlinOverride,
+                'corpus-language-differences.txt'          : 'max-entries: 3\na java execution.json result converges after shared update\na java manifest.txt language-specific manifest\na kotlin execution.json distinct result\n',
+        ])
+        Corpus original = new Corpus(root)
+        CorpusCase c = original.byName('a')
+        Map<Language, Verdict> outcomes = [(Language.GROOVY): Verdict.bound(null, null, [data: [value: 'current']])]
+        CorpusRunner groovyRunner = new CorpusRunner(original, [new StubCompiler(Language.GROOVY)],
+                new LanguageStubBinder(outcomes), new StubCompileTimeBinder(Verdict.unavailable()), true)
+
+        when:
+        groovyRunner.run(c, Language.GROOVY)
+        Files.writeString(dir.resolve('corpus-language-differences.txt'),
+                'max-entries: 2\na java manifest.txt language-specific manifest\na kotlin execution.json distinct result\n')
+
+        then:
+        Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"current"}}\n'
+        !Files.exists(dir.resolve('a/expected/java/execution.json'))
+        Files.readString(dir.resolve('a/expected/kotlin/execution.json')) == kotlinOverride
+        Files.readString(dir.resolve('a/expected/java/manifest.txt')) == javaManifest
+        new Corpus(root).problems == []
+    }
+
     void "the golden update keeps the verdict of a language it does not compile (Kotlin) as an override"() {
         given:
         Path root = corpus(['runtime.txt': 'ok\n'], 'max-entries: 0\n', ['a/kotlin/example/A.kt': 'package example\n'])

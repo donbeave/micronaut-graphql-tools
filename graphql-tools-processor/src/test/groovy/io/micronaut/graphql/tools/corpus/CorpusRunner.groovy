@@ -116,6 +116,7 @@ final class CorpusRunner {
                 if (hasExecutionQuery && runtime.executionResult == null) {
                     throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because no execution result was returned".toString())
                 }
+                validateManifestUpdate(corpusCase, language, runtime)
                 CorpusCase fresh = CorpusCase.load(corpus.root, corpusCase.dir)
                 write(fresh, corpusCase, language, 'runtime.txt', runtime.lines().join('\n') + '\n')
                 if (hasExecutionQuery) {
@@ -125,15 +126,9 @@ final class CorpusRunner {
                     if (runtime.bound && runtime.manifest != null) {
                         write(fresh, corpusCase, language, 'manifest.txt', runtime.manifest)
                     } else if (!runtime.bound) {
-                        // a startup that fails has no manifest: drop the expectation (its removal shows in the diff), the
-                        // shared base file only when this language is the one that writes it
-                        Files.deleteIfExists(fresh.expectedPath(language, 'manifest.txt'))
-                        if (language == fresh.languages().first()) {
-                            Files.deleteIfExists(fresh.expectedPath(null, 'manifest.txt'))
-                        } else if (fresh.hasBaseExpected('manifest.txt')) {
-                            // the shared manifest belongs to the languages that bind: the outcomes differ, so the case needs a split
-                            throw new AssertionError("${label(corpusCase, language)}: the startup fails here but binds in another language of the case, which shares expected/manifest.txt: give this language its own case or record manifest.txt per language".toString())
-                        }
+                        // The preflight above guarantees no other language inherits the base before it is removed.
+                        deleteExpectedOverride(fresh, language, 'manifest.txt')
+                        Files.deleteIfExists(fresh.expectedPath(null, 'manifest.txt'))
                     }
                 }
                 if (compile.available && compilers.get(language).compileVerdictFile(corpusCase) == 'compile.txt') {
@@ -225,6 +220,20 @@ final class CorpusRunner {
         }
     }
 
+    /** A failed startup has no manifest; removing a shared base is safe only when no other language inherits it. */
+    private static void validateManifestUpdate(CorpusCase corpusCase, Language language, Verdict runtime) {
+        String file = 'manifest.txt'
+        if (runtime.bound || !recorded(corpusCase, language, file) || !corpusCase.hasBaseExpected(file)) {
+            return
+        }
+        boolean anotherLanguageInherits = corpusCase.languages().any { Language candidate ->
+            candidate != language && !corpusCase.hasOwnExpected(candidate, file)
+        }
+        if (anotherLanguageInherits) {
+            throw new AssertionError("${label(corpusCase, language)}: the startup fails here but another language inherits expected/${file}; give this language its own case or record ${file} per language".toString())
+        }
+    }
+
     private static boolean validExecutionResult(CorpusCase corpusCase, String json) {
         try {
             ExecutionExpectation.parse(corpusCase.executionQuery, json)
@@ -283,7 +292,7 @@ final class CorpusRunner {
             }
             Files.createDirectories(base.parent)
             Files.writeString(base, text, StandardCharsets.UTF_8)
-            deleteExpectedOverride(c, language, file)
+            deleteEquivalentOverrides(c, file, text)
             return
         }
         if (!hasBase) {
@@ -301,6 +310,27 @@ final class CorpusRunner {
 
     private static boolean sameExpected(String file, String left, String right) {
         return file == CorpusCase.EXECUTION_RESULT ? ExecutionExpectation.sameJsonObject(left, right) : left == right
+    }
+
+    /** A refreshed base makes any equal language override redundant, even if that language was updated earlier. */
+    private static void deleteEquivalentOverrides(CorpusCase c, String file, String text) {
+        c.languages().each { Language language ->
+            Path own = c.expectedPath(language, file)
+            if (!Files.isRegularFile(own)) {
+                return
+            }
+            String existing = Files.readString(own, StandardCharsets.UTF_8)
+            boolean equivalent
+            try {
+                equivalent = sameExpected(file, existing, text)
+            } catch (IllegalArgumentException ignored) {
+                // Keep malformed language-specific data for its own update to repair; another language must not erase it.
+                return
+            }
+            if (equivalent) {
+                deleteExpectedOverride(c, language, file)
+            }
+        }
     }
 
     private static void deleteExpectedOverride(CorpusCase c, Language language, String file) {

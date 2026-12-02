@@ -136,25 +136,25 @@ final class ExecutionExpectation {
                 throw invalidJson()
             }
             char current = source.charAt(index)
-            if (current == '"') {
+            if (current == ('"' as char)) {
                 return parseString()
             }
-            if (current == '{') {
+            if (current == ('{' as char)) {
                 return parseObjectValue()
             }
-            if (current == '[') {
+            if (current == ('[' as char)) {
                 return parseArray()
             }
-            if (current == 't') {
+            if (current == ('t' as char)) {
                 return parseLiteral('true', Boolean.TRUE)
             }
-            if (current == 'f') {
+            if (current == ('f' as char)) {
                 return parseLiteral('false', Boolean.FALSE)
             }
-            if (current == 'n') {
+            if (current == ('n' as char)) {
                 return parseLiteral('null', null)
             }
-            if (current == '-' || isDigit(current)) {
+            if (current == ('-' as char) || isDigit(current)) {
                 return parseNumber()
             }
             throw invalidJson()
@@ -164,26 +164,26 @@ final class ExecutionExpectation {
             index++
             skipWhitespace()
             Map<String, Object> result = new LinkedHashMap<>()
-            if (consume('}')) {
+            if (consume('}' as char)) {
                 return result
             }
             while (true) {
-                if (index >= source.length() || source.charAt(index) != '"') {
+                if (index >= source.length() || source.charAt(index) != ('"' as char)) {
                     throw invalidJson()
                 }
                 String key = parseString()
                 skipWhitespace()
-                require(':')
+                require(':' as char)
                 skipWhitespace()
                 if (result.containsKey(key)) {
                     throw invalidJson()
                 }
                 result.put(key, parseValue())
                 skipWhitespace()
-                if (consume('}')) {
+                if (consume('}' as char)) {
                     return result
                 }
-                require(',')
+                require(',' as char)
                 skipWhitespace()
             }
         }
@@ -192,47 +192,47 @@ final class ExecutionExpectation {
             index++
             skipWhitespace()
             List<Object> result = new ArrayList<>()
-            if (consume(']')) {
+            if (consume(']' as char)) {
                 return result
             }
             while (true) {
                 result.add(parseValue())
                 skipWhitespace()
-                if (consume(']')) {
+                if (consume(']' as char)) {
                     return result
                 }
-                require(',')
+                require(',' as char)
                 skipWhitespace()
             }
         }
 
         private String parseString() {
-            require('"')
+            require('"' as char)
             StringBuilder result = new StringBuilder()
             while (index < source.length()) {
                 char current = source.charAt(index++)
-                if (current == '"') {
+                if (current == ('"' as char)) {
                     return result.toString()
                 }
-                if (current == '\\') {
+                if (current == ('\\' as char)) {
                     if (index >= source.length()) {
                         throw invalidJson()
                     }
                     char escaped = source.charAt(index++)
                     switch (escaped) {
-                        case '"': result.append('"'); break
-                        case '\\': result.append('\\'); break
-                        case '/': result.append('/'); break
-                        case 'b': result.append('\b'); break
-                        case 'f': result.append('\f'); break
-                        case 'n': result.append('\n'); break
-                        case 'r': result.append('\r'); break
-                        case 't': result.append('\t'); break
-                        case 'u': result.append(parseUnicodeEscape()); break
+                        case ('"' as char): result.append('"' as char); break
+                        case ('\\' as char): result.append('\\' as char); break
+                        case ('/' as char): result.append('/' as char); break
+                        case ('b' as char): result.append('\b' as char); break
+                        case ('f' as char): result.append('\f' as char); break
+                        case ('n' as char): result.append('\n' as char); break
+                        case ('r' as char): result.append('\r' as char); break
+                        case ('t' as char): result.append('\t' as char); break
+                        case ('u' as char): result.append(parseUnicodeEscape()); break
                         default: throw invalidJson()
                     }
                 } else {
-                    if (current < ' ') {
+                    if (current < (' ' as char)) {
                         throw invalidJson()
                     }
                     result.append(current)
@@ -249,12 +249,12 @@ final class ExecutionExpectation {
             for (int count = 0; count < 4; count++) {
                 char digit = source.charAt(index++)
                 int hex
-                if (digit >= '0' && digit <= '9') {
-                    hex = digit - '0'
-                } else if (digit >= 'a' && digit <= 'f') {
-                    hex = digit - 'a' + 10
-                } else if (digit >= 'A' && digit <= 'F') {
-                    hex = digit - 'A' + 10
+                if (digit >= ('0' as char) && digit <= ('9' as char)) {
+                    hex = digit - ('0' as char)
+                } else if (digit >= ('a' as char) && digit <= ('f' as char)) {
+                    hex = digit - ('a' as char) + 10
+                } else if (digit >= ('A' as char) && digit <= ('F' as char)) {
+                    hex = digit - ('A' as char) + 10
                 } else {
                     throw invalidJson()
                 }
@@ -265,10 +265,10 @@ final class ExecutionExpectation {
 
         private BigDecimal parseNumber() {
             int start = index
-            if (consume('-') && index >= source.length()) {
+            if (consume('-' as char) && index >= source.length()) {
                 throw invalidJson()
             }
-            if (consume('0')) {
+            if (consume('0' as char)) {
                 if (index < source.length() && isDigit(source.charAt(index))) {
                     throw invalidJson()
                 }
@@ -278,14 +278,14 @@ final class ExecutionExpectation {
                     index++
                 }
             }
-            if (consume('.')) {
+            if (consume('.' as char)) {
                 requireDigit()
                 while (index < source.length() && isDigit(source.charAt(index))) {
                     index++
                 }
             }
-            if (consume('e') || consume('E')) {
-                consume('+') || consume('-')
+            if (consume('e' as char) || consume('E' as char)) {
+                consume('+' as char) || consume('-' as char)
                 requireDigit()
                 while (index < source.length() && isDigit(source.charAt(index))) {
                     index++
@@ -316,7 +316,7 @@ final class ExecutionExpectation {
         private void skipWhitespace() {
             while (index < source.length()) {
                 char current = source.charAt(index)
-                if (current == ' ' || current == '\t' || current == '\r' || current == '\n') {
+                if (current == (' ' as char) || current == ('\t' as char) || current == ('\r' as char) || current == ('\n' as char)) {
                     index++
                 } else {
                     return
@@ -339,7 +339,7 @@ final class ExecutionExpectation {
         }
 
         private static boolean isDigit(char value) {
-            return value >= '0' && value <= '9'
+            return value >= ('0' as char) && value <= ('9' as char)
         }
 
         private static IllegalArgumentException invalidJson() {
