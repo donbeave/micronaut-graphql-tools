@@ -871,11 +871,10 @@ class CorpusRunnerSpec extends Specification {
                 new StubCompileTimeBinder(Verdict.unavailable()), true)
 
         when:
-        List<List<Object>> units = kotlinRunner.units()
         kotlinRunner.run(corpus.byName('a'), Language.KOTLIN)
 
         then:
-        units*.get(1) == [Language.KOTLIN]
+        kotlinRunner.languages() == [Language.KOTLIN] as Set
         Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"kotlin"}}\n'
         !Files.exists(dir.resolve('a/expected/kotlin/execution.json'))
         new Corpus(root).problems == []
