@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
+import java.util.stream.Stream
 
 /**
  * Runs the cases of a {@link Corpus}: compiles one language of a case in process, twice (the checks off, which is what is
@@ -86,6 +87,9 @@ final class CorpusRunner {
      * @throws AssertionError listing every violated assertion
      */
     void run(CorpusCase corpusCase, Language language) {
+        if (update) {
+            validateUpdateInputs(corpusCase, language)
+        }
         long start = System.nanoTime()
         Path work = Files.createTempDirectory('corpus-' + corpusCase.name.replace('/', '-') + '-' + language.dir + '-')
         try {
@@ -99,9 +103,6 @@ final class CorpusRunner {
             Verdict runtime = runtimeBinder.bind(request)
             Verdict compile = compileTimeBinder.bind(request)
             if (update) {
-                if (corpusCase.messageContains != null && corpusCase.messageContains.empty) {
-                    throw new AssertionError("${label(corpusCase, language)}: ${CorpusCase.PROPERTIES}: ${CorpusCase.MESSAGE_CONTAINS} must contain at least one nonempty line".toString())
-                }
                 List<String> missingMessage = missingMessageFragments(corpusCase, runtime)
                 if (!missingMessage.empty) {
                     String actual = runtime.startupMessage == null ? '(no startup message)' : runtime.startupMessage
@@ -109,9 +110,6 @@ final class CorpusRunner {
                             "  - missing: ${missingMessage.join(' | ')}\n  - actual: ${actual}").toString())
                 }
                 boolean hasExecutionQuery = corpusCase.executionQuery != null
-                if (hasExecutionQuery && corpusCase.executionQuery.trim().empty) {
-                    throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because ${CorpusCase.EXECUTION_QUERY} is empty".toString())
-                }
                 if (hasExecutionQuery && !runtime.bound) {
                     throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because the startup does not bind".toString())
                 }
@@ -212,6 +210,21 @@ final class CorpusRunner {
         }
     }
 
+    private static void validateUpdateInputs(CorpusCase corpusCase, Language language) {
+        if (corpusCase.messageContains != null && corpusCase.messageContains.empty) {
+            throw new AssertionError("${label(corpusCase, language)}: ${CorpusCase.PROPERTIES}: ${CorpusCase.MESSAGE_CONTAINS} must contain at least one nonempty line".toString())
+        }
+        boolean hasExecutionQuery = corpusCase.executionQuery != null
+        boolean hasExecutionResult = corpusCase.hasBaseExpected(CorpusCase.EXECUTION_RESULT) ||
+                corpusCase.languages().any { Language language -> corpusCase.hasOwnExpected(language, CorpusCase.EXECUTION_RESULT) }
+        if (hasExecutionResult && !hasExecutionQuery) {
+            throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because ${CorpusCase.EXECUTION_QUERY} is missing".toString())
+        }
+        if (hasExecutionQuery && corpusCase.executionQuery.trim().empty) {
+            throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because ${CorpusCase.EXECUTION_QUERY} is empty".toString())
+        }
+    }
+
     private static boolean validExecutionResult(CorpusCase corpusCase, String json) {
         try {
             ExecutionExpectation.parse(corpusCase.executionQuery, json)
@@ -242,7 +255,7 @@ final class CorpusRunner {
             if (Files.exists(base)) {
                 String old = Files.readString(base)
                 c.languages().findAll { it != language && !compilers.containsKey(it) && !c.hasOwnExpected(it, file) }.each { Language skipped ->
-                    if (old != text && (file != CorpusCase.EXECUTION_RESULT || validExecutionResult(c, old))) {
+                    if (!sameExpected(file, old, text) && (file != CorpusCase.EXECUTION_RESULT || validExecutionResult(c, old))) {
                         Path own = c.expectedPath(skipped, file)
                         Files.createDirectories(own.parent)
                         Files.writeString(own, old, StandardCharsets.UTF_8)
@@ -251,17 +264,31 @@ final class CorpusRunner {
             }
             Files.createDirectories(base.parent)
             Files.writeString(base, text, StandardCharsets.UTF_8)
+            deleteExpectedOverride(c, language, file)
             return
         }
         Path own = c.expectedPath(language, file)
-        if (Files.readString(base) == text) {
-            Files.deleteIfExists(own)
-            if (Files.isDirectory(own.parent) && Files.list(own.parent).count() == 0) {
-                Files.delete(own.parent)
-            }
+        if (sameExpected(file, Files.readString(base), text)) {
+            deleteExpectedOverride(c, language, file)
         } else {
             Files.createDirectories(own.parent)
             Files.writeString(own, text, StandardCharsets.UTF_8)
+        }
+    }
+
+    private static boolean sameExpected(String file, String left, String right) {
+        return file == CorpusCase.EXECUTION_RESULT ? ExecutionExpectation.sameJsonObject(left, right) : left == right
+    }
+
+    private static void deleteExpectedOverride(CorpusCase c, Language language, String file) {
+        Path own = c.expectedPath(language, file)
+        Files.deleteIfExists(own)
+        if (Files.isDirectory(own.parent)) {
+            try (Stream<Path> children = Files.list(own.parent)) {
+                if (!children.findAny().isPresent()) {
+                    Files.delete(own.parent)
+                }
+            }
         }
     }
 

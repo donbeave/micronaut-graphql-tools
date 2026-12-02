@@ -318,7 +318,9 @@ final class CorpusCase {
         }
         expectedFiles.each { Language language, Map<String, String> own ->
             own.each { String file, String text ->
-                if (baseExpected.get(file) == text) {
+                String base = baseExpected.get(file)
+                boolean same = file == EXECUTION_RESULT ? base != null && ExecutionExpectation.sameJsonObject(base, text) : base == text
+                if (same) {
                     problems.add("stale override ${EXPECTED}/${language.dir}/${file}: it equals ${EXPECTED}/${file}".toString())
                 }
             }
@@ -375,6 +377,13 @@ final class CorpusCase {
         if (query.trim().empty) {
             problems.add("${EXECUTION_QUERY} is empty".toString())
             return
+        }
+        if (baseExpected.containsKey(EXECUTION_RESULT) && languages.every { Language language -> hasOwnExpected(language, EXECUTION_RESULT) }) {
+            try {
+                ExecutionExpectation.parse(query, baseExpected.get(EXECUTION_RESULT))
+            } catch (IllegalArgumentException e) {
+                problems.add("${EXPECTED}/${EXECUTION_RESULT} (base): ${e.message}".toString())
+            }
         }
         languages.each { Language language ->
             String json = expected(language, EXECUTION_RESULT)

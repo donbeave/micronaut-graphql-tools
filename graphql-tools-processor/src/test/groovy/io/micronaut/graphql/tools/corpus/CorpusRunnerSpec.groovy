@@ -63,7 +63,13 @@ class CorpusRunnerSpec extends Specification {
     }
 
     static class StubCompiler implements CaseCompiler {
-        Language getLanguage() { Language.JAVA }
+        final Language language
+
+        StubCompiler(Language language = Language.JAVA) {
+            this.language = language
+        }
+
+        Language getLanguage() { language }
 
         CompiledCase compile(CorpusCase corpusCase, Path work) {
             return new CompiledCase(true, Files.createDirectories(work), [])
@@ -242,6 +248,25 @@ class CorpusRunnerSpec extends Specification {
         new groovy.json.JsonSlurper().parseText(Files.readString(dir.resolve('a/expected/execution.json'))) == [data: [value: 'new']]
     }
 
+    void "update mode replaces a malformed first-language execution override"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"old"}}\n'],
+                'max-entries: 0\n', [
+                'a/execution.graphql'             : '{ value }\n',
+                'a/expected/java/execution.json'  : '{ broken',
+        ])
+        CorpusCase c = new Corpus(root).byName('a')
+        Verdict actual = Verdict.bound(null, null, [data: [value: 'new']])
+
+        when:
+        runner(root, actual, Verdict.unavailable(), true).run(c, Language.JAVA)
+
+        then:
+        new groovy.json.JsonSlurper().parseText(Files.readString(dir.resolve('a/expected/execution.json'))) == [data: [value: 'new']]
+        !Files.exists(dir.resolve('a/expected/java/execution.json'))
+        new Corpus(root).problems == []
+    }
+
     void "update mode repairs a missing or malformed execution result from the query"() {
         given:
         Map<String, String> more = ['a/execution.graphql': '{ value }\n']
@@ -297,6 +322,21 @@ class CorpusRunnerSpec extends Specification {
         Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"old"}}\n'
     }
 
+    void "update mode refuses an execution result without a query before writing"() {
+        given:
+        Path root = corpus(['runtime.txt': 'field-not-bound Query.missing schema.graphqls:3:3\n',
+                            'execution.json': '{"data":{"value":"old"}}\n'])
+        CorpusCase c = new Corpus(root).byName('a')
+
+        when:
+        String failure = message { runner(root, Verdict.bound(), Verdict.unavailable(), true).run(c, Language.JAVA) }
+
+        then:
+        failure.contains('cannot update expected/execution.json because execution.graphql is missing')
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == 'field-not-bound Query.missing schema.graphqls:3:3\n'
+        Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"old"}}\n'
+    }
+
     void "an execution query requires its expected JSON result"() {
         given:
         Path root = corpus(['runtime.txt': 'ok\n'], 'max-entries: 0\n', ['a/execution.graphql': '{ a }\n'])
@@ -324,9 +364,65 @@ class CorpusRunnerSpec extends Specification {
         new Corpus(root).problems.any { it.contains(problem) }
 
         where:
-        json       | problem
-        '{ broken' | 'expected/execution.json (java): is not valid JSON'
-        '[]'       | 'expected/execution.json (java): must be a JSON object'
+        json                                  | problem
+        '{ broken'                            | 'expected/execution.json (java): is not valid JSON'
+        '[]'                                  | 'expected/execution.json (java): must be a JSON object'
+        '{"data":{"value":+1}}'             | 'expected/execution.json (java): is not valid JSON'
+        '{"data":{"value":"ready"}} junk' | 'expected/execution.json (java): is not valid JSON'
+    }
+
+    void "execution JSON preserves integers beyond the long range"() {
+        given:
+        ExecutionExpectation expectation = ExecutionExpectation.parse('query', '{"data":{"value":27670116110564327423}}')
+
+        expect:
+        expectation.matches([data: [value: new java.math.BigInteger('27670116110564327423')]])
+        !expectation.matches([data: [value: new java.math.BigInteger('9223372036854775807')]])
+    }
+
+    void "the shared execution result is validated even when every language overrides it"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{ broken'],
+                'max-entries: 0\n', [
+                'a/execution.graphql'            : '{ value }\n',
+                'a/expected/java/execution.json' : '{"data":{"value":"ready"}}\n',
+        ])
+
+        expect:
+        new Corpus(root).byName('a').problems.any { it.contains('expected/execution.json (base): is not valid JSON') }
+    }
+
+    void "execution overrides with equivalent JSON content are stale"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"ready"}}\n'],
+                'max-entries: 0\n', [
+                'a/execution.graphql'            : '{ value }\n',
+                'a/expected/java/execution.json' : '{\n  "data": {"value": "ready"}\n}\n',
+        ])
+
+        expect:
+        new Corpus(root).byName('a').problems.any { it.contains('stale override expected/java/execution.json') }
+    }
+
+    void "a Kotlin update does not write a semantic duplicate of pretty-printed shared JSON"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{\n  "data": {"value": "ready"}\n}\n'],
+                'max-entries: 0\n', [
+                'a/execution.graphql'                  : '{ value }\n',
+                'a/kotlin/example/Resolver.kt'         : 'package example\nclass Resolver\n',
+        ])
+        Corpus corpus = new Corpus(root)
+        CorpusCase c = corpus.byName('a')
+        CorpusRunner kotlinRunner = new CorpusRunner(corpus, [new StubCompiler(Language.KOTLIN)],
+                new StubBinder('runtime', Verdict.bound(null, null, [data: [value: 'ready']])),
+                new StubCompileTimeBinder(Verdict.unavailable()), true)
+
+        when:
+        kotlinRunner.run(c, Language.KOTLIN)
+
+        then:
+        !Files.exists(dir.resolve('a/expected/kotlin/execution.json'))
+        new Corpus(root).problems == []
     }
 
     void "message-contains checks each configured fragment against the startup message"() {
