@@ -39,6 +39,8 @@ import io.micronaut.inject.ast.PropertyElement;
 import io.micronaut.inject.ast.PropertyElementQuery;
 import io.micronaut.inject.ast.WildcardElement;
 import io.micronaut.inject.visitor.VisitorContext;
+import io.micronaut.serde.config.annotation.SerdeConfig;
+import io.micronaut.serde.config.naming.PropertyNamingStrategy;
 
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
@@ -427,7 +429,15 @@ final class ElementTypeModel implements TypeModel {
         return "[L" + name + ";";
     }
 
-    private record MetadataView(AnnotationMetadata metadata, boolean declared) implements AnnotationView {
+    private record MetadataView(AnnotationMetadata metadata, boolean declared, @Nullable String serdeProperty) implements AnnotationView {
+
+        MetadataView(AnnotationMetadata metadata, boolean declared) {
+            this(metadata, declared, null);
+        }
+
+        MetadataView(AnnotationMetadata metadata, @Nullable String serdeProperty) {
+            this(metadata, false, serdeProperty);
+        }
 
         private Optional<? extends AnnotationValue<?>> annotation(String name) {
             return declared ? metadata.findDeclaredAnnotation(name) : metadata.findAnnotation(name);
@@ -440,6 +450,9 @@ final class ElementTypeModel implements TypeModel {
 
         @Override
         public Optional<String> stringValue(String annotation, String member) {
+            if (SerdeConfig.class.getName().equals(annotation) && SerdeConfig.PROPERTY.equals(member) && serdeProperty != null) {
+                return Optional.of(serdeProperty);
+            }
             return declared ? annotation(annotation).flatMap(value -> value.stringValue(member)) : metadata.stringValue(annotation, member);
         }
 
@@ -593,7 +606,7 @@ final class ElementTypeModel implements TypeModel {
         @Override
         public List<JProperty> readableProperties() {
             return beanProperties().stream().filter(it -> !it.isWriteOnly())
-                    .<JProperty>map(it -> new ElementProperty(it, resultCursor)).toList();
+                    .<JProperty>map(it -> new ElementProperty(it, element, resultCursor)).toList();
         }
 
         @Override
@@ -606,7 +619,7 @@ final class ElementTypeModel implements TypeModel {
                     .collect(Collectors.toSet());
             return beanProperties().stream()
                     .filter(it -> !it.isReadOnly() || constructorArguments.contains(it.getName()))
-                    .<JProperty>map(it -> new ElementProperty(it, resultCursor))
+                    .<JProperty>map(it -> new ElementProperty(it, element, resultCursor))
                     .toList();
         }
 
@@ -763,11 +776,13 @@ final class ElementTypeModel implements TypeModel {
     private final class ElementProperty implements JProperty {
 
         private final PropertyElement property;
+        private final ClassElement beanType;
         @Nullable
         private final ResultTypeCursor resultCursor;
 
-        ElementProperty(PropertyElement property, @Nullable ResultTypeCursor resultCursor) {
+        ElementProperty(PropertyElement property, ClassElement beanType, @Nullable ResultTypeCursor resultCursor) {
             this.property = property;
+            this.beanType = beanType;
             this.resultCursor = resultCursor;
         }
 
@@ -784,12 +799,39 @@ final class ElementTypeModel implements TypeModel {
 
         @Override
         public AnnotationView annotations() {
-            return view(property.getAnnotationMetadata());
+            AnnotationMetadata metadata = property.getAnnotationMetadata();
+            Optional<String> name = metadata.stringValue(SerdeConfig.class.getName(), SerdeConfig.PROPERTY)
+                    .filter(it -> !it.isEmpty())
+                    .or(() -> serdeProperty(property, metadata, beanType));
+            return new MetadataView(metadata, name.orElse(null));
         }
 
         @Override
         public String accessorText() {
             return "get" + Character.toUpperCase(property.getName().charAt(0)) + property.getName().substring(1) + "()";
         }
+    }
+
+    private static Optional<String> serdeProperty(PropertyElement property, AnnotationMetadata metadata, ClassElement beanType) {
+        if (metadata.stringValue("com.fasterxml.jackson.annotation.JsonProperty", "value")
+                .filter(it -> !it.isEmpty()).isPresent()) {
+            return Optional.empty();
+        }
+        Optional<String> propertyNaming = metadata.stringValue(SerdeConfig.class.getName(), SerdeConfig.NAMING)
+                .filter(it -> !it.isEmpty())
+                .filter(it -> !PropertyNamingStrategy.IDENTITY.getClass().getName().equals(it));
+        if (propertyNaming.isPresent()) {
+            return translated(property, propertyNaming.get());
+        }
+        return beanType.getAnnotationMetadata().stringValue(SerdeConfig.class.getName(), SerdeConfig.NAMING)
+                .filter(it -> !it.isEmpty())
+                .flatMap(it -> translated(property, it));
+    }
+
+    private static Optional<String> translated(PropertyElement property, String naming) {
+        // Serde's processor resolves custom strategies into SerdeConfig.property metadata; only built-ins are safe to apply here.
+        return PropertyNamingStrategy.forName(naming)
+                .map(it -> it.translate(property))
+                .filter(it -> !it.isEmpty());
     }
 }
