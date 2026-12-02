@@ -21,6 +21,7 @@ import spock.lang.TempDir
 
 import java.nio.file.Files
 import java.nio.file.Path
+import javax.annotation.processing.SupportedAnnotationTypes
 
 class JavaWrapperNameCollisionRegressionSpec extends Specification {
 
@@ -43,5 +44,79 @@ type Query { holder: Holder }
         def loader = new JavaInMemoryCompiler().load(result.files())
         loader.loadClass('com.example.model.Integer')
         loader.loadClass('com.example.model.Holder').recordComponents.find { it.name == 'count' }.type == java.lang.Integer
+    }
+
+    def "an import-looking line in a model annotation text block is retained"() {
+        given:
+        def schema = Files.writeString(dir.resolve('schema.graphqls'), '''
+type Holder { name: String }
+type Query { holder: Holder }
+''')
+        def options = Options.builder().packageName('com.example').language(Language.JAVA)
+                .modelAnnotations(['javax.annotation.processing.SupportedAnnotationTypes("""\nimport java.lang.String;\n""")']).build()
+
+        when:
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('out'))
+                .withOptions(options).build().generate()
+
+        then:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty
+        def loader = new JavaInMemoryCompiler().load(result.files())
+        def holder = loader.loadClass('com.example.model.Holder')
+        holder.recordComponents.find { it.name == 'name' }.type == String
+        holder.getAnnotation(SupportedAnnotationTypes).value().toList() == ['import java.lang.String;\n']
+    }
+
+    def "an explicit java.lang.Integer import does not rebind a model annotation class value"() {
+        given:
+        def schema = Files.writeString(dir.resolve('schema.graphqls'), '''
+type Integer { label: String! }
+type Holder { count: Int }
+type Query { holder: Holder }
+''')
+        def options = Options.builder().packageName('com.example').language(Language.JAVA)
+                .modelAnnotations(['com.example.Note(Integer.class)']).build()
+        def note = new GeneratedFile('com/example/Note.java', '''
+package com.example;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+@Retention(RetentionPolicy.RUNTIME)
+public @interface Note { Class<?> value(); }
+''')
+
+        when:
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('out'))
+                .withOptions(options).build().generate()
+
+        then:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty
+        def loader = new JavaInMemoryCompiler().load(result.files() + [note])
+        def noteType = loader.loadClass('com.example.Note')
+        def integer = loader.loadClass('com.example.model.Integer')
+        def holder = loader.loadClass('com.example.model.Holder')
+        holder.recordComponents.find { it.name == 'count' }.type == java.lang.Integer
+        holder.getAnnotation(noteType).value() == integer
+    }
+
+    def "a resolver in the generated Integer package keeps boxed Int types platform types"() {
+        given:
+        def schema = Files.writeString(dir.resolve('schema.graphqls'), '''
+type Integer { label: String! }
+type Query { count(value: Int): Int }
+''')
+        def options = Options.builder().packageName('com.example').modelPackage('com.example.model').resolverPackage('com.example.model')
+                .language(Language.JAVA).build()
+
+        when:
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('out'))
+                .withOptions(options).build().generate()
+
+        then:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty
+        def loader = new JavaInMemoryCompiler().load(result.files())
+        def resolver = loader.loadClass('com.example.model.CountQueryResolver')
+        def count = resolver.declaredMethods.find { it.name == 'count' }
+        count.parameterTypes.toList() == [java.lang.Integer]
+        count.returnType == java.lang.Integer
     }
 }
