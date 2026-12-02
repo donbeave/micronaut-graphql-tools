@@ -152,9 +152,9 @@ final class ResultTypes {
         }
         Map<String, JProperty> properties = new HashMap<>();
         for (JProperty property : target.writableProperties()) {
-            if (!property.annotations().has(VariableTypes.JSON_IGNORE)) {
-                properties.put(property.annotations().stringValue(VariableTypes.JSON_PROPERTY, "value").filter(it -> !it.isEmpty())
-                        .orElse(property.name()), property);
+            AnnotationView annotations = property.annotations();
+            if (!annotations.has(VariableTypes.JSON_IGNORE)) {
+                properties.put(ClientPropertyNames.serialized(property, annotations), property);
             }
         }
         for (Map.Entry<String, List<ClientSelections.SelectedField>> entry : byKey.entrySet()) {
