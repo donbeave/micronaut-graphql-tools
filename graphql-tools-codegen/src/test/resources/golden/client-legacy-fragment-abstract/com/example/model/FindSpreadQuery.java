@@ -250,12 +250,12 @@ public final class FindSpreadQuery implements OperationDescriptor<FindSpreadQuer
             @Override
             public AsBook deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsBook> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, AsBook.class, scope -> read(node, scope));
+                return FragmentReads.once(node, scope -> read(node, scope));
             }
 
             private AsBook read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                WithSpread fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(WithSpread.class)));
+                WithSpread fragment0 = scope.spread(WithSpread.class, () -> mapper.readValueFromTree(node, Argument.of(WithSpread.class)));
                 return new AsBook(wire.__typename(), wire.id(), wire.pages(), new Fragments(fragment0));
             }
         }
@@ -303,12 +303,12 @@ public final class FindSpreadQuery implements OperationDescriptor<FindSpreadQuer
             @Override
             public AsNode deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsNode> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, AsNode.class, scope -> read(node, scope));
+                return FragmentReads.once(node, scope -> read(node, scope));
             }
 
             private AsNode read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                WithSpread fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(WithSpread.class)));
+                WithSpread fragment0 = scope.spread(WithSpread.class, () -> mapper.readValueFromTree(node, Argument.of(WithSpread.class)));
                 return new AsNode(wire.__typename(), wire.id(), new Fragments(fragment0));
             }
         }

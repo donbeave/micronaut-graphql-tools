@@ -236,12 +236,12 @@ public final class SelectedBookQuery implements OperationDescriptor<SelectedBook
             @Override
             public Book deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Book> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, Book.class, scope -> read(node, scope));
+                return FragmentReads.once(node, scope -> read(node, scope));
             }
 
             private Book read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                BookDetails fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(BookDetails.class)));
+                BookDetails fragment0 = scope.spread(BookDetails.class, () -> mapper.readValueFromTree(node, Argument.of(BookDetails.class)));
                 return new Book(wire.__typename(), wire.title(), wire.genre(), new Fragments(fragment0));
             }
         }
