@@ -118,6 +118,7 @@ class SubjectResolver {
 
     fun paymentMethodList(subject: ResolverSubject, environment: DataFetchingEnvironment): List<ResolverPaymentMethod> {
         check((environment.parentType as GraphQLNamedType).name == "ResolverSubject")
+        check(environment.fieldDefinition.name == "paymentMethodList")
         return listOf(ResolverPaymentMethod("123"), ResolverPaymentMethod("456"))
     }
 }

@@ -141,6 +141,9 @@ public final class TypeResolverScenario {
             if (!((GraphQLNamedType) environment.getParentType()).getName().equals("ResolverSubject")) {
                 throw new IllegalStateException("Unexpected parent type");
             }
+            if (!environment.getFieldDefinition().getName().equals("paymentMethodList")) {
+                throw new IllegalStateException("Unexpected field");
+            }
             return java.util.List.of(new ResolverPaymentMethod("123"), new ResolverPaymentMethod("456"));
         }
     }

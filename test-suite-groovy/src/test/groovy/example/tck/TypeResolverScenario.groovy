@@ -141,6 +141,7 @@ class SubjectResolver {
 
     List<ResolverPaymentMethod> paymentMethodList(ResolverSubject subject, DataFetchingEnvironment environment) {
         assert environment.parentType.name == 'ResolverSubject'
+        assert environment.fieldDefinition.name == 'paymentMethodList'
         [new ResolverPaymentMethod('123'), new ResolverPaymentMethod('456')]
     }
 }
