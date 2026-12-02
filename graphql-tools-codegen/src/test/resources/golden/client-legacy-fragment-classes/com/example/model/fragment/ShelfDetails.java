@@ -3,6 +3,7 @@ package com.example.model.fragment;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.micronaut.core.type.Argument;
+import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -65,8 +66,12 @@ public record ShelfDetails(
         public ShelfDetails deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super ShelfDetails> type) throws
                 IOException {
             JsonNode node = decoder.decodeNode();
+            return FragmentReads.once(node, scope -> read(node, scope));
+        }
+
+        private ShelfDetails read(JsonNode node, FragmentReads.Scope scope) throws IOException {
             Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-            ShelfParts fragment0 = mapper.readValueFromTree(node, Argument.of(ShelfParts.class));
+            ShelfParts fragment0 = scope.value(ShelfParts.class, () -> mapper.readValueFromTree(node, Argument.of(ShelfParts.class)));
             return new ShelfDetails(wire.name(), wire.id(), wire.items(), wire.owner(), wire.nodes(), wire.node(), wire.featured(), new Fragments(fragment0));
         }
     }

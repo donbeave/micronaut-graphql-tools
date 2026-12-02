@@ -1,0 +1,109 @@
+fragment BranchA0 on Book {
+  id
+}
+
+fragment BranchA1 on Book {
+  title
+}
+
+fragment BranchA2 on Book {
+  ...BranchA1
+  ...BranchA0
+}
+
+fragment BranchA3 on Book {
+  ...BranchA2
+  ...BranchA1
+}
+
+fragment BranchA4 on Book {
+  ...BranchA3
+  ...BranchA2
+}
+
+fragment BranchA5 on Book {
+  ...BranchA4
+  ...BranchA3
+}
+
+fragment BranchA6 on Book {
+  ...BranchA5
+  ...BranchA4
+}
+
+fragment BranchA7 on Book {
+  ...BranchA6
+  ...BranchA5
+}
+
+fragment BranchA8 on Book {
+  ...BranchA7
+  ...BranchA6
+}
+
+fragment BranchA9 on Book {
+  ...BranchA8
+  ...BranchA7
+}
+
+fragment BranchA10 on Book {
+  ...BranchA9
+  ...BranchA8
+}
+
+fragment BranchA11 on Book {
+  ...BranchA10
+  ...BranchA9
+}
+
+fragment BranchA12 on Book {
+  ...BranchA11
+  ...BranchA10
+}
+
+fragment BranchA13 on Book {
+  ...BranchA12
+  ...BranchA11
+}
+
+fragment BranchA14 on Book {
+  ...BranchA13
+  ...BranchA12
+}
+
+fragment BranchA15 on Book {
+  ...BranchA14
+  ...BranchA13
+}
+
+fragment BranchA16 on Book {
+  ...BranchA15
+  ...BranchA14
+}
+
+fragment BranchA17 on Book {
+  ...BranchA16
+  ...BranchA15
+}
+
+fragment BranchA18 on Book {
+  ...BranchA17
+  ...BranchA16
+}
+
+fragment BranchA19 on Book {
+  ...BranchA18
+  ...BranchA17
+}
+
+fragment BranchA20 on Book {
+  ...BranchA19
+  ...BranchA18
+}
+
+query BranchingBooks {
+  allBooks {
+    ...BranchA20
+    ...BranchA19
+  }
+}
