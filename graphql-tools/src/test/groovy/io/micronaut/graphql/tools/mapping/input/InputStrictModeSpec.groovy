@@ -21,6 +21,8 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import io.micronaut.context.annotation.Requires
 import io.micronaut.context.exceptions.BeanInstantiationException
+import io.micronaut.core.convert.ConversionContext
+import io.micronaut.core.convert.TypeConverter
 import io.micronaut.graphql.tools.AbstractSpec
 import io.micronaut.graphql.tools.manifest.BindingManifest
 import io.micronaut.graphql.tools.internal.wiring.GraphQLRuntimeWiringGenerator
@@ -37,9 +39,26 @@ class InputStrictModeSpec extends AbstractSpec {
 
     static final String SPEC_PRIMITIVE_ARGUMENT = "InputStrictModeSpecPrimitiveArgument"
     static final String SPEC_PRIMITIVE_PROPERTY = "InputStrictModeSpecPrimitiveProperty"
+    static final String SPEC_TYPE_CONVERTER = "InputStrictModeSpecTypeConverter"
 
     static final String STRICT = GraphQLToolsConfiguration.PREFIX + '.strict'
     static final String UNMAPPED = GraphQLToolsConfiguration.PREFIX + '.checks.unmapped-input-property'
+
+    @Language("GraphQL")
+    static final String SCHEMA_TYPE_CONVERTER = """
+schema {
+  query: Query
+}
+
+type Query {
+  distance(point: PointInput!): Float
+}
+
+input PointInput {
+  x: Float!
+  y: Float!
+}
+"""
 
     ListAppender<ILoggingEvent> appender
 
@@ -210,6 +229,18 @@ input LineInput {
         result.data.order == 'a x 3'
     }
 
+    void "a Map to input TypeConverter bean converts the input object"() {
+        given:
+        startContext(SCHEMA_TYPE_CONVERTER, SPEC_TYPE_CONVERTER)
+
+        when:
+        def result = executeQuery('{ distance(point: {x: 3, y: 4}) }')
+
+        then:
+        result.errors.isEmpty()
+        result.data.distance == 50.0d
+    }
+
     @Requires(property = 'spec.name', value = SPEC_PRIMITIVE_ARGUMENT)
     @Singleton
     @GraphQLRootResolver
@@ -225,6 +256,36 @@ input LineInput {
     static class PrimitivePropertyQuery {
         String order(LineInput line) {
             return "${line.sku} x ${line.quantity}"
+        }
+    }
+
+    @Requires(property = 'spec.name', value = SPEC_TYPE_CONVERTER)
+    @Singleton
+    @GraphQLRootResolver
+    static class DistanceQuery {
+        Double distance(Point point) {
+            return Math.sqrt(point.x * point.x + point.y * point.y)
+        }
+    }
+
+    @Requires(property = 'spec.name', value = SPEC_TYPE_CONVERTER)
+    @Singleton
+    static class PointConverter implements TypeConverter<Map, Point> {
+        @Override
+        Optional<Point> convert(Map values, Class<Point> targetType, ConversionContext context) {
+            return Optional.of(new Point(((Number) values.x).doubleValue() * 10,
+                    ((Number) values.y).doubleValue() * 10))
+        }
+    }
+
+    @GraphQLInput
+    static class Point {
+        final double x
+        final double y
+
+        Point(double x, double y) {
+            this.x = x
+            this.y = y
         }
     }
 
