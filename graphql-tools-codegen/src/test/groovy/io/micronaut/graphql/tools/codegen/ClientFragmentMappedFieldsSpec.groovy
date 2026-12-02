@@ -50,6 +50,20 @@ class ClientFragmentMappedFieldsSpec extends Specification {
         compiled.errors.empty
     }
 
+    def "a concrete field mapping survives when it differs from the fragment mapping"() {
+        when:
+        def result = generate(['Node.id': 'java.lang.String', 'Book.id': 'java.util.UUID'])
+        def book = result.files().find { it.path() == 'com/example/model/GetBookBook.java' }.content()
+        def compiled = ClientCompilation.plain(dir.resolve('reverse-mismatch-compiled'), result.files())
+
+        then:
+        result.diagnostics()*.code() == [Diagnostic.FRAGMENT_INTERFACE_SKIPPED]
+        !book.contains('implements NodeFields')
+        book.contains('UUID id')
+        compiled.success
+        compiled.errors.empty
+    }
+
     def "a fragment mapping that matches the concrete field is implemented"() {
         when:
         def result = generate(['Node.id': 'java.util.UUID', 'Book.id': 'java.util.UUID'])
