@@ -48,11 +48,11 @@ a Kotlin directory. `config.<key>` is runtime configuration (`config.micronaut.g
 
 A case that says `compile.processor=absent` is compiled without the processor on the compiler path, as a build that never registered it: Java and Groovy compile in a class loader whose class path has no output of the processor module, and the Kotlin batch leaves the visitor out of the unchecked subproject and builds no checked one. Such a case has no compile-time verdict (`expected/compile.txt` is a layout problem), and its `runtime.txt` is what the startup says about classes that the build did not record (`marker/no-processor-type-resolver`, `marker/no-processor-root-markers`).
 
-`execution.graphql` contains one operation. The runner sends it to the started GraphQL instance. `expected/execution.json` contains the JSON object returned by `ExecutionResult.toSpecification()`. The runner compares parsed JSON values. Object key order does not matter. Array order does. A query and its expected result must appear together. Use `expected/<lang>/execution.json` when one language returns a different result.
+`execution.graphql` contains one operation. The runner sends it to the started GraphQL instance. `expected/execution.json` contains the JSON object returned by `ExecutionResult.toSpecification()`. The runner compares parsed JSON values. Object key order does not matter. Array order does. The parser accepts at most 128 nested object or array levels and reports deeper documents with a nesting-depth error. A query and its expected result must appear together. Use `expected/<lang>/execution.json` when one language returns a different result.
 
 `message-contains` checks a startup failure message. Every nonempty line in its value must appear in that message. Use the Java properties escape `\n` to require multiple fragments. Cases without the property skip this check.
 
-`corpusUpdate` writes the result of `execution.graphql` to `expected/execution.json`, so it can create a missing result or replace invalid JSON. The query must be present and startup must bind. `message-contains` is an input assertion and must match during an update; it is never regenerated.
+`corpusUpdate` writes the result of `execution.graphql` to `expected/execution.json`, so it can create a missing result or replace invalid JSON or invalid UTF-8. It validates the serialized result before writing any golden. The query must be present and startup must bind. `message-contains` is an input assertion and must match during an update; it is never regenerated.
 
 ## What the runner asserts
 

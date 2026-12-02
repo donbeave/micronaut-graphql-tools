@@ -119,10 +119,10 @@ final class CorpusRunner {
                 String executionJson = null
                 if (hasExecutionQuery) {
                     try {
-                        executionJson = JsonOutput.toJson(runtime.executionResult) + '\n'
-                        ExecutionExpectation.parse(corpusCase.executionQuery, executionJson)
-                    } catch (RuntimeException e) {
-                        throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because the generated result is not valid JSON".toString(), e)
+                        ExecutionExpectation.SerializedResult result = ExecutionExpectation.serialize(runtime.executionResult)
+                        executionJson = result.json + '\n'
+                    } catch (IllegalArgumentException e) {
+                        throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because the generated result is not valid JSON: ${e.message}".toString(), e)
                     }
                 }
                 CorpusCase fresh = CorpusCase.load(corpus.root, corpusCase.dir)
@@ -182,11 +182,24 @@ final class CorpusRunner {
                 failures.add("${CorpusCase.EXPECTED}/${CorpusCase.EXECUTION_RESULT} is missing or invalid".toString())
             } else if (!runtime.bound) {
                 failures.add("expected/${CorpusCase.EXECUTION_RESULT} is recorded but the startup does not bind".toString())
-            } else if (!execution.matches(runtime.executionResult)) {
-                String expectedJson = JsonOutput.toJson(execution.expectedResult)
-                String actualJson = runtime.executionResult == null ? '(no execution result)' : JsonOutput.toJson(runtime.executionResult)
-                failures.add(("GraphQL execution result differs from expected/${CorpusCase.EXECUTION_RESULT}:\n" +
-                        "    - expected: ${expectedJson}\n    + actual:   ${actualJson}").toString())
+            } else {
+                ExecutionExpectation.SerializedResult actualResult = null
+                String actualJson
+                if (runtime.executionResult == null) {
+                    actualJson = '(no execution result)'
+                } else {
+                    try {
+                        actualResult = ExecutionExpectation.serialize(runtime.executionResult)
+                        actualJson = actualResult.json
+                    } catch (IllegalArgumentException e) {
+                        actualJson = "(not valid JSON: ${e.message})".toString()
+                    }
+                }
+                if (actualResult == null || !execution.matches(actualResult)) {
+                    String expectedJson = JsonOutput.toJson(execution.expectedResult)
+                    failures.add(("GraphQL execution result differs from expected/${CorpusCase.EXECUTION_RESULT}:\n" +
+                            "    - expected: ${expectedJson}\n    + actual:   ${actualJson}").toString())
+                }
             }
         }
         String compileFile = compilers.get(language).compileVerdictFile(corpusCase)
@@ -269,8 +282,8 @@ final class CorpusRunner {
     private void write(CorpusCase c, CorpusCase initial, Language language, String file, String text) {
         Path base = c.expectedPath(null, file)
         Path own = c.expectedPath(language, file)
-        boolean hasBase = Files.exists(base)
-        String oldBase = hasBase ? Files.readString(base) : null
+        boolean hasBase = c.hasBaseExpected(file)
+        String oldBase = hasBase ? c.baseExpectedText(file) : null
         Language sharedWriter = initial.languages().find { Language candidate -> !initial.hasOwnExpected(candidate, file) }
         boolean invalidExecutionBase = hasBase && file == CorpusCase.EXECUTION_RESULT && !validExecutionResult(c, oldBase)
         if (invalidExecutionBase && sharedWriter == null) {
@@ -319,6 +332,9 @@ final class CorpusRunner {
     }
 
     private static boolean sameExpected(String file, String left, String right) {
+        if (left == null || right == null) {
+            return false
+        }
         return file == CorpusCase.EXECUTION_RESULT ? ExecutionExpectation.sameJsonObject(left, right) : left == right
     }
 
@@ -329,7 +345,10 @@ final class CorpusRunner {
             if (!Files.isRegularFile(own)) {
                 return
             }
-            String existing = Files.readString(own, StandardCharsets.UTF_8)
+            String existing = c.ownExpectedText(language, file)
+            if (existing == null) {
+                return
+            }
             boolean equivalent
             try {
                 equivalent = sameExpected(file, existing, text)

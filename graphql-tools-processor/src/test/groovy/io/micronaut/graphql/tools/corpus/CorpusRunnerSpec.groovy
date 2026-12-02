@@ -18,6 +18,7 @@ package io.micronaut.graphql.tools.corpus
 import spock.lang.Specification
 import spock.lang.TempDir
 
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -58,8 +59,36 @@ class CorpusRunnerSpec extends Specification {
     }
 
     private CorpusRunner runner(Path root, Verdict runtime, Verdict compile = Verdict.unavailable(), boolean update = false) {
-        return new CorpusRunner(new Corpus(root), [new StubCompiler()], new StubBinder('runtime', runtime),
+        return runner(new Corpus(root), Language.JAVA, runtime, compile, update)
+    }
+
+    private CorpusRunner runner(Corpus corpus, Language language, Verdict runtime, Verdict compile = Verdict.unavailable(), boolean update = false) {
+        return new CorpusRunner(corpus, [new StubCompiler(language)], new StubBinder('runtime', runtime),
                 new StubCompileTimeBinder(compile), update)
+    }
+
+    private static byte[] malformedUtf8Json() {
+        byte[] prefix = '{"data":{"value":"old"},"metadata":"'.getBytes(StandardCharsets.UTF_8)
+        byte[] invalid = [(byte) 0xC3, (byte) 0x28] as byte[]
+        byte[] suffix = '"}'.getBytes(StandardCharsets.UTF_8)
+        byte[] result = new byte[prefix.length + invalid.length + suffix.length]
+        System.arraycopy(prefix, 0, result, 0, prefix.length)
+        System.arraycopy(invalid, 0, result, prefix.length, invalid.length)
+        System.arraycopy(suffix, 0, result, prefix.length + invalid.length, suffix.length)
+        return result
+    }
+
+    private static String nestedExecutionJson(int nestedArrays) {
+        StringBuilder json = new StringBuilder('{"data":')
+        for (int depth = 0; depth < nestedArrays; depth++) {
+            json.append('[')
+        }
+        json.append('0')
+        for (int depth = 0; depth < nestedArrays; depth++) {
+            json.append(']')
+        }
+        json.append('}')
+        return json.toString()
     }
 
     static class StubCompiler implements CaseCompiler {
@@ -246,6 +275,33 @@ class CorpusRunnerSpec extends Specification {
                 .contains('GraphQL execution result differs from expected/execution.json')
     }
 
+    void "an unserializable actual execution result becomes a case-labeled corpus mismatch"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"ready"}}\n'],
+                'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
+        Corpus corpus = new Corpus(root)
+        CorpusCase c = corpus.byName('a')
+        Verdict nonFinite = Verdict.bound(null, null, [data: [value: Double.NaN]])
+        Verdict finiteMismatch = Verdict.bound(null, null, [data: [value: 'other']])
+        String invalidFailure
+        String finiteFailure
+
+        when:
+        invalidFailure = message { runner(corpus, Language.JAVA, nonFinite).run(c, Language.JAVA) }
+
+        then:
+        invalidFailure.contains('a [java]:')
+        invalidFailure.contains('GraphQL execution result differs from expected/execution.json')
+        invalidFailure.contains('actual:   (not valid JSON:')
+
+        when:
+        finiteFailure = message { runner(corpus, Language.JAVA, finiteMismatch).run(c, Language.JAVA) }
+
+        then:
+        finiteFailure.contains('a [java]:')
+        finiteFailure.contains('actual:   {"data":{"value":"other"}}')
+    }
+
     void "update mode writes the execution result to its expected JSON file"() {
         given:
         Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"old"}}\n'],
@@ -296,6 +352,70 @@ class CorpusRunnerSpec extends Specification {
         failure.contains('cannot update expected/execution.json because the generated result is not valid JSON')
         Files.readString(dir.resolve('a/expected/runtime.txt')) == UNBOUND.line() + '\n'
         Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"old"}}\n'
+        new Corpus(root).problems == []
+    }
+
+    void "corpus update reports and repairs invalid UTF-8 in the shared execution result"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"old"},"metadata":"broken"}\n'],
+                'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
+        Path golden = dir.resolve('a/expected/execution.json')
+        Files.write(golden, malformedUtf8Json())
+        Corpus observed = null
+        Verdict actual = Verdict.bound(null, null, [data: [value: 'repaired']])
+
+        when:
+        observed = new Corpus(root)
+
+        then:
+        observed.problems.any { it.contains('expected/execution.json: is not valid UTF-8') }
+
+        when:
+        runner(observed, Language.JAVA, actual, Verdict.unavailable(), true).run(observed.byName('a'), Language.JAVA)
+
+        then:
+        Files.readString(golden, StandardCharsets.UTF_8) == '{"data":{"value":"repaired"}}\n'
+        new Corpus(root).problems == []
+    }
+
+    void "a refreshed shared result preserves a malformed language override until that language is updated"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"old"}}\n'],
+                'max-entries: 0\n', [
+                'a/execution.graphql'                  : '{ value }\n',
+                'a/groovy/example/Resolver.groovy'     : 'package example\nclass Resolver { }\n',
+                'a/expected/java/execution.json'       : 'placeholder\n',
+                'corpus-language-differences.txt': 'max-entries: 1\na java execution.json malformed prior result\n',
+        ])
+        Path javaGolden = dir.resolve('a/expected/java/execution.json')
+        byte[] malformed = malformedUtf8Json()
+        Files.write(javaGolden, malformed)
+        Corpus observed
+        Verdict groovyResult = Verdict.bound(null, null, [data: [value: 'groovy']])
+        Verdict javaResult = Verdict.bound(null, null, [data: [value: 'java']])
+
+        when:
+        observed = new Corpus(root)
+
+        then:
+        observed.problems.any { it.contains('expected/java/execution.json: is not valid UTF-8') }
+
+        when:
+        runner(observed, Language.GROOVY, groovyResult, Verdict.unavailable(), true)
+                .run(observed.byName('a'), Language.GROOVY)
+
+        then:
+        Files.readString(dir.resolve('a/expected/execution.json'), StandardCharsets.UTF_8) == '{"data":{"value":"groovy"}}\n'
+        Files.readAllBytes(javaGolden).toList() == malformed.toList()
+        new Corpus(root).problems.any { it.contains('expected/java/execution.json: is not valid UTF-8') }
+
+        when:
+        Corpus afterGroovyUpdate = new Corpus(root)
+        runner(afterGroovyUpdate, Language.JAVA, javaResult, Verdict.unavailable(), true)
+                .run(afterGroovyUpdate.byName('a'), Language.JAVA)
+
+        then:
+        Files.readString(javaGolden, StandardCharsets.UTF_8) == '{"data":{"value":"java"}}\n'
         new Corpus(root).problems == []
     }
 
@@ -545,6 +665,22 @@ class CorpusRunnerSpec extends Specification {
         '{"data":{"value":+1}}'             | 'expected/execution.json (java): is not valid JSON'
         '{"data":{"value":"one","value":"two"}}' | 'expected/execution.json (java): is not valid JSON'
         '{"data":{"value":"ready"}} junk' | 'expected/execution.json (java): is not valid JSON'
+    }
+
+    void "execution JSON accepts the nesting limit and rejects deeper documents with a clear error"() {
+        given:
+        String atLimit = nestedExecutionJson(127)
+        String tooDeep = nestedExecutionJson(128)
+        ExecutionExpectation accepted
+
+        when:
+        accepted = ExecutionExpectation.parse('query', atLimit)
+        ExecutionExpectation.parse('query', tooDeep)
+
+        then:
+        accepted != null
+        IllegalArgumentException failure = thrown()
+        failure.message.contains('maximum JSON nesting depth')
     }
 
     void "execution JSON preserves integers beyond the long range"() {

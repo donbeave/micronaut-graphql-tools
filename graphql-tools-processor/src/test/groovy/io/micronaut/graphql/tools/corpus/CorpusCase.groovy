@@ -17,6 +17,7 @@ package io.micronaut.graphql.tools.corpus
 
 import groovy.transform.CompileStatic
 
+import java.nio.charset.CharacterCodingException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -175,8 +176,19 @@ final class CorpusCase {
      * else the file under {@code expected/}, else {@code null}
      */
     String expected(Language language, String file) {
-        String own = expectedFiles.get(language)?.get(file)
-        return own != null ? own : baseExpected.get(file)
+        Map<String, String> own = expectedFiles.get(language)
+        if (own != null && own.containsKey(file)) {
+            return own.get(file)
+        }
+        return baseExpected.get(file)
+    }
+
+    String baseExpectedText(String file) {
+        return baseExpected.get(file)
+    }
+
+    String ownExpectedText(Language language, String file) {
+        return expectedFiles.get(language)?.get(file)
     }
 
     boolean hasOwnExpected(Language language, String file) {
@@ -289,7 +301,7 @@ final class CorpusCase {
             String file = entry.fileName.toString()
             if (Files.isRegularFile(entry)) {
                 if (EXPECTED_FILES.contains(file)) {
-                    baseExpected.put(file, Files.readString(entry, StandardCharsets.UTF_8))
+                    baseExpected.put(file, readExpected(entry, "${EXPECTED}/${file}".toString()))
                 } else {
                     problems.add("orphan expected file ${EXPECTED}/${file}".toString())
                 }
@@ -304,7 +316,7 @@ final class CorpusCase {
                 list(entry).each { Path overridden ->
                     String name = overridden.fileName.toString()
                     if (Files.isRegularFile(overridden) && EXPECTED_FILES.contains(name)) {
-                        own.put(name, Files.readString(overridden, StandardCharsets.UTF_8))
+                        own.put(name, readExpected(overridden, "${EXPECTED}/${file}/${name}".toString()))
                     } else {
                         problems.add("orphan expected file ${EXPECTED}/${file}/${name}".toString())
                     }
@@ -380,7 +392,10 @@ final class CorpusCase {
         }
         if (baseExpected.containsKey(EXECUTION_RESULT) && languages.every { Language language -> hasOwnExpected(language, EXECUTION_RESULT) }) {
             try {
-                ExecutionExpectation.parse(query, baseExpected.get(EXECUTION_RESULT))
+                String base = baseExpected.get(EXECUTION_RESULT)
+                if (base != null) {
+                    ExecutionExpectation.parse(query, base)
+                }
             } catch (IllegalArgumentException e) {
                 problems.add("${EXPECTED}/${EXECUTION_RESULT} (base): ${e.message}".toString())
             }
@@ -388,7 +403,9 @@ final class CorpusCase {
         languages.each { Language language ->
             String json = expected(language, EXECUTION_RESULT)
             if (json == null) {
-                problems.add("no expected execution result for ${language.dir} (${EXPECTED}/${EXECUTION_RESULT})".toString())
+                if (!hasOwnExpected(language, EXECUTION_RESULT) && !hasBaseExpected(EXECUTION_RESULT)) {
+                    problems.add("no expected execution result for ${language.dir} (${EXPECTED}/${EXECUTION_RESULT})".toString())
+                }
                 return
             }
             try {
@@ -401,6 +418,18 @@ final class CorpusCase {
 
     ExecutionExpectation execution(Language language) {
         return executions.get(language)
+    }
+
+    private String readExpected(Path file, String relativeName) {
+        try {
+            return Files.readString(file, StandardCharsets.UTF_8)
+        } catch (CharacterCodingException e) {
+            if (file.fileName.toString() != EXECUTION_RESULT) {
+                throw e
+            }
+            problems.add("${relativeName}: is not valid UTF-8".toString())
+            return null
+        }
     }
 
     @Override

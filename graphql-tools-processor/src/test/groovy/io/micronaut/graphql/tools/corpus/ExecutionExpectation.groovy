@@ -24,8 +24,20 @@ import java.math.BigDecimal
 @CompileStatic
 final class ExecutionExpectation {
 
+    static final int MAX_NESTING_DEPTH = 128
+
     final String query
     final Map<String, Object> expectedResult
+
+    static final class SerializedResult {
+        final String json
+        final Map<String, Object> value
+
+        private SerializedResult(String json, Map<String, Object> value) {
+            this.json = json
+            this.value = value
+        }
+    }
 
     private ExecutionExpectation(String query, Map<String, Object> expectedResult) {
         this.query = query
@@ -39,6 +51,9 @@ final class ExecutionExpectation {
 
     /** Compares JSON objects without relying on source formatting or losing integer precision. */
     static boolean sameJsonObject(String left, String right) {
+        if (left == null || right == null) {
+            return false
+        }
         try {
             return sameJsonValue(parseObject(left), parseObject(right))
         } catch (IllegalArgumentException ignored) {
@@ -46,23 +61,44 @@ final class ExecutionExpectation {
         }
     }
 
-    boolean matches(Map<String, Object> result) {
+    /** Serializes once, then validates the exact JSON text and retains its parsed value for comparison. */
+    static SerializedResult serialize(Map<String, Object> result) {
         if (result == null) {
-            return false
+            return null
         }
         try {
-            Object actual = new JsonReader(JsonOutput.toJson(result)).parseDocument()
-            return sameJsonValue(expectedResult, actual)
+            String json = JsonOutput.toJson(result)
+            return new SerializedResult(json, parseObject(json))
+        } catch (IllegalArgumentException e) {
+            throw e
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("could not serialize result as JSON: ${e.message}".toString(), e)
+        }
+    }
+
+    boolean matches(Map<String, Object> result) {
+        try {
+            return matches(serialize(result))
         } catch (IllegalArgumentException ignored) {
             return false
         }
     }
 
+    boolean matches(SerializedResult result) {
+        return result != null && sameJsonValue(expectedResult, result.value)
+    }
+
     private static Map<String, Object> parseObject(String json) {
+        if (json == null) {
+            throw new IllegalArgumentException('is not valid JSON')
+        }
         Object parsed
         try {
             parsed = new JsonReader(json).parseDocument()
         } catch (IllegalArgumentException e) {
+            if (e.message != null && e.message.startsWith('maximum JSON nesting depth')) {
+                throw e
+            }
             throw new IllegalArgumentException('is not valid JSON', e)
         }
         if (!(parsed instanceof Map)) {
@@ -123,7 +159,7 @@ final class ExecutionExpectation {
 
         Object parseDocument() {
             skipWhitespace()
-            Object value = parseValue()
+            Object value = parseValue(0)
             skipWhitespace()
             if (index != source.length()) {
                 throw invalidJson()
@@ -131,7 +167,7 @@ final class ExecutionExpectation {
             return value
         }
 
-        private Object parseValue() {
+        private Object parseValue(int parentDepth) {
             if (index >= source.length()) {
                 throw invalidJson()
             }
@@ -140,10 +176,10 @@ final class ExecutionExpectation {
                 return parseString()
             }
             if (current == ('{' as char)) {
-                return parseObjectValue()
+                return parseObjectValue(parentDepth)
             }
             if (current == ('[' as char)) {
-                return parseArray()
+                return parseArray(parentDepth)
             }
             if (current == ('t' as char)) {
                 return parseLiteral('true', Boolean.TRUE)
@@ -160,7 +196,11 @@ final class ExecutionExpectation {
             throw invalidJson()
         }
 
-        private Map<String, Object> parseObjectValue() {
+        private Map<String, Object> parseObjectValue(int parentDepth) {
+            int depth = parentDepth + 1
+            if (depth > ExecutionExpectation.MAX_NESTING_DEPTH) {
+                throw excessiveNesting()
+            }
             index++
             skipWhitespace()
             Map<String, Object> result = new LinkedHashMap<>()
@@ -178,7 +218,7 @@ final class ExecutionExpectation {
                 if (result.containsKey(key)) {
                     throw invalidJson()
                 }
-                result.put(key, parseValue())
+                result.put(key, parseValue(depth))
                 skipWhitespace()
                 if (consume('}' as char)) {
                     return result
@@ -188,7 +228,11 @@ final class ExecutionExpectation {
             }
         }
 
-        private List<Object> parseArray() {
+        private List<Object> parseArray(int parentDepth) {
+            int depth = parentDepth + 1
+            if (depth > ExecutionExpectation.MAX_NESTING_DEPTH) {
+                throw excessiveNesting()
+            }
             index++
             skipWhitespace()
             List<Object> result = new ArrayList<>()
@@ -196,7 +240,7 @@ final class ExecutionExpectation {
                 return result
             }
             while (true) {
-                result.add(parseValue())
+                result.add(parseValue(depth))
                 skipWhitespace()
                 if (consume(']' as char)) {
                     return result
@@ -345,6 +389,10 @@ final class ExecutionExpectation {
 
         private static IllegalArgumentException invalidJson() {
             return new IllegalArgumentException('invalid JSON')
+        }
+
+        private static IllegalArgumentException excessiveNesting() {
+            return new IllegalArgumentException("maximum JSON nesting depth of ${ExecutionExpectation.MAX_NESTING_DEPTH} exceeded".toString())
         }
 
     }
