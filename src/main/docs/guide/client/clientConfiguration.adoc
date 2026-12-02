@@ -1,5 +1,5 @@
 [[clientConfiguration]]
-The client adds one configuration key of its own, `micronaut.graphql.tools.client.version-check` (see <<clientVersionCheck,Version check>>). It is otherwise configured with the keys of the Micronaut HTTP client for the service id, and with two options of the annotation processor at build time. This page lists where each setting lives.
+The client adds two configuration keys of its own, `micronaut.graphql.tools.client.version-check` (see <<clientVersionCheck,Version check>>) and `micronaut.graphql.tools.client.subscriptions.connection-ack-timeout` (see <<clientSubscriptions,Subscriptions>>). It is otherwise configured with the keys of the Micronaut HTTP client for the service id, and with two options of the annotation processor at build time. This page lists where each setting lives.
 
 [[clientServer]]
 == The server
@@ -14,7 +14,7 @@ The id can also be a URL: `@GraphQLClient("https://books.example.com")` calls th
 
 == The endpoint
 
-The path of the endpoint is the `endpoint` member of `@GraphQLClient`, and `/graphql` when it is empty. A path in the service URL is not used. `webSocketEndpoint` names the path of subscriptions, and the client does not send a subscription yet (see <<clientSecurity,Security>>).
+The path of the endpoint is the `endpoint` member of `@GraphQLClient`, and `/graphql` when it is empty. A path in the service URL is not used. `webSocketEndpoint` names the path of subscriptions, which `GraphQLWebSocketClient` uses (see <<clientSubscriptions,Subscriptions>>).
 
 == Settings of the HTTP client
 

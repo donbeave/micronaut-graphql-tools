@@ -119,7 +119,7 @@ class GraphQLWebSocketClientSpec extends Specification {
     @Unroll
     void "the close code #code is a GraphQLSubscriptionException with the code"() {
         when:
-        collect(clients.stub.subscribe(ticks(), [mode: "close:$code"]))
+        collect(clients.stub.subscribe(ticks(), [mode: "close:${code}".toString()]))
 
         then:
         def e = thrown(GraphQLSubscriptionException)
