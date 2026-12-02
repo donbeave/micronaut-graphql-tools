@@ -134,7 +134,7 @@ To add a scenario:
 
 The shared fixtures register their DataLoaders as `BatchLoader` beans: the library creates the registry of each execution, and a `DataLoaderRegistry` bean fails the startup.
 
-Out of scope here: HTTP transport details and WebSocket scenarios (#50), subscriptions (a `Publisher` return type is the event stream on subscription fields, and is adapted to a `CompletionStage` on other fields), and per-request context propagation.
+An ordinary TCK case sends one operation as an HTTP POST and checks its response. The catalog lists separate HTTP cases (`http-access`, `http`, and `http-conformance`) and a WebSocket case (`websocket`). It also lists `per-execution-context` and `async-context`. Find the catalog in `test-suite-tck/src/main/resources/tck/scenarios.txt`. Multi-event subscription and schema-discovery assertions need fixtures suited to those checks. Keep their Groovy specs until equivalent coverage exists.
 
 ### Groovy spec migration
 
@@ -157,6 +157,7 @@ These module-specific and test-infrastructure specs stay in Groovy:
 | `graphql-tools` `internal/*` | Internal model, check, resolver, input, error, protection and wiring helpers | Tests implementation units outside the supported public contract. `GraphQLSpecifiedDirectivesSpec` tests internal wiring and remains in Groovy. |
 | Configuration | Runtime and processor option namespaces | Checks the boundary between runtime configuration and processor options. |
 | Manifest | Manifest format, rendering and endpoint output | Checks the generated metadata format and endpoint contract. |
+| `graphql-tools` HTTP response helper | `graphql-tools/src/test/groovy/io/micronaut/graphql/tools/internal/http/GraphQLHttpResponsesSpec.groovy` | Checks `Accept` negotiation, `Vary: Accept`, 406 responses, the status rule for `application/graphql-response+json`, and whether `data: null` counts as present. It tests the HTTP helper directly and remains in Groovy alongside the separate TCK transport scenarios. |
 
 The other behaviour specs map to the migration issues by area. Classify a spec outside a named source directory by the behaviour its assertions cover. Each area PR must list its current source specs, replacement cases and before and after test counts.
 
