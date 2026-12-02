@@ -16,6 +16,7 @@
 package example.tck;
 
 import io.micronaut.aop.InterceptorBean;
+import io.micronaut.aop.Around;
 import io.micronaut.aop.Introduction;
 import io.micronaut.aop.MethodInterceptor;
 import io.micronaut.aop.MethodInvocationContext;
@@ -34,6 +35,7 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** The fixtures of the TCK scenario {@code resolver-registration}. */
 public final class ResolverRegistrationScenario {
@@ -150,10 +152,11 @@ public final class ResolverRegistrationScenario {
 
     @Singleton
     @Requires(property = "tck.scenario", value = "resolver-registration")
-    public static final class ContractQueries extends AbstractGreetingContract implements ContractQuery {
+    public static class ContractQueries extends AbstractGreetingContract implements ContractQuery {
         @Override
+        @Counted
         public ContractNovel contractNovel() {
-            return new ContractNovel("T", new ContractWriter("N"));
+            return new ContractNovel("T-" + CountedInterceptor.ROOT_CALLS.get(), new ContractWriter("N"));
         }
 
         @Override
@@ -192,10 +195,13 @@ public final class ResolverRegistrationScenario {
 
     @Singleton
     @Requires(property = "tck.scenario", value = "resolver-registration")
-    public static final class ContractResolvers implements NovelContract, WriterContract {
+    public static class ContractResolvers implements NovelContract, WriterContract {
         @Override
+        @Counted
         public String bookExtra(ContractNovel novel) {
-            return "b-" + novel.getTitle();
+            return "b-" + novel.getTitle() + "-" + CountedInterceptor.ROOT_CALLS.get() + "-"
+                    + CountedInterceptor.TYPE_CALLS.get() + "-"
+                    + (CountedInterceptor.ROOT_CALLS.get() + CountedInterceptor.TYPE_CALLS.get());
         }
 
         @Override
@@ -352,6 +358,31 @@ public final class ResolverRegistrationScenario {
     @Retention(RetentionPolicy.RUNTIME)
     @Target(ElementType.TYPE)
     public @interface Answering {
+    }
+
+    @Around
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.METHOD)
+    public @interface Counted {
+    }
+
+    @InterceptorBean(Counted.class)
+    @Requires(property = "tck.scenario", value = "resolver-registration")
+    public static final class CountedInterceptor implements MethodInterceptor<Object, Object> {
+        static final AtomicInteger ROOT_CALLS = new AtomicInteger();
+        static final AtomicInteger TYPE_CALLS = new AtomicInteger();
+
+        @Override
+        public Object intercept(MethodInvocationContext<Object, Object> context) {
+            if (context.getMethodName().equals("contractNovel")) {
+                ROOT_CALLS.set(0);
+                ROOT_CALLS.incrementAndGet();
+            } else if (context.getMethodName().equals("bookExtra")) {
+                TYPE_CALLS.set(0);
+                TYPE_CALLS.incrementAndGet();
+            }
+            return context.proceed();
+        }
     }
 
     @InterceptorBean(Answering.class)

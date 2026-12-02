@@ -15,6 +15,8 @@ dependencies {
     implementation(projects.micronautGraphqlToolsScalars)
     // the compile-time checks (#291): the Groovy compiler loads the visitor from its compile classpath
     compileOnly(projects.micronautGraphqlToolsProcessor)
+    // TCK fixtures use inherited resolver and marker contracts; their schemas are selected at runtime, so compile checks are off.
+    testCompileOnly(projects.micronautGraphqlToolsProcessor)
     // The JSON codec of the application. The library no longer brings Jackson (#36), so the default stack declares it here.
     runtimeOnly(mn.micronaut.jackson.databind)
     // The Groovy runtime of the application classes. Nothing else puts it on the runtime classpath: the tests got it from
@@ -115,6 +117,9 @@ fun GroovyCompile.checkSchema() {
     inputs.files(graphqlSchemaDirs).withPropertyName("graphqlSchemaDirs").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 tasks.named<GroovyCompile>("compileGroovy") { checkSchema() }
+tasks.named<GroovyCompile>("compileTestGroovy") {
+    options.forkOptions.jvmArgs!!.add("-Dmicronaut.graphql.tools.processor.checks=false")
+}
 
 // The Micronaut Serialization stack: the library's GraphQL client needs Micronaut Serialization, and micronaut-serde-jackson makes its
 // JsonMapper win over the Jackson databind of this application, so the two stacks cannot share a classpath (test-suite-serde has the

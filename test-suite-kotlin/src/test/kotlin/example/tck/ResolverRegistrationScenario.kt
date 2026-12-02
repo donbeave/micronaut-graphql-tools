@@ -174,9 +174,9 @@ interface MarkerQueryContract : QueryResolver {
 @Singleton
 @Requires(property = "tck.scenario", value = "resolver-registration")
 class MarkerQueries : MarkerQueryContract {
-    fun markerBook(): MarkerBook = MarkerBook("marker")
+    override fun markerBook(): MarkerBook = MarkerBook("marker")
 
-    fun stock(): String = "queried"
+    override fun stock(): String = "queried"
 
     fun helper(): String = "not a field"
 }

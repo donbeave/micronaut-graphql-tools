@@ -253,8 +253,6 @@ class ReplacementBookResolver extends OriginalBookResolver {
     }
 }
 
-@Singleton
-@Requires(property = 'tck.scenario', value = 'resolver-registration')
 interface MarkerQueryContract extends QueryResolver {
     MarkerBook markerBook()
     String stock()
@@ -284,8 +282,6 @@ class MarkerMutations implements MutationResolver {
     }
 }
 
-@Singleton
-@Requires(property = 'tck.scenario', value = 'resolver-registration')
 interface MarkerBookContract extends TypeResolver<MarkerBook> {
     String summary(MarkerBook book)
 }
