@@ -44,6 +44,7 @@ final class ScalarCodecs {
     private static final ClassName LOCAL_DATE_TIME = ClassName.get("java.time", "LocalDateTime");
     private static final ClassName ZONE_OFFSET = ClassName.get("java.time", "ZoneOffset");
     private static final String SAFE = "9007199254740991L";
+    private static final int MAX_BIG_NUMBER_DIGITS = 512;
 
     private static final Map<String, String> ISO_FORMATTERS = Map.of(
             "java.time.OffsetDateTime", "ISO_OFFSET_DATE_TIME",
@@ -91,7 +92,39 @@ final class ScalarCodecs {
                 .returns(type).addParameter(DECODER, "decoder")
                 .addCode(read(scalar.className(), form))
                 .build());
+        if (isBigNumber(scalar.className())) {
+            spec.addMethod(bigNumberDigitCheck());
+        }
         return spec;
+    }
+
+    static boolean needsExplicitJavaLangImports(ScalarType scalar) {
+        return scalar.codec() == null && isBigNumber(scalar.className());
+    }
+
+    private static boolean isBigNumber(String className) {
+        return className.equals("java.math.BigDecimal") || className.equals("java.math.BigInteger");
+    }
+
+    private static MethodSpec bigNumberDigitCheck() {
+        return MethodSpec.methodBuilder("checkDigitLimit")
+                .addModifiers(Modifier.PRIVATE, Modifier.STATIC)
+                .returns(String.class)
+                .addParameter(String.class, "value")
+                .beginControlFlow("if (value.length() <= $L)", MAX_BIG_NUMBER_DIGITS)
+                .addStatement("return value")
+                .endControlFlow()
+                .addStatement("int digits = 0")
+                .beginControlFlow("for (int i = 0; i < value.length(); i++)")
+                .beginControlFlow("if ($T.digit(value.charAt(i), 10) >= 0)", Character.class)
+                .beginControlFlow("if (++digits > $L)", MAX_BIG_NUMBER_DIGITS)
+                .addStatement("throw new $T($S)", IllegalArgumentException.class,
+                        "A numeric scalar value may contain at most " + MAX_BIG_NUMBER_DIGITS + " decimal digits")
+                .endControlFlow()
+                .endControlFlow()
+                .endControlFlow()
+                .addStatement("return value")
+                .build();
     }
 
     private static String describe(ScalarWireForm form) {
@@ -156,7 +189,7 @@ final class ScalarCodecs {
             case STRING, NUMBER, NUMBER_OR_STRING -> {
                 switch (className) {
                     case "java.lang.Long" -> code.addStatement("return $T.valueOf(decoder.decodeString())", type);
-                    case "java.math.BigDecimal", "java.math.BigInteger" -> code.addStatement("return new $T(decoder.decodeString())", type);
+                    case "java.math.BigDecimal", "java.math.BigInteger" -> code.addStatement("return new $T(checkDigitLimit(decoder.decodeString()))", type);
                     case "java.time.Year" -> {
                         if (form == ScalarWireForm.NUMBER) {
                             code.addStatement("return $T.of($T.parseInt(decoder.decodeString()))", type, Integer.class);

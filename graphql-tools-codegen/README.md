@@ -159,6 +159,10 @@ Reading accepts the other JSON token of the form (a string for a number, a numbe
 | `java.time.Instant`, `java.time.Duration` | `STRING`, `EPOCH_MILLIS`, `EPOCH_SECONDS` | none |
 | `java.time.OffsetDateTime`, `ZonedDateTime`, `LocalDateTime`, `LocalDate`, `LocalTime`, `OffsetTime` | `STRING` (ISO-8601) | none |
 
+Generated codecs for `BigDecimal` and `BigInteger` limit the decoded value text to 512 decimal digits before the JDK number constructor parses it.
+The count includes fractional and exponent digits of a `BigDecimal`; signs, the decimal point and the exponent marker do not count. A value
+above the limit fails with a Serde exception that names the mapped class.
+
 A class without a preset keeps the form of Micronaut Serialization until `scalarWireForms` names one. The presets are the form
 that `ScalarWireForm.presetOf(className)` returns, and an entry of `scalarWireForms` replaces the preset of its scalar. An entry that
 names a form that the class of the scalar does not support is the error `client-scalar-conflict`, which names the option; an entry for

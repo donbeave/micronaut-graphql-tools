@@ -506,9 +506,13 @@ final class JavaEmitter implements Emitter {
     }
 
     static String write(String packageName, TypeSpec.Builder spec) {
+        return write(packageName, spec, false);
+    }
+
+    static String write(String packageName, TypeSpec.Builder spec, boolean explicitJavaLangImports) {
         return JavaFile.builder(packageName, spec.build())
                 .indent("    ")
-                .skipJavaLangImports(true)
+                .skipJavaLangImports(!explicitJavaLangImports)
                 .build()
                 .toString();
     }
