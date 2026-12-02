@@ -568,10 +568,6 @@ public final class ArgumentsScenario {
         }
         // end::by-name[]
 
-        public String windowReversed(@GraphQLArgument("in") String scope, int offset, int first) {
-            return "first=" + first + " offset=" + offset + " in=" + scope;
-        }
-
         @Override
         public String renamed(Integer length, Integer width) {
             return "long=" + length + " short=" + width;

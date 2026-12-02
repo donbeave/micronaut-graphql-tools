@@ -258,9 +258,6 @@ class ArgumentsQueries : RenamedArguments {
         "first=$first offset=$offset in=$scope"
     // end::by-name[]
 
-    fun windowReversed(@GraphQLArgument("in") scope: String, offset: Int, first: Int): String =
-        "first=$first offset=$offset in=$scope"
-
     override fun renamed(length: Int, width: Int): String = "long=$length short=$width"
 
     fun shape(shape: Shape): String =

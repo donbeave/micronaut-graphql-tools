@@ -170,7 +170,6 @@ extend type Query {
   crate(crate: Crate!): String!
 
   window(first: Int!, offset: Int!, in: String!): String!
-  windowReversed(offset: Int!, first: Int!, in: String!): String!
   renamed(long: Int!, short: Int!): String!
 
   selections(selections: [PriceSelection!]!): String!

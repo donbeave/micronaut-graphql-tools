@@ -13,6 +13,7 @@ introspection-roots
 inputs-constructor
 inputs-constructor-nested
 by-name
+window-by-name
 argument-contract
 argument-value-variable-omitted
 argument-value-variable-null
