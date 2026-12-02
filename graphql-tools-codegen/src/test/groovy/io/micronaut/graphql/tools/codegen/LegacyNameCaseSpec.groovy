@@ -15,12 +15,27 @@
  */
 package io.micronaut.graphql.tools.codegen
 
+import com.sun.net.httpserver.HttpServer
+import graphql.ExecutionInput
+import graphql.GraphQL
+import graphql.language.FragmentDefinition
+import graphql.parser.Parser
+import graphql.schema.idl.RuntimeWiring
+import graphql.schema.idl.SchemaGenerator
+import graphql.schema.idl.SchemaParser
 import io.micronaut.graphql.tools.codegen.golden.GoldenFiles
+import io.micronaut.serde.ObjectMapper
 import spock.lang.Specification
+import spock.lang.TempDir
 
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.time.Duration
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The first letter of a generated top-level type name in the legacy client style (#1012): the legacy generator capitalises the SDL name of
@@ -30,6 +45,8 @@ import java.nio.file.Paths
 class LegacyNameCaseSpec extends Specification {
 
     static final Path FIXTURE = Paths.get(LegacyNameCaseSpec.getResource('/schema/client-legacy-case').toURI())
+
+    @TempDir Path dir
 
     def "a lowercase SDL name of a fragment, an operation, an input and an enum is a capitalised class, and the source compiles"() {
         when:
@@ -45,14 +62,67 @@ class LegacyNameCaseSpec extends Specification {
         ClientCompilation.plain(Files.createTempDirectory('legacy-case'), result.files()).success
     }
 
-    def "the document keeps the SDL spelling of the fragment name"() {
+    def "the generated lowercase operation executes over HTTP against the original SDL"() {
+        given:
+        def compiled = ClientCompilation.checked(dir, generate().files(), [:], FIXTURE)
+        assert compiled.success: compiled.toString()
+        def loader = compiled.isolated()
+        def serverMapper = ObjectMapper.getDefault()
+        def thread = Thread.currentThread()
+        def previous = thread.contextClassLoader
+        thread.contextClassLoader = loader
+        def context = loader.loadClass('io.micronaut.context.ApplicationContext').run()
+        def mapper = context.getBean(loader.loadClass('io.micronaut.serde.ObjectMapper'))
+        def genre = loader.loadClass('com.example.model.type.Genre').POETRY
+        def filter = loader.loadClass('com.example.model.type.BookFilter').builder().title('The Raven').build()
+        def request = loader.loadClass('com.example.model.SelectedBookQuery').builder().filter(filter).genre(genre).build()
+
+        def wiring = RuntimeWiring.newRuntimeWiring().type('Query', { type ->
+            type.dataFetcher('book', { environment ->
+                [title: environment.getArgument('filter').title, genre: environment.getArgument('genre')]
+            })
+        }).build()
+        def sdl = new SchemaParser().parse(FIXTURE.resolve('schema.graphqls').toFile())
+        def graphql = GraphQL.newGraphQL(new SchemaGenerator().makeExecutableSchema(sdl, wiring)).build()
+        def received = new AtomicReference<Map>()
+        def server = HttpServer.create(new InetSocketAddress('127.0.0.1', 0), 0)
+        server.createContext('/graphql', { exchange ->
+            exchange.withCloseable {
+                Map payload = serverMapper.readValue(exchange.requestBody, Map)
+                received.set(payload)
+                def executed = graphql.execute(ExecutionInput.newExecutionInput().query(payload.query).operationName(payload.operationName)
+                        .variables(payload.variables).build())
+                byte[] bytes = serverMapper.writeValueAsBytes(executed.toSpecification())
+                exchange.sendResponseHeaders(200, bytes.length)
+                exchange.responseBody.write(bytes)
+            }
+        })
+        server.start()
+
         when:
-        def text = generate().files().find { it.path().endsWith('SelectedBookQuery.java') }.content()
+        def post = HttpRequest.newBuilder(URI.create("http://127.0.0.1:${server.address.port}/graphql"))
+                .timeout(Duration.ofSeconds(10))
+                .header('Content-Type', 'application/json')
+                .POST(HttpRequest.BodyPublishers.ofByteArray(request.encodeRequest(mapper))).build()
+        def reply = HttpClient.newHttpClient().send(post, HttpResponse.BodyHandlers.ofByteArray())
+        def result = request.decodeResponse(mapper, reply.body())
+        def body = received.get()
+        def document = new Parser().parseDocument(body.query)
 
         then:
-        text.contains('fragment bookDetails on Book')
-        text.contains('...bookDetails')
-        !text.contains('fragment BookDetails')
+        reply.statusCode() == 200
+        body.operationName == 'selectedBook'
+        document.definitions.findAll { it instanceof FragmentDefinition }*.name as Set == ['bookDetails', 'bookParts'] as Set
+        result.errors().empty
+        def details = result.dataOrThrow().book().fragments().bookDetails()
+        details.title() == 'The Raven'
+        details.fragments().bookParts().genre() == genre
+
+        cleanup:
+        server?.stop(0)
+        context?.close()
+        thread?.contextClassLoader = previous
+        loader?.close()
     }
 
     def "fragments that differ only in the first letter are a name collision that names both"() {

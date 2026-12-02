@@ -15,7 +15,9 @@
  */
 package example.graphql.query
 
+import io.micronaut.core.annotation.Introspected
 import io.micronaut.graphql.tools.annotation.GraphQLArgument
+import io.micronaut.graphql.tools.annotation.GraphQLInput
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import jakarta.inject.Singleton
 import java.time.Instant
@@ -32,4 +34,15 @@ class ScalarsQuery {
     fun echoLocale(@GraphQLArgument("tag") tag: Locale): Locale = tag
 
     fun echoLong(value: Long): Long = value
+
+    fun echoBookFormat(input: BookFormatInput): BookFormat = BookFormat.valueOf(input.format)
+
+    @GraphQLInput
+    data class BookFormatInput(val format: String)
+
+    @Introspected
+    enum class BookFormat {
+        PRINT,
+        DIGITAL,
+    }
 }

@@ -1,0 +1,7 @@
+query echoFormat($input: bookFormatInput!) {
+  ...formatFields
+}
+
+fragment formatFields on Query {
+  echoBookFormat(input: $input)
+}
