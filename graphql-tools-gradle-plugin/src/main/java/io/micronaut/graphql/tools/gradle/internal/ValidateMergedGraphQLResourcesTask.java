@@ -20,39 +20,62 @@ import org.gradle.api.provider.MapProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.TaskAction;
+import org.gradle.work.DisableCachingByDefault;
 
 import java.io.File;
 import java.util.Map;
 import java.util.TreeMap;
 
 /** Checks every configured spec against the merged resources output before Gradle handles that output. */
+@DisableCachingByDefault(because = "Validates filesystem paths on every execution and has no outputs.")
 public abstract class ValidateMergedGraphQLResourcesTask extends DefaultTask {
 
-    /** The project directory used to shorten paths in diagnostics. */
+    /**
+     * The project directory used to shorten paths in diagnostics.
+     * @return the project directory path
+     */
     @Input
     public abstract Property<String> getProjectDirectory();
 
-    /** The merged resource output directory. */
+    /**
+     * The merged resource output directory.
+     * @return the merged resources output path
+     */
     @Input
     public abstract Property<String> getMergedResourcesDirectory();
 
-    /** Source and input roots that the merged output must not overwrite. */
+    /**
+     * Source and input roots that the merged output must not overwrite.
+     * @return protected source and input directories keyed by description
+     */
     @Input
     public abstract MapProperty<String, String> getProtectedDirectories();
 
-    /** Source output directories keyed by spec name, including disabled specs. */
+    /**
+     * Source output directories keyed by spec name, including disabled specs.
+     * @return declared source output directories keyed by spec name
+     */
     @Input
     public abstract MapProperty<String, String> getSpecOutputDirectories();
 
-    /** Resource output directories keyed by spec name, including disabled specs. */
+    /**
+     * Resource output directories keyed by spec name, including disabled specs.
+     * @return declared resource output directories keyed by spec name
+     */
     @Input
     public abstract MapProperty<String, String> getSpecResourcesDirectories();
 
-    /** Source output directories of the generator tasks keyed by spec name, including disabled specs. */
+    /**
+     * Source output directories of the generator tasks keyed by spec name, including disabled specs.
+     * @return generator source output directories keyed by spec name
+     */
     @Input
     public abstract MapProperty<String, String> getGeneratorOutputDirectories();
 
-    /** Resource output directories of the generator tasks keyed by spec name, including disabled specs. */
+    /**
+     * Resource output directories of the generator tasks keyed by spec name, including disabled specs.
+     * @return generator resource output directories keyed by spec name
+     */
     @Input
     public abstract MapProperty<String, String> getGeneratorResourcesDirectories();
 

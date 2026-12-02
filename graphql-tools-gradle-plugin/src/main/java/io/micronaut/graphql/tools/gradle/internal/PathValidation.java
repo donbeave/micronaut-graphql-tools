@@ -116,7 +116,12 @@ public final class PathValidation {
         }
     }
 
-    /** Compares existing ancestors physically while retaining absent path components. */
+    /**
+     * Compares existing ancestors physically while retaining absent path components.
+     * @param first the first path
+     * @param second the second path
+     * @return whether the paths overlap
+     */
     public static boolean overlaps(Path first, Path second) {
         Path lexicalFirst = first.toAbsolutePath().normalize();
         Path lexicalSecond = second.toAbsolutePath().normalize();

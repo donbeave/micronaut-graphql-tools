@@ -20,37 +20,60 @@ import org.gradle.api.provider.MapProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.TaskAction;
+import org.gradle.work.DisableCachingByDefault;
 
 import java.io.File;
 
 /** Checks materialized paths before Gradle handles a generator task's outputs. */
+@DisableCachingByDefault(because = "Validates filesystem paths on every execution and has no outputs.")
 public abstract class ValidateGraphQLPathsTask extends DefaultTask {
 
-    /** Whether the corresponding generation spec is enabled. */
+    /**
+     * Whether the corresponding generation spec is enabled.
+     * @return whether generation is enabled
+     */
     @Input
     public abstract Property<Boolean> getSpecEnabled();
 
-    /** The name of the spec, for diagnostics. */
+    /**
+     * The name of the spec, for diagnostics.
+     * @return the spec name
+     */
     @Input
     public abstract Property<String> getSpecName();
 
-    /** The project directory used to shorten paths in diagnostics. */
+    /**
+     * The project directory used to shorten paths in diagnostics.
+     * @return the project directory path
+     */
     @Input
     public abstract Property<String> getProjectDirectory();
 
-    /** The generator's source output directory. */
+    /**
+     * The generator's source output directory.
+     * @return the source output path
+     */
     @Input
     public abstract Property<String> getOutputDirectory();
 
-    /** The generator's resource output directory. */
+    /**
+     * The generator's resource output directory.
+     * @return the resource output path
+     */
     @Input
     public abstract Property<String> getResourcesDirectory();
 
-    /** Directories that neither generator output may overlap. */
+    /**
+     * Directories that neither generator output may overlap.
+     * @return protected directories keyed by description
+     */
     @Input
     public abstract MapProperty<String, String> getProtectedDirectories();
 
-    /** Output directories of related plugin tasks that must not overlap either generator output. */
+    /**
+     * Output directories of related plugin tasks that must not overlap either generator output.
+     * @return related task output directories keyed by description
+     */
     @Input
     public abstract MapProperty<String, String> getOtherOutputDirectories();
 
