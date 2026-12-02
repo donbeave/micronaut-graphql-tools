@@ -197,7 +197,8 @@ final class KotlinEmitter implements Emitter {
             if (inherited.contains(field.name())) {
                 property.addModifiers(KModifier.OVERRIDE);
             }
-            if (field.docs().deprecation() != null) {
+            if (field.docs().deprecation() != null && !DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
+                    DeprecatedAnnotationMapping.KOTLIN_ANNOTATION)) {
                 property.addAnnotation(deprecated(field.docs()));
             }
             spec.addProperty(property.build());
@@ -303,7 +304,8 @@ final class KotlinEmitter implements Emitter {
             directiveAnnotations(field.directives(), options, null).forEach(parameter::addAnnotation);
             constructor.addParameter(parameter.build());
             PropertySpec.Builder property = PropertySpec.builder(field.name(), componentType).initializer("%N", field.name());
-            if (field.docs().deprecation() != null) {
+            if (field.docs().deprecation() != null && !DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
+                    DeprecatedAnnotationMapping.KOTLIN_ANNOTATION)) {
                 property.addAnnotation(deprecated(field.docs()));
             }
             spec.addProperty(property.build());

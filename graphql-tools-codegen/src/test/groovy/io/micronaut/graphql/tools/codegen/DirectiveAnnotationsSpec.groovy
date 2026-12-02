@@ -163,6 +163,27 @@ class DirectiveAnnotationsSpec extends Specification {
         resolver.content().contains('@param value Use another value')
     }
 
+    @Unroll
+    def "the built-in Kotlin deprecation mapping compiles on a #target property"() {
+        given:
+        def options = base().language(Language.KOTLIN).directiveAnnotations([deprecated: KOTLIN_DEPRECATED_ANNOTATION]).build()
+        def result = run(schema, options)
+        def model = result.files().find { it.path().endsWith(modelFile) }
+        assert model?.content()?.contains('@property oldName Deprecated: Use another value')
+        assert model?.content()?.contains('@Deprecated("Mapped: Use another value")')
+
+        when:
+        new KotlinInMemoryCompiler().assertCompiles(result.files())
+
+        then:
+        !result.diagnostics().any { it.severity() == Diagnostic.Severity.ERROR }
+
+        where:
+        target          | schema                                                                                                                             | modelFile
+        'output model'  | 'type Item { oldName: String @deprecated(reason: "Use another value") } type Query { item: Item }\n'                            | 'Item.kt'
+        'input model'   | 'input Filter { oldName: String @deprecated(reason: "Use another value") } type Query { search(filter: Filter): String }\n' | 'Filter.kt'
+    }
+
     def "an unknown placeholder fails with a diagnostic that names the option and the schema location"() {
         when:
         def result = run(base().directiveAnnotations([auth: 'com.example.Secured("{{missing}}")']).build())
