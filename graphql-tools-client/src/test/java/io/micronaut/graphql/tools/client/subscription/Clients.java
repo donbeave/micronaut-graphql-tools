@@ -31,6 +31,14 @@ public class Clients {
     public GraphQLWebSocketClient stub;
 
     @Inject
+    @GraphQLClient(id = "stub", endpoint = "/graphql", webSocketEndpoint = "/subscriptions")
+    public GraphQLWebSocketClient both;
+
+    @Inject
+    @GraphQLClient(id = "stub", endpoint = "/subscriptions")
+    public GraphQLWebSocketClient endpointOnly;
+
+    @Inject
     @GraphQLClient(id = "stub", webSocketEndpoint = "/legacy")
     public GraphQLWebSocketClient legacy;
 

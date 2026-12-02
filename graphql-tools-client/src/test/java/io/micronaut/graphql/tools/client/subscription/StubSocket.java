@@ -44,6 +44,7 @@ public class StubSocket {
         public final List<String> received = new CopyOnWriteArrayList<>();
         public final CompletableFuture<Integer> closed = new CompletableFuture<>();
         public volatile Map<String, Object> init;
+        public volatile String path;
     }
 
     private static final Map<String, Connection> SESSIONS = new ConcurrentHashMap<>();
@@ -84,6 +85,7 @@ public class StubSocket {
     public void onMessage(String message, WebSocketSession session) throws IOException {
         Connection connection = SESSIONS.computeIfAbsent(session.getId(), id -> new Connection());
         connection.received.add(message);
+        connection.path = session.getRequestURI().getPath();
         Map<String, Object> root = mapper.readValue(message, Map.class);
         String type = (String) root.get("type");
         Map<String, Object> payload = (Map<String, Object>) root.get("payload");

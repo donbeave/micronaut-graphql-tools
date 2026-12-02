@@ -78,7 +78,8 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
     private volatile boolean done;
     private volatile Throwable failure;
     private volatile boolean cancelled;
-    private boolean terminated;
+    private volatile boolean immediateFailure;
+    private volatile boolean terminated;
 
     private State state = State.CONNECTING;
     private WebSocketSession session;
@@ -110,7 +111,7 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
     @Override
     public void request(long n) {
         if (n <= 0) {
-            fatal(new IllegalArgumentException("Reactive Streams rule 3.9: the demand must be positive, but it was " + n));
+            invalidRequest(new IllegalArgumentException("Reactive Streams rule 3.9: the demand must be positive, but it was " + n));
             return;
         }
         for (;;) {
@@ -129,7 +130,7 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
         WebSocketSession current;
         Subscription pending;
         synchronized (this) {
-            if (cancelled) {
+            if (cancelled || immediateFailure || terminated) {
                 return;
             }
             cancelled = true;
@@ -140,6 +141,9 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
             pending = connecting;
         }
         queue.clear();
+        if (previous == State.DONE) {
+            return;
+        }
         if (current != null) {
             if (previous == State.ACTIVE) {
                 send(current, COMPLETE);
@@ -178,8 +182,7 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
                 case "next" -> next(root);
                 case "error" -> error(root);
                 case "complete" -> {
-                    if (ours(root)) {
-                        finish(null);
+                    if (ours(root) && finish(null)) {
                         closeNormally();
                     }
                 }
@@ -240,7 +243,13 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
         if (payload == null || !payload.isObject()) {
             throw new GraphQLClientException(GraphQLClientException.DECODE_ERROR, "A next message has no payload object");
         }
-        queue.add(decoder.apply(payload));
+        GraphQLResponse<R> response = decoder.apply(payload);
+        synchronized (this) {
+            if (state != State.ACTIVE) {
+                return;
+            }
+            queue.add(response);
+        }
         drain();
     }
 
@@ -249,8 +258,9 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
             return;
         }
         JsonNode payload = root.get("payload");
-        finish(new GraphQLErrorsException(payload == null ? java.util.List.of() : codec.decodeErrors(payload), null));
-        closeNormally();
+        if (finish(new GraphQLErrorsException(payload == null ? java.util.List.of() : codec.decodeErrors(payload), null))) {
+            closeNormally();
+        }
     }
 
     private boolean ours(JsonNode root) {
@@ -269,9 +279,10 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
         synchronized (this) {
             current = session;
         }
-        finish(new GraphQLSubscriptionException(reason, BAD_REQUEST, null));
-        if (current != null) {
-            close(current, new CloseReason(BAD_REQUEST, "Invalid message"));
+        if (finish(new GraphQLSubscriptionException(reason, BAD_REQUEST, null))) {
+            if (current != null) {
+                close(current, new CloseReason(BAD_REQUEST, "Invalid message"));
+            }
         }
     }
 
@@ -289,10 +300,15 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
         WebSocketSession current;
         boolean active;
         synchronized (this) {
+            if (cancelled || state == State.DONE) {
+                return;
+            }
             current = session;
             active = state == State.ACTIVE;
         }
-        finish(e);
+        if (!finish(e)) {
+            return;
+        }
         if (current != null) {
             if (active) {
                 send(current, COMPLETE);
@@ -352,8 +368,8 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
     /**
      * Ends the stream: the results that are queued are delivered first, then the completion or the failure.
      */
-    private void finish(@Nullable Throwable error) {
-        finish(null, error);
+    private boolean finish(@Nullable Throwable error) {
+        return finish(null, error);
     }
 
     /**
@@ -369,11 +385,44 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
             }
             state = State.DONE;
             cancelTimer();
+            failure = error;
+            done = true;
         }
-        failure = error;
-        done = true;
         drain();
         return true;
+    }
+
+    private void invalidRequest(Throwable error) {
+        WebSocketSession current;
+        Subscription pending;
+        boolean active;
+        boolean cleanup;
+        synchronized (this) {
+            if (cancelled || immediateFailure || terminated) {
+                return;
+            }
+            cleanup = state != State.DONE;
+            active = state == State.ACTIVE;
+            current = session;
+            pending = connecting;
+            state = State.DONE;
+            cancelTimer();
+            failure = error;
+            done = true;
+            immediateFailure = true;
+            queue.clear();
+        }
+        if (cleanup) {
+            if (current != null) {
+                if (active) {
+                    send(current, COMPLETE);
+                }
+                close(current, new CloseReason(NORMAL, "Subscription failed"));
+            } else if (pending != null) {
+                pending.cancel();
+            }
+        }
+        drain();
     }
 
     private void drain() {
@@ -385,23 +434,48 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
             long limit = requested.get();
             long emitted = 0;
             for (;;) {
-                if (cancelled || terminated) {
+                GraphQLResponse<R> item;
+                Throwable terminalError = null;
+                boolean terminal = false;
+                boolean stopped;
+                synchronized (this) {
+                    stopped = cancelled || terminated;
+                    if (stopped) {
+                        item = null;
+                    } else if (immediateFailure) {
+                        queue.clear();
+                        terminated = true;
+                        item = null;
+                        terminal = true;
+                        terminalError = failure;
+                    } else {
+                        item = emitted == limit ? null : queue.poll();
+                        if (item == null && done && queue.isEmpty()) {
+                            terminated = true;
+                            terminal = true;
+                            terminalError = failure;
+                        }
+                    }
+                }
+                if (stopped) {
+                    if (emitted != 0 && limit != Long.MAX_VALUE) {
+                        requested.addAndGet(-emitted);
+                    }
                     queue.clear();
                     return;
                 }
-                boolean finished = done;
-                GraphQLResponse<R> item = emitted == limit ? null : queue.poll();
-                if (item == null) {
-                    if (finished && queue.isEmpty()) {
-                        terminated = true;
-                        Throwable error = failure;
-                        if (error == null) {
-                            subscriber.onComplete();
-                        } else {
-                            subscriber.onError(error);
-                        }
-                        return;
+                if (terminal) {
+                    if (emitted != 0 && limit != Long.MAX_VALUE) {
+                        requested.addAndGet(-emitted);
                     }
+                    if (terminalError == null) {
+                        subscriber.onComplete();
+                    } else {
+                        subscriber.onError(terminalError);
+                    }
+                    return;
+                }
+                if (item == null) {
                     break;
                 }
                 subscriber.onNext(item);
@@ -424,7 +498,7 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
             boolean stop;
             synchronized (SubscriptionConnection.this) {
                 connecting = s;
-                stop = cancelled;
+                stop = cancelled || state == State.DONE;
             }
             if (stop) {
                 s.cancel();

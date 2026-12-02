@@ -290,6 +290,28 @@ class GraphQLWebSocketClientSpec extends Specification {
         collect(clients.prefixed.subscribe(ticks(count: 1), payload(label())))*.data() == [new Tick(1)]
     }
 
+    void "the WebSocket endpoint is the exact path of the handshake, whatever the HTTP endpoint is"() {
+        given:
+        def label = label()
+
+        when:
+        collect(clients.both.subscribe(ticks(count: 1), payload(label)))
+
+        then:
+        StubSocket.connection(label).path == '/subscriptions'
+    }
+
+    void "without a WebSocket endpoint the endpoint is the path of the handshake"() {
+        given:
+        def label = label()
+
+        when:
+        collect(clients.endpointOnly.subscribe(ticks(count: 1), payload(label)))
+
+        then:
+        StubSocket.connection(label).path == '/subscriptions'
+    }
+
     void "a connection payload that cannot be encoded is reported through the publisher"() {
         when:
         collect(clients.stub.subscribe(ticks(), new Object()))

@@ -20,17 +20,22 @@ import io.micronaut.context.annotation.Prototype;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.exceptions.ConfigurationException;
 import io.micronaut.core.annotation.AnnotationMetadata;
+import io.micronaut.core.annotation.AnnotationMetadataDelegate;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.graphql.tools.client.GraphQLWebSocketClient;
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient;
 import io.micronaut.graphql.tools.client.internal.GraphQLClientConfiguration;
 import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec;
+import io.micronaut.http.client.annotation.Client;
 import io.micronaut.inject.InjectionPoint;
 import io.micronaut.scheduling.TaskExecutors;
 import io.micronaut.scheduling.TaskScheduler;
 import io.micronaut.websocket.WebSocketClientRegistry;
 import jakarta.inject.Named;
+
+import java.lang.annotation.Annotation;
+import java.util.Optional;
 
 /**
  * Creates the {@link GraphQLWebSocketClient} of an injection point. The transport is the WebSocket client that the registry returns for
@@ -53,7 +58,8 @@ final class GraphQLWebSocketClientFactory {
             throw new ConfigurationException("A GraphQLWebSocketClient is injected with @GraphQLClient(\"<service id>\"), for example "
                     + "@Inject @GraphQLClient(\"books\") GraphQLWebSocketClient client");
         }
-        return new DefaultGraphQLWebSocketClient(registry.getWebSocketClient(metadata), codec, scheduler, subscriptions.getConnectionAckTimeout(), path(metadata));
+        return new DefaultGraphQLWebSocketClient(registry.getWebSocketClient(registryMetadata(metadata)), codec, scheduler,
+                subscriptions.getConnectionAckTimeout(), path(metadata));
     }
 
     /**
@@ -66,5 +72,27 @@ final class GraphQLWebSocketClientFactory {
     static String path(AnnotationMetadata metadata) {
         return metadata.stringValue(GraphQLClient.class, "webSocketEndpoint").filter(path -> !path.isEmpty())
                 .orElseGet(() -> metadata.stringValue(GraphQLClient.class, "endpoint").filter(path -> !path.isEmpty()).isPresent() ? "" : DEFAULT_ENDPOINT);
+    }
+
+    private static AnnotationMetadata registryMetadata(AnnotationMetadata metadata) {
+        boolean explicitWebSocketEndpoint = metadata.stringValue(GraphQLClient.class, "webSocketEndpoint")
+                .filter(path -> !path.isEmpty()).isPresent();
+        if (!explicitWebSocketEndpoint) {
+            return metadata;
+        }
+        return new AnnotationMetadataDelegate() {
+            @Override
+            public AnnotationMetadata getAnnotationMetadata() {
+                return metadata;
+            }
+
+            @Override
+            public Optional<String> stringValue(Class<? extends Annotation> annotation, String member) {
+                if (annotation == Client.class && "path".equals(member)) {
+                    return Optional.empty();
+                }
+                return metadata.stringValue(annotation, member);
+            }
+        };
     }
 }
