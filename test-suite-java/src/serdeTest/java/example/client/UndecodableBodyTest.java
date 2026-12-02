@@ -16,6 +16,7 @@
 package example.client;
 
 import com.sun.net.httpserver.HttpServer;
+import io.micronaut.graphql.tools.client.GraphQLError;
 import io.micronaut.graphql.tools.client.GraphQLHttpClient;
 import io.micronaut.graphql.tools.client.GraphQLRequest;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.TestInstance;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -136,5 +138,23 @@ class UndecodableBodyTest implements TestPropertyProvider {
 
         assertEquals(502, response.httpResponse().code());
         assertEquals("upstream", response.errors().get(0).message());
+    }
+
+    @Test
+    void aFailureStatusPreservesPartialDataAndGraphQLErrors() {
+        status = 502;
+        body = """
+                {
+                  "data": {"book": {"title": "The Odyssey"}, "featuredBook": null},
+                  "errors": [{"message": "Featured book is unavailable", "path": ["featuredBook"]}]
+                }
+                """;
+
+        GraphQLResponse<Map<String, Object>> response = client.executeBlocking(GraphQLRequest.builder()
+                .document("{ book { title } featuredBook { title } }").build());
+
+        assertEquals(502, response.httpResponse().code());
+        assertEquals(Map.of("title", "The Odyssey"), response.data().get("book"));
+        assertEquals(List.of(new GraphQLError("Featured book is unavailable", List.of(), List.of("featuredBook"), Map.of())), response.errors());
     }
 }
