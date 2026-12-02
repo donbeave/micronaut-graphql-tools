@@ -100,6 +100,7 @@ final class OptionsForm {
         put(map, "duplicateTypes", o.duplicateTypes(), defaults.duplicateTypes());
         put(map, "duplicateOperations", o.duplicateOperations(), defaults.duplicateOperations());
         put(map, "deprecatedRequiredInputs", o.deprecatedRequiredInputs(), defaults.deprecatedRequiredInputs());
+        put(map, "generateBindingIndex", o.generateBindingIndex(), defaults.generateBindingIndex());
         return Collections.unmodifiableMap(new LinkedHashMap<>(map));
     }
 
@@ -179,6 +180,7 @@ final class OptionsForm {
         reader.enumValue("duplicateTypes", DuplicateTypes.values(), b::duplicateTypes);
         reader.enumValue("duplicateOperations", DuplicateOperations.values(), b::duplicateOperations);
         reader.enumValue("deprecatedRequiredInputs", DeprecatedRequiredInputs.values(), b::deprecatedRequiredInputs);
+        reader.bool("generateBindingIndex", b::generateBindingIndex);
         reader.rejectUnknown();
         return new OptionsResult(b.build(), reader.diagnostics);
     }

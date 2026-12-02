@@ -45,8 +45,8 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
   directories of the operation documents, which may be outside the project; empty means `schemaDirs`; the property is no option), `outputDirectory`
   (default `build/generated/sources/graphqlTools/<name>`), `resourcesDirectory`, `enabled` (default `true`; a disabled spec skips its task and
   adds no source directory, resource and dependency, for switching a spec off, not for an unused `main`, which is not there) and
-  `publishTypeMappings` (default `true`; `false` keeps the mappings file out of the resources; when two enabled specs publish it the build fails
-  with their names).
+  `publishTypeMappings` (default `true`; `false` keeps the mappings file out of the resources. When `generateBindingIndex` is enabled,
+  the plugin still adds only its expected manifest as a resource; when two enabled specs publish mappings the build fails with their names).
 - Client mode: the task has `operationDirectories` as a second input (relative path sensitivity, empty directories ignored; empty in server mode,
   so a server spec has the inputs it had) and the worker gives them to the generator with `withOperationDirectories`, labelled by the path relative to the
   project directory (a diagnostic of two operations of one name shows `src/main/graphql/Books.graphql` and `../shared-operations/Books.graphql`).
@@ -71,7 +71,8 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
   `META-INF/micronaut-graphql-tools/type-mappings.properties` from each of them below `typeMappings`, so a type that a dependency
   maps needs no `typeMappings` entry. With `typeMappingsFromDependencies = false` the classpath is empty, so the dependencies are
   neither read nor an input of the task.
-- The version stamp `META-INF/micronaut-graphql-tools/codegen.properties` is written with it (the generator returns both as resources), and follows `publishTypeMappings`.
+- The version stamp `META-INF/micronaut-graphql-tools/codegen.properties` is written with the type mappings file (the generator returns both as resources), and follows `publishTypeMappings`. An enabled `generateBindingIndex` also writes its expected candidate manifest under
+  `META-INF/micronaut-graphql-tools/binding-index/<resolver-package path>/binding-index.expected`, where `/` replaces `.` in the effective resolver package; with `publishTypeMappings = false`, only that namespaced manifest is added from the spec's resource directory.
 - The mappings file of the module is written to `resourcesDirectory` (default `build/generated/resources/graphqlTools/<name>`, a
   second `@OutputDirectory`, recreated on every run), which the plugin adds to the resources of the main source set, so
   `processResources` puts it in the jar. It exists only when the module generates or maps a type. Two specs of one project write

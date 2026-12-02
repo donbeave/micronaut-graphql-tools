@@ -200,6 +200,57 @@ class GraphQLToolsPluginSpec extends Specification {
         !resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/second'))
     }
 
+    def "index-only resources from multiple specs are namespaced and do not filter project resources"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.pluginManager.apply('java')
+        project.pluginManager.apply('io.micronaut.graphql.tools')
+        def extension = project.extensions.getByType(GraphQLToolsExtension)
+        extension.codegen('first') {
+            it.packageName.set('example.first')
+            it.publishTypeMappings.set(false)
+            it.generateBindingIndex.set(true)
+        }
+        extension.codegen('second') {
+            it.packageName.set('example.second')
+            it.publishTypeMappings.set(false)
+            it.generateBindingIndex.set(true)
+        }
+        def ordinary = project.file('src/main/resources/ordinary.txt')
+        ordinary.parentFile.mkdirs()
+        ordinary.text = 'ordinary project resource'
+        def firstResources = project.file('build/generated/resources/graphqlTools/first')
+        def secondResources = project.file('build/generated/resources/graphqlTools/second')
+        def firstManifest = new File(firstResources,
+                'META-INF/micronaut-graphql-tools/binding-index/example/first/resolver/binding-index.expected')
+        def secondManifest = new File(secondResources,
+                'META-INF/micronaut-graphql-tools/binding-index/example/second/resolver/binding-index.expected')
+        [firstManifest, secondManifest].each { file ->
+            file.parentFile.mkdirs()
+            file.text = '# graphql-binding-index-candidates 1\n'
+        }
+        [firstResources, secondResources].each { resources ->
+            def mappings = new File(resources, 'META-INF/micronaut-graphql-tools/type-mappings.properties')
+            mappings.parentFile.mkdirs()
+            mappings.text = 'type=example.Type\n'
+        }
+        def resources = project.extensions.getByType(JavaPluginExtension).sourceSets.getByName('main').resources
+
+        when:
+        project.evaluate()
+        def published = resources.files
+        def processResources = project.tasks.getByName('processResources')
+        def generated = processResources.taskDependencies.getDependencies(processResources)
+
+        then:
+        published.contains(ordinary)
+        published.contains(firstManifest)
+        published.contains(secondManifest)
+        !published.any { it.name == 'type-mappings.properties' }
+        generated.contains(project.tasks.getByName('generateFirstGraphQL'))
+        generated.contains(project.tasks.getByName('generateSecondGraphQL'))
+    }
+
     private static List<String> messagesOf(Throwable throwable) {
         def messages = []
         for (Throwable t = throwable; t != null; t = t.cause) {

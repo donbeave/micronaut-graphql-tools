@@ -63,6 +63,7 @@ val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode"
     generatorOptions.set(listOf(
         "packageName=example.generated",
         "interfaceTypes.size=1", "interfaceTypes.0=@open",
+        "generateBindingIndex=true",
         "inputOmission=ARGUMENT_VALUE",
         "resolverFields.size=1", "resolverFields.0=Book.summary"))
     launcher.set(rootProject.layout.projectDirectory.file("config/server-codegen/GenerateServerCode.java"))

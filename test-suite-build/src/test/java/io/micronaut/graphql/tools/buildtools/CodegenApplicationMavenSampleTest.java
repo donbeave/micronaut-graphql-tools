@@ -17,7 +17,13 @@ package io.micronaut.graphql.tools.buildtools;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.jar.JarFile;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The sample application of the guide with the Maven plugin: the plugin and the library come from the repository of this build. */
@@ -36,5 +42,31 @@ class CodegenApplicationMavenSampleTest {
         assertTrue(built.output().contains("data: {book={id=7, title=Title 7, genre=FICTION}, books=[{id=1}]}"),
                 "a query reaches the resolvers that implement the generated contracts:\n" + built.output());
         Report.record("codegen-application-maven generates with the Maven plugin from the repository and answers a query");
+    }
+
+    @Test
+    void packageIncludesOnlyTheExpectedBindingIndexWhenMappingsAreDisabled() throws IOException {
+        MavenSample sample = MavenSample.copyOf("codegen-application-maven", "binding-index-package");
+        Files.writeString(sample.file("src/main/resources/ordinary.txt"), "ordinary project resource\n");
+
+        MavenSample.Result built = sample.run(
+                "-Dmicronaut.graphql.tools.codegen.generate.binding.index=true",
+                "-Dmicronaut.graphql.tools.codegen.publish.type.mappings=false",
+                "package");
+
+        assertEquals(0, built.exitCode(), built.output());
+        String artifact = "target/codegen-application-maven-0.1.jar";
+        try (JarFile jar = new JarFile(sample.file(artifact).toFile())) {
+            List<String> entries = jar.stream().map(entry -> entry.getName()).toList();
+            assertTrue(entries.contains("META-INF/micronaut-graphql-tools/binding-index/example/generated/resolver/binding-index.expected"),
+                    "the package contains the generated expected binding index: " + entries);
+            assertEquals(1, entries.stream().filter("ordinary.txt"::equals).count(),
+                    "index filtering preserves each ordinary project resource once: " + entries);
+            assertFalse(entries.contains("META-INF/micronaut-graphql-tools/type-mappings.properties"),
+                    "disabled type mappings are not packaged: " + entries);
+            assertFalse(entries.contains("META-INF/micronaut-graphql-tools/codegen-version.properties"),
+                    "the type-mapping version stamp is not packaged: " + entries);
+        }
+        Report.record("the Maven plugin packages the generated binding index without mappings or their version stamp");
     }
 }

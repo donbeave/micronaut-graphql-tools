@@ -33,6 +33,7 @@ import io.micronaut.graphql.tools.internal.exceptions.mapping.UnionTypeMappingNo
 import io.micronaut.graphql.tools.internal.manifest.BindingManifestRecorder;
 import io.micronaut.graphql.tools.internal.model.GraphQLBeanIntrospectionRegistry;
 import io.micronaut.graphql.tools.internal.resolver.AbstractTypeResolver;
+import io.micronaut.graphql.tools.internal.wiring.GeneratedBindingsIndex;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -60,6 +61,7 @@ public final class AbstractTypeWiring {
     private final GraphQLBeanIntrospectionRegistry graphQLBeanIntrospectionRegistry;
     private final BindingManifestRecorder manifestRecorder;
     private final RuntimeWiring.Builder runtimeWiringBuilder;
+    private final GeneratedBindingsIndex generatedBindings;
     private final TypeClasses typeClasses;
     private final List<AbstractTypeResolver> abstractTypeResolvers = new ArrayList<>();
     private Map<String, List<ObjectTypeDefinition>> implementations;
@@ -67,12 +69,13 @@ public final class AbstractTypeWiring {
     public AbstractTypeWiring(TypeDefinitionRegistry typeDefinitionRegistry, SchemaMappingDictionary schemaMappingDictionary,
                        GraphQLBeanIntrospectionRegistry graphQLBeanIntrospectionRegistry,
                        BindingManifestRecorder manifestRecorder, RuntimeWiring.Builder runtimeWiringBuilder,
-                       @Nullable String typeClassConvention) {
+                       @Nullable String typeClassConvention, GeneratedBindingsIndex generatedBindings) {
         this.typeDefinitionRegistry = typeDefinitionRegistry;
         this.schemaMappingDictionary = schemaMappingDictionary;
         this.graphQLBeanIntrospectionRegistry = graphQLBeanIntrospectionRegistry;
         this.manifestRecorder = manifestRecorder;
         this.runtimeWiringBuilder = runtimeWiringBuilder;
+        this.generatedBindings = generatedBindings;
         this.typeClasses = new TypeClasses(schemaMappingDictionary, graphQLBeanIntrospectionRegistry, typeClassConvention);
     }
 
@@ -89,7 +92,43 @@ public final class AbstractTypeWiring {
 
     @Nullable
     public Class<?> findInterfaceClass(InterfaceTypeDefinition interfaceType, TypeMappingContext mappingContext) {
+        Set<String> implementationNames = getImplementations(interfaceType).stream()
+                .map(ObjectTypeDefinition::getName).collect(java.util.stream.Collectors.toSet());
+        List<GeneratedBindingsIndex.AbstractTypeBinding> candidates = generatedBindings.abstractTypes(interfaceType.getName())
+                .stream().filter(it -> it.kind().equals("interface"))
+                .filter(it -> implementationNames.containsAll(it.members().keySet())).toList();
+        if (candidates.size() == 1) {
+            GeneratedBindingsIndex.AbstractTypeBinding candidate = candidates.get(0);
+            Class<?> selected = typeClasses.findGenerated(interfaceType, candidate.abstractType(), mappingContext);
+            if (selected == candidate.abstractType()) {
+                generatedBindings.selected(candidate);
+            }
+            return selected;
+        }
         return typeClasses.find(interfaceType, mappingContext);
+    }
+
+    /**
+     * @param abstractTypeName the abstract schema type name
+     * @param objectType the member object type
+     * @param declaredClass the Java type declared for the abstract type
+     * @param mappingContext where a failure is reported
+     * @return the member class from a matched generated index, or the normal type class lookup
+     */
+    public Class<?> findClass(String abstractTypeName, ObjectTypeDefinition objectType, Class<?> declaredClass,
+                              TypeMappingContext mappingContext) {
+        GeneratedBindingsIndex.AbstractTypeBinding generated = generatedBindings.abstractType(abstractTypeName, declaredClass)
+                .filter(it -> it.kind().equals("interface"))
+                .orElse(null);
+        Class<?> generatedClass = generated == null ? null : generated.members().get(objectType.getName());
+        if (generatedClass == null) {
+            return typeClasses.find(objectType, declaredClass, mappingContext);
+        }
+        Class<?> selected = typeClasses.findGenerated(objectType, generatedClass, mappingContext);
+        if (selected == generatedClass) {
+            generatedBindings.selected(generated);
+        }
+        return selected;
     }
 
     public void wireUnion(UnionTypeDefinition unionTypeDefinition, Class<?> targetClass, TypeMappingContext mappingContext,
@@ -97,6 +136,13 @@ public final class AbstractTypeWiring {
         Map<Class<?>, String> exactClasses = new HashMap<>();
         Map<String, Class<?>> objectTypes = new HashMap<>();
         List<Runnable> actions = new ArrayList<>();
+        Set<String> memberNames = unionTypeDefinition.getMemberTypes().stream()
+                .map(it -> getTypeName(it).getName())
+                .collect(java.util.stream.Collectors.toSet());
+        GeneratedBindingsIndex.AbstractTypeBinding generated = generatedBindings
+                .abstractType(unionTypeDefinition.getName(), targetClass)
+                .filter(it -> it.kind().equals("union"))
+                .filter(it -> memberNames.containsAll(it.members().keySet())).orElse(null);
 
         for (Type<?> type : unionTypeDefinition.getMemberTypes()) {
             actions.add(() -> {
@@ -104,11 +150,16 @@ public final class AbstractTypeWiring {
                 TypeDefinition<?> typeDefinition = typeDefinitionRegistry.getType(typeName).get();
 
                 if (typeDefinition instanceof ObjectTypeDefinition objectTypeDefinition) {
-                    Class<?> clazz = Optional
-                            .ofNullable(typeClasses.find(objectTypeDefinition, targetClass, mappingContext))
+                    Class<?> generatedClass = generated == null ? null : generated.members().get(typeName.getName());
+                    Class<?> clazz = Optional.ofNullable(generatedClass == null
+                                    ? typeClasses.find(objectTypeDefinition, targetClass, mappingContext)
+                                    : typeClasses.findGenerated(objectTypeDefinition, generatedClass, mappingContext))
                             .orElseThrow(() -> new UnionTypeMappingNotProvidedException(
                                     mappingContext, typeName.getName(), unionTypeDefinition.getName()
                             ));
+                    if (generated != null && generatedClass != null && clazz == generatedClass) {
+                        generatedBindings.selected(generated);
+                    }
 
                     checkMemberClass("union", unionTypeDefinition.getName(), targetClass, typeName.getName(), clazz,
                             mappingContext);

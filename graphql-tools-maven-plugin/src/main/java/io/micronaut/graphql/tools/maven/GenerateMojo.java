@@ -55,7 +55,9 @@ import java.util.TreeMap;
  * belong to the plugin, as they are not options. The files are
  * written under {@code <outputDirectory>/<language>} ({@code java}, {@code kotlin} or {@code groovy}), and that directory is added to
  * the compile source roots of the project. The type mappings file of the module is written under {@code <outputDirectory>/resources},
- * which is added as a resource root unless {@code publishTypeMappings} is {@code false}, and the goal needs the compile class path of the project to read the mappings of the dependencies.</p>
+ * which is added as a resource root unless {@code publishTypeMappings} is {@code false}. When {@code generateBindingIndex} is enabled,
+ * its expected manifest is also written there and remains a resource when mappings are suppressed. The goal needs the compile class path
+ * of the project to read the mappings of the dependencies.</p>
  *
  * <p>The goal binds to {@code generate-sources} by default, but a third-party plugin cannot join the lifecycle mapping of a packaging,
  * so the project declares an {@code <execution>}.</p>
@@ -66,6 +68,8 @@ public class GenerateMojo extends AbstractMojo {
     private static final String PROPERTY = "micronaut.graphql.tools.codegen.";
     private static final String NONE = "none";
     private static final String RESOURCES = "resources";
+    private static final String BINDING_INDEX_MANIFESTS = "META-INF/micronaut-graphql-tools/binding-index/**/*.expected";
+    private static final String BINDING_INDEX_PREFIX = "META-INF/micronaut-graphql-tools/binding-index/";
 
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
@@ -270,6 +274,10 @@ public class GenerateMojo extends AbstractMojo {
     @Parameter(property = PROPERTY + "type.mappings.from.dependencies", defaultValue = "true")
     private boolean typeMappingsFromDependencies;
 
+    /** Whether server code generation emits a schema-bound runtime binding index. */
+    @Parameter(property = PROPERTY + "generate.binding.index", defaultValue = "false")
+    private boolean generateBindingIndex;
+
     /** Which name constants are generated: {@code NONE}, {@code TYPES} or {@code FIELDS}. */
     @Parameter(property = PROPERTY + "name.constants", defaultValue = "FIELDS")
     private String nameConstants;
@@ -367,9 +375,12 @@ public class GenerateMojo extends AbstractMojo {
         Path outputRoot = outputDirectory.toPath().toAbsolutePath().normalize();
         String languageDirectory = options.language().name().toLowerCase(Locale.ROOT);
         project.addCompileSourceRoot(outputRoot.resolve(languageDirectory).toString());
-        if (publishTypeMappings) {
+        if (publishTypeMappings || generateBindingIndex) {
             Resource resources = new Resource();
             resources.setDirectory(outputRoot.resolve(RESOURCES).toString());
+            if (!publishTypeMappings) {
+                resources.setIncludes(List.of(BINDING_INDEX_MANIFESTS));
+            }
             project.addResource(resources);
         }
         List<Path> dependencies = typeMappingsFromDependencies ? dependencyPaths() : List.of();
@@ -417,7 +428,9 @@ public class GenerateMojo extends AbstractMojo {
         }
         Map<String, String> files = new LinkedHashMap<>();
         for (GeneratedFile file : result.files()) {
-            if (file.isResource() && !publishTypeMappings) {
+            boolean bindingIndexManifest = file.path().startsWith(BINDING_INDEX_PREFIX)
+                    && file.path().endsWith("/binding-index.expected");
+            if (file.isResource() && !publishTypeMappings && !(generateBindingIndex && bindingIndexManifest)) {
                 continue;
             }
             files.put((file.isResource() ? RESOURCES : languageDirectory) + "/" + file.path(), file.content());
@@ -547,6 +560,7 @@ public class GenerateMojo extends AbstractMojo {
             typeMappings.forEach((key, value) -> map.put("typeMappings." + key, value));
         }
         map.put("typeMappingsFromDependencies", Boolean.toString(typeMappingsFromDependencies));
+        map.put("generateBindingIndex", Boolean.toString(generateBindingIndex));
         if (scalarWireForms != null) {
             scalarWireForms.forEach((key, value) -> map.put("scalarWireForms." + key, value));
         }

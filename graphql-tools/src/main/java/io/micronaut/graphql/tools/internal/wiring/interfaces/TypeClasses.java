@@ -90,6 +90,25 @@ final class TypeClasses {
         return findPermitted(type, declaredClass, mappingContext);
     }
 
+    /**
+     * Uses a generated class when no runtime class mapping overrides it.
+     *
+     * @param type the schema type
+     * @param generatedClass the class emitted for the type
+     * @param mappingContext the binding location
+     * @return the selected class
+     */
+    Class<?> findGenerated(TypeDefinition<?> type, Class<?> generatedClass, MappingContext mappingContext) {
+        Class<?> mapped = dictionary.getTypes().get(type.getName());
+        if (mapped != null) {
+            return mapped;
+        }
+        if (convention == null || convention.isBlank()) {
+            return generatedClass;
+        }
+        return find(type, mappingContext);
+    }
+
     // Every subclass of a sealed type is one of its permitted subclasses, so the introspected classes that the sealed type
     // is assignable from are its permitted subclasses that can be a member; no reflective lookup of the permits clause
     @Nullable

@@ -1,0 +1,91 @@
+/*
+ * Copyright 2021-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.micronaut.graphql.tools.codegen
+
+import io.micronaut.graphql.tools.codegen.golden.GroovyInMemoryCompiler
+import io.micronaut.graphql.tools.codegen.golden.JavaInMemoryCompiler
+import io.micronaut.graphql.tools.codegen.golden.KotlinInMemoryCompiler
+import spock.lang.Specification
+import spock.lang.Unroll
+import spock.lang.TempDir
+
+import java.nio.file.Files
+import java.nio.file.Path
+
+class BindingIndexEmitterSpec extends Specification {
+
+    @TempDir Path dir
+
+    private static final String SCHEMA = '''
+interface Node { id: ID! }
+type Book implements Node { id: ID! title: String! }
+type Author implements Node { id: ID! name: String! }
+union SearchResult = Book | Author
+enum Genre { FICTION }
+input Filter { genre: Genre }
+scalar Instant
+type Query { search(filter: Filter, limit: Int!, enabled: Boolean, stamp: Instant!): [SearchResult!]! stamp: Instant! }
+'''
+
+    @Unroll
+    def "the generated binding index is opt-in and compiles as #language"() {
+        given:
+        Path schema = Files.writeString(dir.resolve('schema.graphqls'), SCHEMA)
+        def options = Options.builder().packageName('example.generated').language(language)
+                .resolverPackage('example.bindings').typeMappings([Instant: 'java.time.Instant'])
+                .environmentParameter(true).generateBindingIndex(true).build()
+        def files = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('out'))
+                .withOptions(options).build().generate().files()
+        def index = files.find { it.path().endsWith("GraphQLGeneratedBindingsIndex.${extension}") }
+        def expected = files.find {
+            it.path() == 'META-INF/micronaut-graphql-tools/binding-index/example/bindings/binding-index.expected'
+        }
+
+        expect:
+        index != null
+        expected != null
+        index.content().contains('GraphQLGeneratedBindings')
+        expected.content().contains('# schema-sha256: ')
+        expected.content().contains('Query.search')
+        expected.content().contains('Filter')
+        compiler.assertCompiles(files)
+
+        where:
+        language       | extension | compiler
+        Language.JAVA  | 'java'    | new JavaInMemoryCompiler()
+        Language.KOTLIN | 'kt'     | new KotlinInMemoryCompiler()
+        Language.GROOVY | 'groovy' | new GroovyInMemoryCompiler()
+    }
+
+    def "a contract template cannot overwrite the fixed generated index class"() {
+        given:
+        Path schema = Files.writeString(dir.resolve('collision.graphqls'), 'type Query { search: String }')
+        def options = Options.builder().packageName('example.generated')
+                .contractNameTemplate('GraphQLGeneratedBindingsIndex').generateBindingIndex(true).build()
+
+        when:
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('collision-out'))
+                .withOptions(options).build().generate()
+        def collision = result.diagnostics().find { it.code() == Diagnostic.NAME_COLLISION }
+
+        then:
+        collision != null
+        collision.message().contains('GraphQLGeneratedBindingsIndex')
+        collision.message().contains('generated binding index')
+        collision.message().contains('resolver contract')
+        result.files().empty
+    }
+}

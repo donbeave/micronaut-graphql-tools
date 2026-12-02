@@ -70,6 +70,8 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
     private static final String CODEGEN_ARTIFACT = "micronaut-graphql-tools-codegen";
     private static final String RUNTIME_ARTIFACT = "micronaut-graphql-tools";
     private static final String CLIENT_ARTIFACT = "micronaut-graphql-tools-client";
+    private static final String BINDING_INDEX_MANIFESTS =
+            "META-INF/micronaut-graphql-tools/binding-index/**/*.expected";
 
     @Override
     public void apply(Project project) {
@@ -171,20 +173,35 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
     }
 
     private static void wireResources(Project project, GraphQLToolsExtension extension, CodegenSpec spec) {
-        TaskProvider<?> task = project.getTasks().named(taskName(spec.getName()));
-        Provider<Object> selected = publishes(spec).map(publish -> {
+        TaskProvider<GenerateGraphQLTask> task = project.getTasks().named(taskName(spec.getName()), GenerateGraphQLTask.class);
+        Provider<Object> selectedMappings = publishes(spec).map(publish -> {
             if (!publish) {
                 return List.of();
             }
             List<String> clashing = extension.getCodegenSpecs().stream().filter(other -> other != spec && publishes(other).get())
                     .map(CodegenSpec::getName).sorted().toList();
             if (!clashing.isEmpty()) {
-                throw new GradleException("The specs " + clashing + " and '" + spec.getName() + "' all publish a type mappings file, and a module"
+                throw new GradleException("The specs " + clashing + " and '" + spec.getName()
+                        + "' all publish a type mappings file, and a module"
                         + " has one: set publishTypeMappings = false on all but one of them.");
             }
             return spec.getResourcesDirectory().get().getAsFile();
         });
-        mainSourceSet(project).getResources().srcDir(project.files(selected).builtBy(task));
+        mainSourceSet(project).getResources().srcDir(project.files(selectedMappings).builtBy(task));
+
+        Provider<Boolean> generatesBindingIndex = spec.getEnabled().zip(spec.getGenerateBindingIndex(), (enabled, generate) -> enabled && generate)
+                .zip(spec.getPublishTypeMappings(), (generate, publish) -> generate && !publish);
+        Provider<Object> selectedBindingIndexResources = generatesBindingIndex.flatMap(generate -> {
+            if (generate) {
+                return spec.getResourcesDirectory().map(directory -> (Object) directory.getAsFile());
+            }
+            return project.provider(() -> (Object) List.of());
+        });
+        SourceDirectorySet bindingIndexResources = project.getObjects().sourceDirectorySet(
+                "graphqlToolsBindingIndex" + spec.getName(), "GraphQL binding-index resources for spec " + spec.getName());
+        bindingIndexResources.srcDir(selectedBindingIndexResources);
+        bindingIndexResources.include(BINDING_INDEX_MANIFESTS);
+        mainSourceSet(project).getResources().source(bindingIndexResources);
     }
 
     private static Provider<Boolean> publishes(CodegenSpec spec) {
