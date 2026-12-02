@@ -209,7 +209,7 @@ final class ElementTypeModel implements TypeModel {
         for (ClassElement argument : raw.getBoundGenericTypes()) {
             arguments.add(argument(argument, open));
         }
-        boolean kotlin = isKotlin(type);
+        boolean kotlin = isKsp(type);
         // under kapt, the annotation that Kotlin wrote into the stub is the nullability of the Kotlin type; a stub holds none for a
         // type argument, a type variable or an array, and a primitive is never compared, as under KSP
         boolean stubbed = stub && !kotlin && usable(type) && !type.isPrimitive();
@@ -219,7 +219,7 @@ final class ElementTypeModel implements TypeModel {
     }
 
     // only the KSP elements carry the nullability of a Kotlin type; under kapt a Kotlin class is read as Java stubs
-    private static boolean isKotlin(ClassElement type) {
+    private static boolean isKsp(ClassElement type) {
         return type.getClass().getName().startsWith(KOTLIN_ELEMENTS);
     }
 
@@ -501,7 +501,9 @@ final class ElementTypeModel implements TypeModel {
             if (!(element instanceof EnumElement enumElement)) {
                 return List.of();
             }
+            boolean ksp = isKsp(element);
             return enumElement.elements().stream()
+                    .filter(it -> !ksp || KspElements.isEnumEntry(it))
                     .map(it -> new JEnumConstant(it.getName(), view(it.getAnnotationMetadata())))
                     .toList();
         }
