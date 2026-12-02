@@ -21,11 +21,21 @@ import io.micronaut.graphql.tools.client.internal.GeneratorVersionGuard.Compatib
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import spock.lang.Specification
+import spock.lang.TempDir
+
+import java.net.URL
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.Collections
+import java.util.Enumeration
 
 @MicronautTest
 class GeneratorVersionTest extends Specification {
 
     static final String KEY = 'micronaut.graphql.tools.client.version-check'
+
+    @TempDir
+    Path tempDir
 
     @Inject
     GeneratorVersionGuard guard
@@ -49,6 +59,34 @@ class GeneratorVersionTest extends Specification {
         failure.message.contains(KEY)
     }
     // end::fail[]
+
+    def 'the application context class loader supplies generator stamps'() {
+        given:
+        Path stamp = tempDir.resolve(GeneratorVersionGuard.STAMP)
+        Path runtime = tempDir.resolve(GeneratorVersionGuard.RUNTIME)
+        Files.createDirectories(stamp.parent)
+        Files.writeString(stamp, 'version=context-only\n')
+        Files.writeString(runtime, 'version=context-only\n')
+        URL stampUrl = stamp.toUri().toURL()
+        URL runtimeUrl = runtime.toUri().toURL()
+        def child = new ClassLoader(GeneratorVersionGuard.class.classLoader) {
+            @Override
+            URL getResource(String name) {
+                name == GeneratorVersionGuard.RUNTIME ? runtimeUrl : super.getResource(name)
+            }
+
+            @Override
+            Enumeration<URL> getResources(String name) {
+                name == GeneratorVersionGuard.STAMP ? Collections.enumeration([stampUrl]) : super.getResources(name)
+            }
+        }
+
+        expect:
+        ApplicationContext.builder().classLoader(child).properties([(KEY): 'WARN'] as Map<String, Object>).start().withCloseable { context ->
+            def finding = context.getBean(GeneratorVersionGuard).findings.find { it.generator() == 'context-only' }
+            finding.runtime() != 'context-only' && finding.compatibility() == Compatibility.LINE_DIFFERENT
+        }
+    }
 
     def 'the off mode does not read the stamp'() {
         expect:
