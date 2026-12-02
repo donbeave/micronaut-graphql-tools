@@ -30,27 +30,35 @@ final class Verdict {
     final String manifest
     /** the normalized introspection of a bound startup that was asked for it (the drift mutation runner), or {@code null} */
     final String responses
+    /** the specification result of an execution query, or {@code null} */
+    final Map<String, Object> executionResult
+    /** the message of a startup binding failure, or {@code null} */
+    final String startupMessage
 
-    private Verdict(boolean available, List<Finding> findings, String manifest, String responses = null) {
+    private Verdict(boolean available, List<Finding> findings, String manifest, String responses = null,
+                    Map<String, Object> executionResult = null, String startupMessage = null) {
         this.available = available
         this.findings = Collections.unmodifiableList(new ArrayList<>(findings.sort(false)))
         this.manifest = manifest
         this.responses = responses
+        this.executionResult = executionResult == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(executionResult))
+        this.startupMessage = startupMessage
     }
 
-    static Verdict bound(String manifest = null, String responses = null) {
-        return new Verdict(true, [], manifest, responses)
+    static Verdict bound(String manifest = null, String responses = null, Map<String, Object> executionResult = null,
+                         String startupMessage = null) {
+        return new Verdict(true, [], manifest, responses, executionResult, startupMessage)
     }
 
-    static Verdict failed(List<Finding> findings) {
+    static Verdict failed(List<Finding> findings, String startupMessage = null) {
         if (findings.empty) {
             throw new IllegalArgumentException('A failed verdict needs at least one finding')
         }
-        return new Verdict(true, findings, null)
+        return new Verdict(true, findings, null, null, null, startupMessage)
     }
 
     static Verdict unavailable() {
-        return new Verdict(false, [], null)
+        return new Verdict(false, [], null, null, null, null)
     }
 
     /** @return whether nothing failed: no finding, or only warnings (a compile-time verdict that lets the build pass) */
