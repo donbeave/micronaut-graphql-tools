@@ -535,7 +535,7 @@ A consumer chooses between two layouts with the options that exist already.
 include::{samples}/client-layouts/client-a/build.gradle.kts[tags=imports;canonical]
 ----
 
-*Separate generation units* are one spec for each client in one module, each with its own schema or operations, package, task and output directory. The spec `main` exists only when the build calls `codegen { }` or `codegen("main") { }`, so a build with named specs needs no setting for it; `enabled = false` is for switching a spec off, for example by a project property. The type mappings file is one file of a module, so one unit publishes it and the others set `publishTypeMappings = false`; the build fails with the names of the specs when two units publish it:
+*Separate generation units* are one spec for each client in one module, each with its own schema or operations, package, task and output directory. The spec `main` exists only when the build calls `codegen { }` or `codegen("main") { }`, so a build with named specs needs no setting for it; `enabled = false` is for switching a spec off, for example by a project property. The Gradle plugin merges the type mappings of all units whose `publishTypeMappings` is `true` into one module resource. Identical mappings are coalesced; a different class for the same type fails with both spec names:
 
 [source,kotlin]
 ----
