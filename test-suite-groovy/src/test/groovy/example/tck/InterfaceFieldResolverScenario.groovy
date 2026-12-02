@@ -124,14 +124,20 @@ class FieldResolverPodcast implements FieldResolverInheritedMedia {
 @GraphQLTypeResolver(FieldResolverBaseNode)
 @Requires(property = 'tck.scenario', value = 'interface-field-resolver')
 class FieldResolverBaseNodeResolver {
+    String label(FieldResolverBaseNode node) {
+        return "Node ${node.id}"
+    }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLTypeResolver(FieldResolverBaseNode)
+@Requires(property = 'tck.scenario', value = 'interface-field-resolver')
+class FieldResolverBaseNodeIdResolver {
     @GraphQLSchemaCoordinate('InterfaceResolverBaseNode.id')
     String id(FieldResolverBaseNode node) {
         String typeName = node instanceof FieldResolverPodcast ? 'InterfaceResolverPodcast' : 'InterfaceResolverVideo'
         return Base64.getEncoder().encodeToString("${typeName}:${node.id}".getBytes(StandardCharsets.UTF_8))
-    }
-
-    String label(FieldResolverBaseNode node) {
-        return "Node ${node.id}"
     }
 }
 

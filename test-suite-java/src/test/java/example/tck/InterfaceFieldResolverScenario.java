@@ -205,14 +205,19 @@ public final class InterfaceFieldResolverScenario {
     @GraphQLTypeResolver(BaseNode.class)
     @Requires(property = "tck.scenario", value = SCENARIO)
     public static class BaseNodeResolver {
+        public String label(BaseNode node) {
+            return "Node " + node.getId();
+        }
+    }
+
+    @Singleton
+    @GraphQLTypeResolver(BaseNode.class)
+    @Requires(property = "tck.scenario", value = SCENARIO)
+    public static class BaseNodeIdResolver {
         @GraphQLSchemaCoordinate("InterfaceResolverBaseNode.id")
         public String id(BaseNode node) {
             String typeName = node instanceof Podcast ? "InterfaceResolverPodcast" : "InterfaceResolverVideo";
             return Base64.getEncoder().encodeToString((typeName + ":" + node.getId()).getBytes(StandardCharsets.UTF_8));
-        }
-
-        public String label(BaseNode node) {
-            return "Node " + node.getId();
         }
     }
 
