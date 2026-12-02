@@ -74,6 +74,75 @@ class Scalars {
 @Requires(property = 'tck.scenario', value = 'return-types')
 class ReturnTypesQueries {
 
+    String standardString() { 'test' }
+    String standardStringNonNull() { 'test' }
+    boolean standardBooleanPrimitive() { true }
+    Boolean standardBooleanBoxed() { false }
+    int standardIntPrimitive() { Integer.MAX_VALUE }
+    Integer standardIntBoxed() { Integer.MIN_VALUE }
+    float standardFloatPrimitive() { Float.MAX_VALUE }
+    Float standardFloatBoxed() { Float.MIN_VALUE }
+    String standardId() { 'id' }
+    String standardIdNonNull() { 'id' }
+
+    long testLong1Nullable() { Long.MAX_VALUE }
+    Long testLong2Nullable() { Long.MIN_VALUE }
+    short testShort1Nullable() { Short.MAX_VALUE }
+    Short testShort2Nullable() { Short.MIN_VALUE }
+    BigDecimal testBigDecimalNullable() { BigDecimal.ZERO }
+    BigInteger testBigIntegerNullable() { BigInteger.ONE }
+
+    long testLong1NonNull() { Long.MAX_VALUE }
+    Long testLong2NonNull() { Long.MIN_VALUE }
+    short testShort1NonNull() { Short.MAX_VALUE }
+    Short testShort2NonNull() { Short.MIN_VALUE }
+    BigDecimal testBigDecimalNonNull() { BigDecimal.ZERO }
+    BigInteger testBigIntegerNonNull() { BigInteger.ONE }
+
+    List<String> testStringNullable() { ['test1', 'test2'] }
+    List<Boolean> testBooleanNullable() { [false, true] }
+    List<Integer> testIntNullable() { [Integer.MIN_VALUE, Integer.MAX_VALUE] }
+    List<Float> testFloatNullable() { [Float.MIN_VALUE, Float.MAX_VALUE] }
+    List<String> testIdNullable() { ['id1', 'id2'] }
+
+    List<String> testStringNonNullElements() { ['test1', 'test2'] }
+    List<Boolean> testBooleanNonNullElements() { [false, true] }
+    List<Integer> testIntNonNullElements() { [Integer.MIN_VALUE, Integer.MAX_VALUE] }
+    List<Float> testFloatNonNullElements() { [Float.MIN_VALUE, Float.MAX_VALUE] }
+    List<String> testIdNonNullElements() { ['id1', 'id2'] }
+
+    List<String> testStringNonNullList() { ['test1', 'test2'] }
+    List<Boolean> testBooleanNonNullList() { [false, true] }
+    List<Integer> testIntNonNullList() { [Integer.MIN_VALUE, Integer.MAX_VALUE] }
+    List<Float> testFloatNonNullList() { [Float.MIN_VALUE, Float.MAX_VALUE] }
+    List<String> testIdNonNullList() { ['id1', 'id2'] }
+
+    List<String> testStringNonNullListAndElements() { ['test1', 'test2'] }
+    List<Boolean> testBooleanNonNullListAndElements() { [false, true] }
+    List<Integer> testIntNonNullListAndElements() { [Integer.MIN_VALUE, Integer.MAX_VALUE] }
+    List<Float> testFloatNonNullListAndElements() { [Float.MIN_VALUE, Float.MAX_VALUE] }
+    List<String> testIdNonNullListAndElements() { ['id1', 'id2'] }
+
+    List<String> testList() {
+        return ['test1', 'test2']
+    }
+
+    Set<String> testSet() {
+        return ['test1', 'test2'].toSet()
+    }
+
+    Queue<String> testQueue() {
+        return new LinkedList<>(['test1', 'test2'])
+    }
+
+    Iterable<String> testIterable() {
+        return ['test1', 'test2']
+    }
+
+    Iterator<String> testIterator() {
+        return ['test1', 'test2'].iterator()
+    }
+
     Greeting plain() {
         return new Greeting('hello')
     }

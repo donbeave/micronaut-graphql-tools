@@ -1,6 +1,53 @@
 # Extends the Query (and Mutation) of the example schema that every suite serves; the types below must not clash with its names.
 extend type Query {
   plain: Greeting!
+  standardString: String
+  standardStringNonNull: String!
+  standardBooleanPrimitive: Boolean!
+  standardBooleanBoxed: Boolean
+  standardIntPrimitive: Int!
+  standardIntBoxed: Int
+  standardFloatPrimitive: Float!
+  standardFloatBoxed: Float
+  standardId: ID
+  standardIdNonNull: ID!
+  testLong1Nullable: Long
+  testLong2Nullable: Long
+  testShort1Nullable: Short
+  testShort2Nullable: Short
+  testBigDecimalNullable: BigDecimal
+  testBigIntegerNullable: BigInteger
+  testLong1NonNull: Long!
+  testLong2NonNull: Long!
+  testShort1NonNull: Short!
+  testShort2NonNull: Short!
+  testBigDecimalNonNull: BigDecimal!
+  testBigIntegerNonNull: BigInteger!
+  testStringNullable: [String]
+  testBooleanNullable: [Boolean]
+  testIntNullable: [Int]
+  testFloatNullable: [Float]
+  testIdNullable: [ID]
+  testStringNonNullElements: [String!]
+  testBooleanNonNullElements: [Boolean!]
+  testIntNonNullElements: [Int!]
+  testFloatNonNullElements: [Float!]
+  testIdNonNullElements: [ID!]
+  testStringNonNullList: [String]!
+  testBooleanNonNullList: [Boolean]!
+  testIntNonNullList: [Int]!
+  testFloatNonNullList: [Float]!
+  testIdNonNullList: [ID]!
+  testStringNonNullListAndElements: [String!]!
+  testBooleanNonNullListAndElements: [Boolean!]!
+  testIntNonNullListAndElements: [Int!]!
+  testFloatNonNullListAndElements: [Float!]!
+  testIdNonNullListAndElements: [ID!]!
+  testList: [String]
+  testSet: [String]
+  testQueue: [String]
+  testIterable: [String]
+  testIterator: [String]
 
   present: Greeting
   absent: Greeting

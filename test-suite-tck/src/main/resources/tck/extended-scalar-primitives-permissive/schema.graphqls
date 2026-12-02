@@ -1,0 +1,10 @@
+# Uses the extended scalar declarations from the suite's base schema.
+input NullablePrimitiveScalarsInput {
+  testLong: Long
+  testShort: Short
+}
+
+extend type Query {
+  primitiveExtendedArguments(testLong: Long, testShort: Short): String!
+  primitiveExtendedInput(input: NullablePrimitiveScalarsInput!): String!
+}

@@ -23,8 +23,13 @@ import io.micronaut.graphql.tools.input.ArgumentValue;
 import io.micronaut.graphql.tools.annotation.GraphQLArgument;
 import io.micronaut.graphql.tools.annotation.GraphQLInput;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
+import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
@@ -125,10 +130,155 @@ public final class ArgumentsScenario {
     }
     // end::nested-constructor-input[]
 
+    @GraphQLInput
+    public static class CollectionsInput {
+        private List<String> testList;
+        private Set<String> testSet;
+        private Queue<String> testQueue;
+        private Iterable<String> testIterable;
+
+        public List<String> getTestList() {
+            return testList;
+        }
+
+        public void setTestList(List<String> testList) {
+            this.testList = testList;
+        }
+
+        public Set<String> getTestSet() {
+            return testSet;
+        }
+
+        public void setTestSet(Set<String> testSet) {
+            this.testSet = testSet;
+        }
+
+        public Queue<String> getTestQueue() {
+            return testQueue;
+        }
+
+        public void setTestQueue(Queue<String> testQueue) {
+            this.testQueue = testQueue;
+        }
+
+        public Iterable<String> getTestIterable() {
+            return testIterable;
+        }
+
+        public void setTestIterable(Iterable<String> testIterable) {
+            this.testIterable = testIterable;
+        }
+    }
+
+    @GraphQLInput
+    public record StandardListsNullableInput(List<String> testString, List<Boolean> testBoolean, List<Integer> testInt,
+                                             List<Float> testFloat, List<String> testId) {
+    }
+
+    @GraphQLInput
+    public record StandardListsNonNullElementsInput(List<String> testString, List<Boolean> testBoolean, List<Integer> testInt,
+                                                    List<Float> testFloat, List<String> testId) {
+    }
+
+    @GraphQLInput
+    public record StandardListsNonNullListInput(List<String> testString, List<Boolean> testBoolean, List<Integer> testInt,
+                                                List<Float> testFloat, List<String> testId) {
+    }
+
+    @GraphQLInput
+    public record StandardListsNonNullListAndElementsInput(List<String> testString, List<Boolean> testBoolean,
+                                                           List<Integer> testInt, List<Float> testFloat,
+                                                           List<String> testId) {
+    }
+
+    @GraphQLInput
+    public record ExtendedScalarsNullableInput(Long testLong1, Long testLong2, Short testShort1, Short testShort2,
+                                               BigDecimal testBigDecimal, BigInteger testBigInteger) {
+    }
+
+    @GraphQLInput
+    public record ExtendedScalarsNonNullInput(long testLong1, Long testLong2, short testShort1, Short testShort2,
+                                              BigDecimal testBigDecimal, BigInteger testBigInteger) {
+    }
+
     @Singleton
     @GraphQLRootResolver
     @Requires(property = "tck.scenario", value = "arguments")
     public static class Queries {
+
+        public String collections(CollectionsInput input) {
+            assert input.getTestList().equals(List.of("test1", "test2"));
+            assert input.getTestSet().equals(Set.of("test1", "test2"));
+            assert input.getTestQueue().equals(new LinkedList<>(List.of("test1", "test2")));
+            var iterable = input.getTestIterable().iterator();
+            assert iterable.next().equals("test1");
+            assert iterable.next().equals("test2");
+            assert !iterable.hasNext();
+            return "World";
+        }
+
+        public String scalarListsNullable(StandardListsNullableInput input) {
+            assertStandardLists(input.testString(), input.testBoolean(), input.testInt(), input.testFloat(), input.testId());
+            return "World";
+        }
+
+        public String scalarListsNonNullElements(StandardListsNonNullElementsInput input) {
+            assertStandardLists(input.testString(), input.testBoolean(), input.testInt(), input.testFloat(), input.testId());
+            return "World";
+        }
+
+        public String scalarListsNonNullList(StandardListsNonNullListInput input) {
+            assertStandardLists(input.testString(), input.testBoolean(), input.testInt(), input.testFloat(), input.testId());
+            return "World";
+        }
+
+        public String scalarListsNonNullListAndElements(StandardListsNonNullListAndElementsInput input) {
+            assertStandardLists(input.testString(), input.testBoolean(), input.testInt(), input.testFloat(), input.testId());
+            return "World";
+        }
+
+        public String extendedArgumentsNullable(Long testLong1, Long testLong2, Short testShort1, Short testShort2,
+                                                BigDecimal testBigDecimal, BigInteger testBigInteger) {
+            assertExtendedScalars(testLong1, testLong2, testShort1, testShort2, testBigDecimal, testBigInteger);
+            return "World";
+        }
+
+        public String extendedArgumentsNonNull(long testLong1, Long testLong2, short testShort1, Short testShort2,
+                                               BigDecimal testBigDecimal, BigInteger testBigInteger) {
+            assertExtendedScalars(testLong1, testLong2, testShort1, testShort2, testBigDecimal, testBigInteger);
+            return "World";
+        }
+
+        public String extendedInputNullable(ExtendedScalarsNullableInput input) {
+            assertExtendedScalars(input.testLong1(), input.testLong2(), input.testShort1(), input.testShort2(),
+                    input.testBigDecimal(), input.testBigInteger());
+            return "World";
+        }
+
+        public String extendedInputNonNull(ExtendedScalarsNonNullInput input) {
+            assertExtendedScalars(input.testLong1(), input.testLong2(), input.testShort1(), input.testShort2(),
+                    input.testBigDecimal(), input.testBigInteger());
+            return "World";
+        }
+
+        private static void assertExtendedScalars(Long testLong1, Long testLong2, Short testShort1, Short testShort2,
+                                                  BigDecimal testBigDecimal, BigInteger testBigInteger) {
+            assert testLong1 == 123L;
+            assert testLong2 == -123L;
+            assert testShort1 == 1;
+            assert testShort2 == -1;
+            assert testBigDecimal.compareTo(BigDecimal.TEN) == 0;
+            assert testBigInteger.equals(BigInteger.TEN);
+        }
+
+        private static void assertStandardLists(List<String> testString, List<Boolean> testBoolean, List<Integer> testInt,
+                                                List<Float> testFloat, List<String> testId) {
+            assert testString.equals(List.of("test1", "test2"));
+            assert testBoolean.equals(List.of(false, true));
+            assert testInt.equals(List.of(-123, 123));
+            assert testFloat.equals(List.of(-1.23f, 1.23f));
+            assert testId.equals(List.of("id1", "id2"));
+        }
 
         public String scalars(String text, int number, double ratio, boolean flag, String id) {
             return "text=" + text + " number=" + number + " ratio=" + ratio + " flag=" + flag + " id=" + id;
@@ -189,6 +339,26 @@ public final class ArgumentsScenario {
         }
     }
 
+    @Singleton
+    @GraphQLRootResolver
+    @Requires(property = "tck.scenario", value = "arguments")
+    public static class OperationQuery {
+        @GraphQLSchemaCoordinate("Query.operationStatus")
+        public String operationStatus(String id) {
+            return "query " + id;
+        }
+    }
+
+    @Singleton
+    @GraphQLRootResolver
+    @Requires(property = "tck.scenario", value = "arguments")
+    public static class OperationMutation {
+        @GraphQLSchemaCoordinate("Mutation.operationStatus")
+        public String operationStatus(String id) {
+            return "mutation " + id;
+        }
+    }
+
     // tag::optional-helpers[]
     public static String describePresence(ArgumentValue<String> text) {
         return text.asOptional().map(value -> "present:" + value).orElse("absent");
@@ -198,5 +368,40 @@ public final class ArgumentsScenario {
         text.ifPresent(seen::add);
     }
     // end::optional-helpers[]
+
+    @GraphQLInput
+    public static class NullablePrimitiveScalarsInput {
+        private long testLong;
+        private short testShort;
+
+        public long getTestLong() {
+            return testLong;
+        }
+
+        public void setTestLong(long testLong) {
+            this.testLong = testLong;
+        }
+
+        public short getTestShort() {
+            return testShort;
+        }
+
+        public void setTestShort(short testShort) {
+            this.testShort = testShort;
+        }
+    }
+
+    @Singleton
+    @GraphQLRootResolver
+    @Requires(property = "tck.scenario", value = "extended-scalar-primitives-permissive")
+    public static class NullablePrimitiveScalarsQueries {
+        public String primitiveExtendedArguments(long testLong, short testShort) {
+            return testLong + ":" + testShort;
+        }
+
+        public String primitiveExtendedInput(NullablePrimitiveScalarsInput input) {
+            return input.getTestLong() + ":" + input.getTestShort();
+        }
+    }
 
 }

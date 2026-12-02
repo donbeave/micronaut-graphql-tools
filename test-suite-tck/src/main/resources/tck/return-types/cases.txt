@@ -1,4 +1,12 @@
 plain-and-aliases
+standard-scalars
+collection-implementations
+extended-scalars-nullable
+extended-scalars-non-null
+scalar-lists-nullable
+scalar-lists-non-null-elements
+scalar-lists-non-null-list
+scalar-lists-non-null-list-and-elements
 optional
 completion-stage
 completion-stage-of-list-and-optional

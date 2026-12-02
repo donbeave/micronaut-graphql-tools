@@ -1,4 +1,13 @@
 scalars-literals
+collection-implementations
+operation-query-status
+operation-mutation-status
+extended-scalars-nullable
+extended-scalars-non-null
+scalar-lists-nullable
+scalar-lists-non-null-elements
+scalar-lists-non-null-list
+scalar-lists-non-null-list-and-elements
 scalars-variables
 defaults
 default-and-explicit-null

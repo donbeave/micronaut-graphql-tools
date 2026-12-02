@@ -167,6 +167,24 @@ public final class WebSocketTck {
             Map<String, Object> complete = socket.next();
             expect("complete", complete.get("type"), complete);
             expect("1", complete.get("id"), complete);
+
+            socket.subscribe("2", "{ status(id: \"query\") }");
+            Map<String, Object> query = socket.next();
+            expect("next", query.get("type"), query);
+            expect("2", query.get("id"), query);
+            expect("query query", path(query, "payload", "data", "status"), query);
+            complete = socket.next();
+            expect("complete", complete.get("type"), complete);
+            expect("2", complete.get("id"), complete);
+
+            socket.subscribe("3", "subscription { status(id: \"subscription\") }");
+            Map<String, Object> subscription = socket.next();
+            expect("next", subscription.get("type"), subscription);
+            expect("3", subscription.get("id"), subscription);
+            expect("subscription subscription", path(subscription, "payload", "data", "status"), subscription);
+            complete = socket.next();
+            expect("complete", complete.get("type"), complete);
+            expect("3", complete.get("id"), complete);
         }
     }
 

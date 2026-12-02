@@ -1,0 +1,9 @@
+{
+  "data": {
+    "testStringNonNullList": ["test1", "test2"],
+    "testBooleanNonNullList": [false, true],
+    "testIntNonNullList": [-2147483648, 2147483647],
+    "testFloatNonNullList": [1.401298464324817e-45, 3.4028234663852886e38],
+    "testIdNonNullList": ["id1", "id2"]
+  }
+}

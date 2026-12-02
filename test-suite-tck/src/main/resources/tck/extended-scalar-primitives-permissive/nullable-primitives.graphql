@@ -1,0 +1,4 @@
+{
+  primitiveExtendedArguments(testLong: 123, testShort: 1)
+  primitiveExtendedInput(input: { testLong: 123, testShort: 1 })
+}

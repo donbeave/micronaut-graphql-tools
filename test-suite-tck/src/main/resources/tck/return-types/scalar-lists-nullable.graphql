@@ -1,0 +1,7 @@
+{
+  testStringNullable
+  testBooleanNullable
+  testIntNullable
+  testFloatNullable
+  testIdNullable
+}

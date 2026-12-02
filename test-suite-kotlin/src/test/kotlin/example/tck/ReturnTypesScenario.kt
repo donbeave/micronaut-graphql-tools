@@ -27,9 +27,14 @@ import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
+import java.math.BigDecimal
+import java.math.BigInteger
+import java.util.LinkedHashSet
+import java.util.LinkedList
 import java.util.Optional
 import java.util.OptionalDouble
 import java.util.OptionalInt
+import java.util.Queue
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 
@@ -51,6 +56,65 @@ class Scalars {
 @GraphQLRootResolver
 @Requires(property = "tck.scenario", value = "return-types")
 class ReturnTypesQueries {
+
+    fun standardString(): String = "test"
+    fun standardStringNonNull(): String = "test"
+    fun standardBooleanPrimitive(): Boolean = true
+    fun standardBooleanBoxed(): Boolean? = false
+    fun standardIntPrimitive(): Int = Int.MAX_VALUE
+    fun standardIntBoxed(): Int? = Int.MIN_VALUE
+    fun standardFloatPrimitive(): Float = Float.MAX_VALUE
+    fun standardFloatBoxed(): Float? = Float.MIN_VALUE
+    fun standardId(): String? = "id"
+    fun standardIdNonNull(): String = "id"
+
+    fun testLong1Nullable(): Long = Long.MAX_VALUE
+    fun testLong2Nullable(): Long? = Long.MIN_VALUE
+    fun testShort1Nullable(): Short = Short.MAX_VALUE
+    fun testShort2Nullable(): Short? = Short.MIN_VALUE
+    fun testBigDecimalNullable(): BigDecimal = BigDecimal.ZERO
+    fun testBigIntegerNullable(): BigInteger = BigInteger.ONE
+
+    fun testLong1NonNull(): Long = Long.MAX_VALUE
+    fun testLong2NonNull(): Long = Long.MIN_VALUE
+    fun testShort1NonNull(): Short = Short.MAX_VALUE
+    fun testShort2NonNull(): Short = Short.MIN_VALUE
+    fun testBigDecimalNonNull(): BigDecimal = BigDecimal.ZERO
+    fun testBigIntegerNonNull(): BigInteger = BigInteger.ONE
+
+    fun testStringNullable(): List<String> = listOf("test1", "test2")
+    fun testBooleanNullable(): List<Boolean> = listOf(false, true)
+    fun testIntNullable(): List<Int> = listOf(Int.MIN_VALUE, Int.MAX_VALUE)
+    fun testFloatNullable(): List<Float> = listOf(Float.MIN_VALUE, Float.MAX_VALUE)
+    fun testIdNullable(): List<String> = listOf("id1", "id2")
+
+    fun testStringNonNullElements(): List<String> = listOf("test1", "test2")
+    fun testBooleanNonNullElements(): List<Boolean> = listOf(false, true)
+    fun testIntNonNullElements(): List<Int> = listOf(Int.MIN_VALUE, Int.MAX_VALUE)
+    fun testFloatNonNullElements(): List<Float> = listOf(Float.MIN_VALUE, Float.MAX_VALUE)
+    fun testIdNonNullElements(): List<String> = listOf("id1", "id2")
+
+    fun testStringNonNullList(): List<String> = listOf("test1", "test2")
+    fun testBooleanNonNullList(): List<Boolean> = listOf(false, true)
+    fun testIntNonNullList(): List<Int> = listOf(Int.MIN_VALUE, Int.MAX_VALUE)
+    fun testFloatNonNullList(): List<Float> = listOf(Float.MIN_VALUE, Float.MAX_VALUE)
+    fun testIdNonNullList(): List<String> = listOf("id1", "id2")
+
+    fun testStringNonNullListAndElements(): List<String> = listOf("test1", "test2")
+    fun testBooleanNonNullListAndElements(): List<Boolean> = listOf(false, true)
+    fun testIntNonNullListAndElements(): List<Int> = listOf(Int.MIN_VALUE, Int.MAX_VALUE)
+    fun testFloatNonNullListAndElements(): List<Float> = listOf(Float.MIN_VALUE, Float.MAX_VALUE)
+    fun testIdNonNullListAndElements(): List<String> = listOf("id1", "id2")
+
+    fun testList(): List<String> = listOf("test1", "test2")
+
+    fun testSet(): Set<String> = LinkedHashSet(listOf("test1", "test2"))
+
+    fun testQueue(): Queue<String> = LinkedList(listOf("test1", "test2"))
+
+    fun testIterable(): Iterable<String> = listOf("test1", "test2")
+
+    fun testIterator(): Iterator<String> = listOf("test1", "test2").iterator()
 
     fun plain(): Greeting = Greeting("hello")
 

@@ -19,6 +19,7 @@ import graphql.GraphQLError
 import graphql.schema.DataFetchingEnvironment
 import io.micronaut.context.annotation.Requires
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
+import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
 import io.micronaut.graphql.tools.customizer.GraphQLErrorsCustomizer
@@ -105,6 +106,9 @@ class Tick(val number: Int, val sourceNonBlocking: Boolean)
 @Requires(property = "tck.scenario", value = "websocket")
 class WebSocketQueries(private val cancelled: CancelledStreams) {
 
+    @GraphQLSchemaCoordinate("Query.status")
+    fun status(id: String): String = "query $id"
+
     fun onEventLoop(): Boolean {
         TimeUnit.MILLISECONDS.sleep(50)
         return Thread.currentThread() is NonBlocking
@@ -131,6 +135,9 @@ class WebSocketQueries(private val cancelled: CancelledStreams) {
 @GraphQLRootResolver
 @Requires(property = "tck.scenario", value = "websocket")
 class WebSocketSubscriptions(private val cancelled: CancelledStreams) {
+
+    @GraphQLSchemaCoordinate("Subscription.status")
+    fun status(id: String): Flux<String> = Flux.just("subscription $id")
 
     fun failing(): Flux<Tick> = Flux.error<Tick>(IllegalStateException("secret internal detail"))
 

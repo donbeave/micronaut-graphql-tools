@@ -1,0 +1,9 @@
+{
+  scalarListsNonNullList(input: {
+    testString: ["test1", "test2"],
+    testBoolean: [false, true],
+    testInt: [-123, 123],
+    testFloat: [-1.23, 1.23],
+    testId: ["id1", "id2"]
+  })
+}

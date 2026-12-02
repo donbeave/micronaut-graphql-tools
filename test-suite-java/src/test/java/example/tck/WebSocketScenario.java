@@ -20,6 +20,7 @@ import graphql.GraphqlErrorBuilder;
 import graphql.schema.DataFetchingEnvironment;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
+import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate;
 import io.micronaut.graphql.tools.annotation.GraphQLType;
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver;
 import io.micronaut.graphql.tools.customizer.GraphQLErrorsCustomizer;
@@ -156,6 +157,11 @@ public final class WebSocketScenario {
             this.cancelled = cancelled;
         }
 
+        @GraphQLSchemaCoordinate("Query.status")
+        public String status(String id) {
+            return "query " + id;
+        }
+
         public boolean onEventLoop() throws InterruptedException {
             TimeUnit.MILLISECONDS.sleep(50);
             return Thread.currentThread() instanceof NonBlocking;
@@ -199,6 +205,11 @@ public final class WebSocketScenario {
 
         public Subscriptions(CancelledStreams cancelled) {
             this.cancelled = cancelled;
+        }
+
+        @GraphQLSchemaCoordinate("Subscription.status")
+        public Flux<String> status(String id) {
+            return Flux.just("subscription " + id);
         }
 
         public Flux<Tick> failing() {

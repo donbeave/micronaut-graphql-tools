@@ -21,6 +21,7 @@ import graphql.schema.DataFetchingEnvironment
 import groovy.transform.CompileStatic
 import io.micronaut.context.annotation.Requires
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
+import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
 import io.micronaut.graphql.tools.customizer.GraphQLErrorsCustomizer
@@ -150,6 +151,9 @@ class WebSocketQueries {
         this.cancelled = cancelled
     }
 
+    @GraphQLSchemaCoordinate('Query.status')
+    String status(String id) { 'query ' + id }
+
     boolean onEventLoop() {
         TimeUnit.MILLISECONDS.sleep(50)
         return Thread.currentThread() instanceof NonBlocking
@@ -195,6 +199,9 @@ class WebSocketSubscriptions {
     WebSocketSubscriptions(CancelledStreams cancelled) {
         this.cancelled = cancelled
     }
+
+    @GraphQLSchemaCoordinate('Subscription.status')
+    Flux<String> status(String id) { Flux.just('subscription ' + id) }
 
     Flux<Tick> failing() {
         return Flux.error(new IllegalStateException('secret internal detail'))
