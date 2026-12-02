@@ -15,7 +15,9 @@
  */
 package example.graphql.query;
 
+import io.micronaut.core.annotation.Introspected;
 import io.micronaut.graphql.tools.annotation.GraphQLArgument;
+import io.micronaut.graphql.tools.annotation.GraphQLInput;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
 import jakarta.inject.Singleton;
 
@@ -40,6 +42,20 @@ public class ScalarsQuery {
 
     public Long echoLong(Long value) {
         return value;
+    }
+
+    public BookFormat echoBookFormat(BookFormatInput input) {
+        return BookFormat.valueOf(input.format());
+    }
+
+    @GraphQLInput
+    public record BookFormatInput(String format) {
+    }
+
+    @Introspected
+    public enum BookFormat {
+        PRINT,
+        DIGITAL
     }
 
 }

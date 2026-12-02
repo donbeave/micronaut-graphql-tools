@@ -30,6 +30,9 @@ import java.util.List;
  * by one that expires it ({@code Max-Age} of zero or less, or an {@code Expires} in the past), and dropped once its expiry has
  * passed. A cookie is sent when its path is a prefix of the path of the endpoint, by the rules of RFC 6265.</p>
  *
+ * <p>A session can start with cookies that the caller gives, see {@link GraphQLHttpClient#newSession(List)}. They are matched, replaced,
+ * expired and sent like the cookies of a response, and no other session sees them.</p>
+ *
  * <p>A session is thread safe. Calls that run at the same time each send the cookies that were stored when they started.
  * {@link #newSession()} on a session starts a new, independent session of the same client.</p>
  *
@@ -58,5 +61,38 @@ public interface GraphQLSession extends GraphQLHttpClient {
      * @param expires the instant after which the cookie is dropped, or {@code null} for a cookie that lasts as long as the session
      */
     record Cookie(String name, String value, String path, @Nullable Instant expires) {
+
+        /**
+         * Creates a cookie for the whole endpoint that lasts as long as the session.
+         *
+         * @param name  the name
+         * @param value the value
+         * @return the cookie, with the path {@code /} and no expiry
+         */
+        public static Cookie of(String name, String value) {
+            return new Cookie(name, value, "/", null);
+        }
+
+        /**
+         * Creates a cookie for a path that lasts as long as the session.
+         *
+         * @param name  the name
+         * @param value the value
+         * @param path  the path that a request path must be under
+         * @return the cookie, with no expiry
+         */
+        public static Cookie of(String name, String value, String path) {
+            return new Cookie(name, value, path, null);
+        }
+
+        /**
+         * Returns a copy of this cookie that is dropped once the instant has passed.
+         *
+         * @param instant the instant after which the cookie is dropped
+         * @return the copy
+         */
+        public Cookie expiringAt(Instant instant) {
+            return new Cookie(name, value, path, instant);
+        }
     }
 }

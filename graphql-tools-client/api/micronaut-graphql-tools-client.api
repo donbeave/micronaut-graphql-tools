@@ -38,7 +38,9 @@ public interface io.micronaut.graphql.tools.client.GraphQLHttpClient {
   public abstract <V, R> org.reactivestreams.Publisher<io.micronaut.graphql.tools.client.GraphQLResponse<R>> execute(io.micronaut.graphql.tools.client.OperationDescriptor<V, R>);
   public abstract <V, R> org.reactivestreams.Publisher<io.micronaut.graphql.tools.client.GraphQLResponse<R>> execute(io.micronaut.graphql.tools.client.OperationDescriptor<V, R>, java.util.function.Consumer<io.micronaut.http.MutableHttpRequest<?>>);
   public abstract io.micronaut.graphql.tools.client.GraphQLSession newSession();
+  public abstract io.micronaut.graphql.tools.client.GraphQLSession newSession(java.util.List<io.micronaut.graphql.tools.client.GraphQLSession$Cookie>);
   public abstract io.micronaut.graphql.tools.client.GraphQLSession newSession(java.util.Map<java.lang.String, java.lang.String>);
+  public abstract io.micronaut.graphql.tools.client.GraphQLSession newSession(java.util.Map<java.lang.String, java.lang.String>, java.util.List<io.micronaut.graphql.tools.client.GraphQLSession$Cookie>);
 }
 
 public final class io.micronaut.graphql.tools.client.GraphQLMediaTypes {
@@ -97,11 +99,14 @@ public static final class io.micronaut.graphql.tools.client.GraphQLSession$Cooki
   public final boolean equals(java.lang.Object);
   public final int hashCode();
   public final java.lang.String toString();
+  public io.micronaut.graphql.tools.client.GraphQLSession$Cookie expiringAt(java.time.Instant);
   public io.micronaut.graphql.tools.client.GraphQLSession$Cookie(java.lang.String, java.lang.String, java.lang.String, java.time.Instant);
   public java.lang.String name();
   public java.lang.String path();
   public java.lang.String value();
   public java.time.Instant expires();
+  public static io.micronaut.graphql.tools.client.GraphQLSession$Cookie of(java.lang.String, java.lang.String);
+  public static io.micronaut.graphql.tools.client.GraphQLSession$Cookie of(java.lang.String, java.lang.String, java.lang.String);
 }
 
 public final class io.micronaut.graphql.tools.client.InputValue<T> {

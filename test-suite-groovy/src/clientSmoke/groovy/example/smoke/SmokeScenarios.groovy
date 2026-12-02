@@ -31,6 +31,9 @@ import example.codegen.current.GeneratedClient
 import example.codegen.current.model.RecentBooks
 import example.codegen.current.model.RecentBooksVariables
 import example.codegen.current.model.SignInSignInErrorSecurityError
+import example.codegen.legacy.model.BookFormat
+import example.codegen.legacy.model.BookFormatInput
+import example.codegen.legacy.model.EchoFormatQuery
 import example.codegen.legacy.model.EchoLocaleQuery
 import example.codegen.legacy.model.FragmentBooksQuery
 import example.codegen.legacy.model.LocaleWire
@@ -160,6 +163,9 @@ class SmokeScenarios {
         Locale tag = Locale.forLanguageTag('pt-BR')
         expect('a scalar codec of the build', lowLevel.executeBlocking(EchoLocaleQuery.builder().tag(tag).build()).dataOrThrow().echoLocale(), tag)
         expect('the generated codec extends the class of the build', generatedCodec instanceof LocaleTagCodec, true)
+        BookFormatInput input = BookFormatInput.builder().format('DIGITAL').build()
+        EchoFormatQuery.Data formats = lowLevel.executeBlocking(EchoFormatQuery.builder().input(input).build()).dataOrThrow()
+        expect('a lowercase fragment reads the enum', formats.fragments().formatFields().echoBookFormat(), BookFormat.DIGITAL)
     }
 
     private void generatorVersionCheck() {
