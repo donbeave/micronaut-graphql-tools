@@ -469,7 +469,7 @@ So a `LocalDateTime` scalar read without `scalarWireForms` and the same scalar r
 +
 [source,java]
 ----
-include::{sourcedir}/test-suite-java/src/serdeTest/java/example/codegen/WallClockCodec.java[tags=codec]
+include::{callers}/client-scalar-option-callers/WallClockCodec.java[tags=codec]
 ----
 +
 snippet::example.client.WallClockScalarTest[project-base="test-suite", source="serdeTest", tags="wall-clock", indent="0"]

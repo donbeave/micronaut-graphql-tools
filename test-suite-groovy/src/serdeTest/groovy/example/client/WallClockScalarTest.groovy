@@ -15,7 +15,6 @@
  */
 package example.client
 
-import example.codegen.WallClockReading
 import io.micronaut.serde.ObjectMapper
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject

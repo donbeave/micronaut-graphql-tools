@@ -13,8 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package example.codegen;
+package example.client;
 
+import example.codegen.WallClockCodec;
 import io.micronaut.serde.annotation.Serdeable;
 import jakarta.inject.Singleton;
 
