@@ -20,3 +20,7 @@ query WrongDataTypeName {
 kind: __typename
 value
 }
+query IncludedTypeName {
+value
+kind: __typename @include(if: true)
+}
