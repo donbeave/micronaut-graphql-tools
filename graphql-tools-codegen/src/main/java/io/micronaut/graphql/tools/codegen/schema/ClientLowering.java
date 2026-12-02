@@ -599,7 +599,7 @@ final class ClientLowering {
                 return "the field " + key.getKey() + " also selects fields that the fragment does not, and a list of one selection is"
                         + " not a list of another.";
             }
-            if (compareConcreteType) {
+            if (compareConcreteType && known == null) {
                 FieldDefinition definition = definition(scopeType, group.fieldName);
                 TypeRef concreteType = fragmentField.child() == null
                         ? concreteTypes.computeIfAbsent(group.key, ignored -> fieldType(scopeType, group, definition, null))

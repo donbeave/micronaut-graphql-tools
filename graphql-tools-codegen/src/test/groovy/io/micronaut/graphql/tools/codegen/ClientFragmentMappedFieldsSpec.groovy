@@ -84,14 +84,14 @@ class ClientFragmentMappedFieldsSpec extends Specification {
             interface Node { id: ID! }
             type Book implements Node { id: ID!, title: String! }
             type Query { node: Node! }
-        ''', 'query GetNode { node { id ... on Book { title } } }',
+        ''', 'query GetNode { node { ...NodeFields ... on Book { title } } }\nfragment NodeFields on Node { id }',
                 ['Node.id': 'java.util.UUID', 'Book.id': 'java.lang.String'])
         def book = result.files().find { it.path() == 'com/example/model/GetNodeNodeBook.java' }.content()
         def compiled = ClientCompilation.plain(dir.resolve('abstract-compiled'), result.files())
 
         then:
         result.diagnostics().empty
-        book.contains('implements GetNodeNode')
+        book.contains('implements GetNodeNode, NodeFields')
         book.contains('UUID id')
         compiled.success
         compiled.errors.empty
