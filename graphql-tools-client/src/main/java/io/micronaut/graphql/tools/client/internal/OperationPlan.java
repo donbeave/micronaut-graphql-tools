@@ -76,7 +76,9 @@ final class OperationPlan {
         /** The result is a {@link org.reactivestreams.Publisher} or a type that the conversion service builds from one. */
         PUBLISHER,
         /** The result is the value of a Kotlin {@code suspend} function. */
-        SUSPEND
+        SUSPEND,
+        /** The result is a Kotlin {@code suspend} function handled by Micronaut Retryable. */
+        SUSPEND_RETRY
     }
 
     private final Shape shape;
@@ -218,7 +220,8 @@ final class OperationPlan {
             }
             case COMPLETION_STAGE -> {
                 if (method.isSuspend()) {
-                    this.shape = Shape.SUSPEND;
+                    this.shape = metadata.findAnnotation("io.micronaut.retry.annotation.Retryable").isPresent()
+                            ? Shape.SUSPEND_RETRY : Shape.SUSPEND;
                 } else if (method.getReturnType().getType().isAssignableFrom(CompletableFuture.class)) {
                     this.shape = Shape.FUTURE;
                 } else {

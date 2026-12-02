@@ -32,6 +32,7 @@ import jakarta.inject.Singleton;
 import org.reactivestreams.Publisher;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -82,6 +83,23 @@ public final class GraphQLClientIntroductionAdvice implements MethodInterceptor<
                 yield InterceptedMethod.of(context, conversionService).handleResult(publisher);
             }
             case SUSPEND -> InterceptedMethod.of(context, conversionService).handleResult(plan.send(values));
+            case SUSPEND_RETRY -> {
+                // Register an incomplete stage so an inline failure cannot escape the scheduled retry as a throw.
+                CompletableFuture<Object> bridge = new CompletableFuture<>();
+                Object suspended = InterceptedMethod.of(context, conversionService).handleResult(bridge);
+                try {
+                    plan.send(values).whenComplete((value, failure) -> {
+                        if (failure == null) {
+                            bridge.complete(value);
+                        } else {
+                            bridge.completeExceptionally(failure);
+                        }
+                    });
+                } catch (Throwable failure) {
+                    bridge.completeExceptionally(failure);
+                }
+                yield suspended;
+            }
         };
     }
 
