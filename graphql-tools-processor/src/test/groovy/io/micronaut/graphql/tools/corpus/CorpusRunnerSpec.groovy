@@ -262,7 +262,7 @@ class CorpusRunnerSpec extends Specification {
 
     void "update mode rejects an execution result whose JSON keys collide after serialization before writing any golden"() {
         given:
-        Path root = corpus(['runtime.txt': 'old\n', 'execution.json': '{"data":{"value":"old"}}\n'],
+        Path root = corpus(['runtime.txt': UNBOUND.line() + '\n', 'execution.json': '{"data":{"value":"old"}}\n'],
                 'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
         CorpusCase c = new Corpus(root).byName('a')
         Map<Object, Object> collidingKeys = new LinkedHashMap<>()
@@ -275,14 +275,14 @@ class CorpusRunnerSpec extends Specification {
 
         then:
         failure.contains('cannot update expected/execution.json because the generated result is not valid JSON')
-        Files.readString(dir.resolve('a/expected/runtime.txt')) == 'old\n'
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == UNBOUND.line() + '\n'
         Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"old"}}\n'
         new Corpus(root).problems == []
     }
 
     void "update mode rejects a non-finite execution result before writing any golden"() {
         given:
-        Path root = corpus(['runtime.txt': 'old\n', 'execution.json': '{"data":{"value":"old"}}\n'],
+        Path root = corpus(['runtime.txt': UNBOUND.line() + '\n', 'execution.json': '{"data":{"value":"old"}}\n'],
                 'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
         CorpusCase c = new Corpus(root).byName('a')
         Verdict actual = Verdict.bound(null, null, [data: [value: Double.NaN]])
@@ -292,7 +292,7 @@ class CorpusRunnerSpec extends Specification {
 
         then:
         failure.contains('cannot update expected/execution.json because the generated result is not valid JSON')
-        Files.readString(dir.resolve('a/expected/runtime.txt')) == 'old\n'
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == UNBOUND.line() + '\n'
         Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"old"}}\n'
         new Corpus(root).problems == []
     }
