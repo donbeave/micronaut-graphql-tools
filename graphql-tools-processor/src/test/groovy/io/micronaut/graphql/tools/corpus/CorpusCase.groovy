@@ -20,6 +20,7 @@ import groovy.transform.CompileStatic
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.util.stream.Collectors
 import java.util.stream.Stream
@@ -309,6 +310,10 @@ final class CorpusCase {
                 Language language = Language.values().find { it.dir == file }
                 if (language == null || !languages.contains(language)) {
                     problems.add("orphan expected directory ${EXPECTED}/${file}/: the case has no such language".toString())
+                    return
+                }
+                if (!Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) {
+                    problems.add("orphan expected entry ${EXPECTED}/${file}: language overrides need a directory".toString())
                     return
                 }
                 Map<String, String> own = new LinkedHashMap<>()

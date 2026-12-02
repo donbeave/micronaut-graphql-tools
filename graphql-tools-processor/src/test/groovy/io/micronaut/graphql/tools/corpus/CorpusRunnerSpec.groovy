@@ -425,6 +425,125 @@ class CorpusRunnerSpec extends Specification {
         failure.message.contains('directory')
     }
 
+    void "update mode preflights the compile destination before writing runtime and execution goldens"() {
+        given:
+        String previousRuntime = MISSING.line() + '\n'
+        String previousExecution = '{"data":{"value":"old"}}\n'
+        Path root = corpus(['runtime.txt': previousRuntime, 'execution.json': previousExecution],
+                'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
+        Path destination = dir.resolve('a/expected/compile.txt')
+        Files.createDirectory(destination)
+        Path sentinel = destination.resolve('sentinel.txt')
+        Files.writeString(sentinel, 'keep this file\n')
+        Corpus observed = new Corpus(root)
+        CorpusCase c = observed.byName('a')
+        Verdict actual = Verdict.bound(null, null, [data: [value: 'new']])
+        Throwable failure = null
+
+        when:
+        try {
+            runner(observed, Language.JAVA, actual, Verdict.bound(), true).run(c, Language.JAVA)
+        } catch (Throwable error) {
+            failure = error
+        }
+
+        then:
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == previousRuntime
+        Files.readString(dir.resolve('a/expected/execution.json')) == previousExecution
+        Files.readString(sentinel) == 'keep this file\n'
+        failure instanceof AssertionError
+        failure.message.contains('expected/compile.txt')
+        failure.message.contains('directory')
+    }
+
+    void "update mode preflights a failed-manifest override deletion before copying or deleting goldens"() {
+        given:
+        String previousRuntime = 'ok\n'
+        String previousManifest = 'Query.value: String -> root\n'
+        Path root = corpus(['runtime.txt': previousRuntime, 'manifest.txt': previousManifest],
+                'max-entries: 0\n', ['a/groovy/example/Resolver.groovy': 'package example\nclass Resolver { }\n'])
+        Path destination = dir.resolve('a/expected/java/manifest.txt')
+        Files.createDirectories(destination)
+        Corpus observed = new Corpus(root)
+        CorpusCase c = observed.byName('a')
+        Verdict actual = Verdict.failed([MISSING])
+        Throwable failure = null
+
+        when:
+        try {
+            runner(observed, Language.JAVA, actual, Verdict.unavailable(), true).run(c, Language.JAVA)
+        } catch (Throwable error) {
+            failure = error
+        }
+
+        then:
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == previousRuntime
+        Files.readString(dir.resolve('a/expected/manifest.txt')) == previousManifest
+        Files.isDirectory(destination)
+        !Files.exists(dir.resolve('a/expected/groovy/manifest.txt'))
+        failure instanceof AssertionError
+        failure.message.contains('expected/java/manifest.txt')
+        failure.message.contains('directory')
+    }
+
+    void "update mode leaves an unused malformed language destination alone"() {
+        given:
+        String previousExecution = '{"data":{"value":"old"}}\n'
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': previousExecution],
+                'max-entries: 0\n', [
+                'a/execution.graphql': '{ value }\n',
+                'a/kotlin/example/Resolver.kt': 'package example\nclass Resolver\n',
+        ])
+        Path unusedDestination = dir.resolve('a/expected/kotlin/execution.json')
+        Files.createDirectories(unusedDestination)
+        Path sentinel = unusedDestination.resolve('sentinel.txt')
+        Files.writeString(sentinel, 'leave unused destination alone\n')
+        Corpus observed = new Corpus(root)
+        CorpusCase c = observed.byName('a')
+        Verdict actual = Verdict.bound(null, null, [data: [value: 'old']])
+
+        when:
+        runner(observed, Language.JAVA, actual, Verdict.unavailable(), true).run(c, Language.JAVA)
+
+        then:
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == 'ok\n'
+        Files.readString(dir.resolve('a/expected/execution.json')) == previousExecution
+        Files.readString(sentinel) == 'leave unused destination alone\n'
+    }
+
+    void "update mode rejects symlinked golden destinations without following them"() {
+        given:
+        String previousCompile = UNBOUND.line() + '\n'
+        Path root = corpus(['runtime.txt': 'ok\n', 'compile.txt': previousCompile])
+        Path runtime = dir.resolve('a/expected/runtime.txt')
+        Path compile = dir.resolve('a/expected/compile.txt')
+        Files.delete(runtime)
+        Files.createSymbolicLink(runtime, compile)
+        Path linkedOverrides = dir.resolve('a/expected/java')
+        Path targetOverrides = dir.resolve('unrelated-overrides')
+        Files.createDirectory(targetOverrides)
+        Files.createSymbolicLink(linkedOverrides, targetOverrides)
+        Corpus observed = new Corpus(root)
+        CorpusCase c = observed.byName('a')
+        Throwable failure = null
+
+        when:
+        try {
+            runner(observed, Language.JAVA, Verdict.failed([MISSING]), Verdict.unavailable(), true).run(c, Language.JAVA)
+        } catch (Throwable error) {
+            failure = error
+        }
+
+        then:
+        Files.readString(compile) == previousCompile
+        Files.isSymbolicLink(runtime)
+        Files.isSymbolicLink(linkedOverrides)
+        observed.problems.any { it.contains('expected/java') && it.contains('directory') }
+        failure instanceof AssertionError
+        failure.message.contains('expected/runtime.txt')
+        failure.message.contains('symbolic link')
+    }
+
     void "corpus update reports and repairs invalid UTF-8 in the shared execution result"() {
         given:
         Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"old"},"metadata":"broken"}\n'],

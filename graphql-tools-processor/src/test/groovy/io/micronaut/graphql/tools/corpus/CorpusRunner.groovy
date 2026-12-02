@@ -20,6 +20,7 @@ import groovy.transform.CompileStatic
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.stream.Stream
@@ -58,6 +59,26 @@ final class CorpusRunner {
     /** wall time per case and language, in milliseconds */
     final Map<String, Long> timings = new ConcurrentHashMap<>()
     private final Map<Language, CaseCompiler> compilers
+
+    private enum GoldenEditKind {
+        WRITE,
+        DELETE,
+        PRUNE_EMPTY_PARENT
+    }
+
+    private static final class GoldenEdit {
+        final GoldenEditKind kind
+        final Path path
+        final String text
+        final String file
+
+        GoldenEdit(GoldenEditKind kind, Path path, String text, String file) {
+            this.kind = kind
+            this.path = path
+            this.text = text
+            this.file = file
+        }
+    }
 
     CorpusRunner(Corpus corpus, List<CaseCompiler> compilers, Binder runtimeBinder = new RuntimeBinder(),
                  CompileTimeBinder compileTimeBinder = NoCompileTimeBinder.INSTANCE, boolean update = false) {
@@ -126,23 +147,9 @@ final class CorpusRunner {
                     }
                 }
                 CorpusCase fresh = CorpusCase.load(corpus.root, corpusCase.dir)
-                if (hasExecutionQuery) {
-                    validateExecutionDestinations(fresh, language)
-                }
-                write(fresh, corpusCase, language, 'runtime.txt', runtime.lines().join('\n') + '\n')
-                if (hasExecutionQuery) {
-                    write(fresh, corpusCase, language, CorpusCase.EXECUTION_RESULT, executionJson)
-                }
-                if (recorded(fresh, language, 'manifest.txt')) {
-                    if (runtime.bound && runtime.manifest != null) {
-                        write(fresh, corpusCase, language, 'manifest.txt', runtime.manifest)
-                    } else if (!runtime.bound) {
-                        removeFailedManifest(fresh, language)
-                    }
-                }
-                if (compile.available && compilers.get(language).compileVerdictFile(corpusCase) == 'compile.txt') {
-                    write(fresh, corpusCase, language, 'compile.txt', compile.lines().join('\n') + '\n')
-                }
+                List<GoldenEdit> edits = planUpdate(fresh, corpusCase, language, runtime, compile, hasExecutionQuery, executionJson)
+                preflight(fresh, language, edits)
+                apply(edits)
                 return
             }
             List<String> failures = compare(corpusCase, language, runtime, compile)
@@ -242,56 +249,6 @@ final class CorpusRunner {
         }
     }
 
-    private static void validateExecutionDestinations(CorpusCase corpusCase, Language language) {
-        String file = CorpusCase.EXECUTION_RESULT
-        List<Path> destinations = [corpusCase.expectedPath(null, file)]
-        corpusCase.languages().each { Language candidate ->
-            Path destination = corpusCase.expectedPath(candidate, file)
-            if (!destinations.contains(destination)) {
-                destinations.add(destination)
-            }
-        }
-        Path expectedRoot = corpusCase.dir.resolve(CorpusCase.EXPECTED)
-        destinations.each { Path destination ->
-            String relative = corpusCase.dir.relativize(destination).toString().replace(File.separatorChar, '/' as char)
-            if (Files.isDirectory(destination)) {
-                throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${file} because destination ${relative} is a directory".toString())
-            }
-            if (Files.exists(destination) && !Files.isRegularFile(destination)) {
-                throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${file} because destination ${relative} is not a regular file".toString())
-            }
-            Path parent = destination.parent
-            while (parent != null && parent.startsWith(expectedRoot)) {
-                if (Files.exists(parent) && !Files.isDirectory(parent)) {
-                    String parentRelative = corpusCase.dir.relativize(parent).toString().replace(File.separatorChar, '/' as char)
-                    throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${file} because destination parent ${parentRelative} is not a directory".toString())
-                }
-                if (parent.equals(expectedRoot)) {
-                    break
-                }
-                parent = parent.parent
-            }
-        }
-    }
-
-    /** Removes the failed language's manifest while retaining the base expectation for every other inheritor. */
-    private static void removeFailedManifest(CorpusCase corpusCase, Language language) {
-        String file = 'manifest.txt'
-        Path base = corpusCase.expectedPath(null, file)
-        if (Files.isRegularFile(base)) {
-            String shared = Files.readString(base, StandardCharsets.UTF_8)
-            corpusCase.languages().findAll { Language candidate ->
-                candidate != language && !corpusCase.hasOwnExpected(candidate, file)
-            }.each { Language inheritor ->
-                Path own = corpusCase.expectedPath(inheritor, file)
-                Files.createDirectories(own.parent)
-                Files.writeString(own, shared, StandardCharsets.UTF_8)
-            }
-            Files.deleteIfExists(base)
-        }
-        deleteExpectedOverride(corpusCase, language, file)
-    }
-
     private static boolean validExecutionResult(CorpusCase corpusCase, String json) {
         try {
             ExecutionExpectation.parse(corpusCase.executionQuery, json)
@@ -311,10 +268,34 @@ final class CorpusRunner {
     }
 
     /**
-     * Writes using the ownership present at the start of the update: existing overrides stay when they differ from base,
-     * the first language inheriting base refreshes it, and any language repairs a missing base or invalid execution result.
+     * Plans every golden change from one fresh snapshot, preflights its destinations, and applies that same ordered plan.
      */
-    private void write(CorpusCase c, CorpusCase initial, Language language, String file, String text) {
+    private List<GoldenEdit> planUpdate(CorpusCase c, CorpusCase initial, Language language, Verdict runtime, Verdict compile,
+                                        boolean hasExecutionQuery, String executionJson) {
+        List<GoldenEdit> edits = []
+        planWrite(c, initial, language, 'runtime.txt', runtime.lines().join('\n') + '\n', edits)
+        if (hasExecutionQuery) {
+            planWrite(c, initial, language, CorpusCase.EXECUTION_RESULT, executionJson, edits)
+        }
+        if (recorded(c, language, 'manifest.txt')) {
+            if (runtime.bound && runtime.manifest != null) {
+                planWrite(c, initial, language, 'manifest.txt', runtime.manifest, edits)
+            } else if (!runtime.bound) {
+                planRemoveFailedManifest(c, language, edits)
+            }
+        }
+        if (compile.available && compilers.get(language).compileVerdictFile(initial) == 'compile.txt') {
+            planWrite(c, initial, language, 'compile.txt', compile.lines().join('\n') + '\n', edits)
+        }
+        return edits
+    }
+
+    /**
+     * Plans a file using the ownership present at the start of the update: existing overrides stay when they differ from
+     * base, the first language inheriting base refreshes it, and any language repairs a missing or invalid execution base.
+     */
+    private static void planWrite(CorpusCase c, CorpusCase initial, Language language, String file, String text,
+                                  List<GoldenEdit> edits) {
         Path base = c.expectedPath(null, file)
         Path own = c.expectedPath(language, file)
         boolean hasBase = c.hasBaseExpected(file)
@@ -322,7 +303,7 @@ final class CorpusRunner {
         Language sharedWriter = initial.languages().find { Language candidate -> !initial.hasOwnExpected(candidate, file) }
         boolean invalidExecutionBase = hasBase && file == CorpusCase.EXECUTION_RESULT && !validExecutionResult(c, oldBase)
         if (invalidExecutionBase && sharedWriter == null) {
-            Files.delete(base)
+            addDelete(edits, base, false)
             hasBase = false
             oldBase = null
             invalidExecutionBase = false
@@ -330,39 +311,140 @@ final class CorpusRunner {
         boolean repairBase = language == sharedWriter && (invalidExecutionBase || (!hasBase && !c.hasOwnExpected(language, file)))
         if (hasBase && !repairBase && c.hasOwnExpected(language, file)) {
             if (sameExpected(file, oldBase, text)) {
-                deleteExpectedOverride(c, language, file)
+                planDeleteExpectedOverride(c, language, file, edits)
             } else {
-                Files.writeString(own, text, StandardCharsets.UTF_8)
+                addWrite(edits, own, text)
             }
-            return
-        }
-        if (repairBase || language == sharedWriter && hasBase) {
+        } else if (repairBase || language == sharedWriter && hasBase) {
             // Keep the old result for every other language that currently inherits the base. A later update removes or
             // refreshes its override after that language has been recomputed.
             if (hasBase) {
                 c.languages().findAll { it != language && !c.hasOwnExpected(it, file) }.each { Language skipped ->
                     if (!sameExpected(file, oldBase, text) && (file != CorpusCase.EXECUTION_RESULT || validExecutionResult(c, oldBase))) {
                         Path skippedPath = c.expectedPath(skipped, file)
-                        Files.createDirectories(skippedPath.parent)
-                        Files.writeString(skippedPath, oldBase, StandardCharsets.UTF_8)
+                        addWrite(edits, skippedPath, oldBase)
                     }
                 }
             }
-            Files.createDirectories(base.parent)
-            Files.writeString(base, text, StandardCharsets.UTF_8)
-            deleteEquivalentOverrides(c, file, text)
-            return
-        }
-        if (!hasBase) {
-            Files.createDirectories(own.parent)
-            Files.writeString(own, text, StandardCharsets.UTF_8)
-            return
-        }
-        if (sameExpected(file, oldBase, text)) {
-            deleteExpectedOverride(c, language, file)
+            addWrite(edits, base, text)
+            planDeleteEquivalentOverrides(c, file, text, edits)
+        } else if (!hasBase) {
+            addWrite(edits, own, text)
+        } else if (sameExpected(file, oldBase, text)) {
+            planDeleteExpectedOverride(c, language, file, edits)
         } else {
-            Files.createDirectories(own.parent)
-            Files.writeString(own, text, StandardCharsets.UTF_8)
+            addWrite(edits, own, text)
+        }
+    }
+
+    private static void planRemoveFailedManifest(CorpusCase corpusCase, Language language, List<GoldenEdit> edits) {
+        String file = 'manifest.txt'
+        Path base = corpusCase.expectedPath(null, file)
+        if (Files.isRegularFile(base)) {
+            String shared = Files.readString(base, StandardCharsets.UTF_8)
+            corpusCase.languages().findAll { Language candidate ->
+                candidate != language && !corpusCase.hasOwnExpected(candidate, file)
+            }.each { Language inheritor ->
+                addWrite(edits, corpusCase.expectedPath(inheritor, file), shared)
+            }
+            addDelete(edits, base, false)
+        }
+        planDeleteExpectedOverride(corpusCase, language, file, edits)
+    }
+
+    private static void addWrite(List<GoldenEdit> edits, Path path, String text) {
+        edits.add(new GoldenEdit(GoldenEditKind.WRITE, path, text, path.fileName.toString()))
+    }
+
+    private static void addDelete(List<GoldenEdit> edits, Path path, boolean pruneParent) {
+        if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
+            edits.add(new GoldenEdit(GoldenEditKind.DELETE, path, null, path.fileName.toString()))
+        }
+        if (pruneParent) {
+            edits.add(new GoldenEdit(GoldenEditKind.PRUNE_EMPTY_PARENT, path.parent, null, path.fileName.toString()))
+        }
+    }
+
+    private static void planDeleteExpectedOverride(CorpusCase corpusCase, Language language, String file, List<GoldenEdit> edits) {
+        addDelete(edits, corpusCase.expectedPath(language, file), true)
+    }
+
+    private static void preflight(CorpusCase corpusCase, Language language, List<GoldenEdit> edits) {
+        Path expectedRoot = corpusCase.dir.resolve(CorpusCase.EXPECTED)
+        edits.each { GoldenEdit edit ->
+            boolean exists = Files.exists(edit.path, LinkOption.NOFOLLOW_LINKS)
+            if (edit.kind == GoldenEditKind.PRUNE_EMPTY_PARENT) {
+                if (exists && Files.isSymbolicLink(edit.path)) {
+                    String relative = relativePath(corpusCase, edit.path)
+                    throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${edit.file} because destination parent ${relative} is a symbolic link".toString())
+                }
+                if (Files.isDirectory(edit.path, LinkOption.NOFOLLOW_LINKS)) {
+                    preflightParents(corpusCase, language, edit.path, edit.file, expectedRoot)
+                }
+                return
+            }
+            if (edit.kind == GoldenEditKind.DELETE && !exists) {
+                return
+            }
+            String relative = relativePath(corpusCase, edit.path)
+            if (exists && Files.isSymbolicLink(edit.path)) {
+                throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${edit.file} because destination ${relative} is a symbolic link".toString())
+            }
+            if (exists && Files.isDirectory(edit.path, LinkOption.NOFOLLOW_LINKS)) {
+                throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${edit.file} because destination ${relative} is a directory".toString())
+            }
+            if (exists && !Files.isRegularFile(edit.path, LinkOption.NOFOLLOW_LINKS)) {
+                throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${edit.file} because destination ${relative} is not a regular file".toString())
+            }
+            preflightParents(corpusCase, language, edit.path, edit.file, expectedRoot)
+        }
+    }
+
+    private static void preflightParents(CorpusCase corpusCase, Language language, Path destination, String file, Path expectedRoot) {
+        Path parent = destination.parent
+        while (parent != null && parent.startsWith(expectedRoot)) {
+            boolean exists = Files.exists(parent, LinkOption.NOFOLLOW_LINKS)
+            if (exists && Files.isSymbolicLink(parent)) {
+                String relative = relativePath(corpusCase, parent)
+                throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${file} because destination parent ${relative} is a symbolic link".toString())
+            }
+            if (exists && !Files.isDirectory(parent, LinkOption.NOFOLLOW_LINKS)) {
+                String relative = relativePath(corpusCase, parent)
+                throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${file} because destination parent ${relative} is not a directory".toString())
+            }
+            if (parent.equals(expectedRoot)) {
+                break
+            }
+            parent = parent.parent
+        }
+    }
+
+    private static String relativePath(CorpusCase corpusCase, Path path) {
+        return corpusCase.dir.relativize(path).toString().replace(File.separatorChar, '/' as char)
+    }
+
+    private static void apply(List<GoldenEdit> edits) {
+        List<Path> pruneParents = []
+        edits.each { GoldenEdit edit ->
+            if (edit.kind == GoldenEditKind.WRITE) {
+                Files.createDirectories(edit.path.parent)
+                Files.writeString(edit.path, edit.text, StandardCharsets.UTF_8)
+            } else if (edit.kind == GoldenEditKind.DELETE) {
+                Files.deleteIfExists(edit.path)
+            } else if (!pruneParents.contains(edit.path)) {
+                pruneParents.add(edit.path)
+            }
+        }
+        pruneParents.each { Path parent ->
+            if (Files.isDirectory(parent)) {
+                boolean empty
+                try (Stream<Path> children = Files.list(parent)) {
+                    empty = !children.findAny().isPresent()
+                }
+                if (empty) {
+                    Files.delete(parent)
+                }
+            }
         }
     }
 
@@ -374,7 +456,7 @@ final class CorpusRunner {
     }
 
     /** A refreshed base makes any equal language override redundant, even if that language was updated earlier. */
-    private static void deleteEquivalentOverrides(CorpusCase c, String file, String text) {
+    private static void planDeleteEquivalentOverrides(CorpusCase c, String file, String text, List<GoldenEdit> edits) {
         c.languages().each { Language language ->
             Path own = c.expectedPath(language, file)
             if (!Files.isRegularFile(own)) {
@@ -392,21 +474,7 @@ final class CorpusRunner {
                 return
             }
             if (equivalent) {
-                deleteExpectedOverride(c, language, file)
-            }
-        }
-    }
-
-    private static void deleteExpectedOverride(CorpusCase c, Language language, String file) {
-        Path own = c.expectedPath(language, file)
-        Files.deleteIfExists(own)
-        if (Files.isDirectory(own.parent)) {
-            boolean empty
-            try (Stream<Path> children = Files.list(own.parent)) {
-                empty = !children.findAny().isPresent()
-            }
-            if (empty) {
-                Files.delete(own.parent)
+                planDeleteExpectedOverride(c, language, file, edits)
             }
         }
     }
