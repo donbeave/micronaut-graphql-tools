@@ -139,6 +139,10 @@ public final class InputErrorsScenario {
             return id.toString();
         }
 
+        public String tickets(List<UUID> ids) {
+            return ids.toString();
+        }
+
         public String blob(Map<String, Object> data) {
             return data.toString();
         }

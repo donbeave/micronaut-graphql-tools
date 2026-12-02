@@ -1,0 +1,8 @@
+{
+  login(input: { password: "secret" })
+  omitted: writeOnly(input: {})
+  explicitNull: writeOnly(input: { nickname: null })
+  given: writeOnly(input: { nickname: "n" })
+  nestedOmitted: writeOnlyNested(input: { address: { zip: "1" } })
+  nestedGiven: writeOnlyNested(input: { address: { city: "c", zip: "1" } })
+}

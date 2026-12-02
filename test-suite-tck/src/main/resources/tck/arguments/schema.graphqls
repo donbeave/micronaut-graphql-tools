@@ -43,6 +43,112 @@ input Crate {
   memo: String
 }
 
+input PriceSelection {
+  country: String!
+  currency: String
+}
+
+input GridInput {
+  blockTypes: [BlockType!]!
+  limit: Int
+  priceSelection: PriceSelection
+}
+
+input CreateSharedInput {
+  name: String!
+}
+
+input RenameSharedInput {
+  id: Int!
+  name: String!
+}
+
+input CreatePresenceInput {
+  name: String
+  email: String
+}
+
+input RenamePresenceInput {
+  name: String
+}
+
+input ExcludedInput {
+  name: String!
+}
+
+input LoginInput {
+  user: String
+  password: String
+}
+
+input PresenceProfile {
+  nickname: String
+}
+
+input WriteOnlyProfileInput {
+  nickname: String
+  address: WriteOnlyAddressInput
+}
+
+input WriteOnlyAddressInput {
+  city: String
+  zip: String
+}
+
+input TreeInput {
+  value: Int!
+  children: [TreeInput!]
+}
+
+input WeightInput {
+  name: String!
+  grams: Float
+  ratio: Float
+  count: Int!
+}
+
+input MixedInput {
+  label: String!
+  size: Int!
+  note: String
+  tag: String
+}
+
+input ScaledPoint {
+  x: Float!
+  y: Float!
+}
+
+enum BlockType {
+  BESTSELLERS
+  BANNERS
+}
+
+input GraphNode {
+  name: String!
+  edges: [GraphEdge!]
+}
+
+input GraphEdge {
+  weight: Int!
+  target: GraphNode
+}
+
+input ReverseNode {
+  name: String!
+  edges: [ReverseEdge!]
+}
+
+input ReverseEdge {
+  weight: Int!
+  target: ReverseNode
+}
+
+type Shop {
+  name: String!
+  prices(selections: [PriceSelection!]!): String!
+}
+
 extend type Query {
   scalars(text: String!, number: Int!, ratio: Float!, flag: Boolean!, id: ID!): String!
 
@@ -61,8 +167,35 @@ extend type Query {
   crate(crate: Crate!): String!
 
   window(first: Int!, offset: Int!, in: String!): String!
+  renamed(long: Int!, short: Int!): String!
+
+  selections(selections: [PriceSelection!]!): String!
+  matrix(rows: [[PriceSelection!]!]!): String!
+  colors(colors: [Color!]!): String!
+  uniqueSelections(selections: [PriceSelection!]!): String!
+  collectionSelections(selections: [PriceSelection!]!): String!
+  extendsSelections(selections: [PriceSelection!]!): String!
+  superSelections(selections: [PriceSelection!]!): String!
+  typedGrid(input: GridInput!): String!
+  shop: Shop!
+  graphNodeFirst(root: GraphNode!, edge: GraphEdge): String!
+  graphEdgeFirst(edge: ReverseEdge, root: ReverseNode!): String!
+  login(input: LoginInput!): String!
+  profile(profile: PresenceProfile): String!
+  writeOnly(input: WriteOnlyProfileInput!): String!
+  writeOnlyNested(input: WriteOnlyProfileInput!): String!
+  collections(tags: [String!]!, unique: [String!]!): String!
+  weigh(item: WeightInput!, extra: Float, exact: Float!): String!
+  mixedConstructor(input: MixedInput!): String!
+  tree(root: TreeInput!): String!
+  distance(point: ScaledPoint!): Float!
 }
 
 extend type Mutation {
   add(amount: Int!): Int!
+  createShared(input: CreateSharedInput!): String!
+  renameShared(input: RenameSharedInput!): String!
+  createSharedWithPresence(input: CreatePresenceInput!): String!
+  renameSharedWithPresence(input: RenamePresenceInput!): String!
+  createExcluded(input: ExcludedInput!): String!
 }

@@ -15,15 +15,22 @@
  */
 package example.tck
 
-import jakarta.inject.Singleton
+import graphql.schema.DataFetchingEnvironment
 import groovy.transform.CompileStatic
+import groovy.transform.EqualsAndHashCode
 import io.micronaut.context.annotation.Requires
 import io.micronaut.core.annotation.Introspected
 import io.micronaut.core.annotation.Nullable
-import io.micronaut.graphql.tools.input.ArgumentValue
+import io.micronaut.core.convert.ConversionContext
+import io.micronaut.core.convert.TypeConverter
 import io.micronaut.graphql.tools.annotation.GraphQLArgument
+import io.micronaut.graphql.tools.annotation.GraphQLIgnore
 import io.micronaut.graphql.tools.annotation.GraphQLInput
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
+import io.micronaut.graphql.tools.annotation.GraphQLType
+import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
+import io.micronaut.graphql.tools.input.ArgumentValue
+import jakarta.inject.Singleton
 
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -32,6 +39,217 @@ import java.util.concurrent.atomic.AtomicInteger
 @Introspected
 enum Color {
     RED, GREEN, BLUE
+}
+
+@Introspected
+enum BlockType {
+    BESTSELLERS, BANNERS
+}
+
+@CompileStatic
+@EqualsAndHashCode
+@GraphQLInput
+class PriceSelection {
+    String country
+    String currency
+}
+
+@CompileStatic
+@GraphQLInput
+class GridInput {
+    List<BlockType> blockTypes
+    Integer limit
+    PriceSelection priceSelection
+}
+
+@CompileStatic
+@GraphQLInput
+class SharedInput {
+    String name
+    Integer id
+}
+
+@CompileStatic
+@GraphQLInput
+class SharedArgumentInput {
+    ArgumentValue<String> name = ArgumentValue.ofNullable('unset')
+    ArgumentValue<String> email = ArgumentValue.ofNullable('unset')
+
+    String describe() {
+        return "name=${TckArgumentValueDescription.describe(name)} email=${TckArgumentValueDescription.describe(email)}".toString()
+    }
+}
+
+@CompileStatic
+@GraphQLInput
+class ExcludedInput {
+    String name
+    @GraphQLIgnore
+    String createdBy
+}
+
+@CompileStatic
+@GraphQLInput
+class LoginInput {
+    ArgumentValue<String> user = ArgumentValue.ofNullable('unset')
+    private String storedPassword
+
+    void setPassword(String password) {
+        storedPassword = password
+    }
+
+    boolean passwordStored() {
+        return storedPassword != null
+    }
+
+    String getSummary() {
+        throw new IllegalStateException('computed input getter must not be called')
+    }
+}
+
+@CompileStatic
+@GraphQLInput
+class PresenceProfile {
+    ArgumentValue<String> nickname = ArgumentValue.ofNullable('unset')
+}
+
+@CompileStatic
+@GraphQLInput
+class WriteOnlyProfileInput {
+    private ArgumentValue<String> storedNickname
+    private WriteOnlyAddressInput storedAddress
+
+    void setAddress(WriteOnlyAddressInput address) {
+        storedAddress = address
+    }
+
+    void setNickname(ArgumentValue<String> nickname) {
+        storedNickname = nickname
+    }
+
+    String nicknameState() {
+        return "nickname=${TckArgumentValueDescription.describe(storedNickname)}".toString()
+    }
+
+    String addressState() {
+        return "${storedAddress.cityState()} zip=$storedAddress.zip".toString()
+    }
+}
+
+@CompileStatic
+@GraphQLInput
+class WriteOnlyAddressInput {
+    private ArgumentValue<String> storedCity
+    String zip
+
+    void setCity(ArgumentValue<String> city) {
+        storedCity = city
+    }
+
+    String cityState() {
+        return "city=${TckArgumentValueDescription.describe(storedCity)}".toString()
+    }
+}
+
+@CompileStatic
+class TckArgumentValueDescription {
+    static String describe(ArgumentValue<String> value) {
+        if (value == null) {
+            return 'unset'
+        }
+        if (value.omitted) {
+            return 'omitted'
+        }
+        return value.isNull() ? 'null' : "value(${value.getRequired()})".toString()
+    }
+}
+
+@CompileStatic
+@GraphQLInput
+class GraphNode {
+    String name
+    List<GraphEdge> edges
+}
+
+@CompileStatic
+@GraphQLInput
+class GraphEdge {
+    int weight
+    GraphNode target
+}
+
+@CompileStatic
+@GraphQLInput
+class ReverseNode {
+    String name
+    List<ReverseEdge> edges
+}
+
+@CompileStatic
+@GraphQLInput
+class ReverseEdge {
+    int weight
+    ReverseNode target
+}
+
+@CompileStatic
+@GraphQLInput
+class TreeInput {
+    int value
+    List<TreeInput> children
+}
+
+@CompileStatic
+@GraphQLInput
+class WeightInput {
+    String name
+    Float grams
+    Double ratio
+    int count
+}
+
+@CompileStatic
+@GraphQLInput
+class MixedInput {
+    final String label
+    final int size
+    String note
+    private ArgumentValue<String> storedTag
+
+    MixedInput(String label, int size) {
+        this.label = label
+        this.size = size
+    }
+
+    void setTag(ArgumentValue<String> tag) {
+        storedTag = tag
+    }
+
+    String describe() {
+        return "${label} ${size} note=${note} tag=${TckArgumentValueDescription.describe(storedTag)}".toString()
+    }
+}
+
+@CompileStatic
+@GraphQLInput
+class ScaledPoint {
+    final double x
+    final double y
+
+    ScaledPoint(double x, double y) {
+        this.x = x
+        this.y = y
+    }
+}
+
+@CompileStatic
+@GraphQLType
+class Shop {
+    String name
+}
+
+interface RenamedArguments {
+    String renamed(@GraphQLArgument('long') Integer length, @GraphQLArgument('short') Integer width)
 }
 
 @CompileStatic
@@ -118,7 +336,7 @@ class Crate {
 @Singleton
 @GraphQLRootResolver
 @Requires(property = 'tck.scenario', value = 'arguments')
-class ArgumentsQueries {
+class ArgumentsQueries implements RenamedArguments {
 
     String scalars(String text, int number, double ratio, boolean flag, String id) {
         return "text=$text number=$number ratio=$ratio flag=$flag id=$id".toString()
@@ -158,9 +376,163 @@ class ArgumentsQueries {
     }
     // end::by-name[]
 
+    @Override
+    String renamed(Integer length, Integer width) {
+        return "long=$length short=$width".toString()
+    }
+
     String shape(Shape shape) {
         String points = shape.points.collect { "${it.x},${it.y}" }.join(';')
         return "name=$shape.name color=$shape.color points=$points note=$shape.note".toString()
+    }
+
+    String selections(List<PriceSelection> selections) {
+        return selections.collect { describe(it) }.join(' ')
+    }
+
+    String matrix(List<List<PriceSelection>> rows) {
+        return rows.collect { row -> '[' + row.collect { describe(it) }.join(', ') + ']' }.join(' ')
+    }
+
+    String colors(List<Color> colors) {
+        return colors.collect { "Color.$it" }.join(' ')
+    }
+
+    String uniqueSelections(Set<PriceSelection> selections) {
+        return "Set of ${selections.size()} ${selections.first().getClass().simpleName}".toString()
+    }
+
+    String collectionSelections(Collection<PriceSelection> selections) {
+        return "${selections.getClass().simpleName}:${selections.collect { it.country }.join(' ')}".toString()
+    }
+
+    String extendsSelections(List<PriceSelection> selections) {
+        return describe(selections.first())
+    }
+
+    String superSelections(List<PriceSelection> selections) {
+        return describe(selections.first())
+    }
+
+    String typedGrid(GridInput input) {
+        return "GridInput blockTypes=$input.blockTypes (${input.blockTypes.first().getClass().simpleName}) " +
+                "limit=$input.limit priceSelection=${describe(input.priceSelection)}".toString()
+    }
+
+    String login(LoginInput input) {
+        return "user=${TckArgumentValueDescription.describe(input.user)} password stored=${input.passwordStored()}".toString()
+    }
+
+    String profile(ArgumentValue<PresenceProfile> profile) {
+        if (profile.omitted) {
+            return 'profile=omitted'
+        }
+        if (profile.isNull()) {
+            return 'profile=null'
+        }
+        return "profile=value(nickname=${TckArgumentValueDescription.describe(profile.getRequired().nickname)})".toString()
+    }
+
+    String writeOnly(WriteOnlyProfileInput input) {
+        return input.nicknameState()
+    }
+
+    String writeOnlyNested(WriteOnlyProfileInput input) {
+        return input.addressState()
+    }
+
+    String collections(List<String> tags, Set<String> unique) {
+        tags.add('added')
+        return "${tags.getClass().simpleName} $tags ${unique.getClass().simpleName} $unique".toString()
+    }
+
+    String weigh(WeightInput item, Float extra, float exact) {
+        return "${item.name} ${item.grams} ${className(item.grams)} ${item.ratio} ${className(item.ratio)} ${item.count} | " +
+                "${extra} ${className(extra)} | ${exact} ${((Object) exact).class.simpleName}".toString()
+    }
+
+    String mixedConstructor(MixedInput input) {
+        return input.describe()
+    }
+
+    double distance(ScaledPoint point) {
+        return Math.sqrt(point.x * point.x + point.y * point.y)
+    }
+
+    String tree(TreeInput root) {
+        return showTree(root)
+    }
+
+    Shop shop() {
+        return new Shop(name: 'Main')
+    }
+
+    String graphNodeFirst(GraphNode root, GraphEdge edge) {
+        return "${show(root)} | ${show(edge)}".toString()
+    }
+
+    String graphEdgeFirst(ReverseEdge edge, ReverseNode root) {
+        return "${show(root)} | ${show(edge)}".toString()
+    }
+
+    private static String describe(PriceSelection selection) {
+        return "PriceSelection:$selection.country${selection.currency == null ? '' : '/' + selection.currency}".toString()
+    }
+
+    private static String show(GraphNode node) {
+        if (node.edges == null || node.edges.isEmpty()) {
+            return node.name
+        }
+        return "${node.name}[${node.edges.collect { show(it) }.join(',')}]".toString()
+    }
+
+    private static String show(GraphEdge edge) {
+        return edge.target == null ? edge.weight.toString() : "${edge.weight}->${show(edge.target)}".toString()
+    }
+
+    private static String show(ReverseNode node) {
+        if (node.edges == null || node.edges.isEmpty()) {
+            return node.name
+        }
+        return "${node.name}[${node.edges.collect { show(it) }.join(',')}]".toString()
+    }
+
+    private static String show(ReverseEdge edge) {
+        return edge.target == null ? edge.weight.toString() : "${edge.weight}->${show(edge.target)}".toString()
+    }
+
+    private static String className(Object value) {
+        return value == null ? 'null' : value.getClass().simpleName
+    }
+
+    private static String showTree(TreeInput node) {
+        return node.children == null || node.children.isEmpty() ? node.value.toString() :
+                "${node.value}(${node.children.collect { showTree(it) }.join(',')})".toString()
+    }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLTypeResolver(Shop)
+@Requires(property = 'tck.scenario', value = 'arguments')
+class ShopResolvers {
+    String prices(Shop shop, List<PriceSelection> selections, DataFetchingEnvironment environment) {
+        List<String> descriptions = selections.collect { PriceSelection selection ->
+            "PriceSelection:${selection.country}${selection.currency == null ? '' : '/' + selection.currency}".toString()
+        }
+        return "${shop.name}: ${descriptions.join(' ')}:${environment.fieldDefinition.name}".toString()
+    }
+}
+
+@CompileStatic
+@Singleton
+@Requires(property = 'tck.scenario', value = 'arguments')
+class ScaledPointConverter implements TypeConverter<Map, ScaledPoint> {
+    @Override
+    Optional<ScaledPoint> convert(Map values, Class<ScaledPoint> targetType, ConversionContext context) {
+        Number x = (Number) values.get('x')
+        Number y = (Number) values.get('y')
+        return Optional.of(new ScaledPoint(x.doubleValue() * 10, y.doubleValue() * 10))
     }
 }
 
@@ -174,6 +546,26 @@ class ArgumentsMutations {
 
     int add(int amount) {
         return total.addAndGet(amount)
+    }
+
+    String createShared(SharedInput input) {
+        return input.name
+    }
+
+    String createSharedWithPresence(SharedArgumentInput input) {
+        return input.describe()
+    }
+
+    String renameShared(SharedInput input) {
+        return "${input.id}:${input.name}".toString()
+    }
+
+    String renameSharedWithPresence(SharedArgumentInput input) {
+        return input.describe()
+    }
+
+    String createExcluded(ExcludedInput input) {
+        return input.name
     }
 }
 
