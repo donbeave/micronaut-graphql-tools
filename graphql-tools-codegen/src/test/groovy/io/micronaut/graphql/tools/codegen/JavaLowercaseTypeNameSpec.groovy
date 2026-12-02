@@ -71,15 +71,15 @@ class JavaLowercaseTypeNameSpec extends Specification {
     def "a mapped nested class keeps its enclosing type and compiles"() {
         given:
         def files = generateSchema('scalar Date\ntype Pet { born: Date! }\n', Options.builder().packageName('com.example')
-                .nullableAnnotation('').typeMappings([Date: 'com.example.Container.Nested']).build())
-        files += new GeneratedFile('com/example/Container.java', '''package com.example;
+                .nullableAnnotation('').typeMappings([Date: 'com.example.model.Container.Nested']).build())
+        files += new GeneratedFile('com/example/model/Container.java', '''package com.example.model;
 public final class Container {
     public static final class Nested {}
 }
 ''')
 
         expect:
-        files.find { it.path() == 'com/example/model/Pet.java' }.content().contains('Nested born')
+        files.find { it.path() == 'com/example/model/Pet.java' }.content().contains('Container.Nested born')
         new JavaInMemoryCompiler().assertCompiles(files)
     }
 
