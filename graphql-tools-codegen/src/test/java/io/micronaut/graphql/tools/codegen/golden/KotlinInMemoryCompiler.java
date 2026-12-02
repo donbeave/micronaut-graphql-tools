@@ -115,6 +115,7 @@ public final class KotlinInMemoryCompiler implements InMemoryCompiler {
             try (URLClassLoader loader = new URLClassLoader(new URL[]{classes.toUri().toURL()}, getClass().getClassLoader())) {
                 Class<?> loaded = loader.loadClass(className);
                 loaded.getDeclaredConstructors();
+                loaded.getDeclaredMethods();
                 return loaded;
             }
         } catch (IOException e) {
