@@ -26,8 +26,10 @@ import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec
 import io.micronaut.http.HttpHeaders
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpResponse
+import io.micronaut.http.HttpStatus
 import io.micronaut.http.MutableHttpRequest
 import io.micronaut.http.client.HttpClient
+import io.micronaut.http.client.exceptions.HttpClientResponseException
 import org.reactivestreams.Publisher
 import org.reactivestreams.Subscriber
 import org.reactivestreams.Subscription
@@ -161,6 +163,33 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         completion << ['value', 'timeout']
     }
 
+    @Unroll
+    void "a session stores cookies from a late #responseKind response"() {
+        given:
+        def publisher = new DelayedPublisher()
+        def transport = Mock(HttpClient)
+        def requests = []
+        2 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> { HttpRequest<?> httpRequest, Argument body, Argument error ->
+            requests.add(httpRequest)
+            requests.size() == 1 ? publisher : new CompletePublisher()
+        }
+        def session = client(transport).newSession()
+
+        when:
+        CompletableFuture<?> future = session.executeAsync(request('Lookup', OperationType.QUERY))
+        boolean completed = future.complete(null)
+        publisher.respond('sid=abc; Path=/graphql', responseKind == 'HTTP error')
+        session.executeAsync(request('Lookup', OperationType.QUERY)).join()
+
+        then:
+        completed
+        requests.size() == 2
+        requests[1].headers.get(HttpHeaders.COOKIE) == 'sid=abc'
+
+        where:
+        responseKind << ['success', 'HTTP error']
+    }
+
     private DefaultGraphQLHttpClient client(HttpClient transport, ClientRequestObserver... observers) {
         new DefaultGraphQLHttpClient(transport, codec, '/graphql', '/graphql', observers)
     }
@@ -227,6 +256,20 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
 
         void respond() {
             subscriber.onNext(HttpResponse.ok('{"data":{"a":1}}'.getBytes(StandardCharsets.UTF_8)))
+            subscriber.onComplete()
+        }
+
+        void respond(String setCookie, boolean error = false) {
+            byte[] body = '{"data":{"a":1}}'.getBytes(StandardCharsets.UTF_8)
+            HttpResponse<byte[]> response = error
+                    ? HttpResponse.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body)
+                    : HttpResponse.ok(body)
+            response.header(HttpHeaders.SET_COOKIE, setCookie)
+            if (error) {
+                subscriber.onError(new HttpClientResponseException('late response failure', response))
+            } else {
+                subscriber.onNext(response)
+            }
             subscriber.onComplete()
         }
     }
