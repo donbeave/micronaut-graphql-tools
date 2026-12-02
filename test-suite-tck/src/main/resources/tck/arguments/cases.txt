@@ -12,6 +12,8 @@ introspection-enum
 introspection-roots
 inputs-constructor
 inputs-constructor-nested
+inputs-constructor-nullable-component
+inputs-constructor-nested-variable
 by-name
 window-by-name
 argument-contract

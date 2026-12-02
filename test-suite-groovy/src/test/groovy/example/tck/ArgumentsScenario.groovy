@@ -353,6 +353,34 @@ class Crate {
 // end::nested-constructor-input[]
 
 @CompileStatic
+@GraphQLInput
+class PlainInput {
+    final String name
+    final int count
+    final Integer limit
+
+    PlainInput(String name, int count, Integer limit) {
+        this.name = name
+        this.count = count
+        this.limit = limit
+    }
+}
+
+@CompileStatic
+@GraphQLInput
+class NestedPartsInput {
+    final Part first
+    final List<Part> parts
+    final ArgumentValue<String> memo
+
+    NestedPartsInput(Part first, List<Part> parts, ArgumentValue<String> memo) {
+        this.first = first
+        this.parts = parts
+        this.memo = memo
+    }
+}
+
+@CompileStatic
 @Singleton
 @GraphQLRootResolver
 @Requires(property = 'tck.scenario', value = 'arguments')
@@ -388,6 +416,15 @@ class ArgumentsQueries implements RenamedArguments {
     String crate(Crate crate) {
         String parts = crate.parts.collect { "${it.name}:${presence(it.note)}" }.join(', ')
         return "label=$crate.label dimensions=$crate.dimensions.width unit=${presence(crate.dimensions.unit)} parts=[$parts] memo=${presence(crate.memo)}".toString()
+    }
+
+    String plain(PlainInput input) {
+        return "$input.name $input.count $input.limit".toString()
+    }
+
+    String nestedParts(NestedPartsInput input) {
+        String parts = input.parts.collect { "${it.name}:${presence(it.note)}" }.join(', ')
+        return "first=${input.first.name}:${presence(input.first.note)} parts=[$parts] memo=${presence(input.memo)}".toString()
     }
 
     // tag::by-name[]

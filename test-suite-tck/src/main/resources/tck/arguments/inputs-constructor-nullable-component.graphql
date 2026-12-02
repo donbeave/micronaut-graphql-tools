@@ -1,0 +1,5 @@
+{
+  given: plain(input: {name: "a", count: 2, limit: 3})
+  omitted: plain(input: {name: "b", count: 1})
+  explicitNull: plain(input: {name: "c", count: 1, limit: null})
+}

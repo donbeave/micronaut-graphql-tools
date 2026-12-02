@@ -43,6 +43,18 @@ input Crate {
   memo: String
 }
 
+input PlainInput {
+  name: String!
+  count: Int!
+  limit: Int
+}
+
+input NestedPartsInput {
+  first: Part!
+  parts: [Part!]!
+  memo: String
+}
+
 input PriceSelection {
   country: String!
   currency: String
@@ -168,6 +180,8 @@ extend type Query {
   stock(stock: Stock!): String!
 
   crate(crate: Crate!): String!
+  plain(input: PlainInput!): String!
+  nestedParts(input: NestedPartsInput!): String!
 
   window(first: Int!, offset: Int!, in: String!): String!
   renamed(long: Int!, short: Int!): String!

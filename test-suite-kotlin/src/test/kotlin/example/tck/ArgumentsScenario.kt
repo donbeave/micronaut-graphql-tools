@@ -220,6 +220,12 @@ data class Crate(
 )
 // end::nested-constructor-input[]
 
+@GraphQLInput
+data class PlainInput(val name: String, val count: Int, val limit: Int?)
+
+@GraphQLInput
+data class NestedPartsInput(val first: Part, val parts: List<Part>, val memo: ArgumentValue<String>)
+
 @Singleton
 @GraphQLRootResolver
 @Requires(property = "tck.scenario", value = "arguments")
@@ -247,6 +253,13 @@ class ArgumentsQueries : RenamedArguments {
     fun crate(crate: Crate): String =
         "label=${crate.label} dimensions=${crate.dimensions.width} unit=${presence(crate.dimensions.unit)} " +
             "parts=${crate.parts.joinToString(", ", "[", "]") { "${it.name}:${presence(it.note)}" }} memo=${presence(crate.memo)}"
+
+    fun plain(input: PlainInput): String = "${input.name} ${input.count} ${input.limit}"
+
+    fun nestedParts(input: NestedPartsInput): String =
+        "first=${input.first.name}:${presence(input.first.note)} " +
+            "parts=${input.parts.joinToString(", ", "[", "]") { "${it.name}:${presence(it.note)}" }} " +
+            "memo=${presence(input.memo)}"
 
     // tag::by-name[]
     fun window(@GraphQLArgument("in") scope: String, offset: Int, first: Int): String =

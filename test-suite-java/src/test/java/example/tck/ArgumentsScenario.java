@@ -523,6 +523,14 @@ public final class ArgumentsScenario {
     }
     // end::nested-constructor-input[]
 
+    @GraphQLInput
+    public record PlainInput(String name, int count, Integer limit) {
+    }
+
+    @GraphQLInput
+    public record NestedPartsInput(Part first, List<Part> parts, ArgumentValue<String> memo) {
+    }
+
     @Singleton
     @GraphQLRootResolver
     @Requires(property = "tck.scenario", value = "arguments")
@@ -561,6 +569,17 @@ public final class ArgumentsScenario {
                     .collect(Collectors.joining(", ", "[", "]"));
             return "label=" + crate.label() + " dimensions=" + crate.dimensions().width() + " unit="
                     + presence(crate.dimensions().unit()) + " parts=" + parts + " memo=" + presence(crate.memo());
+        }
+
+        public String plain(PlainInput input) {
+            return input.name() + " " + input.count() + " " + input.limit();
+        }
+
+        public String nestedParts(NestedPartsInput input) {
+            String parts = input.parts().stream().map(part -> part.name() + ":" + presence(part.note()))
+                    .collect(Collectors.joining(", ", "[", "]"));
+            return "first=" + input.first().name() + ":" + presence(input.first().note()) + " parts=" + parts
+                    + " memo=" + presence(input.memo());
         }
 
         // tag::by-name[]
