@@ -110,9 +110,13 @@ public final class CompileTimeBudget {
                 }
                 // a clean build with the checks on stays within 1.25 times the same build with the checks off (integers: 4 * on <= 5 * off),
                 // unless the difference is within the timer noise of CLEAN_RATIO_SLACK_MS
-                if (edit.equals("clean") && on != null && off != null && 4 * on > 5 * off && on - off > CLEAN_RATIO_SLACK_MS) {
-                    violations.add(sample + "-clean-on: " + on + " ms is more than 1.25 times the " + off + " ms of the checks-off build and more than "
-                            + CLEAN_RATIO_SLACK_MS + " ms above it");
+                if (edit.equals("clean")) {
+                    if (off == null) {
+                        violations.add(sample + "-clean-off: not measured");
+                    } else if (on != null && 4 * on > 5 * off && on - off > CLEAN_RATIO_SLACK_MS) {
+                        violations.add(sample + "-clean-on: " + on + " ms is more than 1.25 times the " + off
+                                + " ms of the checks-off build and more than " + CLEAN_RATIO_SLACK_MS + " ms above it");
+                    }
                 }
             }
         }

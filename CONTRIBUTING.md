@@ -1,12 +1,12 @@
 # Contributing Code or Documentation to Micronaut GraphQL Tools
 
-This is not an official Micronaut module yet. It lives in `donbeave/micronaut-graphql-tools` and is intended for later contribution to the Micronaut Foundation.
+This is not an official Micronaut module yet. It lives in `tailrocks/micronaut-graphql-tools` and is intended for later contribution to the Micronaut Foundation.
 
 Contributions are accepted under the [Developer Certificate of Origin (DCO)](https://developercertificate.org/). Sign off each commit with `git commit -s`, which adds a `Signed-off-by` line to the commit message. Commits without a `Signed-off-by` line cannot be accepted.
 
 ## Finding Issues to Work on
 
-Open issues are listed at [donbeave/micronaut-graphql-tools/issues](https://github.com/donbeave/micronaut-graphql-tools/issues). Look for issues labelled [help wanted](https://github.com/donbeave/micronaut-graphql-tools/issues?q=is%3Aopen+is%3Aissue+label%3A%22help+wanted%22) or [good first issue](https://github.com/donbeave/micronaut-graphql-tools/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22).
+Open issues are listed at [tailrocks/micronaut-graphql-tools/issues](https://github.com/tailrocks/micronaut-graphql-tools/issues). Look for issues labelled [help wanted](https://github.com/tailrocks/micronaut-graphql-tools/issues?q=is%3Aopen+is%3Aissue+label%3A%22help+wanted%22) or [good first issue](https://github.com/tailrocks/micronaut-graphql-tools/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22).
 
 ## JDK Setup
 
