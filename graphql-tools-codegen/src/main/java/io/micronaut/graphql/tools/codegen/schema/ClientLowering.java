@@ -63,9 +63,12 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The rules of client mode: they assemble the operation documents, validate them against the schema and lower them into the
@@ -104,6 +107,8 @@ final class ClientLowering {
     private static final String FRAGMENT_CLASS_DOCS = "A fragment, shared by every operation that spreads it: it is read from the object of the selection that spreads it.";
     private static final String READER = "Reader";
     private static final Set<String> READER_TYPES = Set.of("Wire", "Reader", FRAGMENTS);
+    private static final Comparator<FragmentModel> FRAGMENT_MODEL_ORDER =
+            Comparator.comparing(FragmentModel::fragment).thenComparing(FragmentModel::path);
 
     private final Lowering lowering;
     // the path of each operation document relative to its own directory, by its origin: the directory is the package of a request class
@@ -119,6 +124,10 @@ final class ClientLowering {
     // the fragments with __typename injected, one instance for each name, so that the selections of two operations that spread a
     // fragment are the same nodes
     private final Map<String, FragmentDefinition> canonical = new TreeMap<>();
+    private final Set<String> fragmentPaths = new HashSet<>();
+    private final Map<String, List<FragmentModel>> fragmentModels = new HashMap<>();
+    private final Map<FragmentModel, String> renamedFragmentModels;
+    private String fragmentOwner;
     private final Map<String, Interface> fragmentInterfaces = new HashMap<>();
     private final Map<String, io.micronaut.graphql.tools.codegen.ir.client.FragmentDefinition> fragmentNodes = new TreeMap<>();
     private final List<OperationDocument> operations = new ArrayList<>();
@@ -140,13 +149,14 @@ final class ClientLowering {
     // the abstract type of the fragment whose member is walked, for the conditions that apply to every member of it
     private String rootScope;
 
-    ClientLowering(Lowering lowering, MergedSchema schema, List<Diagnostic> diagnostics) {
+    ClientLowering(Lowering lowering, MergedSchema schema, List<Diagnostic> diagnostics, Map<FragmentModel, String> renamedFragmentModels) {
         this.lowering = lowering;
         this.schema = schema;
         this.diagnostics = diagnostics;
         this.options = lowering.options();
         this.modelPackage = options.effectiveModelPackage();
         this.fragmentPackage = options.effectiveFragmentPackage();
+        this.renamedFragmentModels = renamedFragmentModels;
         this.home = modelPackage;
         // the styles that nest the types of an operation in its request class and read the whole data object
         this.nesting = options.clientStyle() == ClientStyle.APOLLO_LEGACY;
@@ -170,6 +180,9 @@ final class ClientLowering {
         }
         // an operation that failed does not stop the checks of the others: the IR is dropped when a diagnostic is an error
         assembled.forEach((operation, one) -> one.fragments().forEach(canonical::putIfAbsent));
+        if (!nesting && renamedFragmentModels.isEmpty()) {
+            canonical.keySet().forEach(name -> fragmentPaths.add(name.toLowerCase(Locale.ROOT)));
+        }
         assembled.forEach(this::operation);
         checkInterfaceMethods();
         closeInputs();
@@ -649,7 +662,7 @@ final class ClientLowering {
             Origin at = originOf(group.nodes.get(0), pending.origin());
             Names child = null;
             if (composite) {
-                child = named(baseName(definition.getType()), path + capitalize(group.key));
+                child = fragmentModelName(baseName(definition.getType()), path + capitalize(group.key));
                 children.add(new Pending(child, path + capitalize(group.key), baseName(definition.getType()), selections(group), at));
             }
             TypeRef fieldType = fieldType(pending.typeName(), group, definition, child);
@@ -657,8 +670,8 @@ final class ClientLowering {
             fields.add(field(group, definition, fieldType, at));
         }
         Map<String, Names> memberNames = new LinkedHashMap<>();
-        variants.keySet().forEach(variant -> memberNames.put(variant, named(variant, path + variant)));
-        Names other = named(pending.typeName(), path + OTHER);
+        variants.keySet().forEach(variant -> memberNames.put(variant, fragmentModelName(variant, path + variant)));
+        Names other = fragmentModelName(pending.typeName(), path + OTHER);
         List<Names> members = new ArrayList<>(memberNames.values());
         members.add(other);
         abstractTypes.add(new AbstractType(union ? AbstractType.Kind.UNION : AbstractType.Kind.INTERFACE, names, Docs.NONE, fields,
@@ -792,16 +805,19 @@ final class ClientLowering {
         }
         Scope outer = scope;
         String outerHome = home;
+        String outerFragment = fragmentOwner;
         home = fragmentPackage;
         try {
             if (nesting) {
                 return newFragmentClass(name);
             }
             scope = null;
+            fragmentOwner = name;
             return newFragmentInterface(name);
         } finally {
             scope = outer;
             home = outerHome;
+            fragmentOwner = outerFragment;
         }
     }
 
@@ -879,7 +895,7 @@ final class ClientLowering {
             boolean composite = definition != null && composite(definition.getType());
             Names child = null;
             if (composite) {
-                child = named(baseName(definition.getType()), name + capitalize(group.key));
+                child = fragmentModelName(baseName(definition.getType()), name + capitalize(group.key));
                 pending.add(new Pending(child, name + capitalize(group.key), baseName(definition.getType()), selections(group), at));
             }
             TypeRef type = fieldType(condition, group, definition, child);
@@ -1126,6 +1142,48 @@ final class ClientLowering {
         return new Names(sdlName, packageName, options.typeNamePrefix() + path + options.typeNameSuffix());
     }
 
+    private Names fragmentModelName(String sdlName, String path) {
+        if (fragmentOwner == null) {
+            return named(sdlName, path);
+        }
+        if (!renamedFragmentModels.isEmpty()) {
+            return named(sdlName, renamedFragmentModels.getOrDefault(new FragmentModel(fragmentOwner, path), path));
+        }
+        fragmentModels.computeIfAbsent(path.toLowerCase(Locale.ROOT), ignored -> new ArrayList<>(1))
+                .add(new FragmentModel(fragmentOwner, path));
+        return named(sdlName, path);
+    }
+
+    Map<FragmentModel, String> fragmentModelRenames(Stream<String> occupiedNames) {
+        Set<FragmentModel> colliding = new HashSet<>();
+        fragmentModels.forEach((path, models) -> {
+            if (fragmentPaths.contains(path)) {
+                colliding.addAll(models);
+            } else if (models.size() > 1 && models.stream().map(FragmentModel::fragment).distinct().count() == models.size()) {
+                // Each model has a distinct owner. The first fragment keeps the original name.
+                models.stream().sorted(FRAGMENT_MODEL_ORDER).skip(1).forEach(colliding::add);
+            }
+        });
+        if (colliding.isEmpty()) {
+            return Map.of();
+        }
+        Set<String> occupied = occupiedNames.collect(Collectors.toCollection(HashSet::new));
+        if (options.generateInterface()) {
+            occupied.add((options.packageName() + "." + options.clientInterface()).toLowerCase(Locale.ROOT));
+        }
+        Map<FragmentModel, String> renames = new HashMap<>();
+        List<FragmentModel> ordered = colliding.stream().sorted(FRAGMENT_MODEL_ORDER).toList();
+        for (FragmentModel model : ordered) {
+            int counter = 1;
+            String path;
+            do {
+                path = model.path() + counter++;
+            } while (!occupied.add(named(model.fragment(), path, fragmentPackage).qualifiedName().toLowerCase(Locale.ROOT)));
+            renames.put(model, path);
+        }
+        return renames;
+    }
+
     // a type of the operation in a nested style: a nested type of the request class
     private Names nestedName(String sdlName, String simple) {
         Names request = scope.request();
@@ -1144,7 +1202,7 @@ final class ClientLowering {
 
     // the type of a selection that has a selection set: below a request class, the name of its response key
     private Names childName(String sdlName, String path, String key, FieldDefinition definition) {
-        return scope == null ? named(sdlName, path) : nestedType(sdlName, LegacyNames.typeName(key, isList(definition.getType())));
+        return scope == null ? fragmentModelName(sdlName, path) : nestedType(sdlName, LegacyNames.typeName(key, isList(definition.getType())));
     }
 
     private static boolean isList(Type<?> type) {
@@ -1202,6 +1260,9 @@ final class ClientLowering {
      */
     record Result(List<OperationDocument> operations, List<io.micronaut.graphql.tools.codegen.ir.client.FragmentDefinition> fragments,
                   List<ModelType> models, List<AbstractType> abstractTypes, Set<String> reached) {
+    }
+
+    record FragmentModel(String fragment, String path) {
     }
 
     // what an interface says about a response key: its type, the generated type of its selection, and the nodes of that selection
