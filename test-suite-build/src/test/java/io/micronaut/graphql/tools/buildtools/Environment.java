@@ -29,6 +29,7 @@ final class Environment {
     static final String MICRONAUT_PLATFORM = property("sample.micronaut.platform");
     static final String MICRONAUT_GRADLE_PLUGIN = property("sample.micronaut-gradle-plugin");
     static final String KOTLIN = property("sample.kotlin");
+    static final String APOLLO_KOTLIN = property("sample.apollo-kotlin");
     static final String KSP = property("sample.ksp");
     static final String GROOVY = property("sample.groovy");
 

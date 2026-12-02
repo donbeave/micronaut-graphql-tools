@@ -83,6 +83,7 @@ final class GradleSample {
                 "micronautPlatformVersion=" + Environment.MICRONAUT_PLATFORM,
                 "micronautGradlePluginVersion=" + Environment.MICRONAUT_GRADLE_PLUGIN,
                 "kotlinVersion=" + Environment.KOTLIN,
+                "apolloKotlinVersion=" + Environment.APOLLO_KOTLIN,
                 "kspVersion=" + Environment.KSP,
                 "groovyVersion=" + Environment.GROOVY,
                 "sampleBuildCache=" + cache.toAbsolutePath().toString().replace('\\', '/'),

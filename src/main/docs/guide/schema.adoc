@@ -1,4 +1,77 @@
+:repo: https://github.com/{githubSlug}/blob/master
+
 Without a `TypeDefinitionRegistry` bean the library reads the schema files of `micronaut.graphql.tools.schema.locations` at startup, merges them and binds the result. No factory is needed.
+
+== Export the bound schema
+
+The bound schema includes the type definitions, runtime resolver bindings and schema customizers of the application. The Gradle
+plugin exports it after the main classes are built, by starting the Micronaut application context on the runtime class path:
+
+[source,shell]
+----
+./gradlew exportGraphQLSchema
+----
+
+The task writes `build/graphql-schema/schema.graphqls` and `build/graphql-schema/introspection.json`. The SDL includes directive
+definitions and their applications. The introspection file is the standard response object with the schema below `data.__schema`,
+with object keys and named entries in a stable order.
+
+The Maven plugin provides the `export-schema` goal in the `process-classes` phase. It writes the same files below
+`target/graphql-schema/`; set `micronaut.graphql.tools.schema.export.output.directory` to choose another output directory,
+`micronaut.graphql.tools.schema.export.skip` to skip it, or `micronaut.graphql.tools.schema.export.java.executable` to select
+the JVM when the compiler uses a toolchain that differs from Maven's active JDK toolchain. By default, the goal uses the active
+Maven JDK toolchain, then falls back to the JVM running Maven.
+
+The Gradle preparation task and Maven goal remove the previous schema and introspection files before starting the exporter.
+Failures before that cleanup starts, such as Gradle configuration or compilation, Maven compilation or runtime classpath
+resolution, or an earlier Maven phase, can leave files from the previous export. A successful current export is the signal that
+the files reflect the current runtime configuration.
+
+Apollo Kotlin accepts SDL schema files and JSON introspection schema files through `schemaFiles`. Keep the Apollo client and the
+schema-producing application in separate Gradle projects: exporting the schema waits for the application classes, while Apollo
+code generation supplies sources to the client classes. The sample includes both projects in the root `settings.gradle.kts`:
+
+[source,kotlin]
+----
+include("application", "client")
+----
+
+In `application/build.gradle.kts`, apply the Micronaut and GraphQL Tools plugins. This project owns the schema and the
+`exportGraphQLSchema` task:
+
+[source,kotlin]
+----
+plugins {
+    id("io.micronaut.library")
+    id("io.micronaut.graphql.tools")
+}
+----
+
+In `client/build.gradle.kts`, apply Kotlin and Apollo, read the exported file from the application project, and order source
+generation after the export task:
+
+[source,kotlin]
+----
+plugins {
+    id("org.jetbrains.kotlin.jvm")
+    id("com.apollographql.apollo")
+}
+
+apollo {
+    service("service") {
+        packageName.set("example.graphql")
+        schemaFiles.from(rootProject.layout.projectDirectory.file("application/build/graphql-schema/introspection.json"))
+    }
+}
+
+tasks.named("generateServiceApolloSources") {
+    dependsOn(":application:exportGraphQLSchema")
+}
+----
+
+The sample build files show this layout in context: link:{repo}/test-suite-build/samples/schema-export-gradle/settings.gradle.kts[root settings],
+link:{repo}/test-suite-build/samples/schema-export-gradle/application/build.gradle.kts[application build], and
+link:{repo}/test-suite-build/samples/schema-export-gradle/client/build.gradle.kts[client build].
 
 == Locations
 

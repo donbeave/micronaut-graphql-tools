@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   The descriptor of the plugin, written by hand: the plugin does not use maven-plugin-plugin, so nothing generates it from the
-  annotations of GenerateMojo. @version@ is replaced by the version of the build. PluginDescriptorSpec fails when a parameter here
-  differs from an @Parameter of the mojo, or from a component of Options, in name, type, default or property.
+  goal annotations. @version@ is replaced by the version of the build. The descriptor specs fail when a parameter here differs
+  from an @Parameter of its mojo, or from a component of Options for the generate goal, in name, type, default or property.
 -->
 <plugin>
   <name>Micronaut GraphQL Tools Maven Plugin</name>
-  <description>Generates Java, Kotlin or Groovy sources from GraphQL schema files.</description>
+  <description>Generates sources from GraphQL schema files, verifies the compiled application, and exports the bound schema.</description>
   <groupId>io.micronaut.graphql.tools</groupId>
   <artifactId>micronaut-graphql-tools-maven-plugin</artifactId>
   <version>@version@</version>
@@ -546,6 +546,73 @@
         <duplicateTypes implementation="java.lang.String" default-value="ERROR">${micronaut.graphql.tools.codegen.duplicate.types}</duplicateTypes>
         <duplicateOperations implementation="java.lang.String" default-value="ERROR">${micronaut.graphql.tools.codegen.duplicate.operations}</duplicateOperations>
         <deprecatedRequiredInputs implementation="java.lang.String" default-value="ERROR">${micronaut.graphql.tools.codegen.deprecated.required.inputs}</deprecatedRequiredInputs>
+      </configuration>
+    </mojo>
+    <mojo>
+      <goal>export-schema</goal>
+      <description>Starts the application context and exports the bound GraphQL schema as SDL and introspection JSON.</description>
+      <requiresDependencyResolution>runtime</requiresDependencyResolution>
+      <requiresDirectInvocation>false</requiresDirectInvocation>
+      <requiresProject>true</requiresProject>
+      <requiresReports>false</requiresReports>
+      <aggregator>false</aggregator>
+      <requiresOnline>false</requiresOnline>
+      <inheritedByDefault>true</inheritedByDefault>
+      <phase>process-classes</phase>
+      <implementation>io.micronaut.graphql.tools.maven.ExportSchemaMojo</implementation>
+      <language>java</language>
+      <instantiationStrategy>per-lookup</instantiationStrategy>
+      <executionStrategy>once-per-session</executionStrategy>
+      <threadSafe>true</threadSafe>
+      <parameters>
+        <parameter>
+          <name>project</name>
+          <type>org.apache.maven.project.MavenProject</type>
+          <required>true</required>
+          <editable>false</editable>
+          <description>The project whose runtime class path starts the application context.</description>
+        </parameter>
+        <parameter>
+          <name>session</name>
+          <type>org.apache.maven.execution.MavenSession</type>
+          <required>true</required>
+          <editable>false</editable>
+          <description>The active Maven session used to resolve the build-context JDK toolchain.</description>
+        </parameter>
+        <parameter>
+          <name>javaExecutable</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The Java executable to use when the compiler has a toolchain that differs from the active Maven toolchain.</description>
+        </parameter>
+        <parameter>
+          <name>outputDirectory</name>
+          <type>java.io.File</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The directory that receives the SDL and introspection JSON files.</description>
+        </parameter>
+        <parameter>
+          <name>skip</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether to skip schema export.</description>
+        </parameter>
+      </parameters>
+      <requirements>
+        <requirement>
+          <role>org.apache.maven.toolchain.ToolchainManager</role>
+          <field-name>toolchainManager</field-name>
+        </requirement>
+      </requirements>
+      <configuration>
+        <project implementation="org.apache.maven.project.MavenProject">${project}</project>
+        <session implementation="org.apache.maven.execution.MavenSession">${session}</session>
+        <javaExecutable implementation="java.lang.String">${micronaut.graphql.tools.schema.export.java.executable}</javaExecutable>
+        <outputDirectory implementation="java.io.File" default-value="${project.build.directory}/graphql-schema">${micronaut.graphql.tools.schema.export.output.directory}</outputDirectory>
+        <skip implementation="boolean" default-value="false">${micronaut.graphql.tools.schema.export.skip}</skip>
       </configuration>
     </mojo>
     <mojo>
