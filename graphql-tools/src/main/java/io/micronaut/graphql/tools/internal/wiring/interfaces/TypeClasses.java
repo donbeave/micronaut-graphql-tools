@@ -109,7 +109,15 @@ final class TypeClasses {
     // is assignable from are its permitted subclasses that can be a member; no reflective lookup of the permits clause
     @Nullable
     private Class<?> findPermitted(TypeDefinition<?> objectType, Class<?> sealedClass, MappingContext mappingContext) {
-        List<TypeClassDerivation.Candidate> permitted = registry.getTypeClassCandidates().stream()
+        Class<?> found = findPermitted(objectType, sealedClass, registry.getTypeClassCandidates(), mappingContext);
+        // an object type that a hand-written class implements has no class of its own: its contract, a permitted interface
+        return found != null ? found : findPermitted(objectType, sealedClass, registry.getContractCandidates(), mappingContext);
+    }
+
+    @Nullable
+    private Class<?> findPermitted(TypeDefinition<?> objectType, Class<?> sealedClass,
+                                   List<TypeClassDerivation.Candidate> candidates, MappingContext mappingContext) {
+        List<TypeClassDerivation.Candidate> permitted = candidates.stream()
                 .filter(it -> sealedClass.isAssignableFrom(registry.getCandidateClass(it.className())))
                 .toList();
         List<String> matches = TypeClassDerivation.matchingPermitted(objectType.getName(), permitted);
