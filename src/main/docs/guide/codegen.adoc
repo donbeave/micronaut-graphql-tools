@@ -467,7 +467,10 @@ A custom scalar is the Java class that `typeMappings` names for it, and in clien
 +
 So a `LocalDateTime` scalar read without `scalarWireForms` and the same scalar read as `STRING` give different values for the same text. To keep the wall clock of the text with a wire of the build, write a `ScalarCodec` that parses the text with `DateTimeFormatter.ISO_DATE_TIME` and projects it to a `LocalDateTime`, and name it in `scalarCodecs` (it wins over `scalarWireForms`). It writes the ISO text of the class, and reads the three values above, and a local value, as `2020-01-02T03:04:05`:
 +
-snippet::example.codegen.WallClockCodec[project-base="test-suite", source="serdeTest", tags="codec", indent="0"]
+[source,java]
+----
+include::{sourcedir}/test-suite-java/src/serdeTest/java/example/codegen/WallClockCodec.java[tags=codec]
+----
 +
 snippet::example.client.WallClockScalarTest[project-base="test-suite", source="serdeTest", tags="wall-clock", indent="0"]
 * With `unmappedScalars` set to `OBJECT`, a custom scalar that no mapping gives a class is `Object` in the generated Java, the `unmapped-scalar` error is the warning `unmapped-scalar-object` that names the scalar, and the value is whatever Micronaut Serialization reads for the JSON token (a string, a number, a boolean, a list or a map). The default `ERROR` is the failure above.
