@@ -162,4 +162,27 @@ class ReturnTypesQueries {
     Flux<Greeting> reactiveManyFailing() {
         return Flux.concat(Flux.just(new Greeting('lost')), Flux.<Greeting> error(new IllegalStateException('reactive boom')))
     }
+
+    Mono<List<Greeting>> reactiveList() {
+        return Mono.just([new Greeting('list-one'), new Greeting('list-two')])
+    }
+
+    Flux<List<Integer>> reactiveNested() {
+        return Flux.just([1, 2], [3])
+    }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'return-types')
+class ReturnTypesMutations {
+
+    Mono<Greeting> reactiveRename(String name) {
+        return Mono.just(new Greeting(name))
+    }
+
+    Flux<Greeting> reactiveRenameAll(List<String> names) {
+        return Flux.fromIterable(names).map { new Greeting(it) }
+    }
 }

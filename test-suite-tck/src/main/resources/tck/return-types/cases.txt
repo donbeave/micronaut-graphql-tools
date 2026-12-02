@@ -10,3 +10,5 @@ primitive-optionals
 publisher-single-and-many
 publisher-empty
 publisher-errors
+publisher-list-shapes
+publisher-mutations

@@ -27,6 +27,13 @@ extend type Query {
   reactiveNone: [Greeting!]!
   reactiveFailing: Greeting
   reactiveManyFailing: [Greeting]
+  reactiveList: [Greeting!]!
+  reactiveNested: [[Int!]!]!
+}
+
+extend type Mutation {
+  reactiveRename(name: String!): Greeting!
+  reactiveRenameAll(names: [String!]!): [Greeting!]!
 }
 
 type Greeting {

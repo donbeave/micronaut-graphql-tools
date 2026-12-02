@@ -100,6 +100,20 @@ class ReturnTypesQueries {
 
     fun reactiveManyFailing(): Flux<Greeting> =
         Flux.concat(Flux.just(Greeting("lost")), Flux.error<Greeting>(IllegalStateException("reactive boom")))
+
+    fun reactiveList(): Mono<List<Greeting>> = Mono.just(listOf(Greeting("list-one"), Greeting("list-two")))
+
+    fun reactiveNested(): Flux<List<Int>> = Flux.just(listOf(1, 2), listOf(3))
+}
+
+@Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "return-types")
+class ReturnTypesMutations {
+
+    fun reactiveRename(name: String): Mono<Greeting> = Mono.just(Greeting(name))
+
+    fun reactiveRenameAll(names: List<String>): Flux<Greeting> = Flux.fromIterable(names).map(::Greeting)
 }
 
 // GraphqlErrorBuilder.newError(environment) returns a recursive generic type that the Kotlin compiler cannot resolve against
