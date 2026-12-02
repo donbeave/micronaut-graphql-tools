@@ -455,7 +455,10 @@ class ClientEmitterSpec extends Specification {
         expect:
         plain.any { it.path() == 'com/example/model/GetUserModel.java' }
         plain.any { it.path() == 'com/example/model/GetUserUserModel.java' }
-        plain.findAll { it.path().endsWith('.java') }.every { !it.content().contains('Nullable') && !it.content().contains('@Generated') }
+        plain.findAll { it.path().endsWith('.java') }.every {
+            !it.content().contains('@Nullable') && !it.content().contains('import org.jspecify.annotations.Nullable;')
+                    && !it.content().contains('@Generated')
+        }
         plain.find { it.path() == 'com/example/model/package-info.java' }.content() == 'package com.example.model;\n'
         ClientCompilation.plain(dir, plain).success
     }

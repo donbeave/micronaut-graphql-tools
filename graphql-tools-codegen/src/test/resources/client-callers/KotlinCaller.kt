@@ -38,7 +38,7 @@ object KotlinCaller {
 
     fun states(): List<InputValue<String>> = listOf(InputValue.omitted(), InputValue.nullValue(), InputValue.of("x"))
 
-    fun lowLevel(request: GetUser): GraphQLRequest<Map<String, com.example.model.GetUserUser>> =
+    fun lowLevel(request: GetUser): GraphQLRequest<Map<String, com.example.model.GetUserUser?>> =
         GraphQLRequest.builder(GetUser.DATA)
             .document(request.document)
             .operationName(request.name)
