@@ -468,7 +468,7 @@ final class CorpusRunner {
         String relative = relativePath(corpusCase, existing)
         if (!Files.isWritable(existing) || !Files.isExecutable(existing)) {
             String relativeDestination = relativePath(corpusCase, destination)
-            throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${relativeDestination} because destination parent ${relative} is not writable and searchable".toString())
+            throw new AssertionError("${label(corpusCase, language)}: cannot update ${relativeDestination} because destination parent ${relative} is not writable and searchable".toString())
         }
     }
 

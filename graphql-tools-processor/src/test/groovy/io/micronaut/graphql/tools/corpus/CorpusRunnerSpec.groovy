@@ -427,7 +427,7 @@ class CorpusRunnerSpec extends Specification {
 
         then:
         failure instanceof AssertionError
-        failure.message.contains('expected/java/compile.txt')
+        failure.message.contains('cannot update expected/java/compile.txt because')
         failure.message.contains('not writable')
         Files.readString(expected.resolve('runtime.txt')) == UNBOUND.line() + '\n'
         Files.readString(expected.resolve('compile.txt')) == MISSING.line() + '\n'
