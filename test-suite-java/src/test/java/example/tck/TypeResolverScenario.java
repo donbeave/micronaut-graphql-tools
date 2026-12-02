@@ -19,10 +19,16 @@ import graphql.schema.DataFetchingEnvironment;
 import graphql.schema.GraphQLNamedType;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.core.annotation.Introspected;
+import io.micronaut.graphql.tools.annotation.GraphQLInput;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
 import io.micronaut.graphql.tools.annotation.GraphQLType;
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver;
 import jakarta.inject.Singleton;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 
 /** The fixtures of the TCK scenario {@code type-resolver}. */
 public final class TypeResolverScenario {
@@ -75,6 +81,26 @@ public final class TypeResolverScenario {
         public String getNumber() {
             return number;
         }
+    }
+
+    @GraphQLInput
+    public record ResolverStandardInput(String testString, boolean testBoolean1, Boolean testBoolean2,
+            int testInt1, Integer testInt2, float testFloat1, Float testFloat2, String testID) {
+    }
+
+    @GraphQLInput
+    public record ResolverRequiredStandardInput(String testString, boolean testBoolean1, Boolean testBoolean2,
+            int testInt1, Integer testInt2, float testFloat1, Float testFloat2, String testID) {
+    }
+
+    @GraphQLInput
+    public record ResolverExtendedInput(long testLong1, Long testLong2, short testShort1, Short testShort2,
+            BigDecimal testBigDecimal, BigInteger testBigInteger) {
+    }
+
+    @GraphQLInput
+    public record ResolverRequiredExtendedInput(long testLong1, Long testLong2, short testShort1, Short testShort2,
+            BigDecimal testBigDecimal, BigInteger testBigInteger) {
     }
 
     @Singleton
@@ -153,6 +179,104 @@ public final class TypeResolverScenario {
 
         public String testID(ResolverClassSubject subject) {
             return "id";
+        }
+
+        public long extendedLong1(ResolverClassSubject subject) {
+            return Long.MAX_VALUE;
+        }
+
+        public Long extendedLong2(ResolverClassSubject subject) {
+            return Long.MIN_VALUE;
+        }
+
+        public short extendedShort1(ResolverClassSubject subject) {
+            return Short.MAX_VALUE;
+        }
+
+        public Short extendedShort2(ResolverClassSubject subject) {
+            return Short.MIN_VALUE;
+        }
+
+        public BigDecimal extendedBigDecimal(ResolverClassSubject subject) {
+            return BigDecimal.ZERO;
+        }
+
+        public BigInteger extendedBigInteger(ResolverClassSubject subject) {
+            return BigInteger.ONE;
+        }
+
+        public CompletionStage<Long> extendedAsyncLong(ResolverClassSubject subject) {
+            return CompletableFuture.completedFuture(Long.MIN_VALUE);
+        }
+
+        public CompletionStage<Short> extendedAsyncShort(ResolverClassSubject subject) {
+            return CompletableFuture.completedFuture(Short.MIN_VALUE);
+        }
+
+        public CompletionStage<BigDecimal> extendedAsyncBigDecimal(ResolverClassSubject subject) {
+            return CompletableFuture.completedFuture(BigDecimal.ZERO);
+        }
+
+        public CompletionStage<BigInteger> extendedAsyncBigInteger(ResolverClassSubject subject) {
+            return CompletableFuture.completedFuture(BigInteger.ONE);
+        }
+
+        public String standardScalarArguments(ResolverClassSubject subject,
+                String testString, boolean testBoolean1, Boolean testBoolean2, int testInt1, Integer testInt2,
+                float testFloat1, Float testFloat2, String testID,
+                String requiredTestString, boolean requiredTestBoolean1, Boolean requiredTestBoolean2,
+                int requiredTestInt1, Integer requiredTestInt2, float requiredTestFloat1,
+                Float requiredTestFloat2, String requiredTestID) {
+            return standardValues(testString, testBoolean1, testBoolean2, testInt1, testInt2, testFloat1, testFloat2, testID)
+                    && standardValues(requiredTestString, requiredTestBoolean1, requiredTestBoolean2, requiredTestInt1,
+                            requiredTestInt2, requiredTestFloat1, requiredTestFloat2, requiredTestID)
+                    ? "valid" : "invalid";
+        }
+
+        public String standardScalarInputs(ResolverClassSubject subject, ResolverStandardInput input,
+                ResolverRequiredStandardInput requiredInput) {
+            return standardValues(input.testString(), input.testBoolean1(), input.testBoolean2(), input.testInt1(),
+                    input.testInt2(), input.testFloat1(), input.testFloat2(), input.testID())
+                    && standardValues(requiredInput.testString(), requiredInput.testBoolean1(), requiredInput.testBoolean2(),
+                            requiredInput.testInt1(), requiredInput.testInt2(), requiredInput.testFloat1(),
+                            requiredInput.testFloat2(), requiredInput.testID())
+                    ? "valid" : "invalid";
+        }
+
+        public String extendedScalarArguments(ResolverClassSubject subject,
+                long testLong1, Long testLong2, short testShort1, Short testShort2,
+                BigDecimal testBigDecimal, BigInteger testBigInteger,
+                long requiredTestLong1, Long requiredTestLong2, short requiredTestShort1, Short requiredTestShort2,
+                BigDecimal requiredTestBigDecimal, BigInteger requiredTestBigInteger) {
+            return extendedValues(testLong1, testLong2, testShort1, testShort2, testBigDecimal, testBigInteger)
+                    && extendedValues(requiredTestLong1, requiredTestLong2, requiredTestShort1,
+                            requiredTestShort2, requiredTestBigDecimal, requiredTestBigInteger)
+                    ? "valid" : "invalid";
+        }
+
+        public String extendedScalarInputs(ResolverClassSubject subject, ResolverExtendedInput input,
+                ResolverRequiredExtendedInput requiredInput) {
+            return extendedValues(input.testLong1(), input.testLong2(), input.testShort1(), input.testShort2(),
+                    input.testBigDecimal(), input.testBigInteger())
+                    && extendedValues(requiredInput.testLong1(), requiredInput.testLong2(), requiredInput.testShort1(),
+                            requiredInput.testShort2(), requiredInput.testBigDecimal(), requiredInput.testBigInteger())
+                    ? "valid" : "invalid";
+        }
+
+        private static boolean standardValues(String testString, boolean testBoolean1, Boolean testBoolean2,
+                int testInt1, Integer testInt2, float testFloat1, Float testFloat2, String testID) {
+            return "test".equals(testString) && testBoolean1 && Boolean.FALSE.equals(testBoolean2)
+                    && testInt1 == 123 && Integer.valueOf(-123).equals(testInt2)
+                    && Float.compare(testFloat1, 1.23f) == 0 && Float.compare(testFloat2, -1.23f) == 0
+                    && "id".equals(testID);
+        }
+
+        private static boolean extendedValues(long testLong1, Long testLong2, short testShort1, Short testShort2,
+                BigDecimal testBigDecimal, BigInteger testBigInteger) {
+            return testLong1 == 123L && Long.valueOf(-123L).equals(testLong2)
+                    && testShort1 == 1 && Short.valueOf((short) -1).equals(testShort2)
+                    && testBigDecimal != null && testBigDecimal.compareTo(new BigDecimal("10.00")) == 0
+                    && BigInteger.TEN.equals(testBigInteger);
         }
     }
 

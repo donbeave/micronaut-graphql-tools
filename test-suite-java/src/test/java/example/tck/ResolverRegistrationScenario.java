@@ -15,8 +15,8 @@
  */
 package example.tck;
 
-import io.micronaut.aop.InterceptorBean;
 import io.micronaut.aop.Around;
+import io.micronaut.aop.InterceptorBean;
 import io.micronaut.aop.Introduction;
 import io.micronaut.aop.MethodInterceptor;
 import io.micronaut.aop.MethodInvocationContext;
@@ -200,8 +200,7 @@ public final class ResolverRegistrationScenario {
         @Counted
         public String bookExtra(ContractNovel novel) {
             return "b-" + novel.getTitle() + "-" + CountedInterceptor.ROOT_CALLS.get() + "-"
-                    + CountedInterceptor.TYPE_CALLS.get() + "-"
-                    + (CountedInterceptor.ROOT_CALLS.get() + CountedInterceptor.TYPE_CALLS.get());
+                    + CountedInterceptor.TYPE_CALLS.get();
         }
 
         @Override

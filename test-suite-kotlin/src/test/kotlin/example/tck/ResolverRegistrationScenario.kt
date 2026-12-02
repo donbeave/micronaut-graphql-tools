@@ -15,6 +15,7 @@
  */
 package example.tck
 
+import io.micronaut.aop.Around
 import io.micronaut.aop.InterceptorBean
 import io.micronaut.aop.Introduction
 import io.micronaut.aop.MethodInterceptor
@@ -29,6 +30,11 @@ import io.micronaut.graphql.tools.resolver.MutationResolver
 import io.micronaut.graphql.tools.resolver.QueryResolver
 import io.micronaut.graphql.tools.resolver.TypeResolver
 import jakarta.inject.Singleton
+import java.lang.annotation.ElementType
+import java.lang.annotation.Retention
+import java.lang.annotation.RetentionPolicy
+import java.lang.annotation.Target
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The fixtures of the TCK scenario `resolver-registration`. */
 @GraphQLType(name = "ResolverContractNovel")
@@ -75,7 +81,9 @@ abstract class AbstractGreetingContract {
 @Singleton
 @Requires(property = "tck.scenario", value = "resolver-registration")
 class ContractQueries : AbstractGreetingContract(), ContractQuery {
-    override fun contractNovel(): ContractNovel = ContractNovel("T", ContractWriter("N"))
+    @Counted
+    override fun contractNovel(): ContractNovel =
+        ContractNovel("T-${CountedInterceptor.ROOT_CALLS.get()}", ContractWriter("N"))
 
     override fun inheritedBook(): InheritedBook = InheritedBook("inherited")
 
@@ -103,6 +111,7 @@ interface WriterContract {
 @Singleton
 @Requires(property = "tck.scenario", value = "resolver-registration")
 class ContractResolvers : NovelContract, WriterContract {
+    @Counted
     override fun bookExtra(novel: ContractNovel): String = "b-${novel.title}"
 
     override fun authorExtra(writer: ContractWriter): String = "a-${writer.name}"
@@ -219,6 +228,36 @@ class CoordinateNovelResolver {
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.CLASS)
 annotation class Answering
+
+@Around
+@Retention(RetentionPolicy.RUNTIME)
+@Target(AnnotationTarget.FUNCTION)
+annotation class Counted
+
+@InterceptorBean(Counted::class)
+@Requires(property = "tck.scenario", value = "resolver-registration")
+class CountedInterceptor : MethodInterceptor<Any, Any> {
+    override fun intercept(context: MethodInvocationContext<Any, Any>): Any {
+        when (context.methodName) {
+            "contractNovel" -> {
+                ROOT_CALLS.set(0)
+                ROOT_CALLS.incrementAndGet()
+            }
+            "bookExtra" -> {
+                TYPE_CALLS.set(0)
+                TYPE_CALLS.incrementAndGet()
+            }
+        }
+        return context.proceed()
+    }
+
+    companion object {
+        @JvmField
+        val ROOT_CALLS = AtomicInteger()
+        @JvmField
+        val TYPE_CALLS = AtomicInteger()
+    }
+}
 
 @InterceptorBean(Answering::class)
 @Requires(property = "tck.scenario", value = "resolver-registration")

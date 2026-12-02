@@ -16,6 +16,7 @@
 package example.tck
 
 import io.micronaut.aop.InterceptorBean
+import io.micronaut.aop.Around
 import io.micronaut.aop.Introduction
 import io.micronaut.aop.MethodInterceptor
 import io.micronaut.aop.MethodInvocationContext
@@ -34,6 +35,7 @@ import java.lang.annotation.ElementType
 import java.lang.annotation.Retention
 import java.lang.annotation.RetentionPolicy
 import java.lang.annotation.Target
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The fixtures of the TCK scenario `resolver-registration`. */
 @GraphQLType(name = 'ResolverContractNovel')
@@ -119,8 +121,9 @@ abstract class AbstractGreetingContract {
 @Requires(property = 'tck.scenario', value = 'resolver-registration')
 class ContractQueries extends AbstractGreetingContract implements ContractQuery {
     @Override
+    @Counted
     ContractNovel contractNovel() {
-        new ContractNovel('T', new ContractWriter('N'))
+        new ContractNovel("T-${CountedInterceptor.ROOT_CALLS.get()}", new ContractWriter('N'))
     }
 
     @Override
@@ -165,8 +168,9 @@ interface WriterContract {
 @Requires(property = 'tck.scenario', value = 'resolver-registration')
 class ContractResolvers implements NovelContract, WriterContract {
     @Override
+    @Counted
     String bookExtra(ContractNovel novel) {
-        "b-${novel.title}"
+        "b-${novel.title}-${CountedInterceptor.ROOT_CALLS.get()}-${CountedInterceptor.TYPE_CALLS.get()}"
     }
 
     @Override
@@ -323,6 +327,31 @@ class CoordinateNovelResolver {
 @Retention(RetentionPolicy.RUNTIME)
 @Target([ElementType.TYPE])
 @interface Answering {
+}
+
+@Around
+@Retention(RetentionPolicy.RUNTIME)
+@Target([ElementType.METHOD])
+@interface Counted {
+}
+
+@InterceptorBean(Counted)
+@Requires(property = 'tck.scenario', value = 'resolver-registration')
+class CountedInterceptor implements MethodInterceptor<Object, Object> {
+    static final AtomicInteger ROOT_CALLS = new AtomicInteger()
+    static final AtomicInteger TYPE_CALLS = new AtomicInteger()
+
+    @Override
+    Object intercept(MethodInvocationContext<Object, Object> context) {
+        if (context.methodName == 'contractNovel') {
+            ROOT_CALLS.set(0)
+            ROOT_CALLS.incrementAndGet()
+        } else if (context.methodName == 'bookExtra') {
+            TYPE_CALLS.set(0)
+            TYPE_CALLS.incrementAndGet()
+        }
+        context.proceed()
+    }
 }
 
 @InterceptorBean(Answering)

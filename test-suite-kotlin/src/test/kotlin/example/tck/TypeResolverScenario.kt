@@ -20,9 +20,14 @@ import graphql.schema.GraphQLNamedType
 import io.micronaut.context.annotation.Requires
 import io.micronaut.core.annotation.Introspected
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
+import io.micronaut.graphql.tools.annotation.GraphQLInput
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
 import jakarta.inject.Singleton
+import java.math.BigDecimal
+import java.math.BigInteger
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionStage
 
 /** The fixtures of the TCK scenario `type-resolver`. */
 interface ResolverSubject {
@@ -46,6 +51,50 @@ class ResolverIntrospectedUser {
 
 @GraphQLType
 data class ResolverPaymentMethod(val number: String)
+
+@GraphQLInput
+data class ResolverStandardInput(
+    val testString: String?,
+    val testBoolean1: Boolean?,
+    val testBoolean2: Boolean?,
+    val testInt1: Int?,
+    val testInt2: Int?,
+    val testFloat1: Float?,
+    val testFloat2: Float?,
+    val testID: String?,
+)
+
+@GraphQLInput
+data class ResolverRequiredStandardInput(
+    val testString: String,
+    val testBoolean1: Boolean,
+    val testBoolean2: Boolean,
+    val testInt1: Int,
+    val testInt2: Int,
+    val testFloat1: Float,
+    val testFloat2: Float,
+    val testID: String,
+)
+
+@GraphQLInput
+data class ResolverExtendedInput(
+    val testLong1: Long?,
+    val testLong2: Long?,
+    val testShort1: Short?,
+    val testShort2: Short?,
+    val testBigDecimal: BigDecimal?,
+    val testBigInteger: BigInteger?,
+)
+
+@GraphQLInput
+data class ResolverRequiredExtendedInput(
+    val testLong1: Long,
+    val testLong2: Long,
+    val testShort1: Short,
+    val testShort2: Short,
+    val testBigDecimal: BigDecimal,
+    val testBigInteger: BigInteger,
+)
 
 @Singleton
 @GraphQLRootResolver
@@ -94,6 +143,88 @@ class ClassSubjectResolver {
     fun testFloat2(subject: ResolverClassSubject): Float? = Float.MIN_VALUE
 
     fun testID(subject: ResolverClassSubject): String = "id"
+
+    fun extendedLong1(subject: ResolverClassSubject): Long = Long.MAX_VALUE
+
+    fun extendedLong2(subject: ResolverClassSubject): Long? = Long.MIN_VALUE
+
+    fun extendedShort1(subject: ResolverClassSubject): Short = Short.MAX_VALUE
+
+    fun extendedShort2(subject: ResolverClassSubject): Short? = Short.MIN_VALUE
+
+    fun extendedBigDecimal(subject: ResolverClassSubject): BigDecimal = BigDecimal.ZERO
+
+    fun extendedBigInteger(subject: ResolverClassSubject): BigInteger = BigInteger.ONE
+
+    fun extendedAsyncLong(subject: ResolverClassSubject): CompletionStage<Long> =
+        CompletableFuture.completedFuture(Long.MIN_VALUE)
+
+    fun extendedAsyncShort(subject: ResolverClassSubject): CompletionStage<Short> =
+        CompletableFuture.completedFuture(Short.MIN_VALUE)
+
+    fun extendedAsyncBigDecimal(subject: ResolverClassSubject): CompletionStage<BigDecimal> =
+        CompletableFuture.completedFuture(BigDecimal.ZERO)
+
+    fun extendedAsyncBigInteger(subject: ResolverClassSubject): CompletionStage<BigInteger> =
+        CompletableFuture.completedFuture(BigInteger.ONE)
+
+    fun standardScalarArguments(
+        subject: ResolverClassSubject,
+        testString: String?, testBoolean1: Boolean?, testBoolean2: Boolean?, testInt1: Int?, testInt2: Int?,
+        testFloat1: Float?, testFloat2: Float?, testID: String?,
+        requiredTestString: String, requiredTestBoolean1: Boolean, requiredTestBoolean2: Boolean,
+        requiredTestInt1: Int, requiredTestInt2: Int, requiredTestFloat1: Float,
+        requiredTestFloat2: Float, requiredTestID: String,
+    ): String = if (standardValues(testString, testBoolean1, testBoolean2, testInt1, testInt2, testFloat1, testFloat2, testID) &&
+        standardValues(requiredTestString, requiredTestBoolean1, requiredTestBoolean2, requiredTestInt1,
+            requiredTestInt2, requiredTestFloat1, requiredTestFloat2, requiredTestID)
+    ) "valid" else "invalid"
+
+    fun standardScalarInputs(
+        subject: ResolverClassSubject,
+        input: ResolverStandardInput?,
+        requiredInput: ResolverRequiredStandardInput,
+    ): String = if (input != null &&
+        standardValues(input.testString, input.testBoolean1, input.testBoolean2, input.testInt1, input.testInt2,
+            input.testFloat1, input.testFloat2, input.testID) &&
+        standardValues(requiredInput.testString, requiredInput.testBoolean1, requiredInput.testBoolean2,
+            requiredInput.testInt1, requiredInput.testInt2, requiredInput.testFloat1, requiredInput.testFloat2,
+            requiredInput.testID)
+    ) "valid" else "invalid"
+
+    fun extendedScalarArguments(
+        subject: ResolverClassSubject,
+        testLong1: Long?, testLong2: Long?, testShort1: Short?, testShort2: Short?,
+        testBigDecimal: BigDecimal?, testBigInteger: BigInteger?,
+        requiredTestLong1: Long, requiredTestLong2: Long, requiredTestShort1: Short, requiredTestShort2: Short,
+        requiredTestBigDecimal: BigDecimal, requiredTestBigInteger: BigInteger?,
+    ): String = if (extendedValues(testLong1, testLong2, testShort1, testShort2, testBigDecimal, testBigInteger) &&
+        extendedValues(requiredTestLong1, requiredTestLong2, requiredTestShort1, requiredTestShort2,
+            requiredTestBigDecimal, requiredTestBigInteger)
+    ) "valid" else "invalid"
+
+    fun extendedScalarInputs(
+        subject: ResolverClassSubject,
+        input: ResolverExtendedInput?,
+        requiredInput: ResolverRequiredExtendedInput,
+    ): String = if (input != null &&
+        extendedValues(input.testLong1, input.testLong2, input.testShort1, input.testShort2,
+            input.testBigDecimal, input.testBigInteger) &&
+        extendedValues(requiredInput.testLong1, requiredInput.testLong2, requiredInput.testShort1,
+            requiredInput.testShort2, requiredInput.testBigDecimal, requiredInput.testBigInteger)
+    ) "valid" else "invalid"
+
+    private fun standardValues(
+        testString: String?, testBoolean1: Boolean?, testBoolean2: Boolean?, testInt1: Int?, testInt2: Int?,
+        testFloat1: Float?, testFloat2: Float?, testID: String?,
+    ): Boolean = testString == "test" && testBoolean1 == true && testBoolean2 == false &&
+        testInt1 == 123 && testInt2 == -123 && testFloat1 == 1.23f && testFloat2 == -1.23f && testID == "id"
+
+    private fun extendedValues(
+        testLong1: Long?, testLong2: Long?, testShort1: Short?, testShort2: Short?,
+        testBigDecimal: BigDecimal?, testBigInteger: BigInteger?,
+    ): Boolean = testLong1 == 123L && testLong2 == -123L && testShort1 == 1.toShort() && testShort2 == (-1).toShort() &&
+        testBigDecimal?.compareTo(BigDecimal("10.00")) == 0 && testBigInteger == BigInteger.TEN
 }
 
 @Singleton
