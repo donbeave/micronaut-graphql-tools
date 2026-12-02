@@ -56,8 +56,8 @@ import java.util.function.Consumer;
 @Internal
 public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
 
-    private static final Argument<byte[]> BYTES = Argument.of(byte[].class);
     static final ClientRequestObserver[] EMPTY_OBSERVERS = new ClientRequestObserver[0];
+    private static final Argument<byte[]> BYTES = Argument.of(byte[].class);
 
     private final HttpClient transport;
     private final GraphQLCodec codec;

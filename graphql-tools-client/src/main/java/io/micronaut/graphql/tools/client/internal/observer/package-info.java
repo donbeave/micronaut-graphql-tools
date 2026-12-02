@@ -18,5 +18,7 @@
  *
  * <p><b>Audience.</b> Internal. Not part of the API.</p>
  */
-@io.micronaut.core.annotation.Internal
+@Internal
 package io.micronaut.graphql.tools.client.internal.observer;
+
+import io.micronaut.core.annotation.Internal;
