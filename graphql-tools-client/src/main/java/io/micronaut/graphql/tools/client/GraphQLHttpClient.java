@@ -19,6 +19,7 @@ import io.micronaut.core.annotation.Nullable;
 import io.micronaut.http.MutableHttpRequest;
 import org.reactivestreams.Publisher;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -196,4 +197,28 @@ public interface GraphQLHttpClient {
      * @return a new session with an empty cookie jar
      */
     GraphQLSession newSession(Map<String, String> headers);
+
+    /**
+     * Starts a session that already holds the given cookies, for a caller that must begin authenticated or tagged. The cookies are sent
+     * on the first call, a cookie that a response sets under the same name and path replaces the seeded one, and a session started this
+     * way shares nothing with any other session.
+     *
+     * @param cookies the cookies to start with, see {@link GraphQLSession.Cookie#of(String, String)}
+     * @return a new session that holds a copy of the cookies
+     * @throws IllegalArgumentException when a cookie has an empty name, a name or value that is not valid in a {@code Cookie} header, or a path
+     *                                  that does not start with {@code /}
+     * @since 1.0.0
+     */
+    GraphQLSession newSession(List<GraphQLSession.Cookie> cookies);
+
+    /**
+     * Starts a session that sends fixed headers on every call and already holds the given cookies.
+     *
+     * @param headers the headers to send, by name
+     * @param cookies the cookies to start with
+     * @return a new session that holds a copy of the cookies
+     * @throws IllegalArgumentException when a cookie is not valid, see {@link #newSession(List)}
+     * @since 1.0.0
+     */
+    GraphQLSession newSession(Map<String, String> headers, List<GraphQLSession.Cookie> cookies);
 }

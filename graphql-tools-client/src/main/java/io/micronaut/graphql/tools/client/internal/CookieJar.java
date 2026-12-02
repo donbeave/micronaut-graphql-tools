@@ -49,11 +49,40 @@ final class CookieJar {
 
     private static final Pattern DELTA = Pattern.compile("-?(0|[1-9][0-9]*)");
 
+    private static final Pattern NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
+    private static final Pattern VALUE = Pattern.compile("[\\x21\\x23-\\x2B\\x2D-\\x3A\\x3C-\\x5B\\x5D-\\x7E]*");
+
     private final Clock clock;
     private final Map<String, Cookie> cookies = new LinkedHashMap<>();
 
     CookieJar(Clock clock) {
         this.clock = clock;
+    }
+
+    synchronized void seed(List<Cookie> initial) {
+        for (Cookie cookie : initial) {
+            Cookie checked = validated(cookie);
+            cookies.put(checked.name() + '\u0000' + checked.path(), checked);
+        }
+    }
+
+    private static Cookie validated(Cookie cookie) {
+        if (cookie == null) {
+            throw new IllegalArgumentException("A seeded cookie must not be null");
+        }
+        String name = cookie.name();
+        String value = cookie.value();
+        if (name == null || !NAME.matcher(name).matches()) {
+            throw new IllegalArgumentException("A seeded cookie needs a name of token characters, not " + name);
+        }
+        if (value == null || !VALUE.matcher(value).matches()) {
+            throw new IllegalArgumentException("The value of the seeded cookie " + name + " has a character that a Cookie header cannot carry");
+        }
+        String path = cookie.path() == null || cookie.path().isEmpty() ? "/" : cookie.path();
+        if (!path.startsWith("/")) {
+            throw new IllegalArgumentException("The path of the seeded cookie " + name + " must start with /");
+        }
+        return new Cookie(name, value, path, cookie.expires());
     }
 
     synchronized void clear() {
