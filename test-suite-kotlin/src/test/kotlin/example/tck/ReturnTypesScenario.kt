@@ -133,6 +133,8 @@ class ReturnTypesQueries {
 
     fun plain(): Greeting = Greeting("hello")
 
+    fun plainAgain(): Greeting = Greeting("goodbye")
+
     fun present(): Optional<Greeting> = Optional.of(Greeting("present"))
 
     fun absent(): Optional<Greeting> = Optional.empty()

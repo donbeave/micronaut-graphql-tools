@@ -24,6 +24,7 @@ extend type Query {
   futureBigIntegerNonNull: BigInteger!
   introspectedPayload: IntrospectedPayload
   plain: Greeting!
+  plainAgain: Greeting
   standardString: String
   standardStringNonNull: String!
   standardBooleanPrimitive: Boolean!

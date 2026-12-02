@@ -162,6 +162,10 @@ class ReturnTypesQueries {
         return new Greeting('hello')
     }
 
+    Greeting plainAgain() {
+        return new Greeting('goodbye')
+    }
+
     Optional<Greeting> present() {
         return Optional.of(new Greeting('present'))
     }

@@ -318,6 +318,10 @@ public final class ReturnTypesScenario {
             return new Greeting("hello");
         }
 
+        public Greeting plainAgain() {
+            return new Greeting("goodbye");
+        }
+
         public Optional<Greeting> present() {
             return Optional.of(new Greeting("present"));
         }
