@@ -35,8 +35,10 @@ import spock.lang.Specification
 import spock.lang.Unroll
 
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Consumer
 
@@ -130,6 +132,35 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         stage << ['exchange', 'subscribe']
     }
 
+    @Unroll
+    void "an externally completed #completion future ends the observation before a late response"() {
+        given:
+        def observer = new RecordingObserver()
+        def publisher = new DelayedPublisher()
+        def transport = Mock(HttpClient)
+        1 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> publisher
+        def client = client(transport, observer)
+
+        when:
+        CompletableFuture<?> future = client.executeAsync(request('Lookup', OperationType.QUERY))
+        boolean completed = completion == 'value'
+                ? future.complete(null)
+                : future.completeExceptionally(new TimeoutException('request timed out'))
+
+        then:
+        completed
+        observer.outcomes == [ClientRequestOutcome.ERROR]
+
+        when:
+        publisher.respond()
+
+        then:
+        observer.outcomes == [ClientRequestOutcome.ERROR]
+
+        where:
+        completion << ['value', 'timeout']
+    }
+
     private DefaultGraphQLHttpClient client(HttpClient transport, ClientRequestObserver... observers) {
         new DefaultGraphQLHttpClient(transport, codec, '/graphql', '/graphql', observers)
     }
@@ -181,6 +212,22 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         void subscribe(Subscriber<? super HttpResponse<byte[]>> subscriber) {
             subscriber.onSubscribe(subscription)
             throw failure
+        }
+    }
+
+    private static final class DelayedPublisher implements Publisher<HttpResponse<byte[]>> {
+
+        private Subscriber<? super HttpResponse<byte[]>> subscriber
+
+        @Override
+        void subscribe(Subscriber<? super HttpResponse<byte[]>> subscriber) {
+            this.subscriber = subscriber
+            subscriber.onSubscribe(new RecordingSubscription())
+        }
+
+        void respond() {
+            subscriber.onNext(HttpResponse.ok('{"data":{"a":1}}'.getBytes(StandardCharsets.UTF_8)))
+            subscriber.onComplete()
         }
     }
 
