@@ -158,18 +158,10 @@ public final class Tck {
 
     private static String check(HttpClient client, URI uri, JsonMapper json, Scenario.Case testCase) {
         try {
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("query", testCase.query());
-            if (testCase.variablesJson() != null) {
-                body.put("variables", json.readValue(testCase.variablesJson(), Argument.OBJECT_ARGUMENT));
-            }
-            if (testCase.operationName() != null) {
-                body.put("operationName", testCase.operationName());
-            }
             HttpRequest request = HttpRequest.newBuilder(uri)
                     .header("Content-Type", "application/json")
                     .header("Accept", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
+                    .POST(HttpRequest.BodyPublishers.ofString(requestBody(json, testCase)))
                     .build();
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
 
@@ -189,6 +181,18 @@ public final class Tck {
             Thread.currentThread().interrupt();
             return "  interrupted";
         }
+    }
+
+    static String requestBody(JsonMapper json, Scenario.Case testCase) throws IOException {
+        StringBuilder body = new StringBuilder("{\"query\":").append(json.writeValueAsString(testCase.query()));
+        if (testCase.variablesJson() != null) {
+            json.readValue(testCase.variablesJson(), Argument.OBJECT_ARGUMENT);
+            body.append(",\"variables\":").append(testCase.variablesJson());
+        }
+        if (testCase.operationName() != null) {
+            body.append(",\"operationName\":").append(json.writeValueAsString(testCase.operationName()));
+        }
+        return body.append('}').toString();
     }
 
 }
