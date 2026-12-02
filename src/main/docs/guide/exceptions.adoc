@@ -161,7 +161,7 @@ The compile-time check reports the findings of the inputs and enums that a resol
 [[examples]]
 == Entries with an example
 
-Each entry gives the cause, a message and the fix. The message is the text that the startup of a small case of the binding corpus reports (a Java case, and a Kotlin case for `suspend-without-coroutines` and `flow-without-reactive-coroutines`), and `ErrorReferenceSpec` and `KotlinErrorReferenceSpec` compare each block below with that text, so the examples are not written from memory. The line numbers are those of the schema of the case. A code without an entry here is described in the tables above.
+Each entry gives the cause, a message and the fix. A block marked `// corpus:` or `// corpus-kotlin:` is the message that the startup of a small case of the binding corpus reports; a block marked `// compile:` is a processor scenario error; a block marked `// compile-kotlin:` is a Kotlin compiler diagnostic. `ErrorReferenceSpec` and `KotlinErrorReferenceSpec` compare each marked block with the corresponding startup message or compile-time diagnostic, so the examples are not written from memory. The line numbers are those of the schema of the case. A code without an entry here is described in the tables above.
 
 [[example-field-not-bound]]
 === `field-not-bound`
@@ -1604,6 +1604,7 @@ new @j.i.Singleton e.Query()
 
 *Cause.* A Kotlin type contradicts the schema in the direction that fails at run time. A return type or a list element is nullable where the schema field is non-null, so a `null` nulls out the parent. A parameter or an input property is non-null where the schema accepts `null`, so the client can send a value that the code cannot take. The check runs at compile time only, under KSP and under kapt, and the startup reports nothing for it.
 
+// compile-kotlin: exception/kotlin-nullability
 [source,text]
 ----
 [kotlin-nullability-mismatch] Query.title: the return type is declared nullable (String?), but the GraphQL type String! is non-null, so a null result nulls out the parent in example.Query#title().
@@ -1623,6 +1624,7 @@ new @j.i.Singleton e.Query()
 
 With `warn`, the compiler prints the message below for each position:
 
+// compile-kotlin: nullability/loose-warned
 [source,text]
 ----
 [kotlin-nullability-loose] Query.title: the return type is declared non-null (String), but the GraphQL type String is nullable, so the schema promises less than the code returns in example.Query#title().
