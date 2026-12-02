@@ -19,11 +19,14 @@ import example.host.HostGraphQLFactory;
 import graphql.schema.GraphQLSchema;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.exceptions.BeanInstantiationException;
+import io.micronaut.graphql.tools.binding.BindingCode;
+import io.micronaut.graphql.tools.exceptions.SchemaBindingException;
 import io.micronaut.runtime.server.EmbeddedServer;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -58,6 +61,33 @@ class EagerBindingTest {
     }
 
     @Test
+    void aWrappedListReturnCannotBindToOneAbstractValue() {
+        BeanInstantiationException e = assertThrows(BeanInstantiationException.class,
+                () -> ApplicationContext.run(EmbeddedServer.class, contractPort("list-mismatch"),
+                        ReturnTypeContractFactory.ENVIRONMENT));
+
+        assertReturnTypeMismatch(e, "Query.listMismatch", "listMismatch");
+    }
+
+    @Test
+    void aWrappedScalarReturnCannotBindToAnotherBuiltInScalar() {
+        BeanInstantiationException e = assertThrows(BeanInstantiationException.class,
+                () -> ApplicationContext.run(EmbeddedServer.class, contractPort("scalar-mismatch"),
+                        ReturnTypeContractFactory.ENVIRONMENT));
+
+        assertReturnTypeMismatch(e, "Query.scalarMismatch", "scalarMismatch");
+    }
+
+    @Test
+    void aWrappedBuiltInScalarReturnBindsToItsMatchingSchemaType() {
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class,
+                contractPort("scalar-match"), ReturnTypeContractFactory.ENVIRONMENT)) {
+            assertNotNull(server.getApplicationContext().getBean(GraphQLSchema.class).getQueryType()
+                    .getFieldDefinition("scalarMatch"));
+        }
+    }
+
+    @Test
     void withEagerInitOffTheBrokenServerStartsAndTheBindingFailsOnFirstUse() {
         Map<String, Object> lazy = Map.of("micronaut.server.port", -1, "micronaut.graphql.tools.eager-init", false);
         try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, lazy,
@@ -72,6 +102,20 @@ class EagerBindingTest {
             e = e.getCause();
         }
         return e;
+    }
+
+    private static Map<String, Object> contractPort(String testCase) {
+        return Map.of("micronaut.server.port", -1, ReturnTypeContractFactory.CASE_PROPERTY, testCase);
+    }
+
+    private static void assertReturnTypeMismatch(BeanInstantiationException exception, String coordinate, String method) {
+        Throwable cause = rootCause(exception);
+        assertTrue(cause instanceof SchemaBindingException, cause.toString());
+        SchemaBindingException failure = (SchemaBindingException) cause;
+        assertEquals(BindingCode.INCORRECT_CLASS_MAPPING, failure.getCode());
+        assertEquals(coordinate, failure.getCoordinate());
+        assertTrue(failure.getMessage().contains("Mapped method: "), failure.getMessage());
+        assertTrue(failure.getMessage().contains("Mapped method: " + method + "()"), failure.getMessage());
     }
 
 }

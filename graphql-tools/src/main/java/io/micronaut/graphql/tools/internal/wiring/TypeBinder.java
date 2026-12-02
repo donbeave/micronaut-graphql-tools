@@ -109,7 +109,7 @@ final class TypeBinder {
         Class<?> returnClass = argument.getType();
 
         if (graphQlType instanceof ListType listType) {
-            if (!(Iterable.class.isAssignableFrom(returnClass) || Iterator.class.isAssignableFrom(returnClass))) {
+            if (!isIterableOrIterator(returnClass)) {
                 throw IncorrectClassMappingException.forField(
                         IncorrectClassMappingException.MappingType.DETECT_TYPE,
                         IncorrectClassMappingException.MappingType.ITERABLE,
@@ -138,6 +138,10 @@ final class TypeBinder {
         } else {
             TypeDefinition<?> typeDefinition = s.typeDefinitionRegistry.getType(typeName.getName()).get();
 
+            if (requiresSingleValue(typeDefinition) && isIterableOrIterator(returnClass)) {
+                throw IncorrectClassMappingException.forField(mappingContext, returnClass, null);
+            }
+
             if (typeDefinition instanceof EnumTypeDefinition enumTypeDefinition) {
                 processEnumTypeDefinition(enumTypeDefinition, returnClass, false, mappingContext);
             } else if (typeDefinition instanceof UnionTypeDefinition unionTypeDefinition) {
@@ -162,6 +166,17 @@ final class TypeBinder {
             }
         }
         return verdict;
+    }
+
+    private static boolean requiresSingleValue(TypeDefinition<?> typeDefinition) {
+        return typeDefinition instanceof EnumTypeDefinition
+                || typeDefinition instanceof ObjectTypeDefinition
+                || typeDefinition instanceof InterfaceTypeDefinition
+                || typeDefinition instanceof UnionTypeDefinition;
+    }
+
+    private static boolean isIterableOrIterator(Class<?> type) {
+        return Iterable.class.isAssignableFrom(type) || Iterator.class.isAssignableFrom(type);
     }
 
     void processEnumTypeDefinition(EnumTypeDefinition enumTypeDefinition, Class<?> targetClass, boolean input,
