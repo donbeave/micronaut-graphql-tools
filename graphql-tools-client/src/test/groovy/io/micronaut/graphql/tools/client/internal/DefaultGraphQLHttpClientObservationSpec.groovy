@@ -311,13 +311,13 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         def publisher = new DelayedPublisher()
         def transport = Mock(HttpClient)
         1 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> publisher
-        def client = client(transport, observer)
+        def firstClient = client(transport, observer)
         def queuedTasks = []
         Executor executor = { Runnable task -> queuedTasks.add(task) } as Executor
         def failure = new IllegalArgumentException('async supplier failed')
 
         when:
-        CompletableFuture<?> future = client.executeAsync(request('Lookup', OperationType.QUERY))
+        CompletableFuture<?> future = firstClient.executeAsync(request('Lookup', OperationType.QUERY))
         future.completeAsync({ -> throw failure } as Supplier<Object>, executor)
 
         then:
