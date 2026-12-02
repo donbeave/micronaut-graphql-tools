@@ -24,6 +24,8 @@ import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
 import io.micronaut.graphql.tools.mapping.SchemaMappingDictionary
 import jakarta.inject.Singleton
+import java.nio.charset.StandardCharsets
+import java.util.Base64
 
 private const val SCENARIO = "interface-field-resolver"
 
@@ -105,6 +107,13 @@ data class FieldResolverPodcast(
 @GraphQLTypeResolver(FieldResolverBaseNode::class)
 @Requires(property = "tck.scenario", value = SCENARIO)
 class FieldResolverBaseNodeResolver {
+    @GraphQLSchemaCoordinate("InterfaceResolverBaseNode.id")
+    fun id(node: FieldResolverBaseNode): String {
+        val typeName = if (node is FieldResolverPodcast) "InterfaceResolverPodcast" else "InterfaceResolverVideo"
+        val rawId = "$typeName:${node.id}".toByteArray(StandardCharsets.UTF_8)
+        return Base64.getEncoder().encodeToString(rawId)
+    }
+
     fun label(node: FieldResolverBaseNode): String = "Node ${node.id}"
 }
 

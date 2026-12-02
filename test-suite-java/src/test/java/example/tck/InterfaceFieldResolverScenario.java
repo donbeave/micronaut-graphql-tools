@@ -25,6 +25,8 @@ import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver;
 import io.micronaut.graphql.tools.mapping.SchemaMappingDictionary;
 import jakarta.inject.Singleton;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 
 /** Fixtures for the TCK scenario {@code interface-field-resolver}. */
@@ -203,6 +205,12 @@ public final class InterfaceFieldResolverScenario {
     @GraphQLTypeResolver(BaseNode.class)
     @Requires(property = "tck.scenario", value = SCENARIO)
     public static class BaseNodeResolver {
+        @GraphQLSchemaCoordinate("InterfaceResolverBaseNode.id")
+        public String id(BaseNode node) {
+            String typeName = node instanceof Podcast ? "InterfaceResolverPodcast" : "InterfaceResolverVideo";
+            return Base64.getEncoder().encodeToString((typeName + ":" + node.getId()).getBytes(StandardCharsets.UTF_8));
+        }
+
         public String label(BaseNode node) {
             return "Node " + node.getId();
         }
