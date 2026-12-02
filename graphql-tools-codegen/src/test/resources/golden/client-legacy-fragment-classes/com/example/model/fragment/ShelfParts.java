@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.micronaut.core.type.Argument;
-import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -115,12 +114,8 @@ public record ShelfParts(
             @Override
             public Item deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Item> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, Item.class, scope -> read(node, scope));
-            }
-
-            private Item read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                ItemParts fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(ItemParts.class)));
+                ItemParts fragment0 = mapper.readValueFromTree(node, Argument.of(ItemParts.class));
                 return new Item(wire.__typename(), wire.id(), wire.owner(), wire.name(), wire.next(), wire.tags(), new Fragments(fragment0));
             }
         }
@@ -214,12 +209,8 @@ public record ShelfParts(
             @Override
             public AsItem deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsItem> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, AsItem.class, scope -> read(node, scope));
-            }
-
-            private AsItem read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                ItemParts fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(ItemParts.class)));
+                ItemParts fragment0 = mapper.readValueFromTree(node, Argument.of(ItemParts.class));
                 return new AsItem(wire.__typename(), wire.id(), wire.name(), wire.next(), wire.tags(), new Fragments(fragment0));
             }
         }
