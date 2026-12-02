@@ -279,13 +279,11 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
     private void ackTimedOut() {
         WebSocketSession current;
         synchronized (this) {
-            if (state != State.AWAITING_ACK) {
-                return;
-            }
             current = session;
         }
-        finish(new GraphQLConnectionTimeoutException(ackTimeout));
-        close(current, new CloseReason(ACK_TIMEOUT, "Connection initialisation timeout"));
+        if (finish(State.AWAITING_ACK, new GraphQLConnectionTimeoutException(ackTimeout))) {
+            close(current, new CloseReason(ACK_TIMEOUT, "Connection initialisation timeout"));
+        }
     }
 
     private void fatal(Throwable e) {
@@ -356,9 +354,19 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
      * Ends the stream: the results that are queued are delivered first, then the completion or the failure.
      */
     private void finish(@Nullable Throwable error) {
+        finish(null, error);
+    }
+
+    /**
+     * Ends the stream when the connection is in the expected state, or in any state but the end when none is given. The check and the
+     * change of state are one step, so a timeout cannot end a connection that has just been acknowledged.
+     *
+     * @return whether this call ended the stream
+     */
+    private boolean finish(@Nullable State expected, @Nullable Throwable error) {
         synchronized (this) {
-            if (state == State.DONE) {
-                return;
+            if (state == State.DONE || expected != null && state != expected) {
+                return false;
             }
             state = State.DONE;
             cancelTimer();
@@ -366,6 +374,7 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
         failure = error;
         done = true;
         drain();
+        return true;
     }
 
     private void drain() {

@@ -28,11 +28,14 @@ import io.micronaut.serde.annotation.Serdeable
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import reactor.core.publisher.Flux
+import spock.lang.IgnoreIf
 import spock.lang.Specification
 import spock.util.concurrent.PollingConditions
 
 import java.time.Duration
 
+// the JDK HTTP client has no WebSocket support
+@IgnoreIf({ System.getProperty('graphql.test.http-client') == 'jdk' })
 @MicronautTest
 class SubscriptionClientTest extends Specification {
 

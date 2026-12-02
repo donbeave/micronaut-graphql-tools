@@ -29,9 +29,12 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty
 import reactor.core.publisher.Flux
 import java.time.Duration
 
+// the JDK HTTP client has no WebSocket support
+@DisabledIfSystemProperty(named = "graphql.test.http-client", matches = "jdk")
 @MicronautTest
 class SubscriptionClientTest(
     // tag::client[]
