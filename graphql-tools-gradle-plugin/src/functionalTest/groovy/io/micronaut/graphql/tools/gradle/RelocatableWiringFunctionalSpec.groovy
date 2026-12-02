@@ -33,7 +33,7 @@ class RelocatableWiringFunctionalSpec extends PluginFunctionalSpec {
     @TempDir
     Path workspaceRepository
 
-    private static final String PROCESSOR = 'io.micronaut.graphql.tools:micronaut-graphql-tools-processor:0'
+    private static final String PROCESSOR = 'io.micronaut.graphql.tools:micronaut-graphql-tools-processor:' + VERSION
 
     private static String inputsOf(String... tasks) {
         tasks.collect { name -> """
@@ -195,16 +195,16 @@ class RelocatableWiringFunctionalSpec extends PluginFunctionalSpec {
 
     /** A repository that holds an empty artifact with the name of the processor: the wiring reacts to the name, and nothing runs. */
     private String stubProcessorRepository() {
-        def directory = workspaceRepository.resolve('io/micronaut/graphql/tools/micronaut-graphql-tools-processor/0')
+        def directory = workspaceRepository.resolve('io/micronaut/graphql/tools/micronaut-graphql-tools-processor/' + VERSION)
         Files.createDirectories(directory)
-        Files.writeString(directory.resolve('micronaut-graphql-tools-processor-0.pom'), '''<project xmlns="http://maven.apache.org/POM/4.0.0">
+        Files.writeString(directory.resolve('micronaut-graphql-tools-processor-' + VERSION + '.pom'), """<project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.micronaut.graphql.tools</groupId>
   <artifactId>micronaut-graphql-tools-processor</artifactId>
-  <version>0</version>
+  <version>${VERSION}</version>
 </project>
-''')
-        new JarOutputStream(Files.newOutputStream(directory.resolve('micronaut-graphql-tools-processor-0.jar'))).withCloseable {
+""")
+        new JarOutputStream(Files.newOutputStream(directory.resolve('micronaut-graphql-tools-processor-' + VERSION + '.jar'))).withCloseable {
             it.putNextEntry(new ZipEntry('stub.txt'))
             it.write('stub'.bytes)
             it.closeEntry()
@@ -220,7 +220,7 @@ class RelocatableWiringFunctionalSpec extends PluginFunctionalSpec {
             repositories { maven { url = uri("$repository") } }
             dependencies {
                 implementation("org.apache.groovy:groovy:${System.getProperty('plugin.groovy')}")
-                compileOnly("io.micronaut.graphql.tools:micronaut-graphql-tools-processor:0")
+                compileOnly("$PROCESSOR")
             }
         """.stripIndent())
     }

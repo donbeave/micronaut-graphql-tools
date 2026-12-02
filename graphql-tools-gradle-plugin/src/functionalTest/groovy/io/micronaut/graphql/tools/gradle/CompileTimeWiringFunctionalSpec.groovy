@@ -115,9 +115,7 @@ class CompileTimeWiringFunctionalSpec extends PluginFunctionalSpec {
             dependencies { ksp("$PROCESSOR") }
             tasks.register("report") {
                 val ksp = project.extensions.getByName("ksp") as com.google.devtools.ksp.gradle.KspExtension
-                doLast { val task = tasks.getByName("kspKotlin")
-                    val providers = task.javaClass.getMethod("getCommandLineArgumentProviders").invoke(task) as org.gradle.api.provider.ListProperty<*>
-                    println("KSP=" + ksp.arguments + providers.get().flatMap { (it as org.gradle.process.CommandLineArgumentProvider).asArguments() }) }
+                doLast { println("KSP=" + ksp.arguments + tasks.getByName("kspKotlin").inputs.properties) }
             }
         """.stripIndent())
 
