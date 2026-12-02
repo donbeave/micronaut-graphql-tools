@@ -58,6 +58,15 @@ class ClientEmitterSpec extends Specification {
         new GoldenFiles().assertMatches('client-java', files)
     }
 
+    def "RESULT and DATA retain nullable list element annotations"() {
+        given:
+        def request = files.find { it.path() == 'com/example/model/NullableTitles.java' }.content()
+
+        expect:
+        request.contains('public static final Argument<List<@Nullable String>> RESULT = Argument.listOf(String.class);')
+        request.contains('public static final Argument<Map<String, List<@Nullable String>>> DATA = Argument.mapOf(Argument.STRING, RESULT);')
+    }
+
     def "the output is identical for every order of the files and has no timestamp or dated @Generated"() {
         given:
         def all = []
