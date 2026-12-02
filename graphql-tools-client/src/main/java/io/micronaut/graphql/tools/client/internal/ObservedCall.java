@@ -163,7 +163,7 @@ final class ObservedCall<R> extends Call<R> {
         }
     }
 
-    private void obtrudeValue(R value) {
+    private void applyObtrudedValue(R value) {
         if (claimSourceTerminal(false)) {
             if (super.complete(value)) {
                 publish(value, null, ClientRequestOutcome.ERROR);
@@ -173,7 +173,7 @@ final class ObservedCall<R> extends Call<R> {
         queueOrApplyReplacement(value, null, false);
     }
 
-    private void obtrudeException(Throwable failure) {
+    private void applyObtrudedException(Throwable failure) {
         Objects.requireNonNull(failure, "failure");
         if (claimSourceTerminal(false)) {
             if (super.completeExceptionally(failure)) {
@@ -270,12 +270,12 @@ final class ObservedCall<R> extends Call<R> {
 
         @Override
         public void obtrudeValue(R value) {
-            ObservedCall.this.obtrudeValue(value);
+            ObservedCall.this.applyObtrudedValue(value);
         }
 
         @Override
         public void obtrudeException(Throwable failure) {
-            ObservedCall.this.obtrudeException(failure);
+            ObservedCall.this.applyObtrudedException(failure);
         }
 
         private void publishValue(@Nullable R value) {
