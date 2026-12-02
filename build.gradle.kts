@@ -110,7 +110,7 @@ tasks.named("publishGuide") {
     inputs.dir(project(":test-suite-codegen-java").layout.buildDirectory.dir("generated/guideInputs/java"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("codegenJavaGeneratedSources")
-    inputs.dir(project(":test-suite-codegen-kotlin").layout.buildDirectory.dir("generated/guideInputs/kotlin"))
+    inputs.dir(project(":test-suite-codegen-kotlin").layout.projectDirectory.dir("build/generated/guideInputs/kotlin"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("codegenKotlinGeneratedSources")
     inputs.dir(project(":test-suite-codegen-groovy").layout.buildDirectory.dir("generated/guideInputs/groovy"))

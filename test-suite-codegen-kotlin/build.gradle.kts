@@ -123,8 +123,8 @@ val generateGuideInputs = tasks.register<GenerateServerCode>("generateGuideInput
         "omissionFields.size=2", "omissionFields.0=ContactPatch.*", "omissionFields.1=Address.city"))
     launcher.set(rootProject.layout.projectDirectory.file("config/server-codegen/GenerateServerCode.java"))
     generatorClasspath.from(serverCodegen)
-    sourcesDirectory.set(layout.buildDirectory.dir("generated/guideInputs/kotlin"))
-    resourcesDirectory.set(layout.buildDirectory.dir("generated/guideInputs/resources"))
+    sourcesDirectory.set(layout.projectDirectory.dir("build/generated/guideInputs/kotlin"))
+    resourcesDirectory.set(layout.projectDirectory.dir("build/generated/guideInputs/resources"))
     doFirst { cleanOutputs() }
     doLast {
         listOf("Contact", "ContactPatch").forEach { name ->
@@ -135,6 +135,9 @@ val generateGuideInputs = tasks.register<GenerateServerCode>("generateGuideInput
             }
         }
     }
+}
+tasks.named<Delete>("clean") {
+    delete(layout.projectDirectory.dir("build/generated/guideInputs"))
 }
 kotlin.sourceSets.main {
     kotlin.srcDir(generateServerCode.flatMap { it.sourcesDirectory })

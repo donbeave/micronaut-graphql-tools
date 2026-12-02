@@ -85,6 +85,16 @@ val publishedModulePaths = rootProject.subprojects.map { it.path }.filter { path
 tasks.named<Test>("test") {
     val repositoryRoot = rootProject.layout.projectDirectory
     systemProperty("docs.root", repositoryRoot.asFile.absolutePath)
+    dependsOn(
+        ":test-suite-codegen-java:generateGuideInputs",
+        ":test-suite-codegen-kotlin:generateGuideInputs",
+        ":test-suite-codegen-groovy:generateGuideInputs",
+    )
+    inputs.files(
+        rootProject.project(":test-suite-codegen-java").layout.buildDirectory.dir("generated/guideInputs/java"),
+        rootProject.project(":test-suite-codegen-kotlin").layout.projectDirectory.dir("build/generated/guideInputs/kotlin"),
+        rootProject.project(":test-suite-codegen-groovy").layout.buildDirectory.dir("generated/guideInputs/groovy"),
+    ).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("codegenGuideGeneratedSources")
     val publishedOutputs = publishedModulePaths.flatMap { path ->
         listOf("java", "kotlin", "groovy").map { language -> project(path).layout.buildDirectory.dir("classes/$language/main") }
     }
