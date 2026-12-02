@@ -52,7 +52,7 @@ class AttemptTimeline {
      * the body never fires; this watchdog thread takes the report when the deadline passes and interrupts the calling thread.
      */
     inline fun <T> diagnose(test: String, body: () -> T): T {
-        begin()
+        begin(test)
         val caller = Thread.currentThread()
         val stuck = AtomicReference<String?>()
         val watchdog = Thread {
@@ -76,8 +76,8 @@ class AttemptTimeline {
         }
     }
 
-    fun begin() {
-        events.clear()
+    fun begin(test: String) {
+        events.add("${stamp()} ===== $test starts, later events of an earlier test stay in this report =====")
         started = System.nanoTime()
     }
 

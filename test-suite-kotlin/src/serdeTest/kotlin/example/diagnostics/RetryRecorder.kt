@@ -13,8 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package example.client
+package example.diagnostics
 
+import example.client.AttemptTimeline
+import example.client.ServiceClient
 import io.micronaut.retry.event.RetryEventListener
 import io.micronaut.retry.event.RetryEvent
 import jakarta.inject.Singleton
@@ -27,6 +29,9 @@ import jakarta.inject.Singleton
 class RetryRecorder(private val timeline: AttemptTimeline) : RetryEventListener {
 
     override fun onApplicationEvent(event: RetryEvent) {
+        if (!ServiceClient::class.java.isAssignableFrom(event.source.declaringType)) {
+            return
+        }
         timeline.client("retry scheduled after ${event.throwable?.javaClass?.simpleName}: ${event.throwable?.message}")
     }
 }
