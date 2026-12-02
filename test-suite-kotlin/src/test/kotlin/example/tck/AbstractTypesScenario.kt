@@ -115,8 +115,6 @@ class AbstractTypesMappings : TckTypeMappings {
             .registerType("Missing", Missing::class.java)
             .registerType("AbstractTypesServerError", AbstractTypesServerError::class.java)
             .registerType("AbstractTypesAccessError", AbstractTypesAccessError::class.java)
-            .registerType("AbstractTypesServerErrorCode", AbstractTypesServerErrorCode::class.java)
-            .registerType("AbstractTypesAccessErrorCode", AbstractTypesAccessErrorCode::class.java)
             .registerType("AbstractTypesPlainServerError", AbstractTypesPlainServerError::class.java)
             .registerType("AbstractTypesPlainAccessError", AbstractTypesPlainAccessError::class.java)
             .registerType("AbstractTypesShelfPayload", AbstractTypesShelfPayload::class.java)

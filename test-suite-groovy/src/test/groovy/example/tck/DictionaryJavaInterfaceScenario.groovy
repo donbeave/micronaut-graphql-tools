@@ -93,7 +93,7 @@ interface DictionaryMappingBookFromInterfaceGraph {
 }
 
 @CompileStatic
-@Introspected
+@GraphQLType(DictionaryMappingBookFromInterfaceGraph)
 class DictionaryMappingBookFromInterface implements DictionaryMappingBookFromInterfaceGraph {
     String getTitle() {
         return 'Dune'
@@ -106,7 +106,7 @@ interface DictionaryMappingBothFieldsGraph {
 }
 
 @CompileStatic
-@Introspected
+@GraphQLType(DictionaryMappingBothFieldsGraph)
 class DictionaryMappingBothFieldsBook implements DictionaryMappingBothFieldsGraph {
     final String title
 
@@ -151,7 +151,6 @@ class DictionaryJavaInterfaceMappings implements TckTypeMappings {
                 .registerType('DictionaryMappingLetter', DictionaryMappingLetter)
                 .registerType('DictionaryMappingBookFromImplementation', DictionaryMappingBookFromImplementationGraph)
                 .registerType('DictionaryMappingBookFromInterface', DictionaryMappingBookFromInterface)
-                .registerType('DictionaryMappingBothFields', DictionaryMappingBothFieldsBook)
                 .registerType('DictionaryMappingEssay', DictionaryMappingEssay)
                 .registerType('DictionaryMappingLongEssay', DictionaryMappingLongEssay)
     }

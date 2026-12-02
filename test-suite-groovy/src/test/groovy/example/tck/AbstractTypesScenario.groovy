@@ -174,8 +174,6 @@ class AbstractTypesMappings implements TckTypeMappings {
                 .registerType('Missing', Missing)
                 .registerType('AbstractTypesServerError', AbstractTypesServerError)
                 .registerType('AbstractTypesAccessError', AbstractTypesAccessError)
-                .registerType('AbstractTypesServerErrorCode', AbstractTypesServerErrorCode)
-                .registerType('AbstractTypesAccessErrorCode', AbstractTypesAccessErrorCode)
                 .registerType('AbstractTypesPlainServerError', AbstractTypesPlainServerError)
                 .registerType('AbstractTypesPlainAccessError', AbstractTypesPlainAccessError)
                 .registerType('AbstractTypesShelfPayload', AbstractTypesShelfPayload)

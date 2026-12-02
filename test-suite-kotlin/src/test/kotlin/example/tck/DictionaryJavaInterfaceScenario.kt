@@ -68,7 +68,7 @@ interface DictionaryMappingBookFromInterfaceGraph {
     val title: String
 }
 
-@Introspected
+@GraphQLType(DictionaryMappingBookFromInterfaceGraph::class)
 class DictionaryMappingBookFromInterface : DictionaryMappingBookFromInterfaceGraph {
     override val title: String = "Dune"
 }
@@ -77,7 +77,7 @@ interface DictionaryMappingBothFieldsGraph {
     val title: String
 }
 
-@Introspected
+@GraphQLType(DictionaryMappingBothFieldsGraph::class)
 class DictionaryMappingBothFieldsBook(override val title: String) : DictionaryMappingBothFieldsGraph
 
 interface DictionaryMappingEssayResult
@@ -98,9 +98,11 @@ class DictionaryJavaInterfaceMappings : TckTypeMappings {
             .registerType("DictionaryMappingEntry", DictionaryMappingEntryGraph::class.java)
             .registerType("DictionaryMappingPoem", DictionaryMappingPoemGraph::class.java)
             .registerType("DictionaryMappingLetter", DictionaryMappingLetter::class.java)
-            .registerType("DictionaryMappingBookFromImplementation", DictionaryMappingBookFromImplementationGraph::class.java)
+            .registerType(
+                "DictionaryMappingBookFromImplementation",
+                DictionaryMappingBookFromImplementationGraph::class.java
+            )
             .registerType("DictionaryMappingBookFromInterface", DictionaryMappingBookFromInterface::class.java)
-            .registerType("DictionaryMappingBothFields", DictionaryMappingBothFieldsBook::class.java)
             .registerType("DictionaryMappingEssay", DictionaryMappingEssay::class.java)
             .registerType("DictionaryMappingLongEssay", DictionaryMappingLongEssay::class.java)
     }

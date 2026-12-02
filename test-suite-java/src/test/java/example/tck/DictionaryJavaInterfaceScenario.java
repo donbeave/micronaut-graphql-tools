@@ -93,7 +93,7 @@ public final class DictionaryJavaInterfaceScenario {
         String getTitle();
     }
 
-    @Introspected
+    @GraphQLType(BookFromInterfaceGraph.class)
     public static final class BookFromInterface implements BookFromInterfaceGraph {
         public String getTitle() {
             return "Dune";
@@ -104,7 +104,7 @@ public final class DictionaryJavaInterfaceScenario {
         String getTitle();
     }
 
-    @Introspected
+    @GraphQLType(BothFieldsGraph.class)
     public static final class BothFieldsBook implements BothFieldsGraph {
         private final String title;
 
@@ -153,7 +153,6 @@ public final class DictionaryJavaInterfaceScenario {
                     .registerType("DictionaryMappingLetter", Letter.class)
                     .registerType("DictionaryMappingBookFromImplementation", BookFromImplementationGraph.class)
                     .registerType("DictionaryMappingBookFromInterface", BookFromInterface.class)
-                    .registerType("DictionaryMappingBothFields", BothFieldsBook.class)
                     .registerType("DictionaryMappingEssay", Essay.class)
                     .registerType("DictionaryMappingLongEssay", LongEssay.class);
         }

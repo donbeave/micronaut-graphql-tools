@@ -269,7 +269,6 @@ class InterfaceFieldResolverMappings implements TckTypeMappings {
                 .registerType('InterfaceResolverCoordinateSection', FieldResolverCoordinateSection)
                 .registerType('InterfaceResolverBookPage', FieldResolverBookPage)
                 .registerType('InterfaceResolverBlock', FieldResolverBlock)
-                .registerType('InterfaceResolverBlockKind', FieldResolverBlockKind)
                 .registerType('InterfaceResolverShelf', FieldResolverShelf)
                 .registerType('InterfaceResolverBook', FieldResolverBook)
                 .registerType('InterfaceResolverBeforeText', FieldResolverBeforeText)

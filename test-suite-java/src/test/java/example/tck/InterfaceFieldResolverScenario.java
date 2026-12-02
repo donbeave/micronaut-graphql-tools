@@ -403,7 +403,6 @@ public final class InterfaceFieldResolverScenario {
                     .registerType("InterfaceResolverCoordinateSection", CoordinateSection.class)
                     .registerType("InterfaceResolverBookPage", BookPage.class)
                     .registerType("InterfaceResolverBlock", Block.class)
-                    .registerType("InterfaceResolverBlockKind", BlockKind.class)
                     .registerType("InterfaceResolverShelf", Shelf.class)
                     .registerType("InterfaceResolverBook", Book.class)
                     .registerType("InterfaceResolverBeforeText", BeforeText.class)

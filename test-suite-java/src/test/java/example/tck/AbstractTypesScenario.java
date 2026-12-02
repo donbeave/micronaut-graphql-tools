@@ -227,8 +227,6 @@ public final class AbstractTypesScenario {
                     .registerType("Missing", Missing.class)
                     .registerType("AbstractTypesServerError", AbstractTypesServerError.class)
                     .registerType("AbstractTypesAccessError", AbstractTypesAccessError.class)
-                    .registerType("AbstractTypesServerErrorCode", AbstractTypesServerErrorCode.class)
-                    .registerType("AbstractTypesAccessErrorCode", AbstractTypesAccessErrorCode.class)
                     .registerType("AbstractTypesPlainServerError", AbstractTypesPlainServerError.class)
                     .registerType("AbstractTypesPlainAccessError", AbstractTypesPlainAccessError.class)
                     .registerType("AbstractTypesShelfPayload", AbstractTypesShelfPayload.class)

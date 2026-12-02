@@ -223,7 +223,6 @@ class InterfaceFieldResolverMappings : TckTypeMappings {
             .registerType("InterfaceResolverCoordinateSection", FieldResolverCoordinateSection::class.java)
             .registerType("InterfaceResolverBookPage", FieldResolverBookPage::class.java)
             .registerType("InterfaceResolverBlock", FieldResolverBlock::class.java)
-            .registerType("InterfaceResolverBlockKind", FieldResolverBlockKind::class.java)
             .registerType("InterfaceResolverShelf", FieldResolverShelf::class.java)
             .registerType("InterfaceResolverBook", FieldResolverBook::class.java)
             .registerType("InterfaceResolverBeforeText", FieldResolverBeforeText::class.java)
