@@ -1,1 +1,1 @@
-client-variable-type example.BookClient#wrongMatrix([[Ljava.lang.Integer;) inline:1:19
+client-variable-type example.BookClient#wrongMatrix(java.lang.Integer[][]) inline:1:19

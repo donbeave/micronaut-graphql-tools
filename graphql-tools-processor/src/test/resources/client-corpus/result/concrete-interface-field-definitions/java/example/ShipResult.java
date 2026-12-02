@@ -1,8 +1,4 @@
 package example;
 
-public final class ShipResult {
-
-    public int count;
-    public Person target;
-
+public record ShipResult(int count, Person target) {
 }
