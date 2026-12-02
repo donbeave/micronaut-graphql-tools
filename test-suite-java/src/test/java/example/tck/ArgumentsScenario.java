@@ -391,6 +391,13 @@ public final class ArgumentsScenario {
         }
     }
 
+    @GraphQLInput
+    public record NullableStandardScalarsInput(@Nullable String text, boolean primitiveBoolean,
+                                               @Nullable Boolean boxedBoolean, int primitiveInt,
+                                               @Nullable Integer boxedInt, float primitiveFloat,
+                                               @Nullable Float boxedFloat, @Nullable String id) {
+    }
+
     @Singleton
     @GraphQLRootResolver
     @Requires(property = "tck.scenario", value = "extended-scalar-primitives-permissive")
@@ -401,6 +408,25 @@ public final class ArgumentsScenario {
 
         public String primitiveExtendedInput(NullablePrimitiveScalarsInput input) {
             return input.getTestLong() + ":" + input.getTestShort();
+        }
+
+        public String primitiveStandardArguments(String text, boolean primitiveBoolean, Boolean boxedBoolean,
+                                                 int primitiveInt, Integer boxedInt, float primitiveFloat,
+                                                 Float boxedFloat, String id) {
+            return standardScalars(text, primitiveBoolean, boxedBoolean, primitiveInt, boxedInt,
+                    primitiveFloat, boxedFloat, id);
+        }
+
+        public String primitiveStandardInput(NullableStandardScalarsInput input) {
+            return standardScalars(input.text(), input.primitiveBoolean(), input.boxedBoolean(), input.primitiveInt(),
+                    input.boxedInt(), input.primitiveFloat(), input.boxedFloat(), input.id());
+        }
+
+        private static String standardScalars(String text, boolean primitiveBoolean, Boolean boxedBoolean,
+                                              int primitiveInt, Integer boxedInt, float primitiveFloat,
+                                              Float boxedFloat, String id) {
+            return text + ":" + primitiveBoolean + ":" + boxedBoolean + ":" + primitiveInt + ":" + boxedInt + ":" +
+                    primitiveFloat + ":" + boxedFloat + ":" + id;
         }
     }
 

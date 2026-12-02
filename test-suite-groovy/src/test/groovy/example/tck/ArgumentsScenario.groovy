@@ -346,6 +346,19 @@ class NullablePrimitiveScalarsInput {
 }
 
 @CompileStatic
+@GraphQLInput
+class NullableStandardScalarsInput {
+    String text
+    boolean primitiveBoolean
+    Boolean boxedBoolean
+    int primitiveInt
+    Integer boxedInt
+    float primitiveFloat
+    Float boxedFloat
+    String id
+}
+
+@CompileStatic
 @Singleton
 @GraphQLRootResolver
 @Requires(property = 'tck.scenario', value = 'extended-scalar-primitives-permissive')
@@ -353,6 +366,21 @@ class NullablePrimitiveScalarsQueries {
     String primitiveExtendedArguments(long testLong, short testShort) { "$testLong:$testShort" }
 
     String primitiveExtendedInput(NullablePrimitiveScalarsInput input) { "${input.testLong}:${input.testShort}" }
+
+    String primitiveStandardArguments(String text, boolean primitiveBoolean, Boolean boxedBoolean, int primitiveInt,
+                                      Integer boxedInt, float primitiveFloat, Float boxedFloat, String id) {
+        standardScalars(text, primitiveBoolean, boxedBoolean, primitiveInt, boxedInt, primitiveFloat, boxedFloat, id)
+    }
+
+    String primitiveStandardInput(NullableStandardScalarsInput input) {
+        standardScalars(input.text, input.primitiveBoolean, input.boxedBoolean, input.primitiveInt, input.boxedInt,
+                input.primitiveFloat, input.boxedFloat, input.id)
+    }
+
+    private static String standardScalars(String text, boolean primitiveBoolean, Boolean boxedBoolean, int primitiveInt,
+                                          Integer boxedInt, float primitiveFloat, Float boxedFloat, String id) {
+        return "$text:$primitiveBoolean:$boxedBoolean:$primitiveInt:$boxedInt:$primitiveFloat:$boxedFloat:$id".toString()
+    }
 }
 
 // tag::optional-helpers[]

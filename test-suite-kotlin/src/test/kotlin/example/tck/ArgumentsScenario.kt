@@ -281,6 +281,18 @@ fun rememberIfPresent(text: ArgumentValue<String>, seen: MutableList<String>) = 
 @GraphQLInput
 data class NullablePrimitiveScalarsInput(val testLong: Long, val testShort: Short)
 
+@GraphQLInput
+data class NullableStandardScalarsInput(
+    val text: String?,
+    val primitiveBoolean: Boolean,
+    val boxedBoolean: Boolean?,
+    val primitiveInt: Int,
+    val boxedInt: Int?,
+    val primitiveFloat: Float,
+    val boxedFloat: Float?,
+    val id: String?,
+)
+
 @Singleton
 @GraphQLRootResolver
 @Requires(property = "tck.scenario", value = "extended-scalar-primitives-permissive")
@@ -288,4 +300,21 @@ class NullablePrimitiveScalarsQueries {
     fun primitiveExtendedArguments(testLong: Long, testShort: Short): String = "$testLong:$testShort"
 
     fun primitiveExtendedInput(input: NullablePrimitiveScalarsInput): String = "${input.testLong}:${input.testShort}"
+
+    fun primitiveStandardArguments(
+        text: String?, primitiveBoolean: Boolean, boxedBoolean: Boolean?, primitiveInt: Int,
+        boxedInt: Int?, primitiveFloat: Float, boxedFloat: Float?, id: String?,
+    ): String = standardScalars(
+        text, primitiveBoolean, boxedBoolean, primitiveInt, boxedInt, primitiveFloat, boxedFloat, id,
+    )
+
+    fun primitiveStandardInput(input: NullableStandardScalarsInput): String = standardScalars(
+        input.text, input.primitiveBoolean, input.boxedBoolean, input.primitiveInt, input.boxedInt,
+        input.primitiveFloat, input.boxedFloat, input.id,
+    )
+
+    private fun standardScalars(
+        text: String?, primitiveBoolean: Boolean, boxedBoolean: Boolean?, primitiveInt: Int,
+        boxedInt: Int?, primitiveFloat: Float, boxedFloat: Float?, id: String?,
+    ): String = "$text:$primitiveBoolean:$boxedBoolean:$primitiveInt:$boxedInt:$primitiveFloat:$boxedFloat:$id"
 }

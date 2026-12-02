@@ -4,7 +4,29 @@ input NullablePrimitiveScalarsInput {
   testShort: Short
 }
 
+input NullableStandardScalarsInput {
+  text: String
+  primitiveBoolean: Boolean
+  boxedBoolean: Boolean
+  primitiveInt: Int
+  boxedInt: Int
+  primitiveFloat: Float
+  boxedFloat: Float
+  id: ID
+}
+
 extend type Query {
   primitiveExtendedArguments(testLong: Long, testShort: Short): String!
   primitiveExtendedInput(input: NullablePrimitiveScalarsInput!): String!
+  primitiveStandardArguments(
+    text: String
+    primitiveBoolean: Boolean
+    boxedBoolean: Boolean
+    primitiveInt: Int
+    boxedInt: Int
+    primitiveFloat: Float
+    boxedFloat: Float
+    id: ID
+  ): String!
+  primitiveStandardInput(input: NullableStandardScalarsInput!): String!
 }

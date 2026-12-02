@@ -1,6 +1,8 @@
 {
   "data": {
     "primitiveExtendedArguments": "123:1",
-    "primitiveExtendedInput": "123:1"
+    "primitiveExtendedInput": "123:1",
+    "primitiveStandardArguments": "test:true:false:123:-123:1.23:-1.23:id",
+    "primitiveStandardInput": "test:true:false:123:-123:1.23:-1.23:id"
   }
 }

@@ -1,4 +1,6 @@
 {
   primitiveExtendedArguments(testLong: 123, testShort: 1)
   primitiveExtendedInput(input: { testLong: 123, testShort: 1 })
+  primitiveStandardArguments(text: "test", primitiveBoolean: true, boxedBoolean: false, primitiveInt: 123, boxedInt: -123, primitiveFloat: 1.23, boxedFloat: -1.23, id: "id")
+  primitiveStandardInput(input: { text: "test", primitiveBoolean: true, boxedBoolean: false, primitiveInt: 123, boxedInt: -123, primitiveFloat: 1.23, boxedFloat: -1.23, id: "id" })
 }
