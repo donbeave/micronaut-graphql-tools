@@ -219,6 +219,8 @@ class RelocatableWiringFunctionalSpec extends PluginFunctionalSpec {
         write('build.gradle.kts', kotlinBuild('codegen { packageName = "example" }', 'groovy') + """
             repositories { maven { url = uri("$repository") } }
             dependencies {
+                implementation(platform("io.micronaut.platform:micronaut-platform:${System.getProperty('plugin.micronaut-platform')}"))
+                implementation("io.micronaut:micronaut-inject")
                 implementation("org.apache.groovy:groovy:${System.getProperty('plugin.groovy')}")
                 compileOnly("$PROCESSOR")
             }
