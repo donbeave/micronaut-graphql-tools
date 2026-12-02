@@ -79,6 +79,7 @@ final class ClientEmitter implements Emitter {
     private static final ClassName JSON_IGNORE = ClassName.get(JACKSON, "JsonIgnore");
     private static final ClassName JSON_IGNORE_PROPERTIES = ClassName.get(JACKSON, "JsonIgnoreProperties");
     private static final ClassName JSON_MAPPER = ClassName.get("io.micronaut.json", "JsonMapper");
+    private static final ClassName FRAGMENT_READS = ClassName.get("io.micronaut.graphql.tools.client.internal", "FragmentReads");
     private static final ClassName JSON_NODE = ClassName.get("io.micronaut.json.tree", "JsonNode");
     private static final ClassName GRAPHQL_VARIABLE = ClassName.get("io.micronaut.graphql.tools.client.annotation", "GraphQLVariable");
     private static final ClassName JSON_INCLUDE = ClassName.get(JACKSON, "JsonInclude");
@@ -475,12 +476,15 @@ final class ClientEmitter implements Emitter {
                     .addParameter(DECODER, "decoder").addParameter(DECODER_CONTEXT, "context")
                     .addParameter(ParameterizedTypeName.get(ARGUMENT, WildcardTypeName.supertypeOf(self)), "type")
                     .addStatement("$T node = decoder.decodeNode()", JSON_NODE)
+                    .addStatement("return $T.once(node, $T.class, () -> read(node))", FRAGMENT_READS, self);
+            MethodSpec.Builder body = MethodSpec.methodBuilder("read").addModifiers(Modifier.PRIVATE).returns(self)
+                    .addException(java.io.IOException.class).addParameter(JSON_NODE, "node")
                     .addStatement("$T wire = mapper.readValueFromTree(node, $T.of($T.class))", wire, ARGUMENT, wire);
             List<CodeBlock> fragmentValues = new ArrayList<>();
             for (Field fragment : held.fields()) {
                 ClassName record = JavaTypes.className(((TypeRef.Reference) fragment.type()).target());
                 String variable = "fragment" + fragmentValues.size();
-                read.addStatement("$T $L = mapper.readValueFromTree(node, $T.of($T.class))", record, variable, ARGUMENT, record);
+                body.addStatement("$T $L = mapper.readValueFromTree(node, $T.of($T.class))", record, variable, ARGUMENT, record);
                 fragmentValues.add(CodeBlock.of("$L", variable));
             }
             List<CodeBlock> values = new ArrayList<>();
@@ -488,13 +492,14 @@ final class ClientEmitter implements Emitter {
                 values.add(holds(type, field) ? CodeBlock.of("new $T($L)", holder, CodeBlock.join(fragmentValues, ", "))
                         : CodeBlock.of("wire.$L()", ClientIdentifiers.of(field.name())));
             }
-            read.addStatement("return new $T($L)", self, CodeBlock.join(values, ", "));
+            body.addStatement("return new $T($L)", self, CodeBlock.join(values, ", "));
             return TypeSpec.classBuilder(READER).addModifiers(Modifier.STATIC, Modifier.FINAL)
                     .addAnnotation(SINGLETON)
                     .addSuperinterface(ParameterizedTypeName.get(DESERIALIZER, self))
                     .addField(FieldSpec.builder(JSON_MAPPER, "mapper", Modifier.PRIVATE, Modifier.FINAL).build())
                     .addMethod(MethodSpec.constructorBuilder().addParameter(JSON_MAPPER, "mapper").addStatement("this.mapper = mapper").build())
                     .addMethod(read.build())
+                    .addMethod(body.build())
                     .build();
         }
 
