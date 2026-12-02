@@ -99,16 +99,28 @@ final class CorpusRunner {
             Verdict runtime = runtimeBinder.bind(request)
             Verdict compile = compileTimeBinder.bind(request)
             if (update) {
-                ExecutionExpectation execution = corpusCase.execution(language)
-                if (execution != null && !runtime.bound) {
+                if (corpusCase.messageContains != null && corpusCase.messageContains.empty) {
+                    throw new AssertionError("${label(corpusCase, language)}: ${CorpusCase.PROPERTIES}: ${CorpusCase.MESSAGE_CONTAINS} must contain at least one nonempty line".toString())
+                }
+                List<String> missingMessage = missingMessageFragments(corpusCase, runtime)
+                if (!missingMessage.empty) {
+                    String actual = runtime.startupMessage == null ? '(no startup message)' : runtime.startupMessage
+                    throw new AssertionError(("${label(corpusCase, language)}: ${runtimeBinder.name} startup message does not contain required text:\n" +
+                            "  - missing: ${missingMessage.join(' | ')}\n  - actual: ${actual}").toString())
+                }
+                boolean hasExecutionQuery = corpusCase.executionQuery != null
+                if (hasExecutionQuery && corpusCase.executionQuery.trim().empty) {
+                    throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because ${CorpusCase.EXECUTION_QUERY} is empty".toString())
+                }
+                if (hasExecutionQuery && !runtime.bound) {
                     throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because the startup does not bind".toString())
                 }
-                if (execution != null && runtime.executionResult == null) {
+                if (hasExecutionQuery && runtime.executionResult == null) {
                     throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because no execution result was returned".toString())
                 }
                 CorpusCase fresh = CorpusCase.load(corpus.root, corpusCase.dir)
                 write(fresh, language, 'runtime.txt', runtime.lines().join('\n') + '\n')
-                if (execution != null) {
+                if (hasExecutionQuery) {
                     write(fresh, language, CorpusCase.EXECUTION_RESULT, JsonOutput.toJson(runtime.executionResult) + '\n')
                 }
                 if (recorded(fresh, language, 'manifest.txt')) {
@@ -148,9 +160,7 @@ final class CorpusRunner {
             failures.add("${runtimeBinder.name} verdict differs from expected/runtime.txt:\n${diff(expectedRuntime.lines(), runtime.lines())}".toString())
         }
         if (corpusCase.messageContains != null) {
-            List<String> missingMessage = corpusCase.messageContains.findAll { String fragment ->
-                runtime.startupMessage == null || !runtime.startupMessage.contains(fragment)
-            }
+            List<String> missingMessage = missingMessageFragments(corpusCase, runtime)
             if (!missingMessage.empty) {
                 String actual = runtime.startupMessage == null ? '(no startup message)' : runtime.startupMessage
                 failures.add(("${runtimeBinder.name} startup message does not contain required text:\n" +
@@ -168,8 +178,10 @@ final class CorpusRunner {
             }
         }
         ExecutionExpectation execution = corpusCase.execution(language)
-        if (execution != null) {
-            if (!runtime.bound) {
+        if (corpusCase.executionQuery != null) {
+            if (execution == null) {
+                failures.add("${CorpusCase.EXPECTED}/${CorpusCase.EXECUTION_RESULT} is missing or invalid".toString())
+            } else if (!runtime.bound) {
                 failures.add("expected/${CorpusCase.EXECUTION_RESULT} is recorded but the startup does not bind".toString())
             } else if (!execution.matches(runtime.executionResult)) {
                 String expectedJson = JsonOutput.toJson(execution.expectedResult)
@@ -189,6 +201,24 @@ final class CorpusRunner {
             failures.addAll(Parity.check(corpusCase.name, language, runtime, compile, corpus.divergences, Parity.relaxedCodes(corpusCase.config), corpus.exceptions, corpusCase.checksOff()))
         }
         return failures
+    }
+
+    private static List<String> missingMessageFragments(CorpusCase corpusCase, Verdict runtime) {
+        if (corpusCase.messageContains == null) {
+            return []
+        }
+        return corpusCase.messageContains.findAll { String fragment ->
+            runtime.startupMessage == null || !runtime.startupMessage.contains(fragment)
+        }
+    }
+
+    private static boolean validExecutionResult(CorpusCase corpusCase, String json) {
+        try {
+            ExecutionExpectation.parse(corpusCase.executionQuery, json)
+            return true
+        } catch (IllegalArgumentException ignored) {
+            return false
+        }
     }
 
     /** The timings, one line per case and language, slowest first. */
@@ -212,7 +242,7 @@ final class CorpusRunner {
             if (Files.exists(base)) {
                 String old = Files.readString(base)
                 c.languages().findAll { it != language && !compilers.containsKey(it) && !c.hasOwnExpected(it, file) }.each { Language skipped ->
-                    if (old != text) {
+                    if (old != text && (file != CorpusCase.EXECUTION_RESULT || validExecutionResult(c, old))) {
                         Path own = c.expectedPath(skipped, file)
                         Files.createDirectories(own.parent)
                         Files.writeString(own, old, StandardCharsets.UTF_8)

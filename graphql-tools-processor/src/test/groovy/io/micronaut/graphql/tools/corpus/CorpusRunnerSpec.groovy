@@ -242,6 +242,29 @@ class CorpusRunnerSpec extends Specification {
         new groovy.json.JsonSlurper().parseText(Files.readString(dir.resolve('a/expected/execution.json'))) == [data: [value: 'new']]
     }
 
+    void "update mode repairs a missing or malformed execution result from the query"() {
+        given:
+        Map<String, String> more = ['a/execution.graphql': '{ value }\n']
+        if (previous != null) {
+            more.put('a/expected/execution.json', previous)
+        }
+        more.put('a/kotlin/example/Resolver.kt', 'package example\nclass Resolver\n')
+        Path root = corpus(['runtime.txt': 'ok\n'], 'max-entries: 0\n', more)
+        CorpusCase c = new Corpus(root).byName('a')
+        Verdict actual = Verdict.bound(null, null, [data: [value: 'fresh']])
+
+        when:
+        runner(root, actual, Verdict.unavailable(), true).run(c, Language.JAVA)
+
+        then:
+        c.executionQuery == '{ value }\n'
+        new groovy.json.JsonSlurper().parseText(Files.readString(dir.resolve('a/expected/execution.json'))) == [data: [value: 'fresh']]
+        new Corpus(root).problems == []
+
+        where:
+        previous << [null, '{ broken']
+    }
+
     void "update mode checks startup message fragments before writing expected files"() {
         given:
         Path root = corpus(['runtime.txt': 'ok\n'])

@@ -52,6 +52,8 @@ A case that says `compile.processor=absent` is compiled without the processor on
 
 `message-contains` checks a startup failure message. Every nonempty line in its value must appear in that message. Use the Java properties escape `\n` to require multiple fragments. Cases without the property skip this check.
 
+`corpusUpdate` writes the result of `execution.graphql` to `expected/execution.json`, so it can create a missing result or replace invalid JSON. The query must be present and startup must bind. `message-contains` is an input assertion and must match during an update; it is never regenerated.
+
 ## What the runner asserts
 
 Per case and language, Java and Groovy are compiled in process (javax.tools; the Groovy compiler with Micronaut's AST

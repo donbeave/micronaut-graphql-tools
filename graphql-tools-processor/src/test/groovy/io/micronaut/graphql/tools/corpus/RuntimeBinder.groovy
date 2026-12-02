@@ -86,10 +86,9 @@ final class RuntimeBinder implements Binder {
         ClassLoader previous = thread.contextClassLoader
         try {
             thread.contextClassLoader = loader
-            ExecutionExpectation execution = corpusCase.execution(request.language)
             Map<String, Object> result = (Map<String, Object>) loader.loadClass(CorpusStartup.name)
                     .getMethod('start', Map, List, List, boolean, String)
-                    .invoke(null, corpusCase.config, corpusCase.environments, locations, introspect, execution?.query)
+                    .invoke(null, corpusCase.config, corpusCase.environments, locations, introspect, corpusCase.executionQuery)
             if (result.containsKey('failure')) {
                 throw new AssertionError("${corpusCase.name} [${request.language.dir}]: the startup failed outside the bindings: ${result.get('failure')}".toString())
             }

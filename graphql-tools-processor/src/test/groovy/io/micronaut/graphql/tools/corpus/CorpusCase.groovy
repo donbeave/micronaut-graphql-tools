@@ -67,6 +67,8 @@ final class CorpusCase {
     final List<String> environments
     /** {@code runtime.without}: file name prefixes of the class path entries that the startup of the case does not see, as an application that lacks that library */
     final List<String> runtimeWithout
+    /** the operation to run after startup, independent of whether its expected result parses */
+    final String executionQuery
     /** nonempty fragments that the startup failure message must contain */
     final List<String> messageContains
     final Map<String, String> config
@@ -85,6 +87,8 @@ final class CorpusCase {
         this.tags = split(properties.getProperty('tags', ''))
         this.environments = split(properties.getProperty('environments', ''))
         this.runtimeWithout = split(properties.getProperty('runtime.without', ''))
+        Path queryFile = dir.resolve(EXECUTION_QUERY)
+        this.executionQuery = Files.isRegularFile(queryFile) ? Files.readString(queryFile, StandardCharsets.UTF_8) : null
         String message = properties.getProperty(MESSAGE_CONTAINS)
         this.messageContains = message == null ? null : message.readLines().collect { it.trim() }.findAll { !it.empty }
         Map<String, String> config = new TreeMap<>()
@@ -357,8 +361,7 @@ final class CorpusCase {
             problems.add("${PROPERTIES}: ${MESSAGE_CONTAINS} must contain at least one nonempty line".toString())
         }
 
-        Path queryFile = dir.resolve(EXECUTION_QUERY)
-        boolean hasQuery = Files.isRegularFile(queryFile)
+        boolean hasQuery = executionQuery != null
         boolean hasExpected = baseExpected.containsKey(EXECUTION_RESULT) || expectedFiles.values().any { it.containsKey(EXECUTION_RESULT) }
         if (hasQuery && !hasExpected) {
             problems.add("${EXECUTION_QUERY} requires ${EXPECTED}/${EXECUTION_RESULT}".toString())
@@ -368,7 +371,7 @@ final class CorpusCase {
         if (!hasQuery || !hasExpected) {
             return
         }
-        String query = Files.readString(queryFile, StandardCharsets.UTF_8)
+        String query = executionQuery
         if (query.trim().empty) {
             problems.add("${EXECUTION_QUERY} is empty".toString())
             return
