@@ -37,10 +37,10 @@ class CorpusExecutionFormatSpec extends Specification {
         write('execution/execution.graphql', '{ value }\n')
         write('execution/expected/runtime.txt', 'ok\n')
         write('execution/expected/execution.json', '{"data":{"value":"ready"}}\n')
-        write('message/case.properties', 'description=startup message\nmessage-contains=Expected failure detail\n')
-        write('message/schema.graphqls', 'type Query { value: String }\n')
+        write('message/case.properties', 'description=startup message\nmessage-contains=GraphQL coordinate: Query.value (schema.graphqls, line 2, column 3)\n')
+        write('message/schema.graphqls', 'type Query {\n  value: String\n}\n')
         write('message/java/example/Resolver.java', 'package example; class Resolver { }\n')
-        write('message/expected/runtime.txt', 'field-not-bound Query.value\n')
+        write('message/expected/runtime.txt', 'field-not-bound Query.value schema.graphqls:2:3\n')
 
         when:
         Corpus corpus = new Corpus(dir)
