@@ -3,6 +3,11 @@ package example
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient
 import io.micronaut.graphql.tools.client.annotation.GraphQLOperation
 
+class IncludedData {
+    String value
+    String kind
+}
+
 @GraphQLClient(schema = 'books')
 interface BookClient {
 
@@ -26,4 +31,7 @@ interface BookClient {
 
     @GraphQLOperation('WrongDataTypeName')
     Data wrongDataTypeName()
+
+    @GraphQLOperation('IncludedTypeName')
+    IncludedData includedTypeName()
 }
