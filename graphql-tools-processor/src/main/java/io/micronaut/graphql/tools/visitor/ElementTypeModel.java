@@ -125,7 +125,7 @@ final class ElementTypeModel implements TypeModel {
         clearClientResultTypes();
         TypeRef declared = ref(method.getGenericReturnType(), method.getMethodAnnotationMetadata(),
                 !method.isSuspend() && kotlinStub(method.getDeclaringType()));
-        ResultTypeCursor cursor = isKotlin(client) ? KspResultTypes.methodReturnType(context, client, method) : null;
+        ResultTypeCursor cursor = isKsp(client) ? KspResultTypes.methodReturnType(context, client, method) : null;
         activeResultCursor = cursor;
         return resultType(declared, cursor);
     }
@@ -270,7 +270,7 @@ final class ElementTypeModel implements TypeModel {
         if (type.isArray()) {
             TypeRef component = argument(type.fromArray(), variables);
             String name = component.array() ? arrayName(component.rawName(), component.primitive()) : component.rawName();
-            boolean kotlin = isKotlin(type);
+            boolean kotlin = isKsp(type);
             // KSP exposes component nullability through ClassElement.fromArray(), so the array container stays unknown.
             Nullability nullability = kotlin ? Nullability.UNKNOWN : declared(declaration);
             return new TypeRef(name, component.typeArguments(), nullability, component.primitive() && !component.array(), kotlin, component);
