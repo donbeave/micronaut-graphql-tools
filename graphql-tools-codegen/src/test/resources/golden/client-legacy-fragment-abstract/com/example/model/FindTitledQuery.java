@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.OperationType;
+import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -251,8 +252,12 @@ public final class FindTitledQuery implements OperationDescriptor<FindTitledQuer
             @Override
             public AsBook deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsBook> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, scope -> read(node, scope));
+            }
+
+            private AsBook read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                TitledDetails fragment0 = mapper.readValueFromTree(node, Argument.of(TitledDetails.class));
+                TitledDetails fragment0 = scope.spread(TitledDetails.class, () -> mapper.readValueFromTree(node, Argument.of(TitledDetails.class)));
                 return new AsBook(wire.__typename(), wire.title(), new Fragments(fragment0));
             }
         }
@@ -302,8 +307,12 @@ public final class FindTitledQuery implements OperationDescriptor<FindTitledQuer
             public AsMagazine deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsMagazine> type) throws
                     IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, scope -> read(node, scope));
+            }
+
+            private AsMagazine read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                TitledDetails fragment0 = mapper.readValueFromTree(node, Argument.of(TitledDetails.class));
+                TitledDetails fragment0 = scope.spread(TitledDetails.class, () -> mapper.readValueFromTree(node, Argument.of(TitledDetails.class)));
                 return new AsMagazine(wire.__typename(), wire.title(), wire.issue(), new Fragments(fragment0));
             }
         }
@@ -349,8 +358,12 @@ public final class FindTitledQuery implements OperationDescriptor<FindTitledQuer
             @Override
             public AsNode deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsNode> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, scope -> read(node, scope));
+            }
+
+            private AsNode read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                TitledDetails fragment0 = mapper.readValueFromTree(node, Argument.of(TitledDetails.class));
+                TitledDetails fragment0 = scope.spread(TitledDetails.class, () -> mapper.readValueFromTree(node, Argument.of(TitledDetails.class)));
                 return new AsNode(wire.__typename(), new Fragments(fragment0));
             }
         }
