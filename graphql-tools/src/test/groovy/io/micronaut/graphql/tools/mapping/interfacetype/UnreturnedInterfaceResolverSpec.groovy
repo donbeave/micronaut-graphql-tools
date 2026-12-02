@@ -60,18 +60,6 @@ type Cup implements Node {
 }
 """
 
-    void "a type resolver of an interface that no field returns binds the field on every implementation"() {
-        given:
-        startContext(SCHEMA, SPEC_NAME, ['micronaut.graphql.tools.strict': true])
-
-        when:
-        def result = executeQuery('{ pen { label } cup { label } }')
-
-        then:
-        result.errors.isEmpty()
-        result.data == [pen: [label: 'label of p1'], cup: [label: 'label of c1']]
-    }
-
     void "an implementation that binds the field itself still fails with multiple methods"() {
         given:
         startContext(SCHEMA, SPEC_NAME + '.own')

@@ -51,21 +51,4 @@ public final class JavaAmbiguousMembers {
         }
     }
 
-    @GraphQLType
-    public interface Marked extends Wrapped {
-    }
-
-    @GraphQLType
-    public interface Stamped extends Wrapped {
-    }
-
-    @GraphQLType(Marked.class)
-    @Introspected
-    public static class MarkedAndStamped implements Marked, Stamped {
-        @Override
-        public String getLabel() {
-            return "exact";
-        }
-    }
-
 }
