@@ -16,6 +16,7 @@
 package io.micronaut.graphql.tools.mapping.scalar
 
 import com.tailrocks.graphql.datetime.LocalDateScalar
+import graphql.scalars.ExtendedScalars
 import io.micronaut.context.annotation.Bean
 import io.micronaut.context.annotation.Factory
 import io.micronaut.context.annotation.Requires
@@ -33,7 +34,58 @@ import java.time.LocalDate
 /** Retains the empty supported-class set for a scalar mapping without input classes. */
 class CustomScalarMappingErrorsSpec extends AbstractSpec {
 
+    static final String SPEC_JSON_OUTPUT = 'CustomScalarMappingErrorsSpecJsonOutput'
+    static final String SPEC_PRIMITIVE_NON_NULL = 'CustomScalarMappingErrorsSpecPrimitiveNonNull'
     static final String SPEC_OUTPUT_ONLY = 'CustomScalarMappingErrorsSpecOutputOnly'
+
+    void "a custom JSON scalar accepts a map subclass as output"() {
+        given:
+        @Language('GraphQL')
+        String schema = '''
+scalar JSON
+
+schema {
+  query: Query
+}
+
+type Query {
+  attributes: JSON
+}
+'''
+        startContext(schema, SPEC_JSON_OUTPUT, ['micronaut.graphql.tools.strict': false])
+
+        when:
+        def result = executeQuery('{ attributes }')
+
+        then:
+        result.errors.isEmpty()
+        result.data.attributes instanceof LinkedHashMap
+        result.data.attributes == [size: 'XL']
+    }
+
+    void "a non-null custom scalar dispatches to a primitive argument"() {
+        given:
+        @Language('GraphQL')
+        String schema = '''
+scalar Count
+
+schema {
+  query: Query
+}
+
+type Query {
+  repeat(times: Count!): String
+}
+'''
+        startContext(schema, SPEC_PRIMITIVE_NON_NULL)
+
+        when:
+        def result = executeQuery('{ repeat(times: 3) }')
+
+        then:
+        result.errors.isEmpty()
+        result.data.repeat == 'xxx'
+    }
 
     void "an output-only scalar exposes an empty supported class set"() {
         given:
@@ -82,6 +134,54 @@ type Query {
 
         LocalDate echo(LocalDate date) {
             date
+        }
+
+    }
+
+    @Requires(property = 'spec.name', value = SPEC_JSON_OUTPUT)
+    @Factory
+    static class JsonOutputScalars {
+
+        @Bean
+        @Singleton
+        GraphQLScalarMapping json() {
+            GraphQLScalarMapping.of(ExtendedScalars.Json, Map)
+        }
+
+    }
+
+    @Requires(property = 'spec.name', value = SPEC_JSON_OUTPUT)
+    @Singleton
+    @GraphQLRootResolver
+    static class JsonOutputQuery {
+
+        LinkedHashMap<String, Object> attributes() {
+            [size: 'XL']
+        }
+
+    }
+
+    @Requires(property = 'spec.name', value = SPEC_PRIMITIVE_NON_NULL)
+    @Factory
+    static class CountScalars {
+
+        @Bean
+        @Singleton
+        GraphQLScalarMapping count() {
+            GraphQLScalarMapping.of(
+                    graphql.schema.GraphQLScalarType.newScalar(ExtendedScalars.GraphQLLong).name('Count').build(),
+                    Long)
+        }
+
+    }
+
+    @Requires(property = 'spec.name', value = SPEC_PRIMITIVE_NON_NULL)
+    @Singleton
+    @GraphQLRootResolver
+    static class PrimitiveNonNullQuery {
+
+        String repeat(long times) {
+            'x' * times
         }
 
     }
