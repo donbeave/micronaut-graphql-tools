@@ -3,5 +3,8 @@ query Names {
     ... on Book {
       title
     }
+    ... on NamesOther {
+      label
+    }
   }
 }

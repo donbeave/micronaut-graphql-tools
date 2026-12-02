@@ -1,6 +1,6 @@
 BookClient#book type=query name=Book payload=field variables=- document=queryBook{book{title}}
 BookClient#fallback type=query name=Fallback payload=field variables=- document=queryFallback{search{__typename...onOther{label}}}
-BookClient#names type=query name=Names payload=field variables=- document=queryNames{search{__typename...onBook{title}}}
+BookClient#names type=query name=Names payload=field variables=- document=queryNames{search{__typename...onBook{title}...onNamesOther{label}}}
 BookClient#node type=query name=Node payload=field variables=- document=queryNode{node{__typenameid}}
 BookClient#property type=query name=Property payload=field variables=- document=queryProperty{search{__typename...onBook{title}}}
 BookClient#typeName type=query name=TypeName payload=field variables=- document=queryTypeName{search{__typename}}

@@ -47,7 +47,7 @@ interface NamesHit {
 record NamesBook(String title) implements NamesHit {
 }
 
-record NamesOther() implements NamesHit {
+record NamesOther(String label) implements NamesHit {
 }
 
 record BookDto(String title) {

@@ -42,7 +42,7 @@ interface NamesHit
 
 data class NamesBook(val title: String) : NamesHit
 
-class NamesOther : NamesHit
+data class NamesOther(val label: String) : NamesHit
 
 data class BookDto(val title: String)
 

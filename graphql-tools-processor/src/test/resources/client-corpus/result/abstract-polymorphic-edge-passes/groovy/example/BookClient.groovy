@@ -50,6 +50,7 @@ class NamesBook implements NamesHit {
 }
 
 class NamesOther implements NamesHit {
+    String label
 }
 
 class BookDto {
