@@ -60,14 +60,23 @@ class ModelWidthSpec extends Specification {
 
     def "mapped Kotlin Long and Double values use two slots unless nullable"() {
         given:
-        def definitions = 'scalar WideLong\nscalar WideDouble'
-        def mappings = [WideLong: 'java.lang.Long', WideDouble: 'kotlin.Double']
+        def definitions = 'scalar WideLongJava\nscalar WideDoubleJava\nscalar WideLongKotlin\nscalar WideDoubleKotlin'
+        def mappings = [WideLongJava: 'java.lang.Long', WideDoubleJava: 'java.lang.Double',
+                        WideLongKotlin: 'kotlin.Long', WideDoubleKotlin: 'kotlin.Double']
+        def fieldsWithMappedTypes = fields(121, 'Float!') + '''
+  longJava: WideLongJava!
+  doubleJava: WideDoubleJava!
+  longKotlin: WideLongKotlin!
+  doubleKotlin: WideDoubleKotlin!'''
+        def nullableMappedTypes = fields(121, 'Float!') + '''
+  longJava: WideLongJava
+  doubleJava: WideDoubleJava
+  longKotlin: WideLongKotlin
+  doubleKotlin: WideDoubleKotlin'''
 
         expect:
-        wide(Language.KOTLIN, ModelStyle.RECORD,
-                fields(123, 'Float!') + '\n  longValue: WideLong!\n  doubleValue: WideDouble!', mappings, definitions)
-        !wide(Language.KOTLIN, ModelStyle.RECORD,
-                fields(123, 'Float!') + '\n  longValue: WideLong\n  doubleValue: WideDouble', mappings, definitions)
+        wide(Language.KOTLIN, ModelStyle.RECORD, fieldsWithMappedTypes, mappings, definitions)
+        !wide(Language.KOTLIN, ModelStyle.RECORD, nullableMappedTypes, mappings, definitions)
     }
 
     def "a non-null Float in a Kotlin data class takes two JVM parameter slots"() {

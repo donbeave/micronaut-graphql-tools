@@ -383,6 +383,12 @@ type Query {
         fitted.files().find { it.path() == 'com/example/model/Wide.kt' }.content().contains('label: String? = null')
         new KotlinInMemoryCompiler().assertLoads(fitted.files(), 'com.example.model.Wide')
 
+        and: "the omission wrapper keeps the nullable component at one slot too"
+        def omitted = generateResult(fits, base().language(Language.KOTLIN).inputOmission(InputOmission.ARGUMENT_VALUE).build())
+        !omitted.diagnostics()*.code().contains(Diagnostic.INPUT_TOO_WIDE)
+        omitted.files().find { it.path() == 'com/example/model/Wide.kt' }.content().contains('ArgumentValue<String>')
+        new KotlinInMemoryCompiler().assertLoads(omitted.files(), 'com.example.model.Wide')
+
         when:
         def oversized = generateResult(tooWide, base().language(Language.KOTLIN).build())
 
