@@ -34,4 +34,12 @@ public interface TypeModel {
     default JClass resolveParameterized(TypeRef ref) {
         return resolve(ref);
     }
+
+    /**
+     * @param ref a reference in a client result, with any compiler-specific source type retained by its adapter
+     * @return the class as the result rules see it
+     */
+    default JClass resolveClientResult(TypeRef ref) {
+        return resolveParameterized(ref);
+    }
 }

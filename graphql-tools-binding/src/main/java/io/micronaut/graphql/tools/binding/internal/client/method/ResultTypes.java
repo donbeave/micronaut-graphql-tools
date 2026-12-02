@@ -378,7 +378,7 @@ final class ResultTypes {
 
     private @Nullable JClass resolve(TypeRef value) {
         try {
-            return model.resolve(value);
+            return model.resolveClientResult(value);
         } catch (IllegalArgumentException e) {
             return null;
         }
@@ -386,7 +386,7 @@ final class ResultTypes {
 
     private @Nullable JClass resolveParameterized(TypeRef value) {
         try {
-            return model.resolveParameterized(value);
+            return model.resolveClientResult(value);
         } catch (IllegalArgumentException e) {
             return null;
         }
