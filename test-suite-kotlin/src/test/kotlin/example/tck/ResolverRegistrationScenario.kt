@@ -250,7 +250,7 @@ class CoordinateNovelResolver {
 annotation class Answering
 
 @Around
-@Retention(RetentionPolicy.RUNTIME)
+@Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.FUNCTION)
 annotation class Counted
 
