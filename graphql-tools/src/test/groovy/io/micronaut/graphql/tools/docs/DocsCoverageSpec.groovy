@@ -70,9 +70,11 @@ class DocsCoverageSpec extends Specification {
 
         expect:
         names == ['GraphQLClientException', 'GraphQLConnectionRejectedException', 'GraphQLConnectionTimeoutException', 'GraphQLErrorsException',
-                  'GraphQLSubprotocolException', 'GraphQLSubscriptionException', 'GraphQLTransportException']
+                  'GraphQLSubprotocolException', 'GraphQLSubscriptionException', 'GraphQLSubscriptionOverflowException', 'GraphQLTransportException']
         failures('exception', names, 'the client errors section of src/main/docs/guide/exceptions.adoc').empty
-        Files.readString(root.resolve(GUIDE + '/exceptions.adoc')).contains('[[clientErrors]]')
+        def clientErrors = Files.readString(root.resolve(GUIDE + '/exceptions.adoc'))
+        clientErrors.contains('[[clientErrors]]')
+        clientErrors.contains('* `subscription-overflow` (api:io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException[]):')
     }
 
     def "the client types are listed on the public API page"() {

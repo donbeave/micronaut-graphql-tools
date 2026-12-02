@@ -74,12 +74,13 @@ class SubscriptionClientTest extends Specification {
 
     private static final Duration WAIT = Duration.ofSeconds(10)
 
-    private static GraphQLRequest<Tick> ticks(boolean hang, String label = UUID.randomUUID().toString()) {
+    private static GraphQLRequest<Tick> ticks(boolean hang, String label = UUID.randomUUID().toString(), int count = 3) {
         GraphQLRequest.builder(Tick)
-                .document('subscription Ticks($hang: Boolean, $label: String) { ticks }')
+                .document('subscription Ticks($hang: Boolean, $label: String, $count: Int) { ticks }')
                 .operationName('Ticks')
                 .variable('hang', hang)
                 .variable('label', label)
+                .variable('count', count)
                 .build()
     }
 
@@ -141,7 +142,7 @@ class SubscriptionClientTest extends Specification {
         when:
         // tag::cancel[]
         String label = UUID.randomUUID().toString()
-        List<GraphQLResponse<Tick>> first = Flux.from(client.subscribe(ticks(true, label), new Credentials('secret')))
+        List<GraphQLResponse<Tick>> first = Flux.from(client.subscribe(ticks(true, label, 1), new Credentials('secret')))
                 .take(1).collectList().block(WAIT)
 
         then:

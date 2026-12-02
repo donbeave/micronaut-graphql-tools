@@ -63,12 +63,13 @@ class SubscriptionClientTest(
     data class Credentials(val token: String)
     // end::models[]
 
-    private fun ticks(hang: Boolean, label: String = UUID.randomUUID().toString()): GraphQLRequest<Tick> =
+    private fun ticks(hang: Boolean, label: String = UUID.randomUUID().toString(), count: Int = 3): GraphQLRequest<Tick> =
         GraphQLRequest.builder(Tick::class.java)
-            .document("subscription Ticks(\$hang: Boolean, \$label: String) { ticks }")
+            .document("subscription Ticks(\$hang: Boolean, \$label: String, \$count: Int) { ticks }")
             .operationName("Ticks")
             .variable("hang", hang)
             .variable("label", label)
+            .variable("count", count)
             .build()
 
     @Test
@@ -130,7 +131,7 @@ class SubscriptionClientTest(
     fun cancellingSendsCompleteAndClosesWithNormalClosure() {
         // tag::cancel[]
         val label = UUID.randomUUID().toString()
-        val first = Flux.from(client.subscribe(ticks(true, label), Credentials("secret")))
+        val first = Flux.from(client.subscribe(ticks(true, label, 1), Credentials("secret")))
             .take(1).collectList().block(WAIT)!!
 
         assertEquals(listOf(Tick(1)), first.map { it.data() })

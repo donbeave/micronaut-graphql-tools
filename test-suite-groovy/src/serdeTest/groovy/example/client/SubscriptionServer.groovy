@@ -29,8 +29,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * A synthetic server of the graphql-transport-ws protocol. The token of the connection_init payload decides what it does: {@code secret}
  * authenticates, {@code silent} never acknowledges, {@code expired} closes with 4401, and any other token or none closes with 4403. A
- * subscription streams the ticks 1 to 3 and completes, unless its variable {@code hang} is true. It records what each connection sent and
- * how it closed, by connection: a test finds its connection by the variable {@code label} of its subscription.
+ * subscription streams up to the number of ticks in its {@code count} variable (three by default) and completes, unless its variable
+ * {@code hang} is true. It records what each connection sent and how it closed, by connection: a test finds its connection by the variable
+ * {@code label} of its subscription.
  */
 @ServerWebSocket(value = '/subscriptions', subprotocols = 'graphql-transport-ws')
 class SubscriptionServer {
@@ -87,7 +88,9 @@ class SubscriptionServer {
                 if (variables != null && variables.get('label') != null) {
                     LABELS.put(String.valueOf(variables.get('label')), connection)
                 }
-                for (int i = 1; i <= 3; i++) {
+                Object requestedCount = variables == null ? null : variables.get('count')
+                int count = requestedCount instanceof Number ? ((Number) requestedCount).intValue() : 3
+                for (int i = 1; i <= count; i++) {
                     session.sendSync('{"id":"' + root.get('id') + '","type":"next","payload":{"data":{"ticks":' + i + '}}}')
                 }
                 if (variables == null || variables.get('hang') != Boolean.TRUE) {

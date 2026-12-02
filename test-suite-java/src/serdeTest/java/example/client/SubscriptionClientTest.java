@@ -79,11 +79,16 @@ class SubscriptionClientTest {
     private static final String COMPLETE = "{\"id\":\"1\",\"type\":\"complete\"}";
 
     private static GraphQLRequest<Tick> ticks(boolean hang, String label) {
+        return ticks(hang, label, 3);
+    }
+
+    private static GraphQLRequest<Tick> ticks(boolean hang, String label, int count) {
         return GraphQLRequest.builder(Tick.class)
-                .document("subscription Ticks($hang: Boolean, $label: String) { ticks }")
+                .document("subscription Ticks($hang: Boolean, $label: String, $count: Int) { ticks }")
                 .operationName("Ticks")
                 .variable("hang", hang)
                 .variable("label", label)
+                .variable("count", count)
                 .build();
     }
 
@@ -147,7 +152,7 @@ class SubscriptionClientTest {
     void cancellingSendsCompleteAndClosesWithNormalClosure() throws Exception {
         // tag::cancel[]
         String label = UUID.randomUUID().toString();
-        List<GraphQLResponse<Tick>> first = Flux.from(client.subscribe(ticks(true, label), new Credentials("secret")))
+        List<GraphQLResponse<Tick>> first = Flux.from(client.subscribe(ticks(true, label, 1), new Credentials("secret")))
                 .take(1).collectList().block(WAIT);
 
         assertEquals(List.of(new Tick(1)), first.stream().map(GraphQLResponse::data).toList());
