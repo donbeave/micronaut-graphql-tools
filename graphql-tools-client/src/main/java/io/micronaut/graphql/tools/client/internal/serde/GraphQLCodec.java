@@ -254,8 +254,8 @@ public final class GraphQLCodec {
     public String encodeConnectionPayload(Object payload) {
         try {
             return mapper.writeValueAsString(payload instanceof Map ? (Argument) MAP : (Argument) Argument.of(payload.getClass()), payload);
-        } catch (IOException e) {
-            throw new GraphQLClientException(GraphQLClientException.DECODE_ERROR, "The connection payload cannot be encoded: " + e.getMessage(), e);
+        } catch (IOException | RuntimeException e) {
+            throw new GraphQLClientException(GraphQLClientException.DECODE_ERROR, "The connection payload cannot be encoded: " + e, e);
         }
     }
 

@@ -98,7 +98,7 @@ class SubscriptionClientTest(
             Flux.from(client.subscribe(ticks(false), Credentials("silent"))).blockLast(WAIT)
         }
 
-        assertEquals(Duration.ofMillis(500), timeout.timeout)
+        assertEquals(Duration.ofSeconds(3), timeout.timeout)
         // end::ack-timeout[]
         assertEquals("connection-ack-timeout", timeout.code)
     }

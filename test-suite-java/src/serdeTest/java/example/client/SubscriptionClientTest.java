@@ -117,7 +117,7 @@ class SubscriptionClientTest {
         GraphQLConnectionTimeoutException timeout = assertThrows(GraphQLConnectionTimeoutException.class,
                 () -> Flux.from(client.subscribe(ticks(false), new Credentials("silent"))).blockLast(WAIT));
 
-        assertEquals(Duration.ofMillis(500), timeout.getTimeout());
+        assertEquals(Duration.ofSeconds(3), timeout.getTimeout());
         // end::ack-timeout[]
         assertEquals("connection-ack-timeout", timeout.getCode());
     }

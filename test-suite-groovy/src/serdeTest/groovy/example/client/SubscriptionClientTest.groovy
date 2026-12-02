@@ -111,7 +111,7 @@ class SubscriptionClientTest extends Specification {
 
         then:
         GraphQLConnectionTimeoutException timeout = thrown()
-        timeout.timeout == Duration.ofMillis(500)
+        timeout.timeout == Duration.ofSeconds(3)
         // end::ack-timeout[]
         timeout.code == 'connection-ack-timeout'
     }
