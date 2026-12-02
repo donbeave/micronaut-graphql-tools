@@ -5,6 +5,7 @@ import com.example.model.type.BookFilter;
 import com.example.model.type.Genre;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.micronaut.core.annotation.NonNull;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
@@ -263,8 +264,8 @@ public final class SelectedBookQuery implements OperationDescriptor<SelectedBook
     @Serdeable
     @JsonInclude(JsonInclude.Include.NON_ABSENT)
     public record Variables(
-            InputValue<BookFilter> filter,
-            InputValue<Genre> genre
+            @NonNull InputValue<BookFilter> filter,
+            @NonNull InputValue<Genre> genre
     ) {
     }
 }

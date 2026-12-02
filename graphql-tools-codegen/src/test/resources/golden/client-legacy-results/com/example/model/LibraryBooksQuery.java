@@ -1,6 +1,7 @@
 package com.example.model;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.micronaut.core.annotation.NonNull;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
@@ -190,7 +191,7 @@ public final class LibraryBooksQuery implements OperationDescriptor<LibraryBooks
     @Serdeable
     @JsonInclude(JsonInclude.Include.NON_ABSENT)
     public record Variables(
-            InputValue<Genre> genre
+            @NonNull InputValue<Genre> genre
     ) {
     }
 }

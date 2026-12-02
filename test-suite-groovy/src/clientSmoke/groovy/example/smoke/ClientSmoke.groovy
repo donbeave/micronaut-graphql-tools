@@ -16,7 +16,9 @@
 package example.smoke
 
 import groovy.transform.CompileStatic
+import example.readback.InputValueReadbackAssertions
 import io.micronaut.context.ApplicationContext
+import io.micronaut.serde.ObjectMapper
 
 /**
  * The native smoke test of the client (#681): Spock cannot run in a native image, so this executable runs the scenarios of the
@@ -42,6 +44,7 @@ class ClientSmoke {
         ] as Map<String, Object>)
         try {
             int scenarios = context.getBean(SmokeScenarios).run()
+            scenarios += InputValueReadbackAssertions.verify(context.getBean(ObjectMapper))
             System.out.println("Client smoke test passed: ${scenarios} scenarios against ${url}")
             status = 0
         } catch (Throwable failure) {
