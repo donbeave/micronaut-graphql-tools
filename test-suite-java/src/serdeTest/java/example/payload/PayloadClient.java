@@ -13,19 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package example.client.payload
+package example.payload;
 
-import io.micronaut.graphql.tools.client.annotation.GraphQLClient
-import io.micronaut.graphql.tools.client.annotation.GraphQLOperation
-import io.micronaut.serde.annotation.Serdeable
+import io.micronaut.graphql.tools.client.annotation.GraphQLClient;
+import io.micronaut.graphql.tools.client.annotation.GraphQLOperation;
 
-@Serdeable
-class PayloadData {
-    String shout
-}
+@GraphQLClient(value = "/", schema = "server")
+public interface PayloadClient {
 
-@GraphQLClient(value = '/', schema = 'server')
-interface PayloadClient {
-    @GraphQLOperation(value = 'query PayloadShout { shout }', payload = GraphQLOperation.Payload.DATA)
-    PayloadData shout()
+    @GraphQLOperation(value = "query PayloadShout { shout }", payload = GraphQLOperation.Payload.DATA)
+    PayloadData shout();
 }

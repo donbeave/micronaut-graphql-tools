@@ -13,24 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package example.client.payload;
+package example.payload
 
-import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.Test;
+import io.micronaut.graphql.tools.client.annotation.GraphQLClient
+import io.micronaut.graphql.tools.client.annotation.GraphQLOperation
+import io.micronaut.serde.annotation.Serdeable
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+@Serdeable
+data class PayloadData(val shout: String)
 
-@MicronautTest
-class PayloadClientTest {
-
-    @Inject
-    PayloadClient client;
-
-    @Test
-    void dataPayloadReturnsTheDataRecordForOneRootField() {
-        PayloadData payload = client.shout();
-
-        assertEquals("QUIET", payload.shout());
-    }
+@GraphQLClient(value = "/", schema = "server")
+interface PayloadClient {
+    @GraphQLOperation(value = "query PayloadShout { shout }", payload = GraphQLOperation.Payload.DATA)
+    fun shout(): PayloadData
 }

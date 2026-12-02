@@ -13,14 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package example.client.payload;
+package example.payload
 
-import io.micronaut.graphql.tools.client.annotation.GraphQLClient;
-import io.micronaut.graphql.tools.client.annotation.GraphQLOperation;
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-@GraphQLClient(value = "/", schema = "server")
-public interface PayloadClient {
+@MicronautTest
+class PayloadClientTest(private val client: PayloadClient) {
 
-    @GraphQLOperation(value = "query PayloadShout { shout }", payload = GraphQLOperation.Payload.DATA)
-    PayloadData shout();
+    @Test
+    fun dataPayloadReturnsTheDataRecordForOneRootField() {
+        val payload: PayloadData = client.shout()
+
+        assertEquals("QUIET", payload.shout)
+    }
 }

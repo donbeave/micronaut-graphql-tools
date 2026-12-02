@@ -13,21 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package example.client.payload
+package example.payload;
 
-import io.micronaut.test.extensions.spock.annotation.MicronautTest
-import jakarta.inject.Inject
-import spock.lang.Specification
+import io.micronaut.serde.annotation.Serdeable;
 
-@MicronautTest
-class PayloadClientSpec extends Specification {
-
-    @Inject
-    PayloadClient client
-
-    def 'DATA payload returns the data record for one root field'() {
-        expect:
-        PayloadData payload = client.shout()
-        payload.shout == 'QUIET'
-    }
+@Serdeable
+public record PayloadData(String shout) {
 }

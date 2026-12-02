@@ -13,19 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package example.client.payload
+package example.payload
 
-import io.micronaut.test.extensions.junit5.annotation.MicronautTest
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Test
+import io.micronaut.test.extensions.spock.annotation.MicronautTest
+import jakarta.inject.Inject
+import spock.lang.Specification
 
 @MicronautTest
-class PayloadClientTest(private val client: PayloadClient) {
+class PayloadClientSpec extends Specification {
 
-    @Test
-    fun dataPayloadReturnsTheDataRecordForOneRootField() {
-        val payload: PayloadData = client.shout()
+    @Inject
+    PayloadClient client
 
-        assertEquals("QUIET", payload.shout)
+    def 'DATA payload returns the data record for one root field'() {
+        expect:
+        PayloadData payload = client.shout()
+        payload.shout == 'QUIET'
     }
 }
