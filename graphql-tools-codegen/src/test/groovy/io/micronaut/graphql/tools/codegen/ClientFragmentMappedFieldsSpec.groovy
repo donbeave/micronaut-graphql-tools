@@ -78,9 +78,32 @@ class ClientFragmentMappedFieldsSpec extends Specification {
         compiled.errors.empty
     }
 
+    def "an abstract result keeps the sealed interface mapping when a concrete field mapping differs"() {
+        when:
+        def result = generate('''
+            interface Node { id: ID! }
+            type Book implements Node { id: ID!, title: String! }
+            type Query { node: Node! }
+        ''', 'query GetNode { node { id ... on Book { title } } }',
+                ['Node.id': 'java.util.UUID', 'Book.id': 'java.lang.String'])
+        def book = result.files().find { it.path() == 'com/example/model/GetNodeNodeBook.java' }.content()
+        def compiled = ClientCompilation.plain(dir.resolve('abstract-compiled'), result.files())
+
+        then:
+        result.diagnostics().empty
+        book.contains('implements GetNodeNode')
+        book.contains('UUID id')
+        compiled.success
+        compiled.errors.empty
+    }
+
     private GenerationResult generate(Map<String, String> mappings) {
-        Path schema = Files.writeString(dir.resolve('schema.graphqls'), SCHEMA)
-        Path operation = Files.writeString(dir.resolve('book.graphql'), OPERATION)
+        generate(SCHEMA, OPERATION, mappings)
+    }
+
+    private GenerationResult generate(String schemaText, String operationText, Map<String, String> mappings) {
+        Path schema = Files.writeString(dir.resolve('schema.graphqls'), schemaText)
+        Path operation = Files.writeString(dir.resolve('book.graphql'), operationText)
         GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOperationFiles(operation)
                 .withOutputDirectory(dir.resolve('out'))
                 .withOptions(Options.builder().mode(Mode.CLIENT).packageName('com.example').typeMappings(mappings).build())
