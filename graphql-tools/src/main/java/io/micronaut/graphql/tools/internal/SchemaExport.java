@@ -21,6 +21,7 @@ import graphql.introspection.IntrospectionQuery;
 import graphql.schema.GraphQLSchema;
 import graphql.schema.idl.SchemaPrinter;
 import graphql.schema.visibility.DefaultGraphqlFieldVisibility;
+import graphql.schema.visibility.NoIntrospectionGraphqlFieldVisibility;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.json.JsonMapper;
 
@@ -142,6 +143,9 @@ final class SchemaExport {
 
     /** Build-time export is not a client request, so request-time introspection protection must not apply. */
     private static GraphQLSchema withIntrospection(GraphQLSchema schema) {
+        if (schema.getCodeRegistry().getFieldVisibility() != NoIntrospectionGraphqlFieldVisibility.NO_INTROSPECTION_FIELD_VISIBILITY) {
+            return schema;
+        }
         return schema.transform(builder -> builder.codeRegistry(schema.getCodeRegistry().transform(
                 registry -> registry.fieldVisibility(DefaultGraphqlFieldVisibility.DEFAULT_FIELD_VISIBILITY))));
     }

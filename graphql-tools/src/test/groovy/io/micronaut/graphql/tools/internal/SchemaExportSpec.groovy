@@ -166,4 +166,22 @@ class SchemaExportSpec extends Specification {
         documents.introspectionJson().contains('"__schema"')
         documents.sdl().contains('type Query')
     }
+
+    void "an application field visibility still applies to the export"() {
+        given:
+        GraphQLSchema schema = new SchemaGenerator().makeExecutableSchema(
+                new SchemaParser().parse('type Query { shown: String hidden: String }'), RuntimeWiring.newRuntimeWiring().build())
+        GraphQLSchema restricted = schema.transform { builder ->
+            builder.codeRegistry(schema.codeRegistry.transform { registry ->
+                registry.fieldVisibility(graphql.schema.visibility.BlockedFields.newBlock().addPattern('Query.hidden').build())
+            })
+        }
+
+        when:
+        SchemaExportDocuments documents = SchemaExport.render(restricted, jsonMapper())
+
+        then:
+        documents.introspectionJson().contains('"shown"')
+        !documents.introspectionJson().contains('"hidden"')
+    }
 }

@@ -20,18 +20,24 @@ import org.apache.maven.execution.MavenSession;
 import java.util.List;
 import java.util.Properties;
 
-/** Adds Maven user properties to an application runtime command. */
+/** Adds the Micronaut Maven user properties to an application runtime command. */
 final class RuntimeProperties {
 
     private RuntimeProperties() {
     }
 
+    private static final String PREFIX = "micronaut.";
+
     static void add(MavenSession session, List<String> command) {
-        Properties properties = session == null ? null : session.getUserProperties();
+        command.addAll(arguments(session == null ? null : session.getUserProperties()));
+    }
+
+    /** Only Micronaut application properties are forwarded, so credentials and other build settings never reach application code. */
+    static List<String> arguments(Properties properties) {
         if (properties == null) {
-            return;
+            return List.of();
         }
-        properties.stringPropertyNames().stream().sorted().forEach(name ->
-                command.add("-D" + name + "=" + properties.getProperty(name)));
+        return properties.stringPropertyNames().stream().filter(name -> name.startsWith(PREFIX)).sorted()
+                .map(name -> "-D" + name + "=" + properties.getProperty(name)).toList();
     }
 }
