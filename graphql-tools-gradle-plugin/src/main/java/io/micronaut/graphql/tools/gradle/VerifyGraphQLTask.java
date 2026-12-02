@@ -25,10 +25,14 @@ import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Classpath;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.Internal;
-import org.gradle.api.tasks.Nested;
+import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.TaskAction;
+import org.gradle.jvm.toolchain.JavaLanguageVersion;
 import org.gradle.jvm.toolchain.JavaLauncher;
+import org.gradle.jvm.toolchain.JavaToolchainService;
+import org.gradle.jvm.toolchain.JvmImplementation;
+import org.gradle.jvm.toolchain.JvmVendorSpec;
 import org.gradle.process.ExecOperations;
 import org.gradle.work.DisableCachingByDefault;
 
@@ -65,8 +69,21 @@ public abstract class VerifyGraphQLTask extends DefaultTask {
     @OutputFile
     public abstract RegularFileProperty getManifestFile();
 
-    @Nested
-    public abstract Property<JavaLauncher> getJavaLauncher();
+    @Input
+    @Optional
+    public abstract Property<Integer> getJavaLanguageVersion();
+
+    @Input
+    @Optional
+    public abstract Property<JvmVendorSpec> getJavaVendor();
+
+    @Input
+    @Optional
+    public abstract Property<Boolean> getJavaImplementationJ9();
+
+    @Input
+    @Optional
+    public abstract Property<Boolean> getJavaNativeImageCapable();
 
     @Internal
     public abstract DirectoryProperty getWorkingDirectory();
@@ -74,14 +91,19 @@ public abstract class VerifyGraphQLTask extends DefaultTask {
     @Inject
     protected abstract ExecOperations getExecOperations();
 
+    @Inject
+    protected abstract JavaToolchainService getJavaToolchainService();
+
     @TaskAction
     public void verify() {
         Path manifest = getManifestFile().get().getAsFile().toPath().toAbsolutePath().normalize();
         Path stagingDirectory;
         Path stagedManifest;
+        JavaLauncher launcher;
         try {
             Files.deleteIfExists(manifest);
             VersionAlignment.verify(getPluginVersion().get(), getResolvedToolsArtifacts().get());
+            launcher = resolveLauncher();
             Files.createDirectories(manifest.toAbsolutePath().getParent());
             stagingDirectory = Files.createTempDirectory(manifest.toAbsolutePath().getParent(), "graphql-tools-binding-");
             stagedManifest = stagingDirectory.resolve("binding.manifest");
@@ -95,7 +117,7 @@ public abstract class VerifyGraphQLTask extends DefaultTask {
             int exitValue = getExecOperations().javaexec(spec -> {
                 spec.getMainClass().set(VERIFIER);
                 spec.classpath(getRuntimeClasspath());
-                spec.setExecutable(getJavaLauncher().get().getExecutablePath().getAsFile());
+                spec.setExecutable(launcher.getExecutablePath().getAsFile());
                 spec.systemProperties(runtimeProperties());
                 spec.args(stagedManifest.toAbsolutePath().toString());
                 spec.setWorkingDir(getWorkingDirectory().get().getAsFile());
@@ -124,7 +146,7 @@ public abstract class VerifyGraphQLTask extends DefaultTask {
             }
             getLogger().lifecycle("GraphQL post-compile verification completed in {} ms using Java {}",
                     TimeUnit.NANOSECONDS.toMillis(elapsedNanos),
-                    getJavaLauncher().get().getMetadata().getLanguageVersion());
+                    launcher.getMetadata().getLanguageVersion());
         } catch (IOException e) {
             try {
                 Files.deleteIfExists(manifest);
@@ -144,6 +166,27 @@ public abstract class VerifyGraphQLTask extends DefaultTask {
                 getLogger().warn("Cannot remove the temporary GraphQL binding directory at {}", stagingDirectory, e);
             }
         }
+    }
+
+    private JavaLauncher resolveLauncher() {
+        return getJavaToolchainService().launcherFor(spec -> {
+            Integer languageVersion = getJavaLanguageVersion().getOrNull();
+            if (languageVersion != null) {
+                spec.getLanguageVersion().set(JavaLanguageVersion.of(languageVersion));
+            }
+            JvmVendorSpec vendor = getJavaVendor().getOrNull();
+            if (vendor != null) {
+                spec.getVendor().set(vendor);
+            }
+            Boolean j9 = getJavaImplementationJ9().getOrNull();
+            if (j9 != null) {
+                spec.getImplementation().set(j9 ? JvmImplementation.J9 : JvmImplementation.VENDOR_SPECIFIC);
+            }
+            Boolean nativeImageCapable = getJavaNativeImageCapable().getOrNull();
+            if (nativeImageCapable != null) {
+                spec.getNativeImageCapable().set(nativeImageCapable);
+            }
+        }).get();
     }
 
     private static void publish(Path staged, Path manifest) throws IOException {

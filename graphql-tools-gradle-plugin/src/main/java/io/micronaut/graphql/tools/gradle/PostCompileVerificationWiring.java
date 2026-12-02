@@ -18,10 +18,10 @@ package io.micronaut.graphql.tools.gradle;
 import org.gradle.api.Project;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.plugins.JavaPluginExtension;
-import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.SourceSet;
-import org.gradle.jvm.toolchain.JavaLauncher;
-import org.gradle.jvm.toolchain.JavaToolchainService;
+import org.gradle.jvm.toolchain.JavaLanguageVersion;
+import org.gradle.jvm.toolchain.JavaToolchainSpec;
+import org.gradle.jvm.toolchain.JvmImplementation;
 
 /** Registers post-compile verification against the application's runtime class path. */
 final class PostCompileVerificationWiring {
@@ -33,8 +33,7 @@ final class PostCompileVerificationWiring {
         project.getPluginManager().withPlugin("java", ignored -> {
             JavaPluginExtension java = project.getExtensions().getByType(JavaPluginExtension.class);
             SourceSet main = java.getSourceSets().getByName(SourceSet.MAIN_SOURCE_SET_NAME);
-            Provider<JavaLauncher> launcher = project.getExtensions().getByType(JavaToolchainService.class)
-                    .launcherFor(java.getToolchain());
+            JavaToolchainSpec toolchain = java.getToolchain();
             project.getTasks().register("verifyGraphQL", VerifyGraphQLTask.class, task -> {
                 task.setDescription("Verifies the compiled GraphQL schema with the application's runtime bindings.");
                 task.setGroup("verification");
@@ -42,7 +41,11 @@ final class PostCompileVerificationWiring {
                 task.getRuntimeClasspath().from(main.getRuntimeClasspath());
                 task.getPluginVersion().set(version);
                 task.getResolvedToolsArtifacts().set(project.provider(() -> VersionAlignment.runtime(project)));
-                task.getJavaLauncher().convention(launcher);
+                task.getJavaLanguageVersion().convention(toolchain.getLanguageVersion().map(JavaLanguageVersion::asInt));
+                task.getJavaVendor().convention(toolchain.getVendor());
+                task.getJavaImplementationJ9().convention(toolchain.getImplementation()
+                        .map(implementation -> implementation == JvmImplementation.J9));
+                task.getJavaNativeImageCapable().convention(toolchain.getNativeImageCapable());
                 task.getManifestFile().convention(project.getLayout().getBuildDirectory()
                         .file("reports/graphql-tools/binding.manifest"));
                 task.getWorkingDirectory().convention(project.getLayout().getProjectDirectory());

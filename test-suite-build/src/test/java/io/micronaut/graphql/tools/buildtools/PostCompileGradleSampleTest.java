@@ -209,9 +209,7 @@ class PostCompileGradleSampleTest {
         java.nio.file.Files.writeString(sample.file("build.gradle.kts"), """
 
                 tasks.named<io.micronaut.graphql.tools.gradle.VerifyGraphQLTask>("verifyGraphQL") {
-                    javaLauncher.set(javaToolchains.launcherFor {
-                        languageVersion.set(JavaLanguageVersion.of(99))
-                    })
+                    javaLanguageVersion.set(99)
                 }
                 """, java.nio.file.StandardOpenOption.APPEND);
 
@@ -221,6 +219,7 @@ class PostCompileGradleSampleTest {
         assertFalse(java.nio.file.Files.exists(manifest),
                 "an unavailable verifier launcher must not leave the successful manifest from the previous run");
 
+        java.nio.file.Files.writeString(manifest, "configuration-cache marker");
         BuildResult reused = sample.buildAndFail("verifyGraphQL");
         assertTrue(reused.getOutput().contains("Configuration cache entry reused."), reused.getOutput());
         assertTrue(reused.getOutput().contains("languageVersion=99"), reused.getOutput());
