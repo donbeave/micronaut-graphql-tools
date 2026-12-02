@@ -130,6 +130,13 @@ class GeneratedBindingTest {
     }
 
     @Test
+    void anOpenInterfaceTypeThatImplementsASealedInterfaceIsServedByAHandWrittenClass() {
+        assertEquals(Map.of("tags", List.of(Map.of("__typename", "Tag", "id", "t1", "label", "first"),
+                        Map.of("__typename", "Tag", "id", "t2", "label", "second"))),
+                data("{ tags { __typename id label } }"));
+    }
+
+    @Test
     void aGeneratedInterfaceTypeIsServedByAHandWrittenClass() {
         assertEquals(Map.of("notes", List.of(Map.of("id", "n1", "text", "first"), Map.of("id", "n2", "text", "second"))),
                 data("{ notes { id text } }"));

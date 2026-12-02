@@ -103,6 +103,11 @@ class GeneratedBindingSpec extends Specification {
         received.orTimeout(10, TimeUnit.SECONDS).join()[0].getData() == [bookAdded: [title: 'Orbits']]
     }
 
+    def 'an open interface type that implements a sealed interface is served by a hand-written class'() {
+        expect:
+        data('{ tags { __typename id label } }') == [tags: [[__typename: 'Tag', id: 't1', label: 'first'], [__typename: 'Tag', id: 't2', label: 'second']]]
+    }
+
     def 'a generated interface type is served by a hand-written class'() {
         expect:
         data('{ notes { id text } }') == [notes: [[id: 'n1', text: 'first'], [id: 'n2', text: 'second']]]
