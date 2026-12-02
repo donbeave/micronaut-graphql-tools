@@ -117,7 +117,6 @@ final class CorpusRunner {
                     throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because no execution result was returned".toString())
                 }
                 CorpusCase fresh = CorpusCase.load(corpus.root, corpusCase.dir)
-                validateManifestUpdate(fresh, language, runtime)
                 write(fresh, corpusCase, language, 'runtime.txt', runtime.lines().join('\n') + '\n')
                 if (hasExecutionQuery) {
                     write(fresh, corpusCase, language, CorpusCase.EXECUTION_RESULT, JsonOutput.toJson(runtime.executionResult) + '\n')
@@ -126,9 +125,7 @@ final class CorpusRunner {
                     if (runtime.bound && runtime.manifest != null) {
                         write(fresh, corpusCase, language, 'manifest.txt', runtime.manifest)
                     } else if (!runtime.bound) {
-                        // The preflight above guarantees no other language inherits the base before it is removed.
-                        deleteExpectedOverride(fresh, language, 'manifest.txt')
-                        Files.deleteIfExists(fresh.expectedPath(null, 'manifest.txt'))
+                        removeFailedManifest(fresh, language)
                     }
                 }
                 if (compile.available && compilers.get(language).compileVerdictFile(corpusCase) == 'compile.txt') {
@@ -220,18 +217,22 @@ final class CorpusRunner {
         }
     }
 
-    /** A failed startup has no manifest; removing a shared base is safe only when no other language inherits it. */
-    private static void validateManifestUpdate(CorpusCase corpusCase, Language language, Verdict runtime) {
+    /** Removes the failed language's manifest while retaining the base expectation for every other inheritor. */
+    private static void removeFailedManifest(CorpusCase corpusCase, Language language) {
         String file = 'manifest.txt'
-        if (runtime.bound || !recorded(corpusCase, language, file) || !corpusCase.hasBaseExpected(file)) {
-            return
+        Path base = corpusCase.expectedPath(null, file)
+        if (Files.isRegularFile(base)) {
+            String shared = Files.readString(base, StandardCharsets.UTF_8)
+            corpusCase.languages().findAll { Language candidate ->
+                candidate != language && !corpusCase.hasOwnExpected(candidate, file)
+            }.each { Language inheritor ->
+                Path own = corpusCase.expectedPath(inheritor, file)
+                Files.createDirectories(own.parent)
+                Files.writeString(own, shared, StandardCharsets.UTF_8)
+            }
+            Files.deleteIfExists(base)
         }
-        boolean anotherLanguageInherits = corpusCase.languages().any { Language candidate ->
-            candidate != language && !corpusCase.hasOwnExpected(candidate, file)
-        }
-        if (anotherLanguageInherits) {
-            throw new AssertionError("${label(corpusCase, language)}: the startup fails here but another language inherits expected/${file}; give this language its own case or record ${file} per language".toString())
-        }
+        deleteExpectedOverride(corpusCase, language, file)
     }
 
     private static boolean validExecutionResult(CorpusCase corpusCase, String json) {
@@ -269,7 +270,7 @@ final class CorpusRunner {
             oldBase = null
             invalidExecutionBase = false
         }
-        boolean repairBase = language == sharedWriter && (!hasBase || invalidExecutionBase)
+        boolean repairBase = language == sharedWriter && (invalidExecutionBase || (!hasBase && !c.hasOwnExpected(language, file)))
         if (hasBase && !repairBase && c.hasOwnExpected(language, file)) {
             if (sameExpected(file, oldBase, text)) {
                 deleteExpectedOverride(c, language, file)
@@ -278,7 +279,7 @@ final class CorpusRunner {
             }
             return
         }
-        if (language == sharedWriter || repairBase) {
+        if (repairBase || language == sharedWriter && hasBase) {
             // Keep the old result for every other language that currently inherits the base. A later update removes or
             // refreshes its override after that language has been recomputed.
             if (hasBase) {

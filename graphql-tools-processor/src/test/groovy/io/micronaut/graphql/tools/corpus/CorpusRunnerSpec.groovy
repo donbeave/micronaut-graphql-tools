@@ -830,24 +830,61 @@ class CorpusRunnerSpec extends Specification {
         message { runner(root, bound).run(new Corpus(root).byName('a'), Language.JAVA) } == null
     }
 
-    void "a failed language cannot delete a manifest base inherited by another language"() {
+    void "a failed language preserves a shared manifest for the other inheritors"() {
         given:
         String javaManifest = 'Query.a: String -> java\n'
         String sharedManifest = 'Query.a: String -> shared\n'
         Path root = corpus(['runtime.txt': 'ok\n', 'manifest.txt': sharedManifest], 'max-entries: 0\n', [
                 'a/groovy/example/A.groovy'  : 'package example\nclass A { }\n',
                 'a/expected/java/manifest.txt': javaManifest,
+                'corpus-language-differences.txt': 'max-entries: 1\na java manifest.txt the Java startup fails to bind\n',
         ])
         CorpusCase c = new Corpus(root).byName('a')
 
         when:
         String failure = message { runner(root, Verdict.failed([MISSING]), Verdict.unavailable(), true).run(c, Language.JAVA) }
+        Files.writeString(dir.resolve('corpus-language-differences.txt'),
+                'max-entries: 2\na groovy manifest.txt the shared manifest is preserved for Groovy\na groovy runtime.txt the Groovy startup remains bound\n')
 
         then:
-        failure.contains('another language inherits expected/manifest.txt')
-        Files.readString(dir.resolve('a/expected/java/manifest.txt')) == javaManifest
-        Files.readString(dir.resolve('a/expected/manifest.txt')) == sharedManifest
-        Files.readString(dir.resolve('a/expected/runtime.txt')) == 'ok\n'
+        failure == null
+        !Files.exists(dir.resolve('a/expected/java/manifest.txt'))
+        !Files.exists(dir.resolve('a/expected/manifest.txt'))
+        Files.readString(dir.resolve('a/expected/groovy/manifest.txt')) == sharedManifest
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == 'field-not-bound Query.missing schema.graphqls:3:3\n'
+        Files.readString(dir.resolve('a/expected/groovy/runtime.txt')) == 'ok\n'
+        new Corpus(root).problems == []
+    }
+
+    void "a shared manifest can be removed after every inheriting language fails"() {
+        given:
+        String manifest = 'Query.a: String -> root\n'
+        String runtime = 'field-not-bound Query.missing schema.graphqls:3:3\n'
+        Path root = corpus(['runtime.txt': runtime, 'manifest.txt': manifest], 'max-entries: 0\n', [
+                'a/groovy/example/A.groovy': 'package example\nclass A { }\n',
+        ])
+        Corpus original = new Corpus(root)
+        CorpusCase c = original.byName('a')
+        Map<Language, Verdict> outcomes = [
+                (Language.JAVA)  : Verdict.failed([MISSING]),
+                (Language.GROOVY): Verdict.failed([MISSING]),
+        ]
+        CorpusRunner corpusRunner = new CorpusRunner(original, [new StubCompiler(Language.JAVA), new StubCompiler(Language.GROOVY)],
+                new LanguageStubBinder(outcomes), new StubCompileTimeBinder(Verdict.unavailable()), true)
+
+        when:
+        corpusRunner.run(c, Language.JAVA)
+
+        then:
+        !Files.exists(dir.resolve('a/expected/manifest.txt'))
+        Files.readString(dir.resolve('a/expected/groovy/manifest.txt')) == manifest
+
+        when:
+        corpusRunner.run(c, Language.GROOVY)
+
+        then:
+        !Files.exists(dir.resolve('a/expected/groovy/manifest.txt'))
+        new Corpus(root).problems == []
     }
 
     void "a failed language removes only its stale manifest when each language owns one"() {
