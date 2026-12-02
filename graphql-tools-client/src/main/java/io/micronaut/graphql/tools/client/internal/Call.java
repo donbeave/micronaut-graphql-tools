@@ -139,11 +139,11 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
 
     @Override
     public void onNext(HttpResponse<byte[]> response) {
-        if (isDone()) {
-            return;
-        }
         try {
             observe(response);
+            if (isDone()) {
+                return;
+            }
             finish(ResponseClassifier.classify(codec, responseType, unwrap, response, response.body()));
         } catch (Throwable e) {
             fail(e);
@@ -152,16 +152,19 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
 
     @Override
     public void onError(Throwable failure) {
-        if (isDone()) {
-            return;
-        }
         try {
             if (failure instanceof HttpClientResponseException e && e.getResponse() != null) {
                 HttpResponse<?> response = e.getResponse();
                 observe(response);
+                if (isDone()) {
+                    return;
+                }
                 byte[] body = response.getBody(byte[].class).orElse(null);
                 finish(ResponseClassifier.classify(codec, responseType, unwrap, response, body));
             } else {
+                if (isDone()) {
+                    return;
+                }
                 fail(ResponseClassifier.transportFailure(failure));
             }
         } catch (Throwable e) {
