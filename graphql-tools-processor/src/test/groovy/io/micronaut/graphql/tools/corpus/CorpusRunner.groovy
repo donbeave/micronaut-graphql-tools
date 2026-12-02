@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
 import java.util.stream.Stream
 
@@ -431,7 +432,7 @@ final class CorpusRunner {
         edits.each { GoldenEdit edit ->
             if (edit.kind == GoldenEditKind.WRITE) {
                 Files.createDirectories(edit.path.parent)
-                Files.writeString(edit.path, edit.text, StandardCharsets.UTF_8)
+                writeStaged(edit.path, edit.text)
             } else if (edit.kind == GoldenEditKind.DELETE) {
                 Files.deleteIfExists(edit.path)
             } else if (!pruneParents.contains(edit.path)) {
@@ -448,6 +449,16 @@ final class CorpusRunner {
                     Files.delete(parent)
                 }
             }
+        }
+    }
+
+    private static void writeStaged(Path destination, String text) {
+        Path staged = Files.createTempFile(destination.parent, '.corpus-golden-', '.tmp')
+        try {
+            Files.writeString(staged, text, StandardCharsets.UTF_8)
+            Files.move(staged, destination, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(staged)
         }
     }
 

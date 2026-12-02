@@ -316,6 +316,29 @@ class CorpusRunnerSpec extends Specification {
         new groovy.json.JsonSlurper().parseText(Files.readString(dir.resolve('a/expected/execution.json'))) == [data: [value: 'new']]
     }
 
+    void "golden updates replace hard-linked files when their planned texts differ"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'compile.txt': 'ok\n'])
+        Path runtimePath = dir.resolve('a/expected/runtime.txt')
+        Path compilePath = dir.resolve('a/expected/compile.txt')
+        Files.delete(compilePath)
+        Files.createLink(compilePath, runtimePath)
+        CorpusCase c = new Corpus(root).byName('a')
+        Verdict runtime = Verdict.failed([MISSING, UNBOUND])
+        Verdict compile = Verdict.failed([UNBOUND])
+        String runtimeText = runtime.lines().join('\n') + '\n'
+        boolean linkedBefore = Files.isSameFile(runtimePath, compilePath)
+
+        when:
+        runner(root, runtime, compile, true).run(c, Language.JAVA)
+
+        then:
+        linkedBefore
+        Files.readString(runtimePath) == runtimeText
+        Files.readString(compilePath) == UNBOUND.line() + '\n'
+        !Files.isSameFile(runtimePath, compilePath)
+    }
+
     void "update mode rejects an execution result whose JSON keys collide after serialization before writing any golden"() {
         given:
         Path root = corpus(['runtime.txt': UNBOUND.line() + '\n', 'compile.txt': UNBOUND.line() + '\n',
