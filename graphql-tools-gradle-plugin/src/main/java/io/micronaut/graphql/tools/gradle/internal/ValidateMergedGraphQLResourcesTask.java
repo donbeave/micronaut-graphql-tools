@@ -36,6 +36,10 @@ public abstract class ValidateMergedGraphQLResourcesTask extends DefaultTask {
     @Input
     public abstract Property<String> getMergedResourcesDirectory();
 
+    /** Source and input roots that the merged output must not overwrite. */
+    @Input
+    public abstract MapProperty<String, String> getProtectedDirectories();
+
     /** Source output directories keyed by spec name, including disabled specs. */
     @Input
     public abstract MapProperty<String, String> getSpecOutputDirectories();
@@ -68,5 +72,7 @@ public abstract class ValidateMergedGraphQLResourcesTask extends DefaultTask {
         new TreeMap<>(getGeneratorResourcesDirectories().getOrElse(Map.of())).forEach((specName, path) ->
                 PathValidation.verifyOutputDoesNotOverlap(specName, getProjectDirectory().get(), mergedOutput,
                         "generated resources directory", "resourcesDirectory", new File(path)));
+        PathValidation.verifyMergedResources(getProjectDirectory().get(), getMergedResourcesDirectory().get(),
+                getProtectedDirectories().getOrElse(Map.of()));
     }
 }

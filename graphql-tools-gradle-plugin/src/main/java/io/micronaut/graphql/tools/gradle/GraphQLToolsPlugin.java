@@ -34,7 +34,9 @@ import org.gradle.api.file.FileCollection;
 import org.gradle.api.file.SourceDirectorySet;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.plugins.JavaPluginExtension;
+import org.gradle.api.provider.MapProperty;
 import org.gradle.api.provider.Provider;
+import org.gradle.api.provider.ProviderFactory;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.TaskProvider;
 
@@ -137,12 +139,8 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
                 task.getOutputDirectory().set(generatedSourcesPath);
                 task.getResourcesDirectory().set(generatedResourcesPath);
                 task.getProtectedDirectories().set(sourceRoots);
+                registerInputRoots(project, extension, spec, task.getProtectedDirectories(), projectDirectory);
                 extension.getCodegenSpecs().all(input -> {
-                    String scope = input == spec ? "" : " of the spec '" + input.getName() + "'";
-                    FileCollection schemas = effectiveSchemaDirs(project, extension, input);
-                    task.getProtectedDirectories().putAll(directoryPaths(schemas, "the schema directory" + scope, projectDirectory));
-                    task.getProtectedDirectories().putAll(directoryPaths(input.getClient().getOperations().getDirs(),
-                            "the operation directory" + scope, projectDirectory));
                     if (input != spec) {
                         task.getProtectedDirectories().put("the output directory of the spec '" + input.getName() + "'",
                                 input.getOutputDirectory().map(directory -> PathGuards.path(directory.getAsFile())));
@@ -163,6 +161,18 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
 
         project.getPluginManager().withPlugin("java", plugin -> {
             Map<String, String> additionalRoots = javaPresent ? null : PathGuards.sourceRoots(project);
+            AtomicBoolean mergeRootsAttached = new AtomicBoolean();
+            extension.getCodegenSpecs().all(spec -> {
+                if (mergeRootsAttached.compareAndSet(false, true)) {
+                    project.getTasks().named("validateMergedGraphQLResources", ValidateMergedGraphQLResourcesTask.class).configure(task -> {
+                        task.getProtectedDirectories().putAll(sourceRoots);
+                        if (additionalRoots != null) {
+                            task.getProtectedDirectories().putAll(additionalRoots);
+                        }
+                        registerInputRoots(project, extension, null, task.getProtectedDirectories(), PathGuards.path(project.getProjectDir()));
+                    });
+                }
+            });
             extension.getCodegenSpecs().all(spec -> {
                 TaskProvider<ValidateGraphQLPathsTask> validation = project.getTasks().named(
                         pathValidationTaskName(spec.getName()), ValidateGraphQLPathsTask.class);
@@ -205,11 +215,23 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         });
     }
 
-    private static Provider<Map<String, String>> directoryPaths(FileCollection directories, String label, String projectDirectory) {
-        return directories.getElements().map(elements -> {
+    private static void registerInputRoots(Project project, GraphQLToolsExtension extension, CodegenSpec owner,
+                                           MapProperty<String, String> protectedDirectories, String projectDirectory) {
+        extension.getCodegenSpecs().all(input -> {
+            String scope = input == owner ? "" : " of the spec '" + input.getName() + "'";
+            protectedDirectories.putAll(directoryPaths(project.getProviders(), effectiveSchemaDirs(project, extension, input),
+                    "the schema directory" + scope, projectDirectory));
+            protectedDirectories.putAll(directoryPaths(project.getProviders(), input.getClient().getOperations().getDirs(),
+                    "the operation directory" + scope, projectDirectory));
+        });
+    }
+
+    private static Provider<Map<String, String>> directoryPaths(ProviderFactory providers, FileCollection directories,
+                                                                 String label, String projectDirectory) {
+        return providers.provider(() -> {
             Map<String, String> result = new LinkedHashMap<>();
-            for (var element : elements) {
-                String path = PathGuards.path(element.getAsFile());
+            for (File directory : directories.getFiles()) {
+                String path = PathGuards.path(directory);
                 result.put(label + " " + PathValidation.shown(projectDirectory, Path.of(path)), path);
             }
             return result;
@@ -385,9 +407,7 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
     }
 
     private static boolean overlaps(File first, File second) {
-        Path firstPath = first.toPath().toAbsolutePath().normalize();
-        Path secondPath = second.toPath().toAbsolutePath().normalize();
-        return firstPath.startsWith(secondPath) || secondPath.startsWith(firstPath);
+        return PathValidation.overlaps(first.toPath(), second.toPath());
     }
 
     static String taskName(String specName) {

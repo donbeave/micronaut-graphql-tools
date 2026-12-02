@@ -56,7 +56,7 @@ class PathValidationLifecycleFunctionalSpec extends ClientProjectsFunctionalSpec
         """.stripIndent())
 
         when:
-        def result = build(gradle, ':child:sourcesJar', ':child:processResources')
+        def result = build(gradle, ':child:sourcesJar', ':child:processResources', '--no-build-cache')
 
         then:
         result.task(':child:generateGraphQL').outcome == TaskOutcome.SUCCESS
