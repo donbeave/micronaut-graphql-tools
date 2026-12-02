@@ -84,6 +84,10 @@ class AttemptTimeline {
     fun failed(test: String, failure: Throwable, atDeadline: String? = null): AssertionFailedError =
         AssertionFailedError("$test failed after ${elapsed()} ms on ${Thread.currentThread().name}: $failure\n${atDeadline ?: report()}", failure)
 
+    fun client(event: String) {
+        events.add("${stamp()} client $event")
+    }
+
     fun report(): String = "server timeline:\n${events.joinToString("\n")}\nthreads:\n${threads()}"
 
     private fun stamp() = "%6d ms [%s]".format(elapsed(), Thread.currentThread().name)
@@ -91,12 +95,13 @@ class AttemptTimeline {
     private fun elapsed() = (System.nanoTime() - started) / 1_000_000
 
     private fun threads() = Thread.getAllStackTraces().entries
-        .filter { it.key.name.matches(Regex(".*(EventLoop|executor|Test worker|scheduled|Dispatcher|pool).*")) }
+        .filter { THREADS.containsMatchIn(it.key.name) }
         .map { e -> "${e.key.name} ${e.key.state} " + e.value.take(14).joinToString(" < ") }
         .sorted()
         .joinToString("\n")
 
     companion object {
         const val DEADLINE_MILLIS = 60_000L
+        private val THREADS = Regex("eventloop|executor|test worker|scheduled|dispatcher|pool", RegexOption.IGNORE_CASE)
     }
 }
