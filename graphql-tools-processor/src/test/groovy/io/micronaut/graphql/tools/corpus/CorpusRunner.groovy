@@ -116,10 +116,19 @@ final class CorpusRunner {
                 if (hasExecutionQuery && runtime.executionResult == null) {
                     throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because no execution result was returned".toString())
                 }
+                String executionJson = null
+                if (hasExecutionQuery) {
+                    try {
+                        executionJson = JsonOutput.toJson(runtime.executionResult) + '\n'
+                        ExecutionExpectation.parse(corpusCase.executionQuery, executionJson)
+                    } catch (RuntimeException e) {
+                        throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because the generated result is not valid JSON".toString(), e)
+                    }
+                }
                 CorpusCase fresh = CorpusCase.load(corpus.root, corpusCase.dir)
                 write(fresh, corpusCase, language, 'runtime.txt', runtime.lines().join('\n') + '\n')
                 if (hasExecutionQuery) {
-                    write(fresh, corpusCase, language, CorpusCase.EXECUTION_RESULT, JsonOutput.toJson(runtime.executionResult) + '\n')
+                    write(fresh, corpusCase, language, CorpusCase.EXECUTION_RESULT, executionJson)
                 }
                 if (recorded(fresh, language, 'manifest.txt')) {
                     if (runtime.bound && runtime.manifest != null) {

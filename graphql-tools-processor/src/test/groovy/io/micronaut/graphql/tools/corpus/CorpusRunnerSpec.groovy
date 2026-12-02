@@ -260,6 +260,43 @@ class CorpusRunnerSpec extends Specification {
         new groovy.json.JsonSlurper().parseText(Files.readString(dir.resolve('a/expected/execution.json'))) == [data: [value: 'new']]
     }
 
+    void "update mode rejects an execution result whose JSON keys collide after serialization before writing any golden"() {
+        given:
+        Path root = corpus(['runtime.txt': 'old\n', 'execution.json': '{"data":{"value":"old"}}\n'],
+                'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
+        CorpusCase c = new Corpus(root).byName('a')
+        Map<Object, Object> collidingKeys = new LinkedHashMap<>()
+        collidingKeys.put(1, 'number key')
+        collidingKeys.put('1', 'string key')
+        Verdict actual = Verdict.bound(null, null, [data: [value: collidingKeys]])
+
+        when:
+        String failure = message { runner(root, actual, Verdict.unavailable(), true).run(c, Language.JAVA) }
+
+        then:
+        failure.contains('cannot update expected/execution.json because the generated result is not valid JSON')
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == 'old\n'
+        Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"old"}}\n'
+        new Corpus(root).problems == []
+    }
+
+    void "update mode rejects a non-finite execution result before writing any golden"() {
+        given:
+        Path root = corpus(['runtime.txt': 'old\n', 'execution.json': '{"data":{"value":"old"}}\n'],
+                'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
+        CorpusCase c = new Corpus(root).byName('a')
+        Verdict actual = Verdict.bound(null, null, [data: [value: Double.NaN]])
+
+        when:
+        String failure = message { runner(root, actual, Verdict.unavailable(), true).run(c, Language.JAVA) }
+
+        then:
+        failure.contains('cannot update expected/execution.json because the generated result is not valid JSON')
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == 'old\n'
+        Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"old"}}\n'
+        new Corpus(root).problems == []
+    }
+
     void "update mode repairs a malformed first-language execution override"() {
         given:
         Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"old"}}\n'],
