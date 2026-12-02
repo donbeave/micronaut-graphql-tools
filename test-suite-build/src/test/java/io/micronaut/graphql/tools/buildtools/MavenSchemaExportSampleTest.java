@@ -27,7 +27,7 @@ class MavenSchemaExportSampleTest {
     void theGoalExportsTheCustomizedRuntimeSchemaAsBothFormats() {
         MavenSample sample = MavenSample.copyOf("schema-export-maven", "export");
 
-        MavenSample.Result built = sample.run("process-classes");
+        MavenSample.Result built = sample.run("-Dmicronaut.environments=schema-export-test", "process-classes");
 
         assertEquals(0, built.exitCode(), built.output());
         String sdl = Files.read(sample.file("target/graphql-schema/schema.graphqls"));
@@ -35,9 +35,11 @@ class MavenSchemaExportSampleTest {
         assertTrue(sdl.contains("type Query"), sdl);
         assertTrue(sdl.contains("greeting: String!"), sdl);
         assertTrue(sdl.contains("Customized at build time"), sdl);
+        assertTrue(sdl.contains("Environment customizer active"), sdl);
         assertTrue(introspection.contains("\"__schema\""), introspection);
         assertTrue(introspection.contains("\"greeting\""), introspection);
         assertTrue(introspection.contains("Customized at build time"), introspection);
+        assertTrue(introspection.contains("Environment customizer active"), introspection);
     }
 
     @Test

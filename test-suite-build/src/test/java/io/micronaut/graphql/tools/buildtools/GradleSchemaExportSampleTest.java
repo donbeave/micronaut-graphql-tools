@@ -33,7 +33,8 @@ class GradleSchemaExportSampleTest {
     void theTaskExportsTheCustomizedRuntimeSchemaAsBothFormats() {
         GradleSample sample = GradleSample.copyOf("schema-export-gradle", "export");
 
-        BuildResult built = sample.withArguments("--configuration-cache").build(":application:exportGraphQLSchema");
+        BuildResult built = sample.withArguments("--configuration-cache", "-Dmicronaut.environments=schema-export-test")
+                .build(":application:exportGraphQLSchema");
 
         assertEquals(TaskOutcome.SUCCESS, GradleSample.outcome(built, ":application:exportGraphQLSchema"), built.getOutput());
         String sdl = Files.read(sample.file("application/build/graphql-schema/schema.graphqls"));
@@ -41,15 +42,20 @@ class GradleSchemaExportSampleTest {
         assertTrue(sdl.contains("type Query"), sdl);
         assertTrue(sdl.contains("greeting: String!"), sdl);
         assertTrue(sdl.contains("Customized at build time"), sdl);
+        assertTrue(sdl.contains("Environment customizer active"), sdl);
         assertTrue(introspection.contains("\"__schema\""), introspection);
         assertTrue(introspection.contains("\"greeting\""), introspection);
         assertTrue(introspection.contains("Customized at build time"), introspection);
+        assertTrue(introspection.contains("Environment customizer active"), introspection);
 
-        BuildResult exportedAgain = sample.withArguments("--configuration-cache").build(":application:exportGraphQLSchema");
+        BuildResult exportedAgain = sample.withArguments("--configuration-cache", "-Dmicronaut.environments=schema-export-test")
+                .build(":application:exportGraphQLSchema");
         assertEquals(TaskOutcome.SUCCESS, GradleSample.outcome(exportedAgain, ":application:exportGraphQLSchema"), exportedAgain.getOutput());
         assertTrue(exportedAgain.getOutput().contains("Reusing configuration cache."), exportedAgain.getOutput());
         assertTrue(Files.read(sample.file("application/build/graphql-schema/schema.graphqls")).contains("Customized at build time"));
         assertTrue(Files.read(sample.file("application/build/graphql-schema/introspection.json")).contains("Customized at build time"));
+        assertTrue(Files.read(sample.file("application/build/graphql-schema/schema.graphqls")).contains("Environment customizer active"));
+        assertTrue(Files.read(sample.file("application/build/graphql-schema/introspection.json")).contains("Environment customizer active"));
     }
 
     @Test

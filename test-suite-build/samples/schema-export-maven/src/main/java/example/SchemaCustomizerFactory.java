@@ -15,7 +15,9 @@
  */
 package example;
 
+import graphql.schema.GraphQLSchema;
 import io.micronaut.context.annotation.Factory;
+import io.micronaut.context.annotation.Requires;
 import io.micronaut.graphql.tools.customizer.GraphQLSchemaCustomizer;
 import jakarta.inject.Singleton;
 
@@ -26,5 +28,16 @@ public final class SchemaCustomizerFactory {
     GraphQLSchemaCustomizer description() {
         return schema -> schema.transform(builder -> builder.query(schema.getQueryType()
                 .transform(query -> query.description("Customized at build time"))));
+    }
+
+    @Requires(env = "schema-export-test")
+    @Singleton
+    GraphQLSchemaCustomizer environmentMarker() {
+        return schema -> {
+            var greeting = schema.getQueryType().getFieldDefinition("greeting")
+                    .transform(field -> field.description("Environment customizer active"));
+            return schema.transform(builder -> builder.query(schema.getQueryType()
+                    .transform(query -> query.field(greeting))));
+        };
     }
 }
