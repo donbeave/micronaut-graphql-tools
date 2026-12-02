@@ -15,16 +15,10 @@
  */
 package io.micronaut.graphql.tools.codegen;
 
-import io.micronaut.graphql.tools.codegen.ir.AbstractType;
-import io.micronaut.graphql.tools.codegen.ir.EnumType;
-import io.micronaut.graphql.tools.codegen.ir.InputType;
 import io.micronaut.graphql.tools.codegen.ir.Ir;
-import io.micronaut.graphql.tools.codegen.ir.ModelType;
 import io.micronaut.graphql.tools.codegen.ir.NameClass;
-import io.micronaut.graphql.tools.codegen.ir.ResolverContract;
 import io.micronaut.graphql.tools.codegen.ir.ScalarType;
 import io.micronaut.graphql.tools.codegen.ir.shared.Names;
-import io.micronaut.sourcegen.javapoet.ClassName;
 import io.micronaut.sourcegen.javapoet.JavaFile;
 
 import java.util.ArrayList;
@@ -40,12 +34,9 @@ import java.util.regex.Pattern;
 /** Collects source files where an unqualified Java platform type is shadowed by a generated type. */
 final class JavaLangCollisions {
 
-    private static final Set<String> BUILT_IN_PLATFORM_TYPES = Set.of(
-            "Boolean", "Double", "Exception", "Integer", "Object", "Override", "Deprecated", "String");
     private static final Pattern IMPORT = Pattern.compile("^import\\s+java\\.lang\\.([A-Za-z_$][A-Za-z0-9_$]*(?:\\.[A-Za-z_$][A-Za-z0-9_$]*)*)\\s*;$");
 
     private final Map<String, Set<String>> generatedTypesByPackage = new TreeMap<>();
-    private final Set<String> possiblePlatformOwners = new TreeSet<>(BUILT_IN_PLATFORM_TYPES);
     private final Set<Collision> collisions = new TreeSet<>(Comparator.comparing(Collision::generatedType)
             .thenComparing(Collision::platformType));
 
@@ -63,10 +54,6 @@ final class JavaLangCollisions {
         if (options.mode() == Mode.CLIENT) {
             ir.scalars().stream().filter(ScalarType::hasCodec).forEach(scalar -> {
                 addGenerated(scalar.names().packageName(), scalar.codecName());
-                addPlatformOwner(scalar.className());
-                if (scalar.codec() != null) {
-                    addPlatformOwner(scalar.codec());
-                }
             });
             if (options.generateInterface()) {
                 addGenerated(options.packageName(), options.clientInterface());
@@ -74,22 +61,17 @@ final class JavaLangCollisions {
         }
     }
 
-    void recordReference(ClassName type) {
-        if (type.packageName().equals("java.lang")) {
-            possiblePlatformOwners.add(type.simpleNames().get(0));
-        }
-    }
-
-    private void addPlatformOwner(String className) {
-        if (className.startsWith("java.lang.")) {
-            possiblePlatformOwners.add(className.substring("java.lang.".length()).split("[.$]")[0]);
-        }
-    }
-
     void inspect(String packageName, String topLevelType, JavaFile file) {
         addGenerated(packageName, topLevelType);
         Set<String> generatedTypes = generatedTypesByPackage.get(packageName);
-        if (generatedTypes == null || generatedTypes.stream().noneMatch(possiblePlatformOwners::contains)) {
+        if (generatedTypes == null || generatedTypes.size() < 2) {
+            return;
+        }
+        String source = file.toString();
+        boolean referencesSibling = generatedTypes.stream()
+                .filter(type -> !type.equals(topLevelType))
+                .anyMatch(type -> containsIdentifier(source, type));
+        if (!referencesSibling) {
             return;
         }
         String probe = file.toBuilder().skipJavaLangImports(false).build().toString();
@@ -153,6 +135,20 @@ final class JavaLangCollisions {
             }
         }
         return imported;
+    }
+
+    private static boolean containsIdentifier(String source, String identifier) {
+        int offset = 0;
+        while ((offset = source.indexOf(identifier, offset)) >= 0) {
+            int end = offset + identifier.length();
+            boolean startsIdentifier = offset == 0 || !Character.isJavaIdentifierPart(source.codePointBefore(offset));
+            boolean endsIdentifier = end == source.length() || !Character.isJavaIdentifierPart(source.codePointAt(end));
+            if (startsIdentifier && endsIdentifier) {
+                return true;
+            }
+            offset = end;
+        }
+        return false;
     }
 
     private record Collision(String generatedType, String platformType) {

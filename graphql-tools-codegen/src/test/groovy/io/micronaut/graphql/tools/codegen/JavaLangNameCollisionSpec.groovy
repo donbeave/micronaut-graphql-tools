@@ -54,7 +54,7 @@ type Integer { label: String! }
 
         and:
         def holder = new JavaInMemoryCompiler().load(result.files()).loadClass('com.example.model.Holder')
-        holder.recordComponents.find { it.name() == 'count' }.type.name == 'com.example.model.Integer'
+        holder.recordComponents.find { it.name == 'count' }.type.name == 'com.example.model.Integer'
     }
 
     def "generated Double and Boolean types warn when a nullable builtin resolves to them"() {
@@ -74,9 +74,9 @@ type Bool { label: String! }
 
         and:
         def doubleHolder = new JavaInMemoryCompiler().load(doubleResult.files()).loadClass('com.example.model.Holder')
-        doubleHolder.recordComponents.find { it.name() == 'ratio' }.type.name == 'com.example.model.Double'
+        doubleHolder.recordComponents.find { it.name == 'ratio' }.type.name == 'com.example.model.Double'
         def booleanHolder = new JavaInMemoryCompiler().load(booleanResult.files()).loadClass('com.example.model.Holderean')
-        booleanHolder.recordComponents.find { it.name() == 'active' }.type.name == 'com.example.model.Boolean'
+        booleanHolder.recordComponents.find { it.name == 'active' }.type.name == 'com.example.model.Boolean'
     }
 
     def "a mapped java.lang wrapper warns when a generated class has the same name"() {
@@ -92,7 +92,39 @@ type Long { label: String! }
 
         and:
         def holder = new JavaInMemoryCompiler().load(result.files()).loadClass('com.example.model.Holder')
-        holder.recordComponents.find { it.name() == 'epoch' }.type.name == 'com.example.model.Long'
+        holder.recordComponents.find { it.name == 'epoch' }.type.name == 'com.example.model.Long'
+    }
+
+    def "a scalar codec java.lang reference is diagnosed when a generated type shadows it"() {
+        given:
+        Path schema = Files.writeString(dir.resolve('client-schema.graphqls'), '''scalar Epoch
+type Query { epoch: Epoch! holder: Long! }
+type Long { label: String! }
+''')
+        Path operation = Files.writeString(dir.resolve('client-operation.graphql'), 'query ReadEpoch { epoch holder { label } }')
+        def options = Options.builder().mode(Mode.CLIENT).packageName('com.example').typeMappings([Epoch: 'java.time.Instant'])
+                .scalarWireForms([Epoch: 'EPOCH_MILLIS']).build()
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOperationFiles(operation).withOutputDirectory(dir.resolve('client-out'))
+                .withOptions(options).build().generate()
+        def codec = result.files().find { it.path() == 'com/example/model/EpochWire.java' }
+
+        expect:
+        !result.hasErrors()
+        codec?.content()?.contains('Instant.ofEpochMilli(Long.parseLong(')
+        collisionMessage(result, 'com.example.model.Long', 'java.lang.Long')
+    }
+
+    def "a configured resolver wrapper java.lang reference is diagnosed when a generated type shadows it"() {
+        given:
+        def result = generate('''type Query { label: String! }
+type Class { value: String! }
+''', OPTIONS.toBuilder().resolverPackage('com.example.model').resolverReturnType('java.lang.Class').build())
+        def resolver = result.files().find { it.path() == 'com/example/model/LabelQueryResolver.java' }
+
+        expect:
+        !result.hasErrors()
+        resolver?.content()?.contains('Class<String> label()')
+        collisionMessage(result, 'com.example.model.Class', 'java.lang.Class')
     }
 
     def "a non-java.lang mapping and a reference in another package do not warn"() {

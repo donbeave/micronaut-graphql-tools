@@ -154,7 +154,7 @@ final class ClientEmitter implements Emitter {
             this.ir = ir;
             this.options = options;
             this.collisions = collisions;
-            this.types = new JavaTypes(options.nullableAnnotation(), collisions);
+            this.types = new JavaTypes(options.nullableAnnotation());
         }
 
         List<GeneratedFile> run() {
