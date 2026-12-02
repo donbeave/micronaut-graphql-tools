@@ -8,6 +8,9 @@
     "sealedPets": [
       { "__typename": "SealedDog", "name": "Rex", "barks": true },
       { "__typename": "SealedCat", "name": "Tom", "lives": 9 }
+    ],
+    "sealedLivestock": [
+      { "__typename": "SealedCow", "name": "Daisy", "weight": 600 }
     ]
   }
 }

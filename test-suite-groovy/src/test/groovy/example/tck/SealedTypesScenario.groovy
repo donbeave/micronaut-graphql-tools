@@ -16,6 +16,7 @@
 package example.tck
 
 import groovy.transform.CompileStatic
+import groovy.transform.NonSealed
 import io.micronaut.context.annotation.Requires
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
@@ -47,7 +48,7 @@ final class ThreeSidedShape implements SealedShape {
     final int base = 5
 }
 
-sealed interface SealedPet permits SealedDog, SealedCat {
+sealed interface SealedPet permits SealedDog, SealedCat, SealedLivestock {
     String getName()
 }
 
@@ -63,6 +64,18 @@ final class SealedDog implements SealedPet {
 final class SealedCat implements SealedPet {
     final String name = 'Tom'
     final int lives = 9
+}
+
+@NonSealed
+interface SealedLivestock extends SealedPet {
+    int getWeight()
+}
+
+@CompileStatic
+@GraphQLType
+final class SealedCow implements SealedLivestock {
+    final String name = 'Daisy'
+    final int weight = 600
 }
 
 @CompileStatic
@@ -88,5 +101,9 @@ class SealedTypesQueries {
 
     List<SealedPet> sealedPets() {
         return [new SealedDog(), new SealedCat()] as List<SealedPet>
+    }
+
+    List<SealedLivestock> sealedLivestock() {
+        return [new SealedCow()] as List<SealedLivestock>
     }
 }
