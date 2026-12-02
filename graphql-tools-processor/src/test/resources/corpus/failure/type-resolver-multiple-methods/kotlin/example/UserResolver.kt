@@ -9,5 +9,5 @@ import jakarta.inject.Singleton
 class UserResolver {
     fun roles(user: User): List<String> = emptyList()
 
-    fun roles(user: User, environment: DataFetchingEnvironment): List<String> = emptyList()
+    fun roles(user: User, env: DataFetchingEnvironment): List<String> = emptyList()
 }
