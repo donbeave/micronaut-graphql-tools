@@ -149,6 +149,20 @@ class DirectiveAnnotationsSpec extends Specification {
         'Groovy input property'      | 'input Filter { oldName: String @deprecated } type Query { search(filter: Filter): String }'          | base().language(Language.GROOVY).directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
     }
 
+    def "the built-in Kotlin deprecation mapping compiles on a resolver argument"() {
+        given:
+        def schema = 'type Query { lookup(value: String @deprecated(reason: "Use another value")): String }\n'
+        def result = run(schema, base().language(Language.KOTLIN).directiveAnnotations([deprecated: KOTLIN_DEPRECATED_ANNOTATION]).build())
+
+        when:
+        new KotlinInMemoryCompiler().assertCompiles(result.files())
+
+        then:
+        !result.diagnostics().any { it.severity() == Diagnostic.Severity.ERROR }
+        def resolver = result.files().find { it.path().endsWith('LookupQueryResolver.kt') }
+        resolver.content().contains('@param value Use another value')
+    }
+
     def "an unknown placeholder fails with a diagnostic that names the option and the schema location"() {
         when:
         def result = run(base().directiveAnnotations([auth: 'com.example.Secured("{{missing}}")']).build())

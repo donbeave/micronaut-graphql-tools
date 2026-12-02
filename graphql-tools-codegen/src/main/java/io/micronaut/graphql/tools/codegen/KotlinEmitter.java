@@ -354,7 +354,12 @@ final class KotlinEmitter implements Emitter {
             for (Argument argument : method.arguments()) {
                 ParameterSpec.Builder parameter = ParameterSpec.builder(argument.name(), types.component(argument.type()));
                 if (mapDeprecated) {
-                    deprecatedDirectiveAnnotations(argument.directives(), options).forEach(parameter::addAnnotation);
+                    if (DeprecatedAnnotationMapping.mapsTo(argument.directives(), options,
+                            DeprecatedAnnotationMapping.KOTLIN_ANNOTATION)) {
+                        builder.addKdoc("@param %L %L\n", argument.name(), argument.docs().deprecation().reason());
+                    } else {
+                        deprecatedDirectiveAnnotations(argument.directives(), options).forEach(parameter::addAnnotation);
+                    }
                 }
                 builder.addParameter(parameter.build());
             }
