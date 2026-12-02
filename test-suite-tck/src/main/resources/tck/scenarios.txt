@@ -3,6 +3,8 @@
 arguments
 return-types
 abstract-types
+interface-inheritance
+dictionary-customizers
 errors
 data-loader
 data-loader-options

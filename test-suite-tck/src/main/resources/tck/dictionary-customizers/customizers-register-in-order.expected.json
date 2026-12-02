@@ -1,0 +1,7 @@
+{
+  "data": {
+    "first": { "__typename": "First", "name": "one" },
+    "second": { "__typename": "Second", "name": "two" },
+    "dictionaryCustomizerOrder": ["FirstTypes", "SecondTypes"]
+  }
+}

@@ -1,0 +1,19 @@
+schema {
+  query: Query
+}
+
+type Query {
+  wrapped: Container
+}
+
+interface Container {
+  label: String!
+}
+
+type Boxed implements Container {
+  label: String!
+}
+
+type Bagged implements Container {
+  label: String!
+}
