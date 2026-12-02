@@ -45,7 +45,12 @@ final class RuntimeBinder implements Binder {
     Verdict bind(BindRequest request) {
         Map<String, Object> result = start(request)
         List<Finding> findings = ((List<List<String>>) result.get('findings')).collect { new Finding(it[0], it[1], it[2]) }
-        return findings.empty ? Verdict.bound((String) result.get('manifest'), (String) result.get('responses')) : Verdict.failed(findings)
+        String message = (String) result.get('message')
+        if (findings.empty) {
+            return Verdict.bound((String) result.get('manifest'), (String) result.get('responses'),
+                    (Map<String, Object>) result.get('execution'), message)
+        }
+        return Verdict.failed(findings, message)
     }
 
     /** @return what the startup of the case says: the map of {@link CorpusStartup#start}, without a {@code failure} */
@@ -81,9 +86,10 @@ final class RuntimeBinder implements Binder {
         ClassLoader previous = thread.contextClassLoader
         try {
             thread.contextClassLoader = loader
+            ExecutionExpectation execution = corpusCase.execution(request.language)
             Map<String, Object> result = (Map<String, Object>) loader.loadClass(CorpusStartup.name)
-                    .getMethod('start', Map, List, List, boolean)
-                    .invoke(null, corpusCase.config, corpusCase.environments, locations, introspect)
+                    .getMethod('start', Map, List, List, boolean, String)
+                    .invoke(null, corpusCase.config, corpusCase.environments, locations, introspect, execution?.query)
             if (result.containsKey('failure')) {
                 throw new AssertionError("${corpusCase.name} [${request.language.dir}]: the startup failed outside the bindings: ${result.get('failure')}".toString())
             }

@@ -29,15 +29,17 @@ import java.util.stream.Stream
  *
  * <pre>
  * &lt;case&gt;/
- *   case.properties            description, tags, environments, runtime.without, config.&lt;key&gt; (the runtime configuration)
+ *   case.properties            description, tags, environments, runtime.without, message-contains, config.&lt;key&gt; (the runtime configuration)
  *   schema.graphqls            one or more *.graphqls files
+ *   execution.graphql          optional query to run after a successful startup
  *   java/ groovy/ kotlin/      the sources of each language the case covers, as packages, or as module-&lt;name&gt;/ directories that
  *                              are compiled one after the other (Java and Groovy)
  *   expected/
  *     runtime.txt              required: {@code ok}, or the sorted findings of the startup
  *     compile.txt              optional: {@code ok}, or the sorted findings of the compile-time checks
  *     manifest.txt             optional: the binding manifest of a bound startup
- *     &lt;lang&gt;/...                overrides of the three files for one language
+ *     execution.json           optional expected result of {@code execution.graphql}
+ *     &lt;lang&gt;/...                overrides of the expected files for one language
  * </pre>
  */
 @CompileStatic
@@ -45,10 +47,13 @@ final class CorpusCase {
 
     static final String PROPERTIES = 'case.properties'
     static final String EXPECTED = 'expected'
+    static final String EXECUTION_QUERY = 'execution.graphql'
+    static final String EXECUTION_RESULT = 'execution.json'
+    static final String MESSAGE_CONTAINS = 'message-contains'
     static final String JAR = 'jar'
     static final String MODULE_PREFIX = 'module-'
-    static final List<String> EXPECTED_FILES = ['runtime.txt', 'compile.txt', 'compile.kapt.txt', 'manifest.txt']
-    static final Set<String> PROPERTY_KEYS = ['description', 'tags', 'environments', 'runtime.without'] as Set<String>
+    static final List<String> EXPECTED_FILES = ['runtime.txt', 'compile.txt', 'compile.kapt.txt', 'manifest.txt', EXECUTION_RESULT]
+    static final Set<String> PROPERTY_KEYS = ['description', 'tags', 'environments', 'runtime.without', MESSAGE_CONTAINS] as Set<String>
     static final String CONFIG_PREFIX = 'config.'
     static final String COMPILE_PREFIX = 'compile.'
     /** {@code compile.processor=absent}: the case is compiled without the processor on the compiler path, as a build that does not register it */
@@ -62,6 +67,8 @@ final class CorpusCase {
     final List<String> environments
     /** {@code runtime.without}: file name prefixes of the class path entries that the startup of the case does not see, as an application that lacks that library */
     final List<String> runtimeWithout
+    /** nonempty fragments that the startup failure message must contain */
+    final List<String> messageContains
     final Map<String, String> config
     /** the options of the checked compilation, see {@link CompileOptions}, keys without the {@code compile.} prefix */
     final Map<String, String> compile
@@ -69,6 +76,7 @@ final class CorpusCase {
 
     private final Map<Language, Map<String, String>> expectedFiles = [:]
     private final Map<String, String> baseExpected = [:]
+    private final Map<Language, ExecutionExpectation> executions = new EnumMap<Language, ExecutionExpectation>(Language.class)
 
     private CorpusCase(String name, Path dir, Properties properties) {
         this.name = name
@@ -77,6 +85,8 @@ final class CorpusCase {
         this.tags = split(properties.getProperty('tags', ''))
         this.environments = split(properties.getProperty('environments', ''))
         this.runtimeWithout = split(properties.getProperty('runtime.without', ''))
+        String message = properties.getProperty(MESSAGE_CONTAINS)
+        this.messageContains = message == null ? null : message.readLines().collect { it.trim() }.findAll { !it.empty }
         Map<String, String> config = new TreeMap<>()
         Map<String, String> compile = new TreeMap<>()
         properties.stringPropertyNames().sort().each { String key ->
@@ -259,6 +269,7 @@ final class CorpusCase {
             problems.add('tag lang:all needs a java, a groovy and a kotlin directory')
         }
         readExpected(languages)
+        validateRuntimeAssertions(languages)
         List<String> distinct = problems.unique(false)
         problems.clear()
         problems.addAll(distinct)
@@ -322,7 +333,7 @@ final class CorpusCase {
         }
         Set<String> recorded = new LinkedHashSet<>(baseExpected.keySet())
         expectedFiles.values().each { recorded.addAll(it.keySet()) }
-        recorded.findAll { it != 'manifest.txt' }.each { String file ->
+        recorded.findAll { it != 'manifest.txt' && it != EXECUTION_RESULT }.each { String file ->
             languages.each { Language language ->
                 String text = expected(language, file)
                 if (text == null) {
@@ -339,6 +350,45 @@ final class CorpusCase {
                 }
             }
         }
+    }
+
+    private void validateRuntimeAssertions(List<Language> languages) {
+        if (messageContains != null && messageContains.empty) {
+            problems.add("${PROPERTIES}: ${MESSAGE_CONTAINS} must contain at least one nonempty line".toString())
+        }
+
+        Path queryFile = dir.resolve(EXECUTION_QUERY)
+        boolean hasQuery = Files.isRegularFile(queryFile)
+        boolean hasExpected = baseExpected.containsKey(EXECUTION_RESULT) || expectedFiles.values().any { it.containsKey(EXECUTION_RESULT) }
+        if (hasQuery && !hasExpected) {
+            problems.add("${EXECUTION_QUERY} requires ${EXPECTED}/${EXECUTION_RESULT}".toString())
+        } else if (!hasQuery && hasExpected) {
+            problems.add("${EXPECTED}/${EXECUTION_RESULT} requires ${EXECUTION_QUERY}".toString())
+        }
+        if (!hasQuery || !hasExpected) {
+            return
+        }
+        String query = Files.readString(queryFile, StandardCharsets.UTF_8)
+        if (query.trim().empty) {
+            problems.add("${EXECUTION_QUERY} is empty".toString())
+            return
+        }
+        languages.each { Language language ->
+            String json = expected(language, EXECUTION_RESULT)
+            if (json == null) {
+                problems.add("no expected execution result for ${language.dir} (${EXPECTED}/${EXECUTION_RESULT})".toString())
+                return
+            }
+            try {
+                executions.put(language, ExecutionExpectation.parse(query, json))
+            } catch (IllegalArgumentException e) {
+                problems.add("${EXPECTED}/${EXECUTION_RESULT} (${language.dir}): ${e.message}".toString())
+            }
+        }
+    }
+
+    ExecutionExpectation execution(Language language) {
+        return executions.get(language)
     }
 
     @Override

@@ -22,7 +22,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The tests of the corpus runner itself (#142): the layout rules, the five assertions, the divergence ceiling and the
+ * The tests of the corpus runner itself (#142): the layout rules, runtime and compile assertions, the divergence ceiling and the
  * golden update, on small corpora written to a temporary directory and judged by stub binders, so that no compiler and
  * no application context is involved.
  */
@@ -208,6 +208,117 @@ class CorpusRunnerSpec extends Specification {
         message { runner(root, Verdict.bound('Query.a: String -> property\n')).run(c, Language.JAVA) }
                 .contains('the binding manifest differs from expected/manifest.txt')
         message { runner(root, Verdict.bound()).run(c, Language.JAVA) }.contains('the case does not record a manifest')
+    }
+
+    void "an execution result is compared as a JSON object"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"book":{"id":1,"title":"Parcel","rating":1.5,"tags":["fragile","sealed"]}}}\n'],
+                'max-entries: 0\n', ['a/execution.graphql': '{ book { title id rating tags } }\n'])
+        CorpusCase c = new Corpus(root).byName('a')
+        Verdict matching = Verdict.bound(null, null, [data: [book: [title: 'Parcel', id: 1, rating: 1.5d, tags: ['fragile', 'sealed']]]])
+        Verdict mismatching = Verdict.bound(null, null, [data: [book: [title: 'Other', id: 1, rating: 1.5d, tags: ['fragile', 'sealed']]]])
+        Verdict reordered = Verdict.bound(null, null, [data: [book: [title: 'Parcel', id: 1, rating: 1.5d, tags: ['sealed', 'fragile']]]])
+
+        expect:
+        new Corpus(root).problems == []
+        message { runner(root, matching).run(c, Language.JAVA) } == null
+        message { runner(root, mismatching).run(c, Language.JAVA) }
+                .contains('GraphQL execution result differs from expected/execution.json')
+        message { runner(root, reordered).run(c, Language.JAVA) }
+                .contains('GraphQL execution result differs from expected/execution.json')
+    }
+
+    void "update mode writes the execution result to its expected JSON file"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"old"}}\n'],
+                'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
+        CorpusCase c = new Corpus(root).byName('a')
+        Verdict actual = Verdict.bound(null, null, [data: [value: 'new']])
+
+        when:
+        runner(root, actual, Verdict.unavailable(), true).run(c, Language.JAVA)
+
+        then:
+        new groovy.json.JsonSlurper().parseText(Files.readString(dir.resolve('a/expected/execution.json'))) == [data: [value: 'new']]
+    }
+
+    void "update mode checks startup message fragments before writing expected files"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n'])
+        Files.writeString(dir.resolve('a/case.properties'), 'description=a\nmessage-contains=required fragment\n')
+        CorpusCase c = new Corpus(root).byName('a')
+
+        when:
+        String failure = message {
+            runner(root, Verdict.failed([MISSING], 'different startup message'), Verdict.unavailable(), true)
+                    .run(c, Language.JAVA)
+        }
+
+        then:
+        failure.contains('required fragment')
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == 'ok\n'
+    }
+
+    void "update mode fails before writing when an execution case does not bind"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"old"}}\n'],
+                'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
+        CorpusCase c = new Corpus(root).byName('a')
+
+        when:
+        String failure = message { runner(root, Verdict.failed([MISSING]), Verdict.unavailable(), true).run(c, Language.JAVA) }
+
+        then:
+        failure.contains('cannot update expected/execution.json because the startup does not bind')
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == 'ok\n'
+        Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"old"}}\n'
+    }
+
+    void "an execution query requires its expected JSON result"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n'], 'max-entries: 0\n', ['a/execution.graphql': '{ a }\n'])
+
+        expect:
+        new Corpus(root).problems.any { it.contains('execution.graphql requires expected/execution.json') }
+    }
+
+    void "an execution result requires its query"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n'], 'max-entries: 0\n', ['a/expected/execution.json': '{"data":{}}\n'])
+
+        expect:
+        new Corpus(root).problems.any { it.contains('expected/execution.json requires execution.graphql') }
+    }
+
+    void "an execution result must be valid JSON and an object"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n'], 'max-entries: 0\n', [
+                'a/execution.graphql'       : '{ a }\n',
+                'a/expected/execution.json': json,
+        ])
+
+        expect:
+        new Corpus(root).problems.any { it.contains(problem) }
+
+        where:
+        json       | problem
+        '{ broken' | 'expected/execution.json (java): is not valid JSON'
+        '[]'       | 'expected/execution.json (java): must be a JSON object'
+    }
+
+    void "message-contains checks each configured fragment against the startup message"() {
+        given:
+        Path root = corpus(['runtime.txt': MISSING.line() + '\n'])
+        Files.writeString(dir.resolve('a/case.properties'),
+                'description=a\nmessage-contains=GraphQL coordinate: Query.missing\\nexample.Query#missing()\n')
+        CorpusCase c = new Corpus(root).byName('a')
+        Verdict matching = Verdict.failed([MISSING], 'failure at GraphQL coordinate: Query.missing in example.Query#missing()')
+        Verdict mismatching = Verdict.failed([MISSING], 'failure at GraphQL coordinate: Query.missing')
+
+        expect:
+        message { runner(root, matching).run(c, Language.JAVA) } == null
+        message { runner(root, mismatching).run(c, Language.JAVA) }
+                .contains('example.Query#missing()')
     }
 
     void "the time of each case and language is recorded"() {

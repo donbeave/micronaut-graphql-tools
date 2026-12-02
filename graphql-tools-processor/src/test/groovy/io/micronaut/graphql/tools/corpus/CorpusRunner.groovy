@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.corpus
 
+import groovy.json.JsonOutput
 import groovy.transform.CompileStatic
 
 import java.nio.charset.StandardCharsets
@@ -30,6 +31,8 @@ import java.util.concurrent.ConcurrentHashMap
  * <ol>
  *   <li>the compilation with {@code checks=false} succeeds, whatever the case: the escape hatch compiles a failing case clean;</li>
  *   <li>the startup verdict equals {@code expected/runtime.txt} (code, coordinate and schema location);</li>
+ *   <li>an optional {@code execution.graphql} result equals {@code expected/execution.json};</li>
+ *   <li>each optional {@code message-contains} fragment occurs in the startup failure message;</li>
  *   <li>the binding manifest of a bound startup equals {@code expected/manifest.txt}, where there is one;</li>
  *   <li>where the {@link CompileTimeBinder} is available (Java and Groovy): the compilation with the checks on reports exactly the
  *   findings of {@code expected/compile.txt}, as errors that fail it and warnings that do not;</li>
@@ -96,8 +99,18 @@ final class CorpusRunner {
             Verdict runtime = runtimeBinder.bind(request)
             Verdict compile = compileTimeBinder.bind(request)
             if (update) {
+                ExecutionExpectation execution = corpusCase.execution(language)
+                if (execution != null && !runtime.bound) {
+                    throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because the startup does not bind".toString())
+                }
+                if (execution != null && runtime.executionResult == null) {
+                    throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because no execution result was returned".toString())
+                }
                 CorpusCase fresh = CorpusCase.load(corpus.root, corpusCase.dir)
                 write(fresh, language, 'runtime.txt', runtime.lines().join('\n') + '\n')
+                if (execution != null) {
+                    write(fresh, language, CorpusCase.EXECUTION_RESULT, JsonOutput.toJson(runtime.executionResult) + '\n')
+                }
                 if (recorded(fresh, language, 'manifest.txt')) {
                     if (runtime.bound && runtime.manifest != null) {
                         write(fresh, language, 'manifest.txt', runtime.manifest)
@@ -134,6 +147,16 @@ final class CorpusRunner {
         if (expectedRuntime.lines() != runtime.lines()) {
             failures.add("${runtimeBinder.name} verdict differs from expected/runtime.txt:\n${diff(expectedRuntime.lines(), runtime.lines())}".toString())
         }
+        if (corpusCase.messageContains != null) {
+            List<String> missingMessage = corpusCase.messageContains.findAll { String fragment ->
+                runtime.startupMessage == null || !runtime.startupMessage.contains(fragment)
+            }
+            if (!missingMessage.empty) {
+                String actual = runtime.startupMessage == null ? '(no startup message)' : runtime.startupMessage
+                failures.add(("${runtimeBinder.name} startup message does not contain required text:\n" +
+                        "    - missing: ${missingMessage.join(' | ')}\n    - actual: ${actual}").toString())
+            }
+        }
         String expectedManifest = corpusCase.expected(language, 'manifest.txt')
         if (expectedManifest != null) {
             if (!runtime.bound) {
@@ -142,6 +165,17 @@ final class CorpusRunner {
                 failures.add('expected/manifest.txt is recorded but the case does not record a manifest (manifest.enabled is off)')
             } else if (expectedManifest != runtime.manifest) {
                 failures.add("the binding manifest differs from expected/manifest.txt:\n${diff(expectedManifest.readLines(), runtime.manifest.readLines())}".toString())
+            }
+        }
+        ExecutionExpectation execution = corpusCase.execution(language)
+        if (execution != null) {
+            if (!runtime.bound) {
+                failures.add("expected/${CorpusCase.EXECUTION_RESULT} is recorded but the startup does not bind".toString())
+            } else if (!execution.matches(runtime.executionResult)) {
+                String expectedJson = JsonOutput.toJson(execution.expectedResult)
+                String actualJson = runtime.executionResult == null ? '(no execution result)' : JsonOutput.toJson(runtime.executionResult)
+                failures.add(("GraphQL execution result differs from expected/${CorpusCase.EXECUTION_RESULT}:\n" +
+                        "    - expected: ${expectedJson}\n    + actual:   ${actualJson}").toString())
             }
         }
         String compileFile = compilers.get(language).compileVerdictFile(corpusCase)
