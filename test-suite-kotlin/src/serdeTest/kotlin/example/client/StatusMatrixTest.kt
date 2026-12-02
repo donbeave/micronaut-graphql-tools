@@ -16,6 +16,7 @@
 package example.client
 
 import com.sun.net.httpserver.HttpServer
+import io.micronaut.graphql.tools.client.GraphQLError
 import io.micronaut.graphql.tools.client.GraphQLHttpClient
 import io.micronaut.graphql.tools.client.GraphQLRequest
 import io.micronaut.graphql.tools.client.GraphQLResponse
@@ -25,6 +26,7 @@ import io.micronaut.test.extensions.junit5.annotation.MicronautTest
 import io.micronaut.test.support.TestPropertyProvider
 import jakarta.inject.Inject
 import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -109,6 +111,37 @@ class StatusMatrixTest : TestPropertyProvider {
         for (s in STATUSES) {
             assertEquals(GraphQLTransportException.MAX_BODY_LENGTH, assertTransportFailure(s, raw).body.length, "status $s")
         }
+    }
+
+    @Test
+    fun errorEntriesExposeJavaBeanGetters() {
+        val json = """
+            {"errors":[{"message":"Unavailable","locations":[{"line":2,"column":3}],"path":["a",1],
+            "extensions":{"code":"UNAVAILABLE"}},{}]}
+        """.trimIndent()
+        val response = call(200, json)
+        val error = response.getErrors()!![0]
+
+        assertEquals("Unavailable", error.getMessage())
+        assertEquals(listOf(GraphQLError.Location(2, 3)), error.getLocations())
+        assertEquals(2, error.getLocations()[0].getLine())
+        assertEquals(3, error.getLocations()[0].getColumn())
+        assertEquals(listOf("a", 1), error.getPath())
+        assertEquals(mapOf("code" to "UNAVAILABLE"), error.getExtensions())
+        assertEquals(error.getMessage(), error.message)
+        assertEquals(error.getLocations(), error.locations)
+        assertEquals(error.getPath(), error.path)
+        assertEquals(error.getExtensions(), error.extensions)
+        assertEquals(2, error.locations[0].line)
+        assertEquals(3, error.locations[0].column)
+
+        val empty = response.getErrors()!![1]
+        assertEquals("", empty.getMessage())
+        assertEquals(emptyList<GraphQLError.Location>(), empty.getLocations())
+        assertEquals(emptyList<Any>(), empty.getPath())
+        assertEquals(emptyMap<String, Any>(), empty.getExtensions())
+
+        assertArrayEquals(json.toByteArray(), response.httpResponse().getBody(ByteArray::class.java).orElseThrow())
     }
 
     private fun assertTransportFailure(s: Int, raw: String): GraphQLTransportException {
