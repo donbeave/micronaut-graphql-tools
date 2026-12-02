@@ -65,6 +65,44 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
         this.responseType = responseType;
         this.unwrap = unwrap;
         this.outcome = outcome;
+        ClientCallObservation callObservation = clientCallObservation();
+        if (callObservation != null) {
+            super.whenComplete((result, failure) -> {
+                synchronized (this) {
+                    callObservation.end(ClientRequestOutcome.ERROR);
+                }
+            });
+        }
+    }
+
+    @Override
+    public boolean complete(R result) {
+        ClientCallObservation observation = clientCallObservation();
+        if (observation == null) {
+            return super.complete(result);
+        }
+        synchronized (this) {
+            boolean completed = super.complete(result);
+            if (completed) {
+                observation.end(ClientRequestOutcome.ERROR);
+            }
+            return completed;
+        }
+    }
+
+    @Override
+    public boolean completeExceptionally(Throwable failure) {
+        ClientCallObservation observation = clientCallObservation();
+        if (observation == null) {
+            return super.completeExceptionally(failure);
+        }
+        synchronized (this) {
+            boolean completed = super.completeExceptionally(failure);
+            if (completed) {
+                observation.end(ClientRequestOutcome.ERROR);
+            }
+            return completed;
+        }
     }
 
     @Override
@@ -177,7 +215,7 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
     private void completeObserved(R result, ClientRequestOutcome outcome) {
         ClientCallObservation observation = clientCallObservation();
         if (observation == null) {
-            complete(result);
+            super.complete(result);
             return;
         }
         synchronized (this) {
@@ -185,21 +223,21 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
                 return;
             }
             observation.end(outcome);
-            complete(result);
+            super.complete(result);
         }
     }
 
     private boolean fail(Throwable failure) {
         ClientCallObservation observation = clientCallObservation();
         if (observation == null) {
-            return completeExceptionally(failure);
+            return super.completeExceptionally(failure);
         }
         synchronized (this) {
             if (isDone()) {
                 return false;
             }
             observation.end(ClientRequestOutcome.ERROR);
-            return completeExceptionally(failure);
+            return super.completeExceptionally(failure);
         }
     }
 
