@@ -1,4 +1,8 @@
 # The required scalar variants exercise resolver arguments and outputs with strict schema mapping enabled.
+scalar Short
+scalar BigDecimal
+scalar BigInteger
+
 type ResolverRequiredScalarSubject {
   testString: String!
   testBoolean1: Boolean!

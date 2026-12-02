@@ -1,4 +1,8 @@
 # Extends the Query (and Mutation) of the example schema that every suite serves; the types below must not clash with its names.
+scalar Short
+scalar BigDecimal
+scalar BigInteger
+
 type ResolverSubject {
   username: String!
   avatar: String!
