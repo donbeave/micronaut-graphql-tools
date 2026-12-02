@@ -1,0 +1,7 @@
+type NameProbe {
+  Name: String @deprecated(reason: "Use title")
+  URL: String
+  ALL_CAPS: String
+  nAME: String
+  title: String
+}

@@ -71,10 +71,25 @@ val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode"
     resourcesDirectory.set(layout.buildDirectory.dir("generated/serverCode/resources"))
     doFirst { cleanOutputs() }
 }
+
+// The test-only model exercises bean property names through Micronaut's generated BeanIntrospection.
+val generateCapitalizedBean = tasks.register<GenerateServerCode>("generateCapitalizedBean") {
+    description = "Generates a focused bean model for property-name introspection tests."
+    schemaDirectory.set(layout.projectDirectory.dir("src/test/schema/capitalized-bean"))
+    generatorOptions.set(listOf("packageName=example.generated.probe", "modelStyle=BEAN"))
+    launcher.set(rootProject.layout.projectDirectory.file("config/server-codegen/GenerateServerCode.java"))
+    generatorClasspath.from(serverCodegen)
+    sourcesDirectory.set(layout.buildDirectory.dir("generated/testServerCode/java"))
+    resourcesDirectory.set(layout.buildDirectory.dir("generated/testServerCode/resources"))
+    doFirst { cleanOutputs() }
+}
 sourceSets.main {
     java.srcDir(generateServerCode.flatMap { it.sourcesDirectory })
     resources.srcDir(generateServerCode.flatMap { it.resourcesDirectory })
     resources.srcDir(sharedSchemaRoot)
+}
+sourceSets.test {
+    java.srcDir(generateCapitalizedBean.flatMap { it.sourcesDirectory })
 }
 
 abstract class GraphQLSchemaDirs : CommandLineArgumentProvider {

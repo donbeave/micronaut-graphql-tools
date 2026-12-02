@@ -290,7 +290,9 @@ final class JavaEmitter implements Emitter {
         }
         TypeSpec.Builder spec = TypeSpec.classBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
         generated(spec, options);
-        spec.addAnnotation(INTROSPECTED);
+        List<Field> properties = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
+        boolean needsExactFieldNames = properties.stream().anyMatch(JavaEmitter::getterChangesPropertyName);
+        spec.addAnnotation(beanIntrospection(properties, needsExactFieldNames));
         annotateModel(spec, type.directives(), options);
         if (!names.sdlName().equals(names.simpleName())) {
             spec.addAnnotation(AnnotationSpec.builder(GRAPHQL_TYPE).addMember("name", "$S", names.sdlName()).build());
@@ -303,9 +305,15 @@ final class JavaEmitter implements Emitter {
             spec.addSuperinterface(ClassName.get(member.packageName(), member.simpleName()));
         }
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
-        List<Field> properties = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
         for (Field field : properties) {
-            spec.addField(FieldSpec.builder(types.component(field), field.name(), Modifier.PRIVATE).build());
+            FieldSpec.Builder property = FieldSpec.builder(types.component(field), field.name());
+            boolean fieldAccess = getterChangesPropertyName(field);
+            if (!fieldAccess) {
+                property.addModifiers(Modifier.PRIVATE);
+            } else if (field.docs().deprecation() != null) {
+                property.addAnnotation(DEPRECATED);
+            }
+            spec.addField(property.build());
         }
         for (Field field : properties) {
             MethodSpec.Builder getter = MethodSpec.methodBuilder(getter(field.name()))
@@ -362,6 +370,29 @@ final class JavaEmitter implements Emitter {
         spec.addMethod(MethodSpec.methodBuilder("toString").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
                 .returns(STRING).addStatement(printed.toString(), printedArguments.toArray()).build());
         return source(names.packageName(), spec);
+    }
+
+    private static AnnotationSpec beanIntrospection(List<Field> properties, boolean needsExactFieldNames) {
+        AnnotationSpec.Builder introspected = AnnotationSpec.builder(INTROSPECTED);
+        if (needsExactFieldNames) {
+            ClassName accessKind = INTROSPECTED.nestedClass("AccessKind");
+            introspected.addMember("accessKind", "$T.METHOD", accessKind)
+                    .addMember("accessKind", "$T.FIELD", accessKind);
+            properties.forEach(field -> introspected.addMember("includes", "$S", field.name()));
+        }
+        return introspected.build();
+    }
+
+    private static boolean getterChangesPropertyName(Field field) {
+        String getterSuffix = getter(field.name()).substring("get".length());
+        if (getterSuffix.length() > 1 && Character.isUpperCase(getterSuffix.charAt(0))
+                && Character.isUpperCase(getterSuffix.charAt(1))) {
+            return !field.name().equals(getterSuffix);
+        }
+        if (!getterSuffix.isEmpty() && Character.isUpperCase(getterSuffix.charAt(0))) {
+            getterSuffix = Character.toLowerCase(getterSuffix.charAt(0)) + getterSuffix.substring(1);
+        }
+        return !field.name().equals(getterSuffix);
     }
 
     private String inputFile(InputType type, Options options) {
