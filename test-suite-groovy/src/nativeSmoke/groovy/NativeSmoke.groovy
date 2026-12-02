@@ -13,12 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import com.sun.net.httpserver.HttpServer
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.nio.charset.StandardCharsets
 import java.time.Duration
 
 // Starts the native executable (args[0]), posts the queries of GraphQLSmokeSpec and of the Java and Kotlin smoke tests to
@@ -36,6 +38,7 @@ Process process = new ProcessBuilder(executable.absolutePath)
         .start()
 
 HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
+HttpServer cookieServer = HttpServer.create()
 
 Map<String, Object> post(HttpClient http, int port, String query, Map<String, Object> variables = [:], String user = null) {
     HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:$port/graphql"))
@@ -132,8 +135,18 @@ try {
 
     println "Native smoke test passed: 7 scenarios against ${executable.name} on port $port"
 
+    cookieServer.bind(new InetSocketAddress('localhost', 0), 0)
+    cookieServer.createContext('/graphql') { exchange ->
+        String cookie = exchange.requestHeaders.getFirst('Cookie')
+        byte[] body = JsonOutput.toJson([data: [cookie: cookie]]).getBytes(StandardCharsets.UTF_8)
+        exchange.responseHeaders.add('Content-Type', 'application/json')
+        exchange.requestHeaders.get('X-Test-Set-Cookie')?.each { exchange.responseHeaders.add('Set-Cookie', it) }
+        exchange.sendResponseHeaders(200, body.length)
+        exchange.withCloseable { it.responseBody.write(body) }
+    }
+    cookieServer.start()
     File clientLog = File.createTempFile('client-smoke', '.log')
-    Process client = new ProcessBuilder(clientExecutable.absolutePath, "http://localhost:$port")
+    Process client = new ProcessBuilder(clientExecutable.absolutePath, "http://localhost:$port", "http://localhost:${cookieServer.address.port}")
             .redirectErrorStream(true)
             .redirectOutput(clientLog)
             .start()
@@ -148,6 +161,7 @@ try {
     assert client.exitValue() == 0: "The native client smoke test exited with ${client.exitValue()}"
     assert clientOutput.contains('Client smoke test passed: 13 scenarios'): "The native client smoke test did not report its scenarios"
 } finally {
+    cookieServer.stop(0)
     process.destroy()
     if (!process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
         process.destroyForcibly()

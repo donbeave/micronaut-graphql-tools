@@ -17,8 +17,14 @@ package example.client
 
 import example.codegen.legacy.model.AllBooksQuery
 import example.codegen.legacy.model.PartialQuery
+import io.micronaut.context.annotation.Property
 import io.micronaut.graphql.tools.client.GraphQLHttpClient
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient
+import io.micronaut.http.HttpHeaders
+import io.micronaut.http.HttpRequest
+import io.micronaut.http.MutableHttpResponse
+import io.micronaut.http.annotation.ResponseFilter
+import io.micronaut.http.annotation.ServerFilter
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -31,10 +37,35 @@ import org.junit.jupiter.api.Test
  * The envelope of a legacy-style call and the wrapper of the application over a session.
  */
 @MicronautTest
+@Property(name = "micronaut.graphql.tools.client.max-session-cookies", value = "2")
+@Property(name = "micronaut.graphql.tools.client.max-session-cookie-bytes", value = "8")
 class LegacyEnvelopeTest(
     @GraphQLClient("/") private val http: GraphQLHttpClient,
     private val recorder: RequestRecorder
 ) {
+
+    @Test
+    fun aSessionRejectsOversizedCookiesAndEvictsTheOldestAtItsConfiguredLimit() {
+        val session = http.newSession()
+        val operation = AllBooksQuery.builder().build()
+
+        session.executeBlocking(operation) { it.header("X-Test-Set-Cookie", "a=1") }
+        session.executeBlocking(operation) { it.header("X-Test-Set-Cookie", "b=2") }
+        session.executeBlocking(operation) { it.header("X-Test-Set-Cookie", "big=12345") }
+        session.executeBlocking(operation) { it.header("X-Test-Set-Cookie", "c=3") }
+        assertEquals("a=1; b=2", recorder.header("Cookie"))
+
+        session.executeBlocking(operation)
+        assertEquals("b=2; c=3", recorder.header("Cookie"))
+    }
+
+    @ServerFilter("/graphql")
+    class CookieResponse {
+        @ResponseFilter
+        fun setCookie(request: HttpRequest<*>, response: MutableHttpResponse<*>) {
+            request.headers.getAll("X-Test-Set-Cookie").forEach { response.header(HttpHeaders.SET_COOKIE, it) }
+        }
+    }
 
     @Test
     fun aCleanResponseHasNoErrorsAndAResponseWithErrorsHasThemAndThePartialData() {

@@ -16,6 +16,7 @@
 package io.micronaut.graphql.tools.client.internal;
 
 import io.micronaut.context.annotation.ConfigurationProperties;
+import io.micronaut.context.exceptions.ConfigurationException;
 import io.micronaut.core.annotation.Internal;
 
 /**
@@ -29,6 +30,8 @@ public class GraphQLClientConfiguration {
     public static final String PREFIX = "micronaut.graphql.tools.client";
 
     private VersionCheck versionCheck = VersionCheck.WARN;
+    private int maxSessionCookies = CookieJar.Limits.DEFAULT.count();
+    private int maxSessionCookieBytes = CookieJar.Limits.DEFAULT.bytes();
 
     /**
      * @return what the startup does when the version of the generator that wrote the code differs from the version of the client
@@ -45,6 +48,49 @@ public class GraphQLClientConfiguration {
      */
     public void setVersionCheck(VersionCheck versionCheck) {
         this.versionCheck = versionCheck;
+    }
+
+    /**
+     * @return the maximum number of cookies per session
+     */
+    public int getMaxSessionCookies() {
+        return maxSessionCookies;
+    }
+
+    /**
+     * Sets the maximum number of cookies per session.
+     *
+     * @param maxSessionCookies the positive cookie count limit
+     */
+    public void setMaxSessionCookies(int maxSessionCookies) {
+        this.maxSessionCookies = positive("max-session-cookies", maxSessionCookies);
+    }
+
+    /**
+     * @return the maximum combined UTF-8 byte length of a cookie's name, value and path
+     */
+    public int getMaxSessionCookieBytes() {
+        return maxSessionCookieBytes;
+    }
+
+    /**
+     * Sets the maximum size of a session cookie.
+     *
+     * @param maxSessionCookieBytes the positive limit in UTF-8 bytes
+     */
+    public void setMaxSessionCookieBytes(int maxSessionCookieBytes) {
+        this.maxSessionCookieBytes = positive("max-session-cookie-bytes", maxSessionCookieBytes);
+    }
+
+    final CookieJar.Limits sessionCookieLimits() {
+        return new CookieJar.Limits(maxSessionCookies, maxSessionCookieBytes);
+    }
+
+    private static int positive(String property, int value) {
+        if (value <= 0) {
+            throw new ConfigurationException(PREFIX + "." + property + " must be positive: " + value);
+        }
+        return value;
     }
 
     /**

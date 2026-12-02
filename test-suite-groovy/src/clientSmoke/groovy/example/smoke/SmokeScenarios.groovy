@@ -54,6 +54,7 @@ import groovy.transform.Canonical
 import io.micronaut.graphql.tools.client.GraphQLHttpClient
 import io.micronaut.graphql.tools.client.GraphQLRequest
 import io.micronaut.graphql.tools.client.GraphQLResponse
+import io.micronaut.graphql.tools.client.GraphQLSession
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient
 import io.micronaut.context.ApplicationContext
 import io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException
@@ -88,12 +89,14 @@ class SmokeScenarios {
     private final ServiceClient service
     private final GeneratedClient generated
     private final GraphQLHttpClient lowLevel
+    private final GraphQLHttpClient cookieClient
     private final GeneratorVersionGuard guard
     private final LocaleWire generatedCodec
     private int scenarios
 
     SmokeScenarios(ExampleClient client, ServiceClient service, GeneratedClient generated,
-                   @GraphQLClient('example') GraphQLHttpClient lowLevel, GeneratorVersionGuard guard,
+                   @GraphQLClient('example') GraphQLHttpClient lowLevel, @GraphQLClient('cookie-limits') GraphQLHttpClient cookieClient,
+                   GeneratorVersionGuard guard,
                    LocaleWire generatedCodec) {
         this.guard = guard
         this.generatedCodec = generatedCodec
@@ -101,6 +104,7 @@ class SmokeScenarios {
         this.client = client
         this.service = service
         this.lowLevel = lowLevel
+        this.cookieClient = cookieClient
     }
 
     int run() {
@@ -266,6 +270,15 @@ class SmokeScenarios {
         Map<String, Object> data = response.dataOrThrow()
         List<Object> found = (List<Object>) data.get('searchProfile')
         expect('a dynamic query', ((Map<String, Object>) found.first()).get('username'), 'bob')
+
+        GraphQLSession session = cookieClient.newSession()
+        GraphQLRequest<Map<String, Object>> cookie = GraphQLRequest.builder().document('{ cookie }').build()
+        session.executeBlocking(cookie) { it.header('X-Test-Set-Cookie', 'a=1') }
+        session.executeBlocking(cookie) { it.header('X-Test-Set-Cookie', 'b=2') }
+        session.executeBlocking(cookie) { it.header('X-Test-Set-Cookie', 'big=12345') }
+        Map<String, Object> beforeEviction = session.executeBlocking(cookie) { it.header('X-Test-Set-Cookie', 'c=3') }.dataOrThrow()
+        expect('an oversized cookie leaves existing cookies intact', beforeEviction.get('cookie'), 'a=1; b=2')
+        expect('a new cookie evicts the oldest', session.executeBlocking(cookie).dataOrThrow().get('cookie'), 'b=2; c=3')
     }
 
     private void scenario(String name) {
