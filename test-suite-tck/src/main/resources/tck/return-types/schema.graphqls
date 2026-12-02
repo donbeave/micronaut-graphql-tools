@@ -11,6 +11,8 @@ extend type Query {
   futureAbsent: Greeting
 
   result: Greeting
+  futureResult: Greeting!
+  listResults: [Greeting!]!
   optionalResult(present: Boolean!): String
   partial: [Greeting]
 
@@ -59,6 +61,7 @@ extend type Mutation {
 
 type Greeting {
   message: String!
+  contextLabel: String!
   note: String
   missingNote: String
 }

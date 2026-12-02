@@ -1,6 +1,11 @@
 {
   "data": {
-    "result": { "message": "from a data fetcher result" },
+    "result": { "message": "from a data fetcher result", "contextLabel": "from a data fetcher result@field" },
+    "futureResult": { "message": "async", "contextLabel": "async@future" },
+    "listResults": [
+      { "message": "one", "contextLabel": "one@first" },
+      { "message": "two", "contextLabel": "two@second" }
+    ],
     "present": "wrapped",
     "absent": null
   }

@@ -1,0 +1,8 @@
+{
+  nullablePrimitiveScalars {
+    arguments(flag: true, number: 123, ratio: 1.23, longValue: 456, shortValue: 7)
+    input(input: {flag: true, number: 123, ratio: 1.23, longValue: 456, shortValue: 7})
+    nullInput: input(input: {flag: null, number: null, ratio: null, longValue: null, shortValue: null})
+    nullArgument: arguments(flag: true, number: null, ratio: 1.23, longValue: 456, shortValue: 7)
+  }
+}

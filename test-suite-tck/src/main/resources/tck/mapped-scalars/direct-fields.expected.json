@@ -1,0 +1,36 @@
+{
+  "data": {
+    "directScalarValues": {
+      "text": "test",
+      "flag": true,
+      "boxedFlag": false,
+      "number": 2147483647,
+      "boxedNumber": -2147483648,
+      "ratio": 3.4028234663852886e38,
+      "boxedRatio": 1.401298464324817e-45,
+      "id": "id",
+      "longValue": 9223372036854775807,
+      "boxedLong": -9223372036854775808,
+      "shortValue": 32767,
+      "boxedShort": -32768,
+      "decimal": 0,
+      "integer": 1
+    },
+    "nullableDirectScalarValues": {
+      "text": "test",
+      "flag": true,
+      "boxedFlag": false,
+      "number": 2147483647,
+      "boxedNumber": -2147483648,
+      "ratio": 3.4028234663852886e38,
+      "boxedRatio": 1.401298464324817e-45,
+      "id": "id",
+      "longValue": 9223372036854775807,
+      "boxedLong": -9223372036854775808,
+      "shortValue": 32767,
+      "boxedShort": -32768,
+      "decimal": 0,
+      "integer": 1
+    }
+  }
+}

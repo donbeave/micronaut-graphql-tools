@@ -1,1 +1,4 @@
 all-scalar-shapes
+direct-fields
+model-arguments
+model-inputs

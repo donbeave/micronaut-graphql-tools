@@ -3,6 +3,7 @@
 arguments
 return-types
 mapped-scalars
+mapped-scalars-permissive
 abstract-types
 errors
 data-loader
@@ -33,6 +34,7 @@ customizer
 http-access
 security
 unreturned-interface-resolver
+contract-interfaces
 protection
 http
 http-conformance

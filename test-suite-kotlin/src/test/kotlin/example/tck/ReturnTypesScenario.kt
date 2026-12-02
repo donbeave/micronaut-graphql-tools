@@ -28,6 +28,7 @@ import io.micronaut.core.async.publisher.CompletableFuturePublisher
 import io.micronaut.core.async.publisher.Publishers
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
+import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
 import io.reactivex.Completable
 import io.reactivex.Maybe
 import io.reactivex.Single
@@ -50,6 +51,15 @@ import java.util.concurrent.CompletionStage
 class Greeting(val message: String) {
     val note: Optional<String> get() = Optional.of("a note")
     val missingNote: Optional<String> get() = Optional.empty()
+}
+
+@Singleton
+@GraphQLTypeResolver(Greeting::class)
+@Requires(property = "tck.scenario", value = "return-types")
+class GreetingResolver {
+
+    fun contextLabel(greeting: Greeting, environment: DataFetchingEnvironment): String =
+        "${greeting.message}@${environment.getLocalContext<String>()}"
 }
 
 @GraphQLType
@@ -80,7 +90,16 @@ class ReturnTypesQueries {
 
     fun futureAbsent(): CompletionStage<Optional<Greeting>> = CompletableFuture.completedFuture(Optional.empty())
 
-    fun result(): DataFetcherResult<Greeting> = DataFetcherResult.newResult<Greeting>().data(Greeting("from a data fetcher result")).build()
+    fun result(): DataFetcherResult<Greeting> = greetingResult("from a data fetcher result", "field")
+
+    fun futureResult(): CompletionStage<DataFetcherResult<Greeting>> =
+        CompletableFuture.supplyAsync { greetingResult("async", "future") }
+
+    fun listResults(): List<DataFetcherResult<Greeting>> =
+        listOf(greetingResult("one", "first"), greetingResult("two", "second"))
+
+    private fun greetingResult(message: String, context: String): DataFetcherResult<Greeting> =
+        DataFetcherResult.newResult<Greeting>().data(Greeting(message)).localContext(context).build()
 
     fun optionalResult(present: Boolean): DataFetcherResult<Optional<String>> =
         DataFetcherResult.newResult<Optional<String>>()

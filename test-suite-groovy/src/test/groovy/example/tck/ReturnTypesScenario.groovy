@@ -26,6 +26,7 @@ import io.micronaut.core.async.publisher.CompletableFuturePublisher
 import io.micronaut.core.async.publisher.Publishers
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
+import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
 import io.reactivex.Completable
 import io.reactivex.Maybe
 import io.reactivex.Single
@@ -60,6 +61,17 @@ class Greeting {
 
     Optional<String> getMissingNote() {
         return Optional.empty()
+    }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLTypeResolver(Greeting)
+@Requires(property = 'tck.scenario', value = 'return-types')
+class GreetingResolver {
+
+    String contextLabel(Greeting greeting, DataFetchingEnvironment environment) {
+        return greeting.message + '@' + environment.getLocalContext()
     }
 }
 
@@ -122,7 +134,19 @@ class ReturnTypesQueries {
     }
 
     DataFetcherResult<Greeting> result() {
-        return DataFetcherResult.<Greeting> newResult().data(new Greeting('from a data fetcher result')).build()
+        return greetingResult('from a data fetcher result', 'field')
+    }
+
+    CompletionStage<DataFetcherResult<Greeting>> futureResult() {
+        return CompletableFuture.supplyAsync { greetingResult('async', 'future') }
+    }
+
+    List<DataFetcherResult<Greeting>> listResults() {
+        return [greetingResult('one', 'first'), greetingResult('two', 'second')]
+    }
+
+    private static DataFetcherResult<Greeting> greetingResult(String message, String context) {
+        return DataFetcherResult.<Greeting> newResult().data(new Greeting(message)).localContext(context).build()
     }
 
     DataFetcherResult<Optional<String>> optionalResult(boolean present) {
