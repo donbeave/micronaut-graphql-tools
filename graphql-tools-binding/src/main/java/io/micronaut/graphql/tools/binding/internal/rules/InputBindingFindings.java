@@ -61,8 +61,8 @@ import java.util.stream.Collectors;
  *
  * <p>It reports what the class and the schema decide. It stops without a finding where the startup reports a code that is
  * not a compile-time code (a wrong class for a scalar, a list that is not a collection, a field without a property), where
- * the answer depends on a bean (a custom scalar) and where the type is bound to a different class by another resolver. A class problem of an input type or an enum is
- * reported at the schema type, so that the coordinate does not depend on which field the startup reaches the type from.</p>
+ * the answer depends on a bean (a custom scalar) and where the type is bound to a different class by another resolver. A
+ * missing input class is reported at each field that uses it; a missing enum class is reported at the enum type.</p>
  *
  * <p>The findings are two lists, because the startup reports them in two phases: {@link #failures()} are binding
  * failures, thrown while the types are bound ({@code nullable-primitive} among them), and {@link #checks()} are the strict
@@ -91,6 +91,8 @@ public final class InputBindingFindings {
     private final Map<String, Finding> nullability = new LinkedHashMap<>();
     private final InputClassCoverage coverage = new InputClassCoverage();
     private final Map<String, String> coverageMembers = new HashMap<>();
+    private final Map<String, InputUse> inputUses = new LinkedHashMap<>();
+    private final Map<String, Boolean> completedInputs = new HashMap<>();
     private boolean halted;
 
     /**
@@ -130,8 +132,26 @@ public final class InputBindingFindings {
      */
     public List<Finding> checks() {
         Map<String, Finding> all = new LinkedHashMap<>(checks);
-        unmappedProperties().forEach(it -> all.putIfAbsent(it.code() + " " + it.coordinate(), it));
+        unmappedInputProperties().forEach(it -> {
+            Finding finding = it.finding();
+            all.putIfAbsent(finding.code() + " " + finding.coordinate(), finding);
+        });
         return List.copyOf(all.values());
+    }
+
+    /**
+     * @return the strict unmapped-property findings, with the input class they describe
+     */
+    public List<UnmappedInputProperty> unmappedInputProperties() {
+        return unmappedProperties();
+    }
+
+    /**
+     * @return the input classes and schema input types reached from resolver fields, with whether each input type bound
+     * completely in this resolver class
+     */
+    public List<InputUse> inputUses() {
+        return List.copyOf(inputUses.values());
     }
 
     /**
@@ -292,13 +312,23 @@ public final class InputBindingFindings {
     @Nullable
     private Halt input(Site site, InputObjectTypeDefinition definition, TypeRef declared) {
         String name = definition.getName();
+        if (!declared.array() && !declared.primitive()) {
+            recordInputUse(site, definition, declared.rawName());
+        }
         String bound = boundClass.get(name);
         if (bound != null) {
             if (!bound.equals(declared.rawName())) {
                 return Halt.SILENT;
             }
             Halt before = inputHalts.get(name);
-            return before == null ? null : new Halt(before.finding, true);
+            if (before == null) {
+                return null;
+            }
+            if (before.finding != null && BindingCode.CLASS_NOT_INTROSPECTED.getCode().equals(before.finding.code())) {
+                return failed(inputUseSite(site), BindingCode.CLASS_NOT_INTROSPECTED,
+                        before.finding.sentence(), before.finding.fix());
+            }
+            return new Halt(before.finding, true);
         }
         boundClass.put(name, declared.rawName());
         Halt halt = open(site, definition, declared);
@@ -322,7 +352,10 @@ public final class InputBindingFindings {
             return Halt.SILENT;
         }
         if (problem == ClassProblem.NOT_INTROSPECTED) {
-            return notIntrospected(site, definition, inputClass, "annotate it with @GraphQLInput or @Introspected");
+            Site use = inputUseSite(site);
+            return failed(use, BindingCode.CLASS_NOT_INTROSPECTED,
+                    "the class " + inputClass.name() + " that backs " + definition.getName() + " is not introspected",
+                    "annotate it with @GraphQLInput or @Introspected");
         }
         Map<String, JProperty> properties = new HashMap<>();
         for (JProperty property : inputClass.readableProperties()) {
@@ -390,7 +423,7 @@ public final class InputBindingFindings {
                 return Halt.SILENT;
             }
             Site fieldSite = new Site(frame.site.member, frame.definition.getName() + "." + field.getName(),
-                    field.getSourceLocation());
+                    field.getSourceLocation(), frame.site.resolverField);
             Halt halt = walk(fieldSite, frame.properties.get(field.getName()).type(), field.getType(), true);
             if (halt != null && halt.frame != null) {
                 frame.waiting = field;
@@ -409,6 +442,7 @@ public final class InputBindingFindings {
         coverage.add(frame.definition.getName(), definitions.stream().map(InputValueDefinition::getName).toList(),
                 frame.inputClass);
         coverageMembers.putIfAbsent(frame.inputClass.name(), frame.site.member);
+        completeInputUse(frame);
         return null;
     }
 
@@ -416,7 +450,7 @@ public final class InputBindingFindings {
     // its fields cover a property here when the class can take them all: a finding is only what no input type of the schema can
     // cover. When such a type could
     // sort before the types of this walk, the startup names the finding after it, and this walk reports nothing.
-    private List<Finding> unmappedProperties() {
+    private List<UnmappedInputProperty> unmappedProperties() {
         Set<String> reached = coverage.inputTypes();
         Map<String, List<String>> others = new HashMap<>();
         for (InputObjectTypeDefinition other : schema.registry().getTypes(InputObjectTypeDefinition.class)) {
@@ -424,21 +458,22 @@ public final class InputBindingFindings {
                 others.put(other.getName(), other.getInputValueDefinitions().stream().map(InputValueDefinition::getName).toList());
             }
         }
-        List<Finding> result = new ArrayList<>();
+        List<UnmappedInputProperty> result = new ArrayList<>();
         for (InputClassCoverage.ClassCoverage entry : coverage.verdicts(others)) {
             if (!entry.named()) {
                 continue;
             }
             for (String property : entry.verdict().unmappedProperties()) {
                 String coordinate = entry.inputType() + "." + property;
-                result.add(new Finding(BindingCode.UNMAPPED_INPUT_PROPERTY.getCode(), coordinate,
+                Finding finding = new Finding(BindingCode.UNMAPPED_INPUT_PROPERTY.getCode(), coordinate,
                         "the settable property " + property + " of " + entry.inputClass().name()
                                 + " has no field in " + (entry.inputTypes().size() == 1
                                 ? "the input type " + entry.inputType()
                                 : "any of the input types " + String.join(", ", entry.inputTypes()))
                                 + ", so no request can set it",
                         coverageMembers.get(entry.inputClass().name()), null, null,
-                        "add the field to an input type, or annotate the property with @GraphQLIgnore"));
+                        "add the field to an input type, or annotate the property with @GraphQLIgnore");
+                result.add(new UnmappedInputProperty(finding, entry.inputClass().name()));
             }
         }
         return result;
@@ -508,10 +543,43 @@ public final class InputBindingFindings {
     }
 
     private Halt notIntrospected(Site site, TypeDefinition<?> definition, JClass javaClass, String fix) {
-        // the type, not the argument or field that reaches it: the startup reports the first use, which a class cannot know
+        // enums retain their type coordinate; input classes use each field that reaches the input instead
         Site where = new Site(site.member, definition.getName(), definition.getSourceLocation());
         return failed(where, BindingCode.CLASS_NOT_INTROSPECTED,
                 "the class " + javaClass.name() + " that backs " + definition.getName() + " is not introspected", fix);
+    }
+
+    private Site inputUseSite(Site site) {
+        String coordinate = fieldCoordinate(site.coordinate);
+        SourceLocation location = schema.locationOf(coordinate).orElse(site.location);
+        return new Site(site.member, coordinate, location, site.resolverField);
+    }
+
+    private void recordInputUse(Site site, InputObjectTypeDefinition definition, String inputClass) {
+        List<String> fields = definition.getInputValueDefinitions().stream().map(InputValueDefinition::getName).toList();
+        String type = definition.getName();
+        String key = inputUseKey(inputClass, type, site.resolverField, site.member);
+        inputUses.putIfAbsent(key, new InputUse(inputClass, type, site.resolverField, site.member, fields,
+                completedInputs.getOrDefault(type, false)));
+    }
+
+    private void completeInputUse(InputFrame frame) {
+        String type = frame.definition.getName();
+        completedInputs.put(type, true);
+        String key = inputUseKey(frame.inputClass.name(), type, frame.site.resolverField, frame.site.member);
+        InputUse use = inputUses.get(key);
+        if (use != null && !use.bindComplete()) {
+            inputUses.put(key, use.withCompleteBinding());
+        }
+    }
+
+    private static String inputUseKey(String inputClass, String inputType, String resolverField, String member) {
+        return inputClass + '\0' + inputType + '\0' + resolverField + '\0' + member;
+    }
+
+    private static String fieldCoordinate(String coordinate) {
+        int arguments = coordinate.indexOf('(');
+        return arguments < 0 ? coordinate : coordinate.substring(0, arguments);
     }
 
     private Halt failed(Site site, BindingCode code, String sentence, @Nullable String fix) {
@@ -575,13 +643,50 @@ public final class InputBindingFindings {
     }
 
     /**
+     * An input type that a resolver method reaches, using only immutable names and schema fields so it can outlive a
+     * compiler visitor round.
+     *
+     * @param inputClass   the binary name of the Java class
+     * @param inputType    the schema input object type
+     * @param resolverField the resolver field that reaches the input type
+     * @param member       the Java resolver member
+     * @param fields       the names of the fields of the input type
+     * @param bindComplete whether the input type bound without a mapping failure
+     */
+    public record InputUse(String inputClass, String inputType, String resolverField, String member, List<String> fields,
+                           boolean bindComplete) {
+
+        public InputUse {
+            fields = List.copyOf(fields);
+        }
+
+        private InputUse withCompleteBinding() {
+            return bindComplete ? this : new InputUse(inputClass, inputType, resolverField, member, fields, true);
+        }
+    }
+
+    /**
+     * An unmapped-property finding with the Java input class it describes. The class is kept as detached metadata so a
+     * compiler can compare actual input uses across resolver classes without retaining compiler elements.
+     *
+     * @param finding    the strict finding
+     * @param inputClass the binary name of the Java input class
+     */
+    public record UnmappedInputProperty(Finding finding, String inputClass) {
+    }
+
+    /**
      * Where the walk is: the member for the message, the coordinate and location of the startup's mapping context.
      *
      * @param member     the Java member
      * @param coordinate the coordinate
      * @param location   where the schema defines it
      */
-    private record Site(String member, String coordinate, @Nullable SourceLocation location) {
+    private record Site(String member, String coordinate, @Nullable SourceLocation location, String resolverField) {
+
+        Site(String member, String coordinate, @Nullable SourceLocation location) {
+            this(member, coordinate, location, fieldCoordinate(coordinate));
+        }
     }
 
     /**

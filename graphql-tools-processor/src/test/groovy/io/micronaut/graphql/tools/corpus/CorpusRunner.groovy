@@ -152,7 +152,8 @@ final class CorpusRunner {
             } else if (expectedCompile.lines() != compile.lines()) {
                 failures.add("${compileTimeBinder.name} verdict differs from expected/${compileFile}:\n${diff(expectedCompile.lines(), compile.lines())}".toString())
             }
-            failures.addAll(Parity.check(corpusCase.name, language, runtime, compile, corpus.divergences, Parity.relaxedCodes(corpusCase.config), corpus.exceptions, corpusCase.checksOff()))
+            failures.addAll(Parity.check(corpusCase.name, language, runtime, compile, corpus.divergences,
+                    Parity.relaxedCodes(corpusCase.config), corpus.exceptions, corpusCase.checksOff(), corpusCase))
         }
         return failures
     }

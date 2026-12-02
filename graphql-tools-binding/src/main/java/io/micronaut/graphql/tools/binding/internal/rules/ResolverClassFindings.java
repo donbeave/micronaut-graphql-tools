@@ -153,6 +153,7 @@ public final class ResolverClassFindings {
         List<Finding> nullability = new ArrayList<>();
         List<Finding> strict = new ArrayList<>();
         List<MemberClassRules.AbstractReturn> abstractReturns = new ArrayList<>();
+        List<Finding> inferredReturnFailures = new ArrayList<>();
         boolean failed = false;
         // several methods that can bind one field are an ambiguity of the startup, which judges no argument of them
         Map<String, Integer> claims = new HashMap<>();
@@ -166,6 +167,16 @@ public final class ResolverClassFindings {
                 continue;
             }
             for (FieldVerdict field : methodVerdict.fields()) {
+                if (methodVerdict.inferredCoordinates()) {
+                    String returns = field.returns().firstFailure();
+                    if (returns != null) {
+                        inferredReturnFailures.add(finding(resolver, method, BindingCode.UNSUPPORTED_RETURN_TYPE,
+                                field.coordinate(), "the return type of " + method.signature()
+                                        + " cannot be bound to " + field.coordinate() + ": " + returns,
+                                schema, field.coordinate(), null));
+                    }
+                    continue;
+                }
                 boolean rootField = rootTypes.contains(SchemaCoordinates.typeName(field.coordinate()));
                 if (!rootField && sourceType == null || claims.getOrDefault(field.coordinate(), 0) > 1) {
                     // the source type of the fields of the other types is a whole-program fact for this class
@@ -212,11 +223,12 @@ public final class ResolverClassFindings {
             strict.addAll(inputs.checks());
         }
         return new ClassFindings(List.copyOf(failures), List.copyOf(strict), List.copyOf(nullability), blocked,
-                List.copyOf(abstractReturns));
+                List.copyOf(abstractReturns), inputs.inputUses(), inputs.unmappedInputProperties(),
+                List.copyOf(inferredReturnFailures));
     }
 
     private static ClassFindings only(List<Finding> findings) {
-        return new ClassFindings(findings, List.of(), List.of(), true, List.of());
+        return new ClassFindings(findings, List.of(), List.of(), true, List.of(), List.of(), List.of(), List.of());
     }
 
     private static String operationNames(JClass resolver, JMethod method) {
@@ -480,9 +492,21 @@ public final class ResolverClassFindings {
      * @param nullability     the findings of the Kotlin nullability rule, independent of the stage
      * @param blocked         whether the startup throws while it binds a type of this class, so that it runs no strict check
      * @param abstractReturns the fields that return a union or interface, whose member classes the class does not decide
+     * @param inputUses       the input classes and schema types reached from resolver fields
+     * @param unmappedInputProperties the strict unmapped-property findings and their Java input classes
+     * @param inferredReturnFailures unsupported return types at coordinates inferred from the source class's GraphQL type name
      */
     public record ClassFindings(List<Finding> failures, List<Finding> strict, List<Finding> nullability, boolean blocked,
-                                List<MemberClassRules.AbstractReturn> abstractReturns) {
+                                List<MemberClassRules.AbstractReturn> abstractReturns,
+                                List<InputBindingFindings.InputUse> inputUses,
+                                List<InputBindingFindings.UnmappedInputProperty> unmappedInputProperties,
+                                List<Finding> inferredReturnFailures) {
+
+        public ClassFindings {
+            inputUses = List.copyOf(inputUses);
+            unmappedInputProperties = List.copyOf(unmappedInputProperties);
+            inferredReturnFailures = List.copyOf(inferredReturnFailures);
+        }
 
         /**
          * @param members the binding failures of the member classes of the unions and interfaces the class returns
@@ -498,6 +522,11 @@ public final class ResolverClassFindings {
                 all.addAll(strict);
             }
             all.addAll(nullability);
+            Set<String> reported = new HashSet<>();
+            all.forEach(it -> reported.add(it.code() + " " + it.coordinate()));
+            inferredReturnFailures.stream()
+                    .filter(it -> reported.add(it.code() + " " + it.coordinate()))
+                    .forEach(all::add);
             return dedupe(all);
         }
     }

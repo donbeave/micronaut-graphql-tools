@@ -15,6 +15,8 @@
  */
 package io.micronaut.graphql.tools.corpus
 
+import graphql.schema.idl.SchemaParser
+import io.micronaut.graphql.tools.binding.internal.schema.SchemaModel
 import spock.lang.Specification
 
 /** The soundness rule of the parity assertion, and the codes that a case may relax at startup. */
@@ -62,6 +64,27 @@ class ParitySpec extends Specification {
                 new Divergences(0, [])) == []
         Parity.check('case', Language.JAVA, Verdict.failed([new Finding('class-not-introspected', 'Filter')]), Verdict.bound(),
                 new Divergences(0, [])).size() == 1
+    }
+
+    void "an input-class coordinate is equivalent only to fields that use that input type"() {
+        given:
+        def schema = SchemaModel.load(new SchemaParser().parse('''\
+schema { query: Query }
+type Query { search(filter: Wrapper!): String book(id: ID!): Book }
+input Wrapper { filter: Filter! }
+input Filter { text: String! }
+type Book { author: String! }
+''')).get()
+        def runtime = new Finding('class-not-introspected', 'Filter')
+        def compileUse = new Finding('class-not-introspected', 'Query.search')
+        def unrelated = new Finding('class-not-introspected', 'Query.book')
+        def outputClass = new Finding('class-not-introspected', 'Book.author')
+
+        expect:
+        Parity.inputUseEquivalent(runtime, [compileUse], schema)
+        Parity.inputUseEquivalent(compileUse, [runtime], schema)
+        !Parity.inputUseEquivalent(runtime, [unrelated], schema)
+        !Parity.inputUseEquivalent(outputClass, [compileUse], schema)
     }
 
     void "a warning line is parsed and written back, and sorts with the other lines"() {

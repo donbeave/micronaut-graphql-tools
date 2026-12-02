@@ -15,6 +15,8 @@
  */
 package io.micronaut.graphql.tools.visitor
 
+import io.micronaut.graphql.tools.binding.internal.finding.Finding
+import io.micronaut.graphql.tools.binding.internal.rules.InputBindingFindings
 import spock.lang.Specification
 
 /**
@@ -59,6 +61,116 @@ import graphql.schema.DataFetchingEnvironment;
             compilation.source('example.' + name, HEADER + body)
         }
         return compilation
+    }
+
+    private static VisitorCompilation.Result sharedInputCompilation(boolean reverse) {
+        Map<String, String> sources = [
+                'example.Dto'        : HEADER + '''
+@GraphQLInput
+public class Dto {
+    private String name;
+    private Integer id;
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public Integer getId() { return id; }
+    public void setId(Integer id) { this.id = id; }
+}''',
+                'example.Query'      : HEADER + '''
+@jakarta.inject.Singleton
+@GraphQLRootResolver
+public class Query {
+    public String create(Dto input) { return input.getName(); }
+}''',
+                'example.RenameQuery': HEADER + '''
+@jakarta.inject.Singleton
+@GraphQLRootResolver
+public class RenameQuery {
+    public String rename(Dto input) { return input.getName(); }
+}'''
+        ]
+        List<String> names = reverse ? sources.keySet().toList().reverse() : sources.keySet().toList()
+        def compilation = new JavaParserCompilation().schema('schema.graphqls', '''\
+schema { query: Query }
+type Query {
+  create(input: CreateInput!): String
+  rename(input: RenameInput!): String
+}
+input CreateInput { name: String! }
+input RenameInput { id: Int! name: String! mutatedExtra: String! }
+''')
+        names.each { compilation.source(it, sources.get(it)) }
+        return compilation.compile()
+    }
+
+    private static VisitorCompilation.Result typeResolverCompilation(boolean explicitCoordinate) {
+        String coordinate = explicitCoordinate ? '@GraphQLSchemaCoordinate("Book.author")' : ''
+        return new JavaParserCompilation().schema('schema.graphqls', '''\
+schema { query: Query }
+type Query { book: Book }
+type Book { author: String! }
+''').source('example.Book', HEADER + '''
+@GraphQLType(name = "Book")
+public class Book { }''').source('example.BookResolver', HEADER + """
+@jakarta.inject.Singleton
+@GraphQLTypeResolver(Book.class)
+public class BookResolver {
+    ${coordinate}
+    public Optional<String> author(Book book) { return Optional.empty(); }
+}""").compile()
+    }
+
+    def "shared input ownership is independent of resolver visitation order and only uses the same Java class"() {
+        given:
+        def warning = new InputBindingFindings.UnmappedInputProperty(
+                Finding.of('unmapped-input-property', 'CreateInput.id', 'id is unmapped'), 'example.Dto')
+        def create = new InputBindingFindings.InputUse('example.Dto', 'CreateInput', 'Query.create',
+                'example.Query#create(example.Dto)', ['name'], true)
+        def partialRename = new InputBindingFindings.InputUse('example.Dto', 'RenameInput', 'Query.rename',
+                'example.RenameQuery#rename(example.Dto)', ['id', 'name', 'mutatedExtra'], false)
+        def unrelated = new InputBindingFindings.InputUse('example.OtherDto', 'RenameInput', 'Query.rename',
+                'example.RenameQuery#rename(example.OtherDto)', ['id', 'name'], true)
+
+        expect:
+        !GraphQLToolsVisitor.shouldReportUnmappedInput(warning, [create, partialRename])
+        !GraphQLToolsVisitor.shouldReportUnmappedInput(warning, [partialRename, create])
+        GraphQLToolsVisitor.shouldReportUnmappedInput(warning, [create, unrelated])
+        GraphQLToolsVisitor.shouldReportUnmappedInput(warning, [create])
+        !GraphQLToolsVisitor.shouldReportUnmappedInput(warning, [create,
+                new InputBindingFindings.InputUse('example.Dto', 'RenameInput', 'Query.rename',
+                        'example.RenameQuery#rename(example.Dto)', ['id', 'name'], true)])
+    }
+
+    def "a partial shared input use does not misattribute an unmapped property to the other resolver field"() {
+        when:
+        def forward = sharedInputCompilation(false)
+        def reverse = sharedInputCompilation(true)
+
+        then:
+        forward.success
+        forward.findings.findAll { it.startsWith('[unmapped-input-property]') }.empty
+        reverse.success
+        reverse.findings.findAll { it.startsWith('[unmapped-input-property]') }.empty
+    }
+
+    def "an inferred type resolver coordinate warns because the schema mapping dictionary can override its source class"() {
+        when:
+        def inferred = typeResolverCompilation(false)
+        def explicit = typeResolverCompilation(true)
+
+        then:
+        inferred.success
+        inferred.errors.empty
+        inferred.warnings.size() == 1
+        inferred.warnings[0].readLines().first() == '[unsupported-return-type] Book.author: the return type of '
+                + 'example.BookResolver#author(example.Book) cannot be bound to Book.author: Optional is only allowed '
+                + "for a nullable GraphQL type, the field type is String!. Fix: make the GraphQL field type nullable "
+                + "(remove the trailing '!'), or return the value itself instead of an Optional. here; a runtime "
+                + 'SchemaMappingDictionary can map the source class to another GraphQL object type, which a compile-time '
+                + 'check of one class cannot see, so this is a warning and the startup decides.'
+        inferred.warnings[0].readLines().last().endsWith('schema.graphqls:6:3')
+        !explicit.success
+        explicit.findings == ['[unsupported-return-type] Book.author']
+        explicit.warnings.empty
     }
 
     def "a resolver method that binds no field of a root type is unbound, and the error carries a fix"() {
