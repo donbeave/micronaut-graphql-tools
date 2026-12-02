@@ -31,6 +31,7 @@ import io.micronaut.graphql.tools.client.OperationType;
 import io.micronaut.graphql.tools.client.annotation.GraphQLOperation;
 import io.micronaut.graphql.tools.client.annotation.GraphQLVariable;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLClientException;
+import io.micronaut.graphql.tools.client.internal.observer.ClientRequestObserver;
 import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec;
 import io.micronaut.graphql.tools.client.internal.serde.OperationRequest;
 import io.micronaut.http.HttpMethod;
@@ -247,7 +248,7 @@ final class OperationPlan {
     }
 
     static OperationPlan of(MethodInvocationContext<Object, Object> context, HttpClientRegistry<?> registry, GraphQLCodec codec,
-                            ConversionService conversionService) {
+                            ConversionService conversionService, ClientRequestObserver[] observers) {
         AnnotationMetadata metadata = context.getAnnotationMetadata();
         if (!metadata.hasAnnotation(GraphQLOperation.class)) {
             return NOT_AN_OPERATION;
@@ -261,7 +262,7 @@ final class OperationPlan {
                     + "and make sure that it ran on this interface.");
         }
         DefaultGraphQLHttpClient client = new DefaultGraphQLHttpClient(registry.getClient(metadata), codec, GraphQLHttpClientFactory.endpoint(metadata),
-                GraphQLHttpClientFactory.path(metadata));
+                GraphQLHttpClientFactory.path(metadata), observers);
         return new OperationPlan(context, client, codec, conversionService, document);
     }
 

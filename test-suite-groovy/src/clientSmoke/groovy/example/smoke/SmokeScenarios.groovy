@@ -48,9 +48,10 @@ import example.codegen.older.model.SignInSignInErrorOther
 import example.codegen.older.model.SignUpSignUp as OlderSignUpPayload
 import example.codegen.older.model.SignUpSignUpErrorValidationError as OlderValidationError
 import example.codegen.older.model.ValidationErrorCode as OlderValidationErrorCode
-import io.micronaut.graphql.tools.client.InputValue
 import groovy.transform.CompileStatic
 import groovy.transform.Canonical
+import io.micrometer.core.instrument.MeterRegistry
+import io.micronaut.graphql.tools.client.InputValue
 import io.micronaut.graphql.tools.client.GraphQLHttpClient
 import io.micronaut.graphql.tools.client.GraphQLRequest
 import io.micronaut.graphql.tools.client.GraphQLResponse
@@ -60,6 +61,7 @@ import io.micronaut.context.ApplicationContext
 import io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException
 import io.micronaut.graphql.tools.client.internal.GeneratorVersionGuard
 import io.micronaut.http.MutableHttpRequest
+import io.micronaut.graphql.tools.micrometer.GraphQLMetrics
 import io.micronaut.serde.annotation.Serdeable
 import jakarta.inject.Singleton
 
@@ -94,18 +96,19 @@ class SmokeScenarios {
     private final GraphQLHttpClient cookieClient
     private final GeneratorVersionGuard guard
     private final LocaleWire generatedCodec
+    private final MeterRegistry meterRegistry
     private int scenarios
 
     SmokeScenarios(ExampleClient client, ServiceClient service, GeneratedClient generated,
                    @GraphQLClient('example') GraphQLHttpClient lowLevel, @GraphQLClient('cookie-limits') GraphQLHttpClient cookieClient,
-                   GeneratorVersionGuard guard,
-                   LocaleWire generatedCodec) {
+                   GeneratorVersionGuard guard, LocaleWire generatedCodec, MeterRegistry meterRegistry) {
         this.guard = guard
         this.generatedCodec = generatedCodec
         this.generated = generated
         this.client = client
         this.service = service
         this.lowLevel = lowLevel
+        this.meterRegistry = meterRegistry
         this.cookieClient = cookieClient
     }
 
@@ -263,6 +266,12 @@ class SmokeScenarios {
                 .build()
         GraphQLResponse<Search> response = lowLevel.executeBlocking(request)
         expect('a typed query', response.dataOrThrow().searchProfile, [new Found('bob', 'Bob Di')])
+        def timer = meterRegistry.find(GraphQLMetrics.CLIENT_REQUEST_TIMER)
+                .tags(GraphQLMetrics.OPERATION_TAG, 'Find', GraphQLMetrics.OPERATION_TYPE_TAG, 'query',
+                        GraphQLMetrics.OUTCOME_TAG, GraphQLMetrics.SUCCESS)
+                .timer()
+        expect('the Find query has a client request timer', timer != null, true)
+        expect('the Find query is counted once', timer.count(), 1L)
     }
 
     private void dynamicLowLevelQuery() {

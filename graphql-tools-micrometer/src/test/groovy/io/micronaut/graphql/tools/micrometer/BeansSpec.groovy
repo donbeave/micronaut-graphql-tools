@@ -28,6 +28,7 @@ class BeansSpec extends AbstractMicrometerSpec {
         expect:
         !context.containsBean(Instrumentation)
         !hasBean('MicrometerObserver')
+        !hasBean('MicrometerClientObserver')
         run('{ hello }').errors.isEmpty()
     }
 
@@ -40,6 +41,7 @@ class BeansSpec extends AbstractMicrometerSpec {
         context.getBeansOfType(Instrumentation).size() == 1
         installed(context.getBean(GraphQL)).count { it.getClass().simpleName == 'ObserverInstrumentation' } == 1
         hasBean('MicrometerObserver')
+        hasBean('MicrometerClientObserver')
     }
 
     // graphql-java 21 chains whatever instrumentation it is given with its own, so the bean is looked for in the chain

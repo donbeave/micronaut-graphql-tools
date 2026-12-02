@@ -1,0 +1,200 @@
+/*
+ * Copyright 2021-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.micronaut.graphql.tools.client.internal
+
+import io.micronaut.context.ApplicationContext
+import io.micronaut.core.type.Argument
+import io.micronaut.graphql.tools.client.GraphQLClientAttributes
+import io.micronaut.graphql.tools.client.GraphQLRequest
+import io.micronaut.graphql.tools.client.OperationType
+import io.micronaut.graphql.tools.client.internal.observer.ClientRequestObserver
+import io.micronaut.graphql.tools.client.internal.observer.ClientRequestOutcome
+import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec
+import io.micronaut.http.HttpHeaders
+import io.micronaut.http.HttpRequest
+import io.micronaut.http.HttpResponse
+import io.micronaut.http.MutableHttpRequest
+import io.micronaut.http.client.HttpClient
+import org.reactivestreams.Publisher
+import org.reactivestreams.Subscriber
+import org.reactivestreams.Subscription
+import spock.lang.Specification
+import spock.lang.Unroll
+
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.function.Consumer
+
+class DefaultGraphQLHttpClientObservationSpec extends Specification {
+
+    ApplicationContext context
+    GraphQLCodec codec
+
+    void setup() {
+        context = ApplicationContext.run()
+        codec = context.getBean(GraphQLCodec)
+    }
+
+    void cleanup() {
+        context?.close()
+    }
+
+    void "an empty observer list reuses the shared roster"() {
+        expect:
+        DefaultGraphQLHttpClient.snapshotObservers([]).is(DefaultGraphQLHttpClient.EMPTY_OBSERVERS)
+    }
+
+    void "observers keep canonical tags after customization and remove anonymous names"() {
+        given:
+        def observer = new RecordingObserver()
+        def secondObserver = new RecordingObserver()
+        def transport = Mock(HttpClient)
+        def requests = []
+        2 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> { HttpRequest<?> request, Argument body, Argument error ->
+            requests.add(request)
+            new CompletePublisher()
+        }
+        def client = client(transport, observer, secondObserver)
+        def visibleNames = []
+        def visibleTypes = []
+        def responseHeaders = new AtomicInteger()
+        def customizer = { MutableHttpRequest<?> request ->
+            visibleNames.add(request.getAttribute(GraphQLClientAttributes.OPERATION_NAME, String).orElse(null))
+            visibleTypes.add(request.getAttribute(GraphQLClientAttributes.OPERATION_TYPE, OperationType).orElse(null))
+            request.setAttribute(GraphQLClientAttributes.OPERATION_NAME, 'Customized')
+            request.setAttribute(GraphQLClientAttributes.OPERATION_TYPE, OperationType.MUTATION)
+        } as Consumer<MutableHttpRequest<?>>
+
+        when:
+        client.executeObserved(request('Original', OperationType.QUERY), customizer, { HttpHeaders headers -> responseHeaders.incrementAndGet() })
+                .get(1, TimeUnit.SECONDS)
+        client.executeAsync(request(null, OperationType.QUERY), customizer).get(1, TimeUnit.SECONDS)
+
+        then:
+        visibleNames == ['Original', null]
+        visibleTypes == [OperationType.QUERY, OperationType.QUERY]
+        observer.startedNames == ['Original', null]
+        observer.startedTypes == [OperationType.QUERY, OperationType.QUERY]
+        observer.outcomes == [ClientRequestOutcome.SUCCESS, ClientRequestOutcome.SUCCESS]
+        secondObserver.startedNames == ['Original', null]
+        secondObserver.startedTypes == [OperationType.QUERY, OperationType.QUERY]
+        secondObserver.outcomes == [ClientRequestOutcome.SUCCESS, ClientRequestOutcome.SUCCESS]
+        responseHeaders.get() == 1
+        requests[0].getAttribute(GraphQLClientAttributes.OPERATION_NAME, String).orElse(null) == 'Original'
+        requests[1].getAttribute(GraphQLClientAttributes.OPERATION_NAME, String).isEmpty()
+        requests.collect { it.getAttribute(GraphQLClientAttributes.OPERATION_TYPE, OperationType).orElse(null) } ==
+                [OperationType.QUERY, OperationType.QUERY]
+    }
+
+    @Unroll
+    void "a synchronous #stage failure ends the observation once"() {
+        given:
+        def observer = new RecordingObserver()
+        def failure = new IllegalStateException('synchronous transport failure')
+        def subscription = new RecordingSubscription()
+        def transport = Mock(HttpClient)
+        1 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> {
+            if (stage == 'exchange') {
+                throw failure
+            }
+            new FailingPublisher(failure, subscription)
+        }
+        def client = client(transport, observer)
+
+        when:
+        client.executeAsync(request('Lookup', OperationType.QUERY)).get(1, TimeUnit.SECONDS)
+
+        then:
+        def e = thrown(ExecutionException)
+        e.cause.is(failure)
+        observer.startedNames == ['Lookup']
+        observer.outcomes == [ClientRequestOutcome.ERROR]
+        subscription.cancelled == (stage == 'subscribe')
+
+        where:
+        stage << ['exchange', 'subscribe']
+    }
+
+    private DefaultGraphQLHttpClient client(HttpClient transport, ClientRequestObserver... observers) {
+        new DefaultGraphQLHttpClient(transport, codec, '/graphql', '/graphql', observers)
+    }
+
+    private static GraphQLRequest<Map<String, Object>> request(String name, OperationType type) {
+        GraphQLRequest.builder().document('{ a }').operationName(name).operationType(type).build()
+    }
+
+    private static final class RecordingObserver implements ClientRequestObserver {
+
+        final List<String> startedNames = []
+        final List<OperationType> startedTypes = []
+        final List<ClientRequestOutcome> outcomes = []
+
+        @Override
+        Object start(String operationName, OperationType operationType) {
+            startedNames.add(operationName)
+            startedTypes.add(operationType)
+            new Object()
+        }
+
+        @Override
+        void end(Object token, String operationName, OperationType operationType, ClientRequestOutcome outcome) {
+            outcomes.add(outcome)
+        }
+    }
+
+    private static final class CompletePublisher implements Publisher<HttpResponse<byte[]>> {
+
+        @Override
+        void subscribe(Subscriber<? super HttpResponse<byte[]>> subscriber) {
+            subscriber.onSubscribe(new RecordingSubscription())
+            subscriber.onNext(HttpResponse.ok('{"data":{"a":1}}'.getBytes(StandardCharsets.UTF_8)))
+            subscriber.onComplete()
+        }
+    }
+
+    private static final class FailingPublisher implements Publisher<HttpResponse<byte[]>> {
+
+        private final Throwable failure
+        private final RecordingSubscription subscription
+
+        FailingPublisher(Throwable failure, RecordingSubscription subscription) {
+            this.failure = failure
+            this.subscription = subscription
+        }
+
+        @Override
+        void subscribe(Subscriber<? super HttpResponse<byte[]>> subscriber) {
+            subscriber.onSubscribe(subscription)
+            throw failure
+        }
+    }
+
+    private static final class RecordingSubscription implements Subscription {
+
+        boolean cancelled
+
+        @Override
+        void request(long n) {
+        }
+
+        @Override
+        void cancel() {
+            cancelled = true
+        }
+    }
+}

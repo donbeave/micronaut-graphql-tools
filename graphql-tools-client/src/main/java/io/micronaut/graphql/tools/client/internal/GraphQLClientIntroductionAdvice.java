@@ -24,12 +24,14 @@ import io.micronaut.core.async.publisher.Publishers;
 import io.micronaut.core.convert.ConversionService;
 import io.micronaut.core.order.Ordered;
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient;
+import io.micronaut.graphql.tools.client.internal.observer.ClientRequestObserver;
 import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec;
 import io.micronaut.http.client.HttpClientRegistry;
 import io.micronaut.inject.ExecutableMethod;
 import jakarta.inject.Singleton;
 import org.reactivestreams.Publisher;
 
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -49,12 +51,15 @@ public final class GraphQLClientIntroductionAdvice implements MethodInterceptor<
     private final HttpClientRegistry<?> registry;
     private final GraphQLCodec codec;
     private final ConversionService conversionService;
+    private final ClientRequestObserver[] observers;
     private final ConcurrentHashMap<ExecutableMethod<?, ?>, OperationPlan> plans = new ConcurrentHashMap<>();
 
-    GraphQLClientIntroductionAdvice(HttpClientRegistry<?> registry, GraphQLCodec codec, ConversionService conversionService) {
+    GraphQLClientIntroductionAdvice(HttpClientRegistry<?> registry, GraphQLCodec codec, ConversionService conversionService,
+                                    List<ClientRequestObserver> observers) {
         this.registry = registry;
         this.codec = codec;
         this.conversionService = conversionService;
+        this.observers = DefaultGraphQLHttpClient.snapshotObservers(observers);
     }
 
     @Override
@@ -84,7 +89,7 @@ public final class GraphQLClientIntroductionAdvice implements MethodInterceptor<
         ExecutableMethod<Object, Object> method = context.getExecutableMethod();
         OperationPlan plan = plans.get(method);
         if (plan == null) {
-            plan = OperationPlan.of(context, registry, codec, conversionService);
+            plan = OperationPlan.of(context, registry, codec, conversionService, observers);
             OperationPlan existing = plans.putIfAbsent(method, plan);
             if (existing != null) {
                 plan = existing;
