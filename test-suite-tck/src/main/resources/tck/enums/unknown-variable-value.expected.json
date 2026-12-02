@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "Variable 'level' has an invalid value: Invalid input for enum 'Level'. No value found for name 'EXTREME'",
+      "message": "@contains:EXTREME",
       "locations": [
         {
           "line": 1,

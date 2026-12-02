@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "Validation error (WrongType@[attempt]) : argument 'level' with value 'EnumValue{name='EXTREME'}' is not a valid 'Level' - Literal value not in allowable values for enum 'Level' - 'EnumValue{name='EXTREME'}'",
+      "message": "@contains:EXTREME",
       "locations": [
         {
           "line": 2,

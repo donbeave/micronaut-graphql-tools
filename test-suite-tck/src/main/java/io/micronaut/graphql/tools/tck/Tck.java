@@ -18,6 +18,8 @@ package io.micronaut.graphql.tools.tck;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.core.type.Argument;
 import io.micronaut.json.JsonMapper;
+import io.micronaut.json.tree.JsonNode;
+import io.micronaut.json.tree.JsonObject;
 import io.micronaut.runtime.server.EmbeddedServer;
 
 import java.io.IOException;
@@ -186,8 +188,11 @@ public final class Tck {
     static String requestBody(JsonMapper json, Scenario.Case testCase) throws IOException {
         StringBuilder body = new StringBuilder("{\"query\":").append(json.writeValueAsString(testCase.query()));
         if (testCase.variablesJson() != null) {
-            json.readValue(testCase.variablesJson(), Argument.OBJECT_ARGUMENT);
-            body.append(",\"variables\":").append(testCase.variablesJson());
+            JsonNode variables = json.readValue(testCase.variablesJson(), JsonNode.class);
+            if (!(variables instanceof JsonObject)) {
+                throw new IOException("TCK variables JSON must be an object");
+            }
+            body.append(",\"variables\":").append(json.writeValueAsString(variables));
         }
         if (testCase.operationName() != null) {
             body.append(",\"operationName\":").append(json.writeValueAsString(testCase.operationName()));
