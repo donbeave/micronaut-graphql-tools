@@ -25,6 +25,8 @@ import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 
 /** Pure path checks shared by the task boundary and the generation task's defensive check. */
@@ -40,14 +42,17 @@ public final class PathValidation {
     public static void verifyDirectories(String specName, String projectDir, Map<String, String> protectedDirectories,
                                          String outputKind, String property, File directory) {
         Path dir = Path.of(path(directory));
-        verifyDirectories(specName, projectDir, protectedDirectories, outputKind, property, dir, false);
-        verifyDirectories(specName, projectDir, protectedDirectories, outputKind, property, dir, true);
+        List<Map.Entry<String, String>> orderedDirectories = protectedDirectories.entrySet().stream()
+                .sorted(Comparator.comparing(entry -> entry.getKey().startsWith("the source root ")))
+                .toList();
+        verifyDirectories(specName, projectDir, orderedDirectories, outputKind, property, dir, false);
+        verifyDirectories(specName, projectDir, orderedDirectories, outputKind, property, dir, true);
     }
 
-    private static void verifyDirectories(String specName, String projectDir, Map<String, String> protectedDirectories,
+    private static void verifyDirectories(String specName, String projectDir, Iterable<Map.Entry<String, String>> protectedDirectories,
                                           String outputKind, String property, Path dir, boolean resolve) {
         Path comparisonDir = resolve ? physical(dir) : dir;
-        for (Map.Entry<String, String> entry : protectedDirectories.entrySet()) {
+        for (Map.Entry<String, String> entry : protectedDirectories) {
             Path other = Path.of(entry.getValue());
             Path comparisonOther = resolve ? physical(other) : other;
             if (comparisonOther.startsWith(comparisonDir)) {
