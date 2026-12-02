@@ -309,6 +309,9 @@ final class CorpusRunner {
             invalidExecutionBase = false
         }
         boolean repairBase = language == sharedWriter && (invalidExecutionBase || (!hasBase && !c.hasOwnExpected(language, file)))
+        if (file == CorpusCase.EXECUTION_RESULT && (!hasBase || invalidExecutionBase)) {
+            repairBase = !initial.hasOwnExpected(language, file) && !c.hasOwnExpected(language, file)
+        }
         if (hasBase && !repairBase && c.hasOwnExpected(language, file)) {
             if (sameExpected(file, oldBase, text)) {
                 planDeleteExpectedOverride(c, language, file, edits)

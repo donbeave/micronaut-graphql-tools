@@ -355,6 +355,87 @@ class CorpusRunnerSpec extends Specification {
         new Corpus(root).problems == []
     }
 
+    void "update mode rejects a cyclic execution result before writing any golden"() {
+        given:
+        Path root = corpus(['runtime.txt': UNBOUND.line() + '\n', 'compile.txt': UNBOUND.line() + '\n',
+                            'execution.json': '{"data":{"value":"old"}}\n'],
+                'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
+        CorpusCase c = new Corpus(root).byName('a')
+        Map<Object, Object> cyclic = new LinkedHashMap<>()
+        cyclic.put('self', cyclic)
+        Verdict actual = Verdict.bound(null, null, [data: [value: cyclic]])
+
+        when:
+        String failure = message { runner(root, actual, Verdict.unavailable(), true).run(c, Language.JAVA) }
+
+        then:
+        failure.contains('cannot update expected/execution.json because the generated result is not valid JSON')
+        failure.contains('cyclic or excessively nested value')
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == UNBOUND.line() + '\n'
+        Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"old"}}\n'
+        new Corpus(root).problems == []
+    }
+
+    void "comparison reports a cyclic execution result as invalid JSON"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"old"}}\n'],
+                'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
+        CorpusCase c = new Corpus(root).byName('a')
+        Map<Object, Object> cyclic = new LinkedHashMap<>()
+        cyclic.put('self', cyclic)
+        Verdict actual = Verdict.bound(null, null, [data: [value: cyclic]])
+
+        when:
+        String failure = message { runner(root, actual).run(c, Language.JAVA) }
+
+        then:
+        failure.contains('a [java]')
+        failure.contains('differs from expected/execution.json')
+        failure.contains('not valid JSON: could not serialize result as JSON: cyclic or excessively nested value')
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == 'ok\n'
+        Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"old"}}\n'
+    }
+
+    void "update mode rejects a deeply nested execution result before writing any golden"() {
+        given:
+        Path root = corpus(['runtime.txt': UNBOUND.line() + '\n', 'compile.txt': UNBOUND.line() + '\n',
+                            'execution.json': '{"data":{"value":"old"}}\n'],
+                'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
+        CorpusCase c = new Corpus(root).byName('a')
+        Object nested = 'leaf'
+        for (int depth = 0; depth < 10000; depth++) {
+            nested = [value: nested]
+        }
+        Verdict actual = Verdict.bound(null, null, [data: [value: nested]])
+
+        when:
+        String failure = message { runner(root, actual, Verdict.unavailable(), true).run(c, Language.JAVA) }
+
+        then:
+        failure.contains('cannot update expected/execution.json because the generated result is not valid JSON')
+        failure.contains('cyclic or excessively nested value')
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == UNBOUND.line() + '\n'
+        Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"old"}}\n'
+        new Corpus(root).problems == []
+    }
+
+    void "update mode accepts a shared nested value used more than once"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"old"}}\n'],
+                'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
+        CorpusCase c = new Corpus(root).byName('a')
+        Map<String, Object> shared = [value: 'reused']
+        Verdict actual = Verdict.bound(null, null, [data: [left: shared, right: shared]])
+
+        when:
+        runner(root, actual, Verdict.unavailable(), true).run(c, Language.JAVA)
+
+        then:
+        new groovy.json.JsonSlurper().parseText(Files.readString(dir.resolve('a/expected/execution.json'))) ==
+                [data: [left: [value: 'reused'], right: [value: 'reused']]]
+        new Corpus(root).problems == []
+    }
+
     void "update mode preflights the shared execution destination before writing other goldens"() {
         given:
         String previousRuntime = MISSING.line() + '\n'
@@ -772,6 +853,58 @@ class CorpusRunnerSpec extends Specification {
 
         where:
         previous << [null, '{ broken']
+    }
+
+    void "a Kotlin-only update repairs a missing or malformed shared execution result"() {
+        given:
+        Map<String, String> expected = ['runtime.txt': 'ok\n']
+        if (previous != null) {
+            expected.put('execution.json', previous)
+        }
+        Path root = corpus(expected, 'max-entries: 0\n', [
+                'a/execution.graphql'          : '{ value }\n',
+                'a/kotlin/example/Resolver.kt': 'package example\nclass Resolver\n',
+        ])
+        Corpus corpus = new Corpus(root)
+        CorpusRunner kotlinRunner = new CorpusRunner(corpus, [new StubCompiler(Language.KOTLIN)],
+                new StubBinder('runtime', Verdict.bound(null, null, [data: [value: 'kotlin']])),
+                new StubCompileTimeBinder(Verdict.unavailable()), true)
+
+        when:
+        List<List<Object>> units = kotlinRunner.units()
+        kotlinRunner.run(corpus.byName('a'), Language.KOTLIN)
+
+        then:
+        units*.get(1) == [Language.KOTLIN]
+        Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"kotlin"}}\n'
+        !Files.exists(dir.resolve('a/expected/kotlin/execution.json'))
+        new Corpus(root).problems == []
+
+        where:
+        previous << [null, '{ broken']
+    }
+
+    void "a Kotlin override does not take ownership of a malformed shared execution result"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{ broken'],
+                'max-entries: 0\n', [
+                'a/execution.graphql'                   : '{ value }\n',
+                'a/kotlin/example/Resolver.kt'          : 'package example\nclass Resolver\n',
+                'a/expected/kotlin/execution.json'      : '{"data":{"value":"old-kotlin"}}\n',
+                'corpus-language-differences.txt': 'max-entries: 1\na kotlin execution.json distinct result\n',
+        ])
+        Corpus corpus = new Corpus(root)
+        CorpusRunner kotlinRunner = new CorpusRunner(corpus, [new StubCompiler(Language.KOTLIN)],
+                new StubBinder('runtime', Verdict.bound(null, null, [data: [value: 'new-kotlin']])),
+                new StubCompileTimeBinder(Verdict.unavailable()), true)
+
+        when:
+        kotlinRunner.run(corpus.byName('a'), Language.KOTLIN)
+
+        then:
+        Files.readString(dir.resolve('a/expected/execution.json')) == '{ broken'
+        Files.readString(dir.resolve('a/expected/kotlin/execution.json')) == '{"data":{"value":"new-kotlin"}}\n'
+        new Corpus(root).problems.any { it.contains('expected/execution.json (java): is not valid JSON') }
     }
 
     void "update mode checks startup message fragments before writing expected files"() {

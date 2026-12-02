@@ -66,8 +66,15 @@ final class ExecutionExpectation {
         if (result == null) {
             return null
         }
+        String json
         try {
-            String json = JsonOutput.toJson(result)
+            json = JsonOutput.toJson(result)
+        } catch (StackOverflowError e) {
+            throw new IllegalArgumentException('could not serialize result as JSON: cyclic or excessively nested value', e)
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("could not serialize result as JSON: ${e.message}".toString(), e)
+        }
+        try {
             return new SerializedResult(json, parseObject(json))
         } catch (IllegalArgumentException e) {
             throw e
