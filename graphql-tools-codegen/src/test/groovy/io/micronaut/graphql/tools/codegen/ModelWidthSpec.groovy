@@ -21,6 +21,8 @@ import spock.lang.Specification
 import spock.lang.TempDir
 import spock.lang.Unroll
 
+import static org.junit.jupiter.api.Assertions.assertThrows
+
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -45,7 +47,7 @@ class ModelWidthSpec extends Specification {
 
         then:
         if (!oversized.files().isEmpty()) {
-            org.junit.jupiter.api.Assertions.assertThrows(ClassFormatError) {
+            assertThrows(ClassFormatError) {
                 new KotlinInMemoryCompiler().assertLoads(oversized.files(), 'com.example.model.W')
             }
         }
@@ -62,7 +64,7 @@ class ModelWidthSpec extends Specification {
 
         then:
         if (!oversized.files().isEmpty()) {
-            org.junit.jupiter.api.Assertions.assertThrows(ClassFormatError) {
+            assertThrows(ClassFormatError) {
                 new KotlinInMemoryCompiler().assertLoads(oversized.files(), 'com.example.model.W')
             }
         }
