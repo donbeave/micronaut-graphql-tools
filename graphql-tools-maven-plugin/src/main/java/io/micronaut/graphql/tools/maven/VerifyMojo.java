@@ -41,7 +41,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Properties;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -103,7 +102,7 @@ public class VerifyMojo extends AbstractMojo {
         try {
             List<String> command = new ArrayList<>();
             command.add(javaExecutable().toString());
-            addRuntimeProperties(command);
+            RuntimeProperties.add(session, command);
             command.add("-cp");
             command.add(runtimeClasspath());
             command.add(VERIFIER);
@@ -195,12 +194,6 @@ public class VerifyMojo extends AbstractMojo {
             throw new MojoExecutionException("The Java executable was not found at " + java);
         }
         return java;
-    }
-
-    private void addRuntimeProperties(List<String> command) {
-        Properties properties = session.getUserProperties();
-        properties.stringPropertyNames().stream().sorted().forEach(name ->
-                command.add("-D" + name + "=" + properties.getProperty(name)));
     }
 
     private static void publish(Path staged, Path output) throws IOException {

@@ -44,10 +44,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 
 /** Runs the runtime binder in a child JVM with the compiled application class path. */
@@ -118,7 +115,7 @@ public abstract class VerifyGraphQLTask extends DefaultTask {
                 spec.getMainClass().set(VERIFIER);
                 spec.classpath(getRuntimeClasspath());
                 spec.setExecutable(launcher.getExecutablePath().getAsFile());
-                spec.systemProperties(runtimeProperties());
+                spec.systemProperties(RuntimeProperties.current());
                 spec.args(stagedManifest.toAbsolutePath().toString());
                 spec.setWorkingDir(getWorkingDirectory().get().getAsFile());
                 spec.setStandardOutput(output);
@@ -195,18 +192,5 @@ public abstract class VerifyGraphQLTask extends DefaultTask {
         } catch (AtomicMoveNotSupportedException e) {
             Files.move(staged, manifest, StandardCopyOption.REPLACE_EXISTING);
         }
-    }
-
-    private static Map<String, Object> runtimeProperties() {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        Properties processProperties = System.getProperties();
-        processProperties.stringPropertyNames().stream().filter(name -> !buildProperty(name)).sorted()
-                .forEach(name -> properties.put(name, processProperties.getProperty(name)));
-        return properties;
-    }
-
-    private static boolean buildProperty(String name) {
-        return name.startsWith("java.") || name.startsWith("jdk.") || name.startsWith("sun.")
-                || name.startsWith("org.gradle.") || name.startsWith("gradle.") || name.equals("user.dir");
     }
 }

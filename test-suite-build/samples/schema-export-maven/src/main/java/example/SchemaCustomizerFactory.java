@@ -15,7 +15,6 @@
  */
 package example;
 
-import graphql.schema.GraphQLSchema;
 import io.micronaut.context.annotation.Factory;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.graphql.tools.customizer.GraphQLSchemaCustomizer;

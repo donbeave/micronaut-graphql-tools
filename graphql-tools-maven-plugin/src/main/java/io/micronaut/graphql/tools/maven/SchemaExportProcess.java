@@ -73,6 +73,7 @@ final class SchemaExportProcess {
 
             List<String> command = new ArrayList<>();
             command.add(javaExecutable(explicitJavaExecutable, toolchainManager, session));
+            RuntimeProperties.add(session, command);
             command.add("-cp");
             command.add(String.join(File.pathSeparator, classpath));
             command.add(EXPORT_MAIN_CLASS);

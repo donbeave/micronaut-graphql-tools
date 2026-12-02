@@ -32,7 +32,10 @@ import java.io.IOException;
 import java.io.Serializable;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** Registers the task that exports the application schema after its classes are built. */
 final class SchemaExportWiring {
@@ -63,8 +66,30 @@ final class SchemaExportWiring {
                 // The bound schema depends on runtime configuration that Gradle cannot model as task inputs.
                 task.getOutputs().upToDateWhen(ignored -> false);
                 task.dependsOn(main.getClassesTaskName(), prepareExport);
+                task.doFirst("Pass build runtime properties to schema export", new RuntimePropertyAction());
             });
         });
+    }
+
+    private static final class RuntimePropertyAction implements Action<Task>, Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public void execute(Task task) {
+            JavaExec javaExec = (JavaExec) task;
+            Set<String> configured = new HashSet<>();
+            for (String argument : javaExec.getAllJvmArgs()) {
+                if (argument.startsWith("-D")) {
+                    String property = argument.substring(2);
+                    int separator = property.indexOf('=');
+                    configured.add(separator < 0 ? property : property.substring(0, separator));
+                }
+            }
+            Map<String, Object> runtimeProperties = RuntimeProperties.current();
+            runtimeProperties.keySet().removeAll(configured);
+            javaExec.systemProperties(runtimeProperties);
+        }
     }
 
     private static final class ClearSchemaExportFiles implements Action<Task>, Serializable {
