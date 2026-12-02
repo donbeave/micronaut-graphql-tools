@@ -64,6 +64,7 @@ public final class AbstractTypeWiring {
     private final GeneratedBindingsIndex generatedBindings;
     private final TypeClasses typeClasses;
     private final List<AbstractTypeResolver> abstractTypeResolvers = new ArrayList<>();
+    private final Map<String, GeneratedBindingsIndex.AbstractTypeBinding> selectedUnreturnedInterfaces = new HashMap<>();
     private Map<String, List<ObjectTypeDefinition>> implementations;
 
     public AbstractTypeWiring(TypeDefinitionRegistry typeDefinitionRegistry, SchemaMappingDictionary schemaMappingDictionary,
@@ -101,7 +102,7 @@ public final class AbstractTypeWiring {
             GeneratedBindingsIndex.AbstractTypeBinding candidate = candidates.get(0);
             Class<?> selected = typeClasses.findGenerated(interfaceType, candidate.abstractType(), mappingContext);
             if (selected == candidate.abstractType()) {
-                generatedBindings.selected(candidate);
+                selectedUnreturnedInterfaces.put(interfaceType.getName(), candidate);
             }
             return selected;
         }
@@ -124,11 +125,7 @@ public final class AbstractTypeWiring {
         if (generatedClass == null) {
             return typeClasses.find(objectType, declaredClass, mappingContext);
         }
-        Class<?> selected = typeClasses.findGenerated(objectType, generatedClass, mappingContext);
-        if (selected == generatedClass) {
-            generatedBindings.selected(generated);
-        }
-        return selected;
+        return typeClasses.findGenerated(objectType, declaredClass, generatedClass, mappingContext);
     }
 
     public void wireUnion(UnionTypeDefinition unionTypeDefinition, Class<?> targetClass, TypeMappingContext mappingContext,
@@ -153,14 +150,11 @@ public final class AbstractTypeWiring {
                     Class<?> generatedClass = generated == null ? null : generated.members().get(typeName.getName());
                     Class<?> clazz = Optional.ofNullable(generatedClass == null
                                     ? typeClasses.find(objectTypeDefinition, targetClass, mappingContext)
-                                    : typeClasses.findGenerated(objectTypeDefinition, generatedClass, mappingContext))
+                                    : typeClasses.findGenerated(objectTypeDefinition, targetClass, generatedClass,
+                                            mappingContext))
                             .orElseThrow(() -> new UnionTypeMappingNotProvidedException(
                                     mappingContext, typeName.getName(), unionTypeDefinition.getName()
                             ));
-                    if (generated != null && generatedClass != null && clazz == generatedClass) {
-                        generatedBindings.selected(generated);
-                    }
-
                     checkMemberClass("union", unionTypeDefinition.getName(), targetClass, typeName.getName(), clazz,
                             mappingContext);
 
@@ -178,6 +172,9 @@ public final class AbstractTypeWiring {
         }
 
         actions.add(() -> {
+            if (generated != null && !generated.members().isEmpty() && membersMatch(generated, objectTypes)) {
+                generatedBindings.selected(generated);
+            }
             AbstractTypeResolver typeResolver = new AbstractTypeResolver(
                     "union", unionTypeDefinition.getName(), exactClasses, objectTypes
             );
@@ -224,8 +221,15 @@ public final class AbstractTypeWiring {
             }
             sharedClasses.forEach(exactClasses::remove);
 
+            GeneratedBindingsIndex.AbstractTypeBinding generated = returned
+                    ? generatedBindings.abstractType(name, processedTypes.get(name)).orElse(null)
+                    : selectedUnreturnedInterfaces.get(name);
+
             if (!returned && !implemented) {
                 continue;
+            }
+            if (generated != null && generated.kind().equals("interface") && membersMatch(generated, objectTypes)) {
+                generatedBindings.selected(generated);
             }
             if (!returned) {
                 implementedInterfaces.add(name);
@@ -278,6 +282,12 @@ public final class AbstractTypeWiring {
             return null;
         }
         return schemaMappingDictionary.getTypes().getOrDefault(objectTypeDefinition.getName(), processedClass);
+    }
+
+    private static boolean membersMatch(GeneratedBindingsIndex.AbstractTypeBinding candidate,
+                                        Map<String, Class<?>> objectTypes) {
+        return candidate.members().entrySet().stream()
+                .allMatch(it -> it.getValue() == objectTypes.get(it.getKey()));
     }
 
     public static void checkMemberClass(String abstractTypeKind, String abstractTypeName, Class<?> declaredClass,

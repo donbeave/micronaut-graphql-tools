@@ -66,11 +66,7 @@ final class TypeClasses {
         if (mapped != null) {
             return mapped;
         }
-        List<String> matches = TypeClassDerivation.matching(type.getName(), convention, registry.getTypeClassCandidates());
-        if (matches.size() > 1) {
-            throw new AmbiguousTypeClassException(mappingContext, type.getName(), matches);
-        }
-        return matches.isEmpty() ? null : registry.getCandidateClass(matches.get(0));
+        return findDerived(type, mappingContext, registry.getTypeClassCandidates());
     }
 
     /**
@@ -99,23 +95,54 @@ final class TypeClasses {
      * @return the selected class
      */
     Class<?> findGenerated(TypeDefinition<?> type, Class<?> generatedClass, MappingContext mappingContext) {
+        return findGenerated(type, null, generatedClass, mappingContext);
+    }
+
+    /**
+     * Uses the normal type mapping before the generated class, including members of a sealed declared type.
+     *
+     * @param type the schema object type
+     * @param declaredClass the Java type declared for its union or interface, or {@code null}
+     * @param generatedClass the class emitted for the type
+     * @param mappingContext the binding location
+     * @return the dictionary entry, derived or permitted class, or the generated class
+     */
+    Class<?> findGenerated(TypeDefinition<?> type, @Nullable Class<?> declaredClass, Class<?> generatedClass,
+                           MappingContext mappingContext) {
         Class<?> mapped = dictionary.getTypes().get(type.getName());
         if (mapped != null) {
             return mapped;
         }
-        if (convention == null || convention.isBlank()) {
-            return generatedClass;
+
+        List<TypeClassDerivation.Candidate> candidates = convention == null || convention.isBlank()
+                ? registry.getNamedTypeClassCandidates()
+                : registry.getTypeClassCandidates();
+        Class<?> derived = findDerived(type, mappingContext, candidates);
+        if (derived != null) {
+            return derived;
         }
-        return find(type, mappingContext);
+        if (declaredClass != null && declaredClass.isSealed()) {
+            Class<?> permitted = findPermitted(type, declaredClass, mappingContext);
+            if (permitted != null) {
+                return permitted;
+            }
+        }
+        return generatedClass;
     }
 
-    // Every subclass of a sealed type is one of its permitted subclasses, so the introspected classes that the sealed type
-    // is assignable from are its permitted subclasses that can be a member; no reflective lookup of the permits clause
+    @Nullable
+    private Class<?> findDerived(TypeDefinition<?> type, MappingContext mappingContext,
+                                 List<TypeClassDerivation.Candidate> candidates) {
+        List<String> matches = TypeClassDerivation.matching(type.getName(), convention, candidates);
+        if (matches.size() > 1) {
+            throw new AmbiguousTypeClassException(mappingContext, type.getName(), matches);
+        }
+        return matches.isEmpty() ? null : registry.getCandidateClass(matches.get(0));
+    }
+
     @Nullable
     private Class<?> findPermitted(TypeDefinition<?> objectType, Class<?> sealedClass, MappingContext mappingContext) {
-        List<TypeClassDerivation.Candidate> permitted = registry.getTypeClassCandidates().stream()
-                .filter(it -> sealedClass.isAssignableFrom(registry.getCandidateClass(it.className())))
-                .toList();
+        List<TypeClassDerivation.Candidate> permitted = registry.getAssignableTypeClassCandidates(sealedClass);
         List<String> matches = TypeClassDerivation.matchingPermitted(objectType.getName(), permitted);
         if (matches.size() > 1) {
             throw new AmbiguousTypeClassException(mappingContext, objectType.getName(), matches);
