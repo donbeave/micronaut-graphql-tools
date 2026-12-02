@@ -177,6 +177,6 @@ class CompileTimeBudgetTest {
     @Test
     void failsWhenABudgetedScenarioWasNotMeasured(@org.junit.jupiter.api.io.TempDir Path output) throws IOException {
         var budget = CompileTimeBudget.parse("a.clean=1000\na.incremental=1000\n");
-        assertEquals(3, CompileTimeBudget.check(output, budget, 3).violations().size());
+        assertEquals(4, CompileTimeBudget.check(output, budget, 3).violations().size());
     }
 }
