@@ -169,4 +169,58 @@ public @interface Note { Class<?> value(); }
         generatedThread.recordComponents.find { it.name == 'state' }.type == java.lang.Thread.State
         generatedThread.getAnnotation(loader.loadClass('com.example.Note')).value() == generatedThread
     }
+
+    def "a generated Integer name does not rebind a mapped application class literal"() {
+        given:
+        def schema = Files.writeString(dir.resolve('schema.graphqls'), '''
+scalar ApplicationInteger
+type Integer { label: String! }
+type Holder { value: ApplicationInteger }
+type Query { holder: Holder }
+''')
+        def options = Options.builder().packageName('com.example').language(Language.JAVA)
+                .typeMappings([ApplicationInteger: 'app.Integer'])
+                .modelAnnotations(['demo.Note(Integer.class)']).build()
+        def appInteger = new GeneratedFile('app/Integer.java', '''
+package app;
+public class Integer {}
+''')
+        def note = new GeneratedFile('demo/Note.java', '''
+package demo;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+@Retention(RetentionPolicy.RUNTIME)
+public @interface Note { Class<?> value(); }
+''')
+
+        when:
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('out'))
+                .withOptions(options).build().generate()
+
+        then:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty
+        def loader = new JavaInMemoryCompiler().load(result.files() + [appInteger, note])
+        def holder = loader.loadClass('com.example.model.Holder')
+        def noteType = loader.loadClass('demo.Note')
+        def applicationInteger = loader.loadClass('app.Integer')
+        holder.recordComponents.find { it.name == 'value' }.type == applicationInteger
+        holder.getAnnotation(noteType).value() == applicationInteger
+    }
+
+    def "an unused lowercase directive annotation is reported without resolving it as a Java type"() {
+        given:
+        def schema = Files.writeString(dir.resolve('schema.graphqls'), '''
+type Query { value: String }
+''')
+        def options = Options.builder().packageName('com.example').language(Language.JAVA)
+                .directiveAnnotations([unused: 'com.example.lowercase']).build()
+
+        when:
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('out'))
+                .withOptions(options).build().generate()
+
+        then:
+        result.diagnostics().find { it.code() == Diagnostic.UNUSED_DIRECTIVE_ANNOTATION }.optionName() == 'directiveAnnotations.unused'
+        !result.files().empty
+    }
 }
