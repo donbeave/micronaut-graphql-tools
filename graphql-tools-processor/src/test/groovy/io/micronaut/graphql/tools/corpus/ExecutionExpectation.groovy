@@ -175,6 +175,9 @@ final class ExecutionExpectation {
                 skipWhitespace()
                 require(':')
                 skipWhitespace()
+                if (result.containsKey(key)) {
+                    throw invalidJson()
+                }
                 result.put(key, parseValue())
                 skipWhitespace()
                 if (consume('}')) {

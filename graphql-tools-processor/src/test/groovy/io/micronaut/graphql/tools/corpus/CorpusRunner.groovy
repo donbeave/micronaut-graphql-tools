@@ -117,13 +117,13 @@ final class CorpusRunner {
                     throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because no execution result was returned".toString())
                 }
                 CorpusCase fresh = CorpusCase.load(corpus.root, corpusCase.dir)
-                write(fresh, language, 'runtime.txt', runtime.lines().join('\n') + '\n')
+                write(fresh, corpusCase, language, 'runtime.txt', runtime.lines().join('\n') + '\n')
                 if (hasExecutionQuery) {
-                    write(fresh, language, CorpusCase.EXECUTION_RESULT, JsonOutput.toJson(runtime.executionResult) + '\n')
+                    write(fresh, corpusCase, language, CorpusCase.EXECUTION_RESULT, JsonOutput.toJson(runtime.executionResult) + '\n')
                 }
                 if (recorded(fresh, language, 'manifest.txt')) {
                     if (runtime.bound && runtime.manifest != null) {
-                        write(fresh, language, 'manifest.txt', runtime.manifest)
+                        write(fresh, corpusCase, language, 'manifest.txt', runtime.manifest)
                     } else if (!runtime.bound) {
                         // a startup that fails has no manifest: drop the expectation (its removal shows in the diff), the
                         // shared base file only when this language is the one that writes it
@@ -137,7 +137,7 @@ final class CorpusRunner {
                     }
                 }
                 if (compile.available && compilers.get(language).compileVerdictFile(corpusCase) == 'compile.txt') {
-                    write(fresh, language, 'compile.txt', compile.lines().join('\n') + '\n')
+                    write(fresh, corpusCase, language, 'compile.txt', compile.lines().join('\n') + '\n')
                 }
                 return
             }
@@ -216,7 +216,7 @@ final class CorpusRunner {
         }
         boolean hasExecutionQuery = corpusCase.executionQuery != null
         boolean hasExecutionResult = corpusCase.hasBaseExpected(CorpusCase.EXECUTION_RESULT) ||
-                corpusCase.languages().any { Language language -> corpusCase.hasOwnExpected(language, CorpusCase.EXECUTION_RESULT) }
+                corpusCase.languages().any { Language candidate -> corpusCase.hasOwnExpected(candidate, CorpusCase.EXECUTION_RESULT) }
         if (hasExecutionResult && !hasExecutionQuery) {
             throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because ${CorpusCase.EXECUTION_QUERY} is missing".toString())
         }
@@ -244,21 +244,40 @@ final class CorpusRunner {
     }
 
     /**
-     * Writes an expected file. A single-language case, or the first language of a case, writes the base file; another
-     * language writes an override only where it differs from the base, and removes a stale one.
+     * Writes using the ownership present at the start of the update: existing overrides stay when they differ from base,
+     * the first language inheriting base refreshes it, and any language repairs a missing base or invalid execution result.
      */
-    private void write(CorpusCase c, Language language, String file, String text) {
+    private void write(CorpusCase c, CorpusCase initial, Language language, String file, String text) {
         Path base = c.expectedPath(null, file)
-        if (language == c.languages().first() || !Files.exists(base)) {
-            // a language this runner does not compile (Kotlin) reads the base file: keep what it reads today as its own
-            // override, so that this update never changes a verdict that was not recomputed (corpusKotlin judges it)
-            if (Files.exists(base)) {
-                String old = Files.readString(base)
-                c.languages().findAll { it != language && !compilers.containsKey(it) && !c.hasOwnExpected(it, file) }.each { Language skipped ->
-                    if (!sameExpected(file, old, text) && (file != CorpusCase.EXECUTION_RESULT || validExecutionResult(c, old))) {
-                        Path own = c.expectedPath(skipped, file)
-                        Files.createDirectories(own.parent)
-                        Files.writeString(own, old, StandardCharsets.UTF_8)
+        Path own = c.expectedPath(language, file)
+        boolean hasBase = Files.exists(base)
+        String oldBase = hasBase ? Files.readString(base) : null
+        Language sharedWriter = initial.languages().find { Language candidate -> !initial.hasOwnExpected(candidate, file) }
+        boolean invalidExecutionBase = hasBase && file == CorpusCase.EXECUTION_RESULT && !validExecutionResult(c, oldBase)
+        if (invalidExecutionBase && sharedWriter == null) {
+            Files.delete(base)
+            hasBase = false
+            oldBase = null
+            invalidExecutionBase = false
+        }
+        boolean repairBase = invalidExecutionBase || !hasBase && language == sharedWriter
+        if (hasBase && !repairBase && c.hasOwnExpected(language, file)) {
+            if (sameExpected(file, oldBase, text)) {
+                deleteExpectedOverride(c, language, file)
+            } else {
+                Files.writeString(own, text, StandardCharsets.UTF_8)
+            }
+            return
+        }
+        if (language == sharedWriter || repairBase) {
+            // Keep the old result for every other language that currently inherits the base. A later update removes or
+            // refreshes its override after that language has been recomputed.
+            if (hasBase) {
+                c.languages().findAll { it != language && !c.hasOwnExpected(it, file) }.each { Language skipped ->
+                    if (!sameExpected(file, oldBase, text) && (file != CorpusCase.EXECUTION_RESULT || validExecutionResult(c, oldBase))) {
+                        Path skippedPath = c.expectedPath(skipped, file)
+                        Files.createDirectories(skippedPath.parent)
+                        Files.writeString(skippedPath, oldBase, StandardCharsets.UTF_8)
                     }
                 }
             }
@@ -267,8 +286,12 @@ final class CorpusRunner {
             deleteExpectedOverride(c, language, file)
             return
         }
-        Path own = c.expectedPath(language, file)
-        if (sameExpected(file, Files.readString(base), text)) {
+        if (!hasBase) {
+            Files.createDirectories(own.parent)
+            Files.writeString(own, text, StandardCharsets.UTF_8)
+            return
+        }
+        if (sameExpected(file, oldBase, text)) {
             deleteExpectedOverride(c, language, file)
         } else {
             Files.createDirectories(own.parent)
@@ -284,10 +307,12 @@ final class CorpusRunner {
         Path own = c.expectedPath(language, file)
         Files.deleteIfExists(own)
         if (Files.isDirectory(own.parent)) {
+            boolean empty
             try (Stream<Path> children = Files.list(own.parent)) {
-                if (!children.findAny().isPresent()) {
-                    Files.delete(own.parent)
-                }
+                empty = !children.findAny().isPresent()
+            }
+            if (empty) {
+                Files.delete(own.parent)
             }
         }
     }

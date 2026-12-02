@@ -88,6 +88,18 @@ class CorpusRunnerSpec extends Specification {
         Verdict bind(BindRequest request) { verdict }
     }
 
+    static class LanguageStubBinder implements Binder {
+        final Map<Language, Verdict> verdicts
+
+        LanguageStubBinder(Map<Language, Verdict> verdicts) {
+            this.verdicts = verdicts
+        }
+
+        String getName() { 'runtime' }
+
+        Verdict bind(BindRequest request) { verdicts.get(request.language) }
+    }
+
     static class StubCompileTimeBinder implements CompileTimeBinder {
         final Verdict verdict
 
@@ -248,12 +260,13 @@ class CorpusRunnerSpec extends Specification {
         new groovy.json.JsonSlurper().parseText(Files.readString(dir.resolve('a/expected/execution.json'))) == [data: [value: 'new']]
     }
 
-    void "update mode replaces a malformed first-language execution override"() {
+    void "update mode repairs a malformed first-language execution override"() {
         given:
         Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"old"}}\n'],
                 'max-entries: 0\n', [
                 'a/execution.graphql'             : '{ value }\n',
                 'a/expected/java/execution.json'  : '{ broken',
+                'corpus-language-differences.txt': 'max-entries: 1\na java execution.json repaired result\n',
         ])
         CorpusCase c = new Corpus(root).byName('a')
         Verdict actual = Verdict.bound(null, null, [data: [value: 'new']])
@@ -262,8 +275,98 @@ class CorpusRunnerSpec extends Specification {
         runner(root, actual, Verdict.unavailable(), true).run(c, Language.JAVA)
 
         then:
-        new groovy.json.JsonSlurper().parseText(Files.readString(dir.resolve('a/expected/execution.json'))) == [data: [value: 'new']]
-        !Files.exists(dir.resolve('a/expected/java/execution.json'))
+        Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"old"}}\n'
+        new groovy.json.JsonSlurper().parseText(Files.readString(dir.resolve('a/expected/java/execution.json'))) == [data: [value: 'new']]
+        new Corpus(root).problems == []
+    }
+
+    void "update mode keeps a documented first-language override while its result still differs"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"shared"}}\n'],
+                'max-entries: 0\n', [
+                'a/execution.graphql'             : '{ value }\n',
+                'a/expected/java/execution.json'  : '{"data":{"value":"java"}}\n',
+                'corpus-language-differences.txt': 'max-entries: 1\na java execution.json distinct result\n',
+        ])
+        CorpusCase c = new Corpus(root).byName('a')
+
+        when:
+        runner(root, Verdict.bound(null, null, [data: [value: 'java']]), Verdict.unavailable(), true).run(c, Language.JAVA)
+
+        then:
+        Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"shared"}}\n'
+        Files.readString(dir.resolve('a/expected/java/execution.json')) == '{"data":{"value":"java"}}\n'
+        new Corpus(root).problems == []
+    }
+
+    void "update keeps all-language execution overrides when no valid base is recorded"() {
+        given:
+        Map<String, String> expected = ['runtime.txt': 'ok\n']
+        if (baseResult != null) {
+            expected.put('execution.json', baseResult)
+        }
+        Path root = corpus(expected, 'max-entries: 0\n', [
+                'a/execution.graphql'                 : '{ value }\n',
+                'a/groovy/example/Resolver.groovy'   : 'class Resolver { }\n',
+                'a/kotlin/example/Resolver.kt'        : 'package example\nclass Resolver\n',
+                'a/expected/java/execution.json'     : '{"data":{"value":"java"}}\n',
+                'a/expected/groovy/execution.json'   : '{"data":{"value":"groovy"}}\n',
+                'a/expected/kotlin/execution.json'  : '{"data":{"value":"kotlin"}}\n',
+                'corpus-language-differences.txt'   : 'max-entries: 3\na java execution.json java result\na groovy execution.json groovy result\na kotlin execution.json kotlin result\n',
+        ])
+        CorpusCase c = new Corpus(root).byName('a')
+
+        when:
+        runner(root, Verdict.bound(null, null, [data: [value: 'java']]), Verdict.unavailable(), true).run(c, Language.JAVA)
+
+        then:
+        !Files.exists(dir.resolve('a/expected/execution.json'))
+        new groovy.json.JsonSlurper().parseText(Files.readString(dir.resolve('a/expected/java/execution.json'))) == [data: [value: 'java']]
+        new groovy.json.JsonSlurper().parseText(Files.readString(dir.resolve('a/expected/groovy/execution.json'))) == [data: [value: 'groovy']]
+        new groovy.json.JsonSlurper().parseText(Files.readString(dir.resolve('a/expected/kotlin/execution.json'))) == [data: [value: 'kotlin']]
+        new Corpus(root).problems == []
+
+        where:
+        baseResult << [null, '{ broken']
+    }
+
+    void "the first language inheriting the base refreshes it without adding equivalent overrides"() {
+        given:
+        String oldBase = '{"data":{"value":"shared"}}\n'
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': oldBase],
+                'max-entries: 0\n', [
+                'a/execution.graphql'             : '{ value }\n',
+                'a/expected/java/execution.json'  : '{"data":{"value":"java"}}\n',
+                'a/groovy/example/Resolver.groovy': 'class Resolver { }\n',
+                'a/kotlin/example/Resolver.kt'   : 'package example\nclass Resolver\n',
+                'corpus-language-differences.txt': 'max-entries: 1\na java execution.json distinct result\n',
+        ])
+        Corpus corpus = new Corpus(root)
+        CorpusCase c = corpus.byName('a')
+        Map<Language, Verdict> outcomes = [
+                (Language.JAVA)  : Verdict.bound(null, null, [data: [value: 'java']]),
+                (Language.GROOVY): Verdict.bound(null, null, [data: [value: 'current']]),
+                (Language.KOTLIN): Verdict.bound(null, null, [data: [value: 'current']]),
+        ]
+        CorpusRunner jvmRunner = new CorpusRunner(corpus, [new StubCompiler(Language.JAVA), new StubCompiler(Language.GROOVY)],
+                new LanguageStubBinder(outcomes), new StubCompileTimeBinder(Verdict.unavailable()), true)
+        String kotlinGoldenBeforeRun
+
+        when:
+        jvmRunner.run(c, Language.JAVA)
+        jvmRunner.run(c, Language.GROOVY)
+        kotlinGoldenBeforeRun = Files.readString(dir.resolve('a/expected/kotlin/execution.json'))
+        Corpus kotlinCorpus = new Corpus(root)
+        CorpusRunner kotlinRunner = new CorpusRunner(kotlinCorpus, [new StubCompiler(Language.KOTLIN)],
+                new LanguageStubBinder(outcomes), new StubCompileTimeBinder(Verdict.unavailable()), true)
+        kotlinRunner.run(kotlinCorpus.byName('a'), Language.KOTLIN)
+
+        then:
+        kotlinGoldenBeforeRun == oldBase
+        Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"current"}}\n'
+        Files.readString(dir.resolve('a/expected/java/execution.json')) == '{"data":{"value":"java"}}\n'
+        !Files.exists(dir.resolve('a/expected/groovy/execution.json'))
+        !Files.exists(dir.resolve('a/expected/kotlin/execution.json'))
         new Corpus(root).problems == []
     }
 
@@ -368,6 +471,7 @@ class CorpusRunnerSpec extends Specification {
         '{ broken'                            | 'expected/execution.json (java): is not valid JSON'
         '[]'                                  | 'expected/execution.json (java): must be a JSON object'
         '{"data":{"value":+1}}'             | 'expected/execution.json (java): is not valid JSON'
+        '{"data":{"value":"one","value":"two"}}' | 'expected/execution.json (java): is not valid JSON'
         '{"data":{"value":"ready"}} junk' | 'expected/execution.json (java): is not valid JSON'
     }
 
