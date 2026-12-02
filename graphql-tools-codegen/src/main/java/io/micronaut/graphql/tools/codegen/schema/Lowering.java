@@ -34,6 +34,7 @@ import io.micronaut.graphql.tools.codegen.Diagnostic;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType.Kind;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType;
 import io.micronaut.graphql.tools.codegen.InputOmission;
+import io.micronaut.graphql.tools.codegen.Language;
 import io.micronaut.graphql.tools.codegen.Mode;
 import io.micronaut.graphql.tools.codegen.ModelStyle;
 import io.micronaut.graphql.tools.codegen.NameConstants;
@@ -662,13 +663,16 @@ final class Lowering {
     }
 
     private void checkModelWidth(MergedType type, List<Field> fields) {
-        if (options.modelStyle() != ModelStyle.RECORD) {
+        boolean groovy = options.language() == Language.GROOVY;
+        if (options.modelStyle() != ModelStyle.RECORD && !groovy) {
             return;
         }
+        boolean kotlin = options.language() == Language.KOTLIN;
         int slots = 0;
         for (Field field : fields) {
             if (field.arguments().isEmpty()) {
-                slots += primitive(field) && ((TypeRef.Builtin) field.type()).scalar() == BuiltinScalar.FLOAT ? 2 : 1;
+                boolean primitive = kotlin ? field.type() instanceof TypeRef.Builtin builtin && !builtin.nullable() : primitive(field);
+                slots += primitive && ((TypeRef.Builtin) field.type()).scalar() == BuiltinScalar.FLOAT ? 2 : 1;
             }
         }
         if (slots > MAX_INPUT_SLOTS) {

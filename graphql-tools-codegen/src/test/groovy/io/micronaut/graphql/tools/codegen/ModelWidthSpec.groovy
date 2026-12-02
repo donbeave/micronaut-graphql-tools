@@ -1,0 +1,80 @@
+/*
+ * Copyright 2021-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.micronaut.graphql.tools.codegen
+
+import io.micronaut.graphql.tools.codegen.golden.GroovyInMemoryCompiler
+import io.micronaut.graphql.tools.codegen.golden.KotlinInMemoryCompiler
+import spock.lang.Specification
+import spock.lang.TempDir
+import spock.lang.Unroll
+
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * The width of a model record in Kotlin and Groovy (#923): the widest accepted type compiles, and the first one over is the error
+ * {@code model-too-wide}. A Kotlin data class takes 254 parameter slots like a Java record; a Groovy class has a tuple constructor in
+ * both model styles, so the style does not exempt it, and a Kotlin bean has none.
+ */
+class ModelWidthSpec extends Specification {
+
+    @TempDir Path dir
+
+    def "a Kotlin data class of 254 parameter slots compiles and one more is an error"() {
+        expect:
+        new KotlinInMemoryCompiler().assertCompiles(generate(Language.KOTLIN, ModelStyle.RECORD, fields(254, 'String')).files())
+        wide(Language.KOTLIN, ModelStyle.RECORD, fields(255, 'String'))
+    }
+
+    def "a non-null Float of a Kotlin data class takes two slots, boxed or not"() {
+        expect:
+        new KotlinInMemoryCompiler().assertCompiles(generate(Language.KOTLIN, ModelStyle.RECORD, fields(127, 'Float!')).files())
+        wide(Language.KOTLIN, ModelStyle.RECORD, fields(128, 'Float!'))
+        !wide(Language.KOTLIN, ModelStyle.RECORD, fields(128, 'Float'))
+    }
+
+    def "a Kotlin bean has no constructor parameters, so it is not measured"() {
+        expect:
+        !wide(Language.KOTLIN, ModelStyle.BEAN, fields(300, 'String'))
+    }
+
+    @Unroll
+    def "a Groovy #style class of 254 properties loads and one more is an error"() {
+        given:
+        def loader = new GroovyInMemoryCompiler().load(generate(Language.GROOVY, style, fields(254, 'String')).files())
+
+        expect:
+        loader.loadClass('com.example.model.W').getConstructors().collect { it.parameterCount }.max() == 254
+        wide(Language.GROOVY, style, fields(255, 'String'))
+
+        where:
+        style << [ModelStyle.RECORD, ModelStyle.BEAN]
+    }
+
+    private boolean wide(Language language, ModelStyle style, String body) {
+        generate(language, style, body).diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
+    }
+
+    private static String fields(int count, String type) {
+        (1..count).collect { "  f$it: $type" }.join('\n')
+    }
+
+    private GenerationResult generate(Language language, ModelStyle style, String body) {
+        Path schema = Files.writeString(dir.resolve('schema.graphqls'), "type W {\n$body\n}\n")
+        GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('out'))
+                .withOptions(Options.builder().packageName('com.example').language(language).modelStyle(style).build()).build().generate()
+    }
+}
