@@ -138,8 +138,8 @@ class SubscriptionClientTest extends Specification {
         // end::cancel[]
         new PollingConditions(timeout: 10).eventually {
             assert SubscriptionServer.CLOSES == [1000]
+            assert SubscriptionServer.RECEIVED.last() == '{"id":"1","type":"complete"}'
         }
-        SubscriptionServer.RECEIVED.last() == '{"id":"1","type":"complete"}'
     }
 
     def 'a server that speaks another subprotocol is named'() {

@@ -62,6 +62,7 @@ class SubscriptionClientTest {
     GraphQLWebSocketClient legacy;
 
     private static final Duration WAIT = Duration.ofSeconds(10);
+    private static final String COMPLETE = "{\"id\":\"1\",\"type\":\"complete\"}";
 
     @BeforeEach
     void reset() {
@@ -136,11 +137,12 @@ class SubscriptionClientTest {
         assertEquals(List.of(new Tick(1)), first.stream().map(GraphQLResponse::data).toList());
         // end::cancel[]
         long deadline = System.nanoTime() + WAIT.toNanos();
-        while (SubscriptionServer.CLOSES.isEmpty() && System.nanoTime() < deadline) {
+        while ((SubscriptionServer.CLOSES.isEmpty() || !COMPLETE.equals(SubscriptionServer.RECEIVED.get(SubscriptionServer.RECEIVED.size() - 1)))
+                && System.nanoTime() < deadline) {
             Thread.sleep(20);
         }
         assertEquals(List.of(1000), SubscriptionServer.CLOSES);
-        assertEquals("{\"id\":\"1\",\"type\":\"complete\"}", SubscriptionServer.RECEIVED.get(SubscriptionServer.RECEIVED.size() - 1));
+        assertEquals(COMPLETE, SubscriptionServer.RECEIVED.get(SubscriptionServer.RECEIVED.size() - 1));
     }
 
     @Test

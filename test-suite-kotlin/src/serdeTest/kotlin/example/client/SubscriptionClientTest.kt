@@ -123,11 +123,11 @@ class SubscriptionClientTest(
         assertEquals(listOf(Tick(1)), first.map { it.data() })
         // end::cancel[]
         val deadline = System.nanoTime() + WAIT.toNanos()
-        while (SubscriptionServer.closes.isEmpty() && System.nanoTime() < deadline) {
+        while ((SubscriptionServer.closes.isEmpty() || SubscriptionServer.received.last() != COMPLETE) && System.nanoTime() < deadline) {
             Thread.sleep(20)
         }
         assertEquals(listOf(1000), SubscriptionServer.closes.toList())
-        assertEquals("{\"id\":\"1\",\"type\":\"complete\"}", SubscriptionServer.received.last())
+        assertEquals(COMPLETE, SubscriptionServer.received.last())
     }
 
     @Test
@@ -145,5 +145,6 @@ class SubscriptionClientTest(
 
     companion object {
         private val WAIT: Duration = Duration.ofSeconds(10)
+        private const val COMPLETE = "{\"id\":\"1\",\"type\":\"complete\"}"
     }
 }
