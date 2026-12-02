@@ -87,6 +87,17 @@ class ResolverCallCounts {
     val typeCalls = AtomicInteger()
 }
 
+@GraphQLType(name = "ResolverCallCountsSnapshot")
+data class ResolverCallCountsSnapshot(val rootCalls: Int, val typeCalls: Int)
+
+@Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "resolver-registration")
+class ResolverCallCountsQueries(private val callCounts: ResolverCallCounts) {
+    fun resolverCallCounts(): ResolverCallCountsSnapshot =
+        ResolverCallCountsSnapshot(callCounts.rootCalls.get(), callCounts.typeCalls.get())
+}
+
 @Singleton
 @Requires(property = "tck.scenario", value = "resolver-registration")
 open class ContractQueries(private val callCounts: ResolverCallCounts) : ContractQuery {
@@ -246,7 +257,7 @@ annotation class Counted
 @InterceptorBean(Counted::class)
 @Requires(property = "tck.scenario", value = "resolver-registration")
 class CountedInterceptor(private val callCounts: ResolverCallCounts) : MethodInterceptor<Any, Any> {
-    override fun intercept(context: MethodInvocationContext<Any, Any>): Any {
+    override fun intercept(context: MethodInvocationContext<Any, Any>): Any? {
         when (context.methodName) {
             "contractNovel" -> callCounts.rootCalls.incrementAndGet()
             "bookExtra" -> callCounts.typeCalls.incrementAndGet()

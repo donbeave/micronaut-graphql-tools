@@ -1,4 +1,0 @@
-The source argument must be instance of example.Book class, provided: java.lang.String.
-  GraphQL coordinate: Book.author (line 12, column 3)
-  Mapped class: example.BookResolver
-  Mapped method: author(java.lang.String book, graphql.schema.DataFetchingEnvironment environment)

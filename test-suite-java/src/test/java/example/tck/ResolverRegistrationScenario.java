@@ -387,6 +387,25 @@ public final class ResolverRegistrationScenario {
         final AtomicInteger typeCalls = new AtomicInteger();
     }
 
+    @GraphQLType(name = "ResolverCallCountsSnapshot")
+    public record ResolverCallCountsSnapshot(int rootCalls, int typeCalls) {
+    }
+
+    @Singleton
+    @GraphQLRootResolver
+    @Requires(property = "tck.scenario", value = "resolver-registration")
+    public static final class ResolverCallCountsQueries {
+        private final ResolverCallCounts callCounts;
+
+        public ResolverCallCountsQueries(ResolverCallCounts callCounts) {
+            this.callCounts = callCounts;
+        }
+
+        public ResolverCallCountsSnapshot resolverCallCounts() {
+            return new ResolverCallCountsSnapshot(callCounts.rootCalls.get(), callCounts.typeCalls.get());
+        }
+    }
+
     @InterceptorBean(Counted.class)
     @Requires(property = "tck.scenario", value = "resolver-registration")
     public static final class CountedInterceptor implements MethodInterceptor<Object, Object> {

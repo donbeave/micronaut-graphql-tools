@@ -1,4 +1,0 @@
-The method has too few arguments, provided: 1, required 2 arg(s): username(example.User user, ID uid)
-  GraphQL coordinate: User.username (line 10, column 3)
-  Mapped class: example.UserResolver
-  Mapped method: username(example.User user, graphql.schema.DataFetchingEnvironment environment)

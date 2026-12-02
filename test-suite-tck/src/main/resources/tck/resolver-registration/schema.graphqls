@@ -35,6 +35,11 @@ type ResolverCoordinateNovel {
   summary: String!
 }
 
+type ResolverCallCountsSnapshot {
+  rootCalls: Int!
+  typeCalls: Int!
+}
+
 extend type Query {
   contractNovel: ResolverContractNovel!
   abstractGreeting: String!
@@ -48,6 +53,7 @@ extend type Query {
   markerBook: ResolverMarkerBook!
   coordinateBook: ResolverCoordinateBook!
   coordinateNovel: ResolverCoordinateNovel!
+  resolverCallCounts: ResolverCallCountsSnapshot!
   stock: String!
 }
 

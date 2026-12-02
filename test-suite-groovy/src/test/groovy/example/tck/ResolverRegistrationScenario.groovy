@@ -133,6 +133,32 @@ class ResolverCallCounts {
     final AtomicInteger typeCalls = new AtomicInteger()
 }
 
+@GraphQLType(name = 'ResolverCallCountsSnapshot')
+class ResolverCallCountsSnapshot {
+    final int rootCalls
+    final int typeCalls
+
+    ResolverCallCountsSnapshot(int rootCalls, int typeCalls) {
+        this.rootCalls = rootCalls
+        this.typeCalls = typeCalls
+    }
+}
+
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'resolver-registration')
+class ResolverCallCountsQueries {
+    private final ResolverCallCounts callCounts
+
+    ResolverCallCountsQueries(ResolverCallCounts callCounts) {
+        this.callCounts = callCounts
+    }
+
+    ResolverCallCountsSnapshot resolverCallCounts() {
+        new ResolverCallCountsSnapshot(callCounts.rootCalls.get(), callCounts.typeCalls.get())
+    }
+}
+
 @Singleton
 @Requires(property = 'tck.scenario', value = 'resolver-registration')
 class ContractQueries implements ContractQuery {

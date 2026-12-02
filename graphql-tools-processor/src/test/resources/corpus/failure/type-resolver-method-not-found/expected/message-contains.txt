@@ -1,2 +1,0 @@
-[field-not-bound] The property or method `username` not found in example.User's type or it resolvers: [example.UserResolver].
-  GraphQL coordinate: User.username (line 10, column 3)

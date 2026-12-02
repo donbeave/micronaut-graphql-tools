@@ -1,4 +1,0 @@
-[argument-mismatch] The method has too many arguments, provided: 2, required 1 arg(s): username(example.User user)
-  GraphQL coordinate: User.username (line 10, column 3)
-  Mapped class: example.UserResolver
-  Mapped method: username(example.User user, java.lang.String uid)
