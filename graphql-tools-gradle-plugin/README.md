@@ -28,6 +28,11 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
 ## Responsibility
 
 - `GraphQLToolsPlugin`: adds the extension, the configurations, one task per spec and the source set wiring.
+  Generated source roots are attached after ordinary `afterEvaluate` actions so that the path guard can capture user roots first.
+  Configuration that needs the destination can read the spec's or generation task's `outputDirectory`. A further callback registered
+  inside an `afterEvaluate` action can run after that capture.
+- `validateGraphQLPaths` and `validate<Spec>GraphQLPaths`: no-output prerequisites that reject overlap in either direction with user
+  roots from any source set, schema and operation directories, and other outputs before Gradle handles generation outputs.
 - `GraphQLToolsExtension`: `graphqlTools { }` with `addRuntimeDependency`, `schemaDirs` and the named specs.
   `codegen { }` creates and configures the spec `main`, which does not exist until a build calls it; `codegen("client") { }` creates or configures another spec, which has its own task
   `generateClientGraphQL` and its own output directory. The task of `main` is `generateGraphQL`.

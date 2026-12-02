@@ -69,30 +69,6 @@ final class PathGuards {
         return result;
     }
 
-    // Descriptions and absolute paths of inputs, source roots and outputs of other specs.
-    static Map<String, String> protectedDirectories(Project project, GraphQLToolsExtension extension, CodegenSpec spec,
-                                                    Map<String, String> sourceRoots) {
-        Map<String, String> result = new LinkedHashMap<>();
-        for (CodegenSpec inputSpec : extension.getCodegenSpecs()) {
-            String scope = inputSpec == spec ? "" : " of the spec '" + inputSpec.getName() + "'";
-            for (File dir : GraphQLToolsPlugin.effectiveSchemaDirs(project, extension, inputSpec).getFiles()) {
-                result.put("the schema directory" + scope + " " + relative(project, dir), path(dir));
-            }
-            for (File dir : inputSpec.getClient().getOperations().getDirs().getFiles()) {
-                result.put("the operation directory" + scope + " " + relative(project, dir), path(dir));
-            }
-        }
-        for (CodegenSpec other : extension.getCodegenSpecs()) {
-            if (other != spec) {
-                result.put("the output directory of the spec '" + other.getName() + "'", path(other.getOutputDirectory().get().getAsFile()));
-                result.put("the resources directory of the spec '" + other.getName() + "'",
-                        path(other.getResourcesDirectory().get().getAsFile()));
-            }
-        }
-        result.putAll(sourceRoots);
-        return result;
-    }
-
     private static void addRoots(Project project, Map<String, String> result, String scope, SourceDirectorySet set) {
         Set<File> dirs;
         try {

@@ -26,14 +26,20 @@ class PathValidationTimingFunctionalSpec extends ClientProjectsFunctionalSpec {
     private static final String SENTINEL = 'class Hand { }\n'
     private static final String OTHER_SCHEMA = 'type Query { keep: String }\n'
     private static final String OTHER_OPERATIONS = 'query Keep { keep }\n'
+    private static final String SOURCE_OUTPUT_GUARD = "The output directory of the spec 'main' (src/main/java) is the source root src/main/java. " +
+            'Set graphqlTools.codegen.outputDirectory to a directory that only the task writes to, for example build/generated/sources/graphqlTools/main.'
+    private static final String TEST_RESOURCES_OUTPUT_GUARD = "The resources directory of the spec 'main' (src/test/resources) is the source root of source set 'test' src/test/resources. " +
+            'Set graphqlTools.codegen.resourcesDirectory to a directory that only the task writes to, for example build/generated/resources/graphqlTools/main.'
+    private static final String CUSTOM_SOURCE_OUTPUT_GUARD = "The output directory of the spec 'main' (src/custom/java) is the source root src/custom/java. " +
+            'Set graphqlTools.codegen.outputDirectory to a directory that only the task writes to, for example build/generated/sources/graphqlTools/main.'
 
-    private String cacheBuild() {
-        kotlinBuild('''
+    private String cacheBuild(String outputProperty) {
+        kotlinBuild("""
             codegen {
                 packageName = "example"
-                outputDirectory = providers.gradleProperty("targetOutput").map { layout.projectDirectory.dir(it) }
+                $outputProperty = providers.gradleProperty("targetOutput").map { layout.projectDirectory.dir(it) }
             }
-        ''')
+        """.stripIndent())
     }
 
     private String standardGroovyBuild(String codegen) {
@@ -129,32 +135,43 @@ class PathValidationTimingFunctionalSpec extends ClientProjectsFunctionalSpec {
         Files.readString(project.resolve(path))
     }
 
-    def "a late protected output path fails before build-cache restoration and preserves the source file"() {
+    @Unroll
+    def "a late protected #outputKind path fails before build-cache restoration and preserves its input on Gradle #gradle"() {
         given:
         settings()
         schema()
-        write('build.gradle.kts', cacheBuild())
+        write('build.gradle.kts', cacheBuild(outputProperty))
 
         when:
-        def first = build(CURRENT, 'generateGraphQL', '-PtargetOutput=build/generated/first')
-        def relocated = build(CURRENT, 'generateGraphQL', '-PtargetOutput=build/generated/relocated')
+        def first = build(gradle, 'generateGraphQL', '-PtargetOutput=build/generated/first')
+        def relocated = build(gradle, 'generateGraphQL', '-PtargetOutput=build/generated/relocated')
 
         then:
         first.task(':generateGraphQL').outcome == TaskOutcome.SUCCESS
         relocated.task(':generateGraphQL').outcome == TaskOutcome.FROM_CACHE
 
         when:
-        write('src/main/java/Hand.java', SENTINEL)
-        def guarded = buildAndFail(CURRENT, 'generateGraphQL', '-PtargetOutput=src/main/java')
+        write(sentinelPath, SENTINEL)
+        def guarded = buildAndFail(gradle, 'generateGraphQL', "-PtargetOutput=$targetOutput")
 
         then:
-        guarded.output.contains('src/main/java')
-        guarded.output.contains('graphqlTools.codegen.outputDirectory')
-        contents('src/main/java/Hand.java') == SENTINEL
+        guarded.output.contains(guardDiagnostic)
+        guarded.output.contains("graphqlTools.codegen.$outputProperty")
+        contents(sentinelPath) == SENTINEL
+
+        where:
+        [gradle, outputKind, outputProperty, targetOutput, sentinelPath, guardDiagnostic] << GRADLE_VERSIONS.collectMany { version ->
+            [
+                    [version, 'source', 'outputDirectory', 'src/main/java', 'src/main/java/Hand.java',
+                     SOURCE_OUTPUT_GUARD],
+                    [version, 'resource', 'resourcesDirectory', 'src/test/resources', 'src/test/resources/keep.txt',
+                     TEST_RESOURCES_OUTPUT_GUARD]
+            ]
+        }
     }
 
     @Unroll
-    def "an output containing another spec's #inputKind directory fails before it is deleted"() {
+    def "an output containing another spec's #inputKind directory fails before it is deleted on Gradle #gradle"() {
         given:
         settings()
         schema()
@@ -174,7 +191,7 @@ class PathValidationTimingFunctionalSpec extends ClientProjectsFunctionalSpec {
         """.stripIndent()))
 
         when:
-        def guarded = buildAndFail(CURRENT, 'generateGraphQL')
+        def guarded = buildAndFail(gradle, 'generateGraphQL')
 
         then:
         guarded.output.contains("the $inputKind directory of the spec 'other'")
@@ -184,20 +201,23 @@ class PathValidationTimingFunctionalSpec extends ClientProjectsFunctionalSpec {
         contents("$operationsDirectory/Keep.graphql") == OTHER_OPERATIONS
 
         where:
-        inputKind  | schemaDirectory                 | operationsDirectory                   | protectedDirectory
-        'schema'    | 'src/fixtures/other/schema' | 'src/outside/operations'        | 'src/fixtures/other/schema'
-        'operation' | 'src/outside/schema'        | 'src/fixtures/other/operations' | 'src/fixtures/other/operations'
+        [gradle, inputKind, schemaDirectory, operationsDirectory, protectedDirectory] << GRADLE_VERSIONS.collectMany { version ->
+            [
+                    [version, 'schema', 'src/fixtures/other/schema', 'src/outside/operations', 'src/fixtures/other/schema'],
+                    [version, 'operation', 'src/outside/schema', 'src/fixtures/other/operations', 'src/fixtures/other/operations']
+            ]
+        }
     }
 
     @Unroll
-    def "a custom source root declared #setup remains protected when it is also generated output"() {
+    def "a custom source root declared #setup remains protected when it is also generated output on Gradle #gradle"() {
         given:
         settings()
         schema()
         write('build.gradle', standardGroovyBuild("codegen { packageName = 'example' }"))
 
         when:
-        def ordinary = build(CURRENT, 'generateGraphQL')
+        def ordinary = build(gradle, 'generateGraphQL')
 
         then:
         ordinary.task(':generateGraphQL').outcome == TaskOutcome.SUCCESS
@@ -205,18 +225,18 @@ class PathValidationTimingFunctionalSpec extends ClientProjectsFunctionalSpec {
         when:
         write('build.gradle', customRootGroovyBuild(beforePlugin))
         write('src/custom/java/Hand.java', SENTINEL)
-        def help = build(CURRENT, 'help', CONFIGURATION_CACHE)
+        def help = build(gradle, 'help', CONFIGURATION_CACHE)
 
         then:
         help.task(':help').outcome == TaskOutcome.SUCCESS
         contents('src/custom/java/Hand.java') == SENTINEL
 
         when:
-        def guarded = buildAndFail(CURRENT, 'generateGraphQL', CONFIGURATION_CACHE)
-        def reused = buildAndFail(CURRENT, 'generateGraphQL', CONFIGURATION_CACHE)
+        def guarded = buildAndFail(gradle, 'generateGraphQL', CONFIGURATION_CACHE)
+        def reused = buildAndFail(gradle, 'generateGraphQL', CONFIGURATION_CACHE)
 
         then:
-        guarded.output.contains('the source root src/custom/java')
+        guarded.output.contains(CUSTOM_SOURCE_OUTPUT_GUARD)
         guarded.output.contains('graphqlTools.codegen.outputDirectory')
         reused.output.contains('Reusing configuration cache')
         !cacheProblems(guarded)
@@ -224,12 +244,16 @@ class PathValidationTimingFunctionalSpec extends ClientProjectsFunctionalSpec {
         contents('src/custom/java/Hand.java') == SENTINEL
 
         where:
-        setup                                   | beforePlugin
-        'before GraphQL plugin application'    | true
-        'after GraphQL plugin application'     | false
+        [setup, beforePlugin, gradle] << GRADLE_VERSIONS.collectMany { version ->
+            [
+                    ['before GraphQL plugin application', true, version],
+                    ['after GraphQL plugin application', false, version]
+            ]
+        }
     }
 
-    def "an output nested under a custom source root fails before its files are deleted"() {
+    @Unroll
+    def "an output nested under a custom source root fails before its files are deleted on Gradle #gradle"() {
         given:
         settings()
         schema()
@@ -237,26 +261,29 @@ class PathValidationTimingFunctionalSpec extends ClientProjectsFunctionalSpec {
         write('src/custom/java/generated/Hand.java', SENTINEL)
 
         when:
-        def guarded = buildAndFail(CURRENT, 'generateGraphQL')
+        def guarded = buildAndFail(gradle, 'generateGraphQL')
 
         then:
         guarded.output.contains('overlaps the source root src/custom/java')
         guarded.output.contains('graphqlTools.codegen.outputDirectory')
         contents('src/custom/java/generated/Hand.java') == SENTINEL
+
+        where:
+        gradle << GRADLE_VERSIONS
     }
 
     @Unroll
-    def "a generated output cannot contain another spec's actual task-level #actualKind output"() {
+    def "a generated output cannot contain another spec's actual task-level #actualKind output on Gradle #gradle"() {
         given:
         settings()
         schema()
         write('build.gradle.kts', siblingActualOverrideBuild(taskProperty))
         write(sentinelPath, SENTINEL)
-        def help = build(CURRENT, 'help', CONFIGURATION_CACHE)
+        def help = build(gradle, 'help', CONFIGURATION_CACHE)
 
         when:
-        def guarded = buildAndFail(CURRENT, 'generateGraphQL', CONFIGURATION_CACHE)
-        def reused = buildAndFail(CURRENT, 'generateGraphQL', CONFIGURATION_CACHE)
+        def guarded = buildAndFail(gradle, 'generateGraphQL', CONFIGURATION_CACHE)
+        def reused = buildAndFail(gradle, 'generateGraphQL', CONFIGURATION_CACHE)
 
         then:
         help.task(':help').outcome == TaskOutcome.SUCCESS
@@ -269,22 +296,133 @@ class PathValidationTimingFunctionalSpec extends ClientProjectsFunctionalSpec {
         contents(sentinelPath) == SENTINEL
 
         where:
-        taskProperty        | actualKind | sentinelPath
-        'outputDirectory'   | 'source'   | 'build/actual/main-output/other/Hand.java'
-        'resourcesDirectory'| 'resource' | 'build/actual/main-output/other/keep.txt'
+        [gradle, taskProperty, actualKind, sentinelPath] << GRADLE_VERSIONS.collectMany { version ->
+            [
+                    [version, 'outputDirectory', 'source', 'build/actual/main-output/other/Hand.java'],
+                    [version, 'resourcesDirectory', 'resource', 'build/actual/main-output/other/keep.txt']
+            ]
+        }
     }
 
-    def "disjoint actual task output overrides remain valid"() {
+    @Unroll
+    def "disjoint actual task output overrides remain valid on Gradle #gradle"() {
         given:
         settings()
         schema()
         write('build.gradle.kts', disjointActualOverridesBuild())
 
         when:
-        def generated = build(CURRENT, 'generateGraphQL')
+        def generated = build(gradle, 'generateGraphQL')
 
         then:
         generated.task(':generateGraphQL').outcome == TaskOutcome.SUCCESS
         !snapshot('build/actual/main/sources').isEmpty()
+
+        where:
+        gradle << GRADLE_VERSIONS
+    }
+
+    @Unroll
+    def "a source root added in a later afterEvaluate callback is guarded before output cleanup on Gradle #gradle"() {
+        given:
+        settings()
+        schema()
+        write('build.gradle.kts', "import io.micronaut.graphql.tools.gradle.GenerateGraphQLTask\n\n" + kotlinBuild() + '''
+            afterEvaluate {
+                val extra = sourceSets.create("extra")
+                extra.java.srcDir("src/extra/java")
+                tasks.named<GenerateGraphQLTask>("generateGraphQL") {
+                    outputDirectory.set(layout.projectDirectory.dir(providers.gradleProperty("targetOutput").get()))
+                }
+            }
+        '''.stripIndent())
+        write('src/extra/java/Hand.java', SENTINEL)
+
+        when:
+        def guarded = buildAndFail(gradle, 'generateGraphQL', '-PtargetOutput=src/extra/java')
+
+        then:
+        guarded.output.contains("The output directory of the spec 'main' (src/extra/java) is the source root of source set 'extra' src/extra/java.")
+        guarded.output.contains('graphqlTools.codegen.outputDirectory')
+        contents('src/extra/java/Hand.java') == SENTINEL
+
+        when:
+        def disjoint = build(gradle, 'generateGraphQL', '-PtargetOutput=build/generated/safe')
+
+        then:
+        disjoint.task(':generateGraphQL').outcome == TaskOutcome.SUCCESS
+        contents('src/extra/java/Hand.java') == SENTINEL
+
+        where:
+        gradle << GRADLE_VERSIONS
+    }
+
+    @Unroll
+    def "a schema directory configured in a later afterEvaluate callback is protected on Gradle #gradle"() {
+        given:
+        settings()
+        write('build/schema-staging/schema/schema.graphqls', OTHER_SCHEMA)
+        write('build.gradle.kts', kotlinBuild() + '''
+            afterEvaluate {
+                graphqlTools.codegen {
+                    outputDirectory.set(layout.buildDirectory.dir("schema-staging"))
+                    schemaDirs.from(layout.buildDirectory.dir("schema-staging/schema"))
+                }
+            }
+        '''.stripIndent())
+
+        when:
+        def guarded = buildAndFail(gradle, 'generateGraphQL')
+
+        then:
+        guarded.output.contains("The output directory of the spec 'main' (build/schema-staging) holds the schema directory build/schema-staging/schema. Set graphqlTools.codegen.outputDirectory to a directory that only the task writes to, for example build/generated/sources/graphqlTools/main.")
+        contents('build/schema-staging/schema/schema.graphqls') == OTHER_SCHEMA
+
+        where:
+        gradle << GRADLE_VERSIONS
+    }
+
+    @Unroll
+    def "a spec created in a later afterEvaluate callback generates and protects its actual output on Gradle #gradle"() {
+        given:
+        settings()
+        schema()
+        write('build.gradle.kts', 'import io.micronaut.graphql.tools.gradle.GenerateGraphQLTask\n\n' + kotlinBuild('''
+            codegen {
+                packageName = "example"
+            }
+        ''') + '''
+            afterEvaluate {
+                graphqlTools.codegen("late") {
+                    packageName.set("example.late")
+                    outputDirectory.set(layout.buildDirectory.dir("declared/late/sources"))
+                    resourcesDirectory.set(layout.buildDirectory.dir("declared/late/resources"))
+                }
+                tasks.named<GenerateGraphQLTask>("generateLateGraphQL") {
+                    outputDirectory.set(layout.buildDirectory.dir("actual/late"))
+                }
+                tasks.named<GenerateGraphQLTask>("generateGraphQL") {
+                    outputDirectory.set(layout.buildDirectory.dir(providers.gradleProperty("mainOutput").getOrElse("safe/main")))
+                }
+            }
+        '''.stripIndent())
+
+        when:
+        def generated = build(gradle, 'generateLateGraphQL')
+
+        then:
+        generated.task(':generateLateGraphQL').outcome in [TaskOutcome.SUCCESS, TaskOutcome.FROM_CACHE]
+        exists('build/actual/late/example/late/model/Book.java')
+
+        when:
+        write('build/actual/late/Hand.java', SENTINEL)
+        def guarded = buildAndFail(gradle, 'generateGraphQL', '-PmainOutput=actual')
+
+        then:
+        guarded.output.contains("The output directory of the spec 'main' (build/actual) overlaps the actual source output directory of the spec 'late' (build/actual/late). Set graphqlTools.codegen.outputDirectory to a directory that only the task writes to, for example build/generated/sources/graphqlTools/main.")
+        contents('build/actual/late/Hand.java') == SENTINEL
+
+        where:
+        gradle << GRADLE_VERSIONS
     }
 }
