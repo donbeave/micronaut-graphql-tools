@@ -1,0 +1,9 @@
+{
+  "data": { "stockCustomPath": null },
+  "errors": [{
+    "message": "Custom",
+    "locations": [{ "line": 7, "column": 8 }],
+    "path": ["custom", 0],
+    "extensions": { "service": "catalog", "classification": "DataFetchingException" }
+  }]
+}

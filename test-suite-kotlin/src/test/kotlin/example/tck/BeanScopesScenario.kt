@@ -23,7 +23,8 @@ import io.micronaut.runtime.http.scope.RequestScope
 import jakarta.inject.Singleton
 import java.util.concurrent.atomic.AtomicInteger
 
-// The fixtures of the TCK scenario `bean-scopes`: a resolver is a singleton, and the beans it uses keep their own scope.
+// The fixtures of the TCK scenario `bean-scopes`: singleton and prototype resolvers, and beans whose scope is independent
+// of the resolver that uses them.
 
 @Singleton
 @Requires(property = "tck.scenario", value = "bean-scopes")
@@ -31,6 +32,20 @@ open class IdSequence {
     private val next = AtomicInteger()
 
     fun next(): Int = next.incrementAndGet()
+}
+
+@Singleton
+@Requires(property = "tck.scenario", value = "bean-scopes")
+class ResolverIds {
+    private val prototypeResolvers = AtomicInteger()
+    private val modelResolvers = AtomicInteger()
+    private val requestResolvers = AtomicInteger()
+
+    fun nextPrototypeResolver(): Int = prototypeResolvers.incrementAndGet()
+
+    fun nextModelResolver(): Int = modelResolvers.incrementAndGet()
+
+    fun nextRequestResolver(): Int = requestResolvers.incrementAndGet()
 }
 
 // tag::scopes[]
@@ -67,4 +82,38 @@ class BeanScopesQueries(
     fun injectedPrototypeId(): Int = injected.id
 
     fun freshPrototypeId(): Int = tickets.get().id
+
+    fun scopeBook(): ScopeBook = ScopeBook()
+}
+
+@Prototype
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "bean-scopes")
+class PrototypeResolver(ids: ResolverIds) {
+    private val id = ids.nextPrototypeResolver()
+
+    fun prototypeResolverId(): Int = id
+}
+
+@RequestScope
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "bean-scopes")
+open class RequestResolver(ids: ResolverIds) {
+    private val id = ids.nextRequestResolver()
+
+    open fun requestResolverId(): Int = id
+}
+
+@GraphQLType
+class ScopeBook {
+    val id: Int = 1
+}
+
+@Prototype
+@GraphQLTypeResolver(ScopeBook::class)
+@Requires(property = "tck.scenario", value = "bean-scopes")
+class ScopeBookResolver(ids: ResolverIds) {
+    private val id = ids.nextModelResolver()
+
+    fun edition(book: ScopeBook): Int = id
 }

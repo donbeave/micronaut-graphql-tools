@@ -27,6 +27,8 @@ sealed-types
 contributor-loader
 disconnect
 customizer
+directives
+runtime-wiring
 http-access
 security
 unreturned-interface-resolver

@@ -54,22 +54,6 @@ type Book {
 }
 """
 
-    void "a prototype resolver is a new instance for every call and a singleton resolver is one instance"() {
-        given:
-        startContext(SCHEMA, SPEC_NAME)
-
-        when:
-        def first = executeQuery('{ single fresh book { id edition } }')
-        def second = executeQuery('{ single fresh book { id edition } }')
-
-        then:
-        first.errors.isEmpty()
-        second.errors.isEmpty()
-        first.data.single == second.data.single
-        first.data.fresh != second.data.fresh
-        first.data.book.edition != second.data.book.edition
-    }
-
     void "a second schema build binds the same fields as the first"() {
         given:
         startContext(SCHEMA, SPEC_NAME)
@@ -90,7 +74,7 @@ type Book {
         result.errors.isEmpty()
     }
 
-    void "a refreshable resolver follows the refresh, a request-scoped resolver needs a request"() {
+    void "a refreshable resolver follows a refresh"() {
         given:
         startContext(SCHEMA, SPEC_NAME, ['micronaut.graphql.tools.errors.details': true])
 
@@ -98,10 +82,19 @@ type Book {
         def before = executeQuery('{ refreshable }').data.refreshable
         applicationContext.publishEvent(new RefreshEvent())
         def after = executeQuery('{ refreshable }').data.refreshable
-        def request = executeQuery('{ requestScoped }')
 
         then:
         before != after
+    }
+
+    void "a request-scoped resolver needs an active request"() {
+        given:
+        startContext(SCHEMA, SPEC_NAME, ['micronaut.graphql.tools.errors.details': true])
+
+        when:
+        def request = executeQuery('{ requestScoped }')
+
+        then:
         request.errors.size() == 1
         request.errors[0].message.contains('No request present')
     }

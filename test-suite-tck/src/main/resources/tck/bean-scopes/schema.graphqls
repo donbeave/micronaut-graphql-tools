@@ -4,4 +4,12 @@ extend type Query {
   requestScopedCount: Int!
   injectedPrototypeId: Int!
   freshPrototypeId: Int!
+  prototypeResolverId: Int!
+  requestResolverId: Int!
+  scopeBook: ScopeBook!
+}
+
+type ScopeBook {
+  id: Int!
+  edition: Int!
 }
