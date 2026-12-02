@@ -21,6 +21,7 @@ dependencies {
     testImplementation(mn.micronaut.inject.java)
     testImplementation(mn.micronaut.http.client)
     testImplementation(mn.micronaut.http.server.netty)
+    testImplementation(mn.micronaut.websocket)
     testImplementation(mn.reactor)
     testImplementation(libs.micronaut.reactor)
     testImplementation(mn.micronaut.retry)
