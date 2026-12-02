@@ -36,6 +36,9 @@ type Subscription {
   failingMapped: Tick!
   # emits one event whose field "broken" fails
   brokenEvent: Tick!
+  tickNumbers: Int!
+  asyncNames: String
+  wrappedTick: Tick
 }
 
 # The fields of an event say where and in what context it is resolved.
@@ -48,4 +51,5 @@ type Tick {
   echo: String
   echoAgain: String
   broken: String
+  eventLabel: String!
 }
