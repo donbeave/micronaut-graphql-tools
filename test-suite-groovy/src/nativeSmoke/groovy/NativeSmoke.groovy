@@ -38,7 +38,7 @@ Process process = new ProcessBuilder(executable.absolutePath)
         .start()
 
 HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
-HttpServer cookieServer = HttpServer.create()
+HttpServer cookieServer = null
 
 Map<String, Object> post(HttpClient http, int port, String query, Map<String, Object> variables = [:], String user = null) {
     HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:$port/graphql"))
@@ -135,14 +135,16 @@ try {
 
     println "Native smoke test passed: 7 scenarios against ${executable.name} on port $port"
 
-    cookieServer.bind(new InetSocketAddress('localhost', 0), 0)
+    cookieServer = HttpServer.create(new InetSocketAddress('localhost', 0), 0)
     cookieServer.createContext('/graphql') { exchange ->
-        String cookie = exchange.requestHeaders.getFirst('Cookie')
-        byte[] body = JsonOutput.toJson([data: [cookie: cookie]]).getBytes(StandardCharsets.UTF_8)
-        exchange.responseHeaders.add('Content-Type', 'application/json')
-        exchange.requestHeaders.get('X-Test-Set-Cookie')?.each { exchange.responseHeaders.add('Set-Cookie', it) }
-        exchange.sendResponseHeaders(200, body.length)
-        exchange.withCloseable { it.responseBody.write(body) }
+        exchange.withCloseable {
+            String cookie = exchange.requestHeaders.getFirst('Cookie')
+            byte[] body = JsonOutput.toJson([data: [cookie: cookie]]).getBytes(StandardCharsets.UTF_8)
+            exchange.responseHeaders.add('Content-Type', 'application/json')
+            exchange.requestHeaders.get('X-Test-Set-Cookie')?.each { exchange.responseHeaders.add('Set-Cookie', it) }
+            exchange.sendResponseHeaders(200, body.length)
+            exchange.responseBody.write(body)
+        }
     }
     cookieServer.start()
     File clientLog = File.createTempFile('client-smoke', '.log')
@@ -161,7 +163,7 @@ try {
     assert client.exitValue() == 0: "The native client smoke test exited with ${client.exitValue()}"
     assert clientOutput.contains('Client smoke test passed: 13 scenarios'): "The native client smoke test did not report its scenarios"
 } finally {
-    cookieServer.stop(0)
+    cookieServer?.stop(0)
     process.destroy()
     if (!process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
         process.destroyForcibly()
