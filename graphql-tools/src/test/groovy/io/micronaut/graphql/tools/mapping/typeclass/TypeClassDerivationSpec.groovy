@@ -31,6 +31,7 @@ import io.micronaut.graphql.tools.customizer.GraphQLSchemaMappingDictionaryCusto
 import io.micronaut.graphql.tools.exceptions.SchemaBindingException
 import io.micronaut.graphql.tools.generated.GraphQLGeneratedBindings
 import io.micronaut.graphql.tools.internal.wiring.GraphQLSpecifiedDirectives
+import io.micronaut.graphql.tools.manifest.BindingManifest
 import jakarta.inject.Singleton
 
 import java.util.function.Predicate
@@ -85,9 +86,11 @@ type $second {
         def indexed = queryData(schema('NamedResult', 'Gamma', 'Delta'), 'named', query('Gamma', 'Delta'), 'named')
 
         then:
-        ordinary.results*.__typename == ['Gamma', 'Delta']
-        ordinary.results*.title == ['gamma', 'delta']
-        indexed == ordinary
+        ordinary.data.results*.__typename == ['Gamma', 'Delta']
+        ordinary.data.results*.title == ['gamma', 'delta']
+        indexed.generatedBindings.any { it.startsWith('NamedResult -> union ;') }
+        !indexed.selectedBindings.any { it.startsWith('NamedResult -> union ;') }
+        indexed.data == ordinary.data
     }
 
     void "a matching generated union index preserves an ambiguous named member"() {
@@ -234,7 +237,12 @@ type Nu implements SealedNode {
         startContext(schema, SPEC_NAME, config)
         try {
             assert applicationContext.getBeansOfType(GraphQLGeneratedBindings).size() == (index == null ? 0 : 1)
-            return executeQuery(query).data
+            def result = executeQuery(query)
+            return [
+                    data: result.data,
+                    generatedBindings: applicationContext.getBean(BindingManifest).generatedBindingsProjection,
+                    selectedBindings: applicationContext.getBean(BindingManifest).selectedGeneratedBindingsProjection
+            ]
         } finally {
             applicationContext.close()
             applicationContext = null
