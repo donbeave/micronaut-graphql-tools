@@ -98,6 +98,19 @@ public final class Container {
         compilation.errors.empty
     }
 
+    def "a scalar mapped to a lowercase class gets a codec bean that extends the lowercase user codec"() {
+        given:
+        def schema = 'scalar Date\ntype Query { born: Date }\n'
+        def operation = 'query Born { born }\n'
+
+        when:
+        def custom = generateClient(schema, operation, Options.builder().mode(Mode.CLIENT).packageName('com.example')
+                .typeMappings([Date: 'com.example.date']).scalarCodecs([Date: 'com.example.dateCodec']).build())
+
+        then:
+        custom.find { it.path().endsWith('DateWire.java') }.content().contains('extends dateCodec')
+    }
+
     private List<GeneratedFile> generate(String type, String resolverField) {
         String schema = "type Query { book: ${type}! }\ntype ${type} { title: String! }\n"
         def options = Options.builder().packageName('com.example').resolverFields([resolverField]).build()
