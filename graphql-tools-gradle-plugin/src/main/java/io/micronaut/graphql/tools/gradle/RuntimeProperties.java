@@ -19,22 +19,22 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
 
-/** Captures application runtime properties while excluding properties owned by the build process. */
+/** Captures the Micronaut application properties of the build process; no other build process property reaches the application. */
 final class RuntimeProperties {
+
+    private static final String PREFIX = "micronaut.";
 
     private RuntimeProperties() {
     }
 
     static Map<String, Object> current() {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        Properties processProperties = System.getProperties();
-        processProperties.stringPropertyNames().stream().filter(name -> !buildProperty(name)).sorted()
-                .forEach(name -> properties.put(name, processProperties.getProperty(name)));
-        return properties;
+        return from(System.getProperties());
     }
 
-    private static boolean buildProperty(String name) {
-        return name.startsWith("java.") || name.startsWith("jdk.") || name.startsWith("sun.")
-                || name.startsWith("org.gradle.") || name.startsWith("gradle.") || name.equals("user.dir");
+    static Map<String, Object> from(Properties processProperties) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        processProperties.stringPropertyNames().stream().filter(name -> name.startsWith(PREFIX)).sorted()
+                .forEach(name -> properties.put(name, processProperties.getProperty(name)));
+        return properties;
     }
 }

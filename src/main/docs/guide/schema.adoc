@@ -22,6 +22,8 @@ The Maven plugin provides the `export-schema` goal in the `process-classes` phas
 the JVM when the compiler uses a toolchain that differs from Maven's active JDK toolchain. By default, the goal uses the active
 Maven JDK toolchain, then falls back to the JVM running Maven.
 
+The Gradle tasks (this one and the post-compile verification) pass only the build JVM system properties that start with `micronaut.`, such as `-Dmicronaut.environments=prod`, to the application JVM, so credentials and other build settings never reach application code. Other application settings reach it through environment variables. The Maven goals pass every Maven user property (`-D` on the command line).
+
 The Gradle preparation task and Maven goal remove the previous schema and introspection files before starting the exporter.
 Failures before that cleanup starts, such as Gradle configuration or compilation, Maven compilation or runtime classpath
 resolution, or an earlier Maven phase, can leave files from the previous export. A successful current export is the signal that
