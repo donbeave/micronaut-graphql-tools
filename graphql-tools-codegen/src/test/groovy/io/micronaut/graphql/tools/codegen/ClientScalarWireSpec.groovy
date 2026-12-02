@@ -227,7 +227,7 @@ class ClientScalarWireSpec extends Specification {
     def "a Long with the number form writes the exact JSON number where the preset writes a string beyond 2^53 - 1"() {
         given:
         def files = generate('com.example.number', [Decimal: 'java.math.BigDecimal', Big: 'java.lang.Long', Moment: 'java.time.Instant'], [Big: 'NUMBER'])
-        def numbers = ClientCompilation.checked(Files.createTempDirectory('client-scalars-number'), files, [:], FIXTURE)
+        def numbers = ClientCompilation.checked(dir, files, [:], FIXTURE)
         assert numbers.success, numbers.toString()
         def loader = numbers.isolated()
         def inputValue = loader.loadClass('io.micronaut.graphql.tools.client.InputValue')
