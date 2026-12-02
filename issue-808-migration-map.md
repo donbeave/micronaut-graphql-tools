@@ -40,4 +40,4 @@ Combined scoped command: `./gradlew :micronaut-graphql-tools:test --tests 'io.mi
 
 Post-retirement retained-spec command: `./gradlew :micronaut-graphql-tools:test --tests 'io.micronaut.graphql.tools.mapping.input.*Spec' --no-daemon --max-workers=2 --console=plain`.
 
-The input and enum corpus cases use the S9 runner's `message-contains` assertion contract; the current master base does not include that runner yet. Current independent TCK changes touch the `arguments`, new `arguments-sdl-reordered`, `enums`, and `input-errors` scenarios and their three language fixtures. No scalar TCK, abstract-type TCK, or shared build file changes are included.
+The input and enum corpus cases use the #804 corpus runner's `message-contains` assertion contract; the current master base does not include that runner yet. Current independent TCK changes touch the `arguments`, new `arguments-sdl-reordered`, `enums`, and `input-errors` scenarios and their three language fixtures. No scalar TCK, abstract-type TCK, or shared build file changes are included.
