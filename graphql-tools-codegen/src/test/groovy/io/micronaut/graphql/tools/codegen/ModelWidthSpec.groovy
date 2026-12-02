@@ -21,7 +21,6 @@ import spock.lang.Specification
 import spock.lang.TempDir
 import spock.lang.Unroll
 
-import static org.junit.jupiter.api.Assertions.assertThrows
 
 import java.nio.file.Files
 import java.nio.file.Path
@@ -47,8 +46,11 @@ class ModelWidthSpec extends Specification {
 
         then:
         if (!oversized.files().isEmpty()) {
-            assertThrows(ClassFormatError) {
+            try {
                 new KotlinInMemoryCompiler().assertLoads(oversized.files(), 'com.example.model.W')
+                assert false: 'oversized data class should not load'
+            } catch (ClassFormatError expected) {
+                // The pre-fix generator emits a class rejected by the JVM.
             }
         }
         oversized.diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
@@ -64,8 +66,11 @@ class ModelWidthSpec extends Specification {
 
         then:
         if (!oversized.files().isEmpty()) {
-            assertThrows(ClassFormatError) {
+            try {
                 new KotlinInMemoryCompiler().assertLoads(oversized.files(), 'com.example.model.W')
+                assert false: 'oversized data class should not load'
+            } catch (ClassFormatError expected) {
+                // The pre-fix generator emits a class rejected by the JVM.
             }
         }
         oversized.diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
