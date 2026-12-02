@@ -59,10 +59,12 @@ import io.micronaut.graphql.tools.client.annotation.GraphQLClient
 import io.micronaut.context.ApplicationContext
 import io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException
 import io.micronaut.graphql.tools.client.internal.GeneratorVersionGuard
+import io.micronaut.http.MutableHttpRequest
 import io.micronaut.serde.annotation.Serdeable
 import jakarta.inject.Singleton
 
 import java.time.Instant
+import java.util.function.Consumer
 
 /**
  * The scenarios of the native client smoke test: the query, mutation, union, error and scalar cases of the client tests, on the
@@ -273,10 +275,10 @@ class SmokeScenarios {
 
         GraphQLSession session = cookieClient.newSession()
         GraphQLRequest<Map<String, Object>> cookie = GraphQLRequest.builder().document('{ cookie }').build()
-        session.executeBlocking(cookie) { it.header('X-Test-Set-Cookie', 'a=1') }
-        session.executeBlocking(cookie) { it.header('X-Test-Set-Cookie', 'b=2') }
-        session.executeBlocking(cookie) { it.header('X-Test-Set-Cookie', 'big=12345') }
-        Map<String, Object> beforeEviction = session.executeBlocking(cookie) { it.header('X-Test-Set-Cookie', 'c=3') }.dataOrThrow()
+        session.executeBlocking(cookie, new CookieHeader('a=1'))
+        session.executeBlocking(cookie, new CookieHeader('b=2'))
+        session.executeBlocking(cookie, new CookieHeader('big=12345'))
+        Map<String, Object> beforeEviction = session.executeBlocking(cookie, new CookieHeader('c=3')).dataOrThrow()
         expect('an oversized cookie leaves existing cookies intact', beforeEviction.get('cookie'), 'a=1; b=2')
         expect('a new cookie evicts the oldest', session.executeBlocking(cookie).dataOrThrow().get('cookie'), 'b=2; c=3')
     }
@@ -289,6 +291,19 @@ class SmokeScenarios {
     private void expect(String scenario, Object actual, Object expected) {
         if (!Objects.equals(actual, expected)) {
             throw new IllegalStateException("${scenario}: expected <${expected}> but was <${actual}>")
+        }
+    }
+
+    private static final class CookieHeader implements Consumer<MutableHttpRequest<?>> {
+        private final String value
+
+        CookieHeader(String value) {
+            this.value = value
+        }
+
+        @Override
+        void accept(MutableHttpRequest<?> request) {
+            request.header('X-Test-Set-Cookie', value)
         }
     }
 }
