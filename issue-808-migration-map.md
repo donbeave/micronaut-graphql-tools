@@ -1,6 +1,6 @@
 # Issue #808 migration map (working)
 
-Baseline: 16 Groovy specs, 97 feature methods, and 98 executions (one shared-class omission feature has two data rows). After the verified TCK retirements below, 13 specs retain 50 feature methods and 51 executions. The shared-class omission feature still has its two data rows.
+Baseline: 16 Groovy specs, 97 feature methods, and 98 executions (one shared-class omission feature has two data rows). The scoped check at `3003d4263` verified 13 specs, 50 feature methods, and 51 executions. The current unverified consolidation leaves 13 specs, 49 feature methods, and 50 executions; the shared-class omission feature still has its two data rows. Retain both `RecordInputSpec` features until the two new constructor TCK cases pass on Java, Kotlin, and Groovy.
 
 | Spec | Features before → after | Destination or reason to keep |
 | --- | ---: | --- |
@@ -12,15 +12,15 @@ Baseline: 16 Groovy specs, 97 feature methods, and 98 executions (one shared-cla
 | `InputMethodNotFoundSpec` | 1 | New all-language `corpus/input/missing-input-property` reproduces the missing input member at its exact coordinate and checks the diagnostic message. |
 | `InputNotIntrospectedClassAsInputValueSpec` | 1 | New all-language `corpus/input/nested-class-not-introspected` reproduces the nested input class failure and its parent field path. |
 | `InputObjectConversionSpec` | 3 | Scalar input-object success: #810's `scalar-mappings` TCK. Read-only field: existing `corpus/input/field-not-settable`. Keep the Jackson-configuration-independence check in Spock as a configuration boundary assertion. |
-| `InputPropertiesSpec` | 10 | Missing property, unmapped property, and non-settable failures: existing `corpus/input/{missing-property,unmapped-input-property,field-not-settable}` plus new `missing-input-property`; exact list/nested/ArgumentValue/type-resolver shapes remain to be checked against corpus coverage. Success: existing TCK input-object cases and new generic collection/shared-class cases. Keep direct warning/manifest and Jackson-annotation behavior checks in Spock. |
+| `InputPropertiesSpec` | 10 → 9 | Missing property, unmapped property, and non-settable failures: existing `corpus/input/{missing-property,unmapped-input-property,field-not-settable}` plus new `missing-input-property`; exact list/nested/ArgumentValue/type-resolver shapes remain to be checked against corpus coverage. The explicit `unmapped-input-property=ignore` response assertion is consolidated into `InputStrictModeSpec` with the same fixture, configuration, and query. Keep the Jackson-annotation and computed-getter behavior checks in Spock. |
 | `InputSharedClassSpec` | 3 | Success: new TCK `arguments/shared-input-class-subsets`; uncovered property: existing `corpus/input/shared-class-uncovered`; excluded server property: existing `corpus/input/ignored-property` and new TCK `arguments/excluded-input-property`. Repeated use of an un-introspected shared class is covered by the now all-language `corpus/input/shared-class-not-introspected`. Keep the direct manifest-diagnostics assertion in Spock. |
 | `InputStrictModeSpec` | 11 → 8 | Keep strictness, nullable-primitive, log, manifest, and strict-false checks. Successful non-null primitive, TypeConverter, and immutable-constructor cases moved to the TCK as listed below. |
-| `RecordInputSpec` | 2 | Constructor TCK cases overlap the ordinary constructor/setter mapping. Retain these rows for Java record explicit-null and wrapped nested-record variable states in direct and list positions; this batch does not cover those combinations. |
+| `RecordInputSpec` | 2 | Retain both rows pending a passing three-language gate for `arguments/inputs-constructor-nullable-component` and `arguments/inputs-constructor-nested-variable`. These cases cover ordinary nullable record-component value/omission/null and the same wrapped `Part` variable in a direct field and a list; the existing nested-constructor scenario covers literal presence states. |
 | `SerdeInputMutationSpec` | 1 | Keep in Spock: it explicitly verifies the module test classpath has no Jackson databind and then exercises a Serde-backed mutation; generic input mutation execution is covered by the TCK. |
 
 ## Verified legacy-row retirements
 
-The scoped Java/Kotlin/Groovy TCK command below passed at HEAD `bae86ed0b20c802a31170fca9182c8d5b352beaf`: each suite reported 36 tests, 0 failures, and 0 errors. The deletions remove 47 feature methods and 47 executions; corpus-dependent and direct manifest/API assertions remain.
+The scoped Java/Kotlin/Groovy TCK command below passed at HEAD `bae86ed0b20c802a31170fca9182c8d5b352beaf`: each suite reported 36 tests, 0 failures, and 0 errors. After the first retirements and explicit-null `Int` addition, the combined scoped check passed on rebased HEAD `3003d4263b576b6e7310616108f01a41efa02327`: all 13 input specs ran 51 invocations (0 skipped/failures/errors; 4.861s summed XML suite time), Java/Kotlin/Groovy each ran 36 TCK tests, and `JsonDiffTest` ran 5 tests (all with 0 skipped/failures/errors). Gradle exited 0 in 2m23s. This historical receipt predates the local consolidation and two new constructor cases.
 
 | Legacy spec | Retired features (before → after) | Verified TCK replacement |
 | --- | ---: | --- |
@@ -33,6 +33,8 @@ The scoped Java/Kotlin/Groovy TCK command below passed at HEAD `bae86ed0b20c802a
 | `InputRecursionSpec` | 2 (2 → 0) | `arguments/{recursive-inputs-node-first,recursive-inputs-edge-first}`. |
 | `InputStrictModeSpec` | 3 (11 → 8) | `arguments/scalars-literals` covers the non-null primitive `Int` resolver argument; `arguments/conversion-service-input` covers TypeConverter conversion; `arguments/inputs-constructor` covers the immutable input constructor. `arguments/constructor-and-setters` separately covers constructor-bound `ArgumentValue` beside a setter-bound note. |
 
-Scoped command: `./gradlew :test-suite-java:test --tests example.tck.GraphQLToolsTckTest :test-suite-kotlin:test --tests example.tck.GraphQLToolsTckTest :test-suite-groovy:test --tests example.tck.GraphQLToolsTckSpec --no-daemon --max-workers=2 --console=plain`.
+The `InputPropertiesSpec` ignore-mode success row (10 → 9) is consolidated into the retained `InputStrictModeSpec` test with the same fixture, configuration, and query, plus the response assertion. The new nullable-component and nested-variable constructor TCK cases have been added but are not yet verified; keep both `RecordInputSpec` rows until their three-language run passes.
+
+Combined scoped command: `./gradlew :micronaut-graphql-tools:test --tests 'io.micronaut.graphql.tools.mapping.input.*Spec' :test-suite-tck:test --tests io.micronaut.graphql.tools.tck.JsonDiffTest :test-suite-java:test --tests example.tck.GraphQLToolsTckTest :test-suite-kotlin:test --tests example.tck.GraphQLToolsTckTest :test-suite-groovy:test --tests example.tck.GraphQLToolsTckSpec --no-daemon --max-workers=2 --console=plain`.
 
 The input and enum corpus cases use the S9 runner's `message-contains` assertion contract; the current master base does not include that runner yet. Current independent TCK changes touch the `arguments`, new `arguments-sdl-reordered`, `enums`, and `input-errors` scenarios and their three language fixtures. No scalar TCK, abstract-type TCK, or shared build file changes are included.

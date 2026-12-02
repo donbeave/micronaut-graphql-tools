@@ -141,6 +141,7 @@ input LineInput {
 
         then:
         result.errors.isEmpty()
+        result.data.basket == 'jane: a x 2 (legacyCode=none, giftWrap=false)'
         applicationContext.getBean(BindingManifest).diagnostics.isEmpty()
         appender.list.findAll { it.level == Level.WARN }.isEmpty()
     }
