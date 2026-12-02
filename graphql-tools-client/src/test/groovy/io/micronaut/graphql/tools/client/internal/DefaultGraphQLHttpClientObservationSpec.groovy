@@ -38,10 +38,12 @@ import spock.lang.Unroll
 
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
 
 class DefaultGraphQLHttpClientObservationSpec extends Specification {
@@ -163,6 +165,94 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         completion << ['value', 'timeout']
     }
 
+    void "a synchronous completion callback does not hold the call monitor"() {
+        given:
+        def observer = new RecordingObserver()
+        def publisher = new DelayedPublisher()
+        def transport = Mock(HttpClient)
+        1 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> publisher
+        def client = client(transport, observer)
+
+        when:
+        CompletableFuture<?> future = client.executeAsync(request('Lookup', OperationType.QUERY))
+        def callbackEntered = new CountDownLatch(1)
+        def cancelStarted = new CountDownLatch(1)
+        def cancelResult = new CompletableFuture<Boolean>()
+        def callbackFailure = new AtomicReference<Throwable>()
+        def cancelThread = new Thread({
+            cancelStarted.countDown()
+            cancelResult.complete(future.cancel(false))
+        }, 'graphql-client-terminal-cancel')
+        cancelThread.daemon = true
+        future.whenComplete { result, failure ->
+            callbackEntered.countDown()
+            cancelThread.start()
+            try {
+                if (!cancelStarted.await(2, TimeUnit.SECONDS)) {
+                    throw new TimeoutException('the cancellation thread did not start')
+                }
+                if (cancelResult.get(2, TimeUnit.SECONDS)) {
+                    callbackFailure.set(new AssertionError('cancelling an already-completed call returned true'))
+                }
+            } catch (Throwable e) {
+                callbackFailure.set(e)
+            }
+        }
+        try {
+            publisher.respond()
+        } finally {
+            cancelThread.join(2_000)
+        }
+
+        then:
+        callbackEntered.getCount() == 0
+        callbackFailure.get() == null
+        cancelResult.get(1, TimeUnit.SECONDS) == false
+        future.get(1, TimeUnit.SECONDS).data() == [a: 1]
+        observer.outcomes == [ClientRequestOutcome.SUCCESS]
+        !cancelThread.isAlive()
+    }
+
+    void "an observer cannot cancel a successful transport result from its end hook"() {
+        given:
+        def observer = new ReentrantCancellationObserver()
+        def publisher = new DelayedPublisher()
+        def transport = Mock(HttpClient)
+        1 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> publisher
+        def client = client(transport, observer)
+
+        when:
+        CompletableFuture<?> future = client.executeAsync(request('Lookup', OperationType.QUERY))
+        observer.future = future
+        publisher.respond()
+
+        then:
+        !observer.cancellationAccepted
+        future.get(1, TimeUnit.SECONDS).data() == [a: 1]
+        observer.outcomes == [ClientRequestOutcome.SUCCESS]
+    }
+
+    void "repeated cancellation retains CompletableFuture semantics and ends the observation once"() {
+        given:
+        def observer = new RecordingObserver()
+        def publisher = new DelayedPublisher()
+        def transport = Mock(HttpClient)
+        1 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> publisher
+        def client = client(transport, observer)
+
+        when:
+        CompletableFuture<?> future = client.executeAsync(request('Lookup', OperationType.QUERY))
+        boolean firstCancellation = future.cancel(false)
+        boolean secondCancellation = future.cancel(false)
+        publisher.respond()
+
+        then:
+        firstCancellation
+        secondCancellation
+        future.isCancelled()
+        observer.outcomes == [ClientRequestOutcome.ERROR]
+    }
+
     @Unroll
     void "a session stores cookies from a late #responseKind response"() {
         given:
@@ -214,6 +304,24 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         @Override
         void end(Object token, String operationName, OperationType operationType, ClientRequestOutcome outcome) {
             outcomes.add(outcome)
+        }
+    }
+
+    private static final class ReentrantCancellationObserver implements ClientRequestObserver {
+
+        CompletableFuture<?> future
+        boolean cancellationAccepted
+        final List<ClientRequestOutcome> outcomes = []
+
+        @Override
+        Object start(String operationName, OperationType operationType) {
+            new Object()
+        }
+
+        @Override
+        void end(Object token, String operationName, OperationType operationType, ClientRequestOutcome outcome) {
+            outcomes.add(outcome)
+            cancellationAccepted = future.cancel(false)
         }
     }
 
