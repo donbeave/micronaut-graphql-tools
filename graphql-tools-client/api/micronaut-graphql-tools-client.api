@@ -248,6 +248,12 @@ public class io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionExc
   public static final java.lang.String CODE = "subscription-closed";
 }
 
+public final class io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException extends io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException {
+  public io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException(int);
+  public static final int CLOSE_CODE = 1008;
+  public static final java.lang.String CODE = "subscription-overflow";
+}
+
 public class io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException extends io.micronaut.graphql.tools.client.exceptions.GraphQLClientException {
   public boolean isTimeout();
   public int getStatus();

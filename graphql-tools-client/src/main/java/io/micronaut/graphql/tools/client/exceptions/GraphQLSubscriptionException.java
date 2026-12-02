@@ -18,11 +18,12 @@ package io.micronaut.graphql.tools.client.exceptions;
 import io.micronaut.core.annotation.Nullable;
 
 /**
- * A subscription failed below GraphQL: the server closed the WebSocket with a close code that is not a normal end, or the protocol
- * of the connection broke. {@link #getCloseCode()} is the close code that the server sent, for example {@code 4400},
- * {@code 4401}, {@code 4408}, {@code 4409} or {@code 4429} of {@code graphql-transport-ws}, and {@link #NO_CLOSE_CODE} when the
- * failure did not come from a close frame. Its subclasses name the failures that a caller tells apart: a rejected connection, an
- * acknowledgement that never came and a server that speaks another subprotocol.
+ * A subscription failed below GraphQL: the server closed the WebSocket with an abnormal close code, the client closed it for a local
+ * failure, or the protocol broke. {@link #getCloseCode()} is the close code received from the server or sent by the client in response
+ * to a local failure, for example {@code 1008} for a local policy violation, and {@link #NO_CLOSE_CODE} when no close code is associated
+ * with the failure.
+ * Its subclasses name the failures that a caller tells apart: a rejected connection, an acknowledgement that never came and a server
+ * that speaks another subprotocol.
  *
  * @since 1.0.0
  */
@@ -31,7 +32,7 @@ public class GraphQLSubscriptionException extends GraphQLClientException {
     /** The code of a connection that the server closed with a code that is not a normal end. */
     public static final String CODE = "subscription-closed";
 
-    /** The value of {@link #getCloseCode()} when the failure did not come from a close frame. */
+    /** The value of {@link #getCloseCode()} when no close code is associated with the failure. */
     public static final int NO_CLOSE_CODE = -1;
 
     private static final long serialVersionUID = 1L;
@@ -68,7 +69,7 @@ public class GraphQLSubscriptionException extends GraphQLClientException {
     /**
      * Returns the close code of the WebSocket.
      *
-     * @return the close code, or {@link #NO_CLOSE_CODE} when the failure did not come from a close frame
+     * @return the close code, or {@link #NO_CLOSE_CODE} when none is associated with the failure
      */
     public int getCloseCode() {
         return closeCode;

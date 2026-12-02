@@ -15,6 +15,7 @@
  */
 package example.client;
 
+import io.micronaut.context.annotation.Property;
 import io.micronaut.graphql.tools.client.GraphQLRequest;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
 import io.micronaut.graphql.tools.client.GraphQLWebSocketClient;
@@ -23,26 +24,35 @@ import io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionRejectedExc
 import io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionTimeoutException;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLSubprotocolException;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException;
+import io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException;
 import io.micronaut.serde.annotation.Serdeable;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
+import org.reactivestreams.Subscriber;
+import org.reactivestreams.Subscription;
 import reactor.core.publisher.Flux;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // the JDK HTTP client has no WebSocket support
 @DisabledIfSystemProperty(named = "graphql.test.http-client", matches = "jdk")
 @MicronautTest
+@Property(name = "micronaut.graphql.tools.client.subscriptions.max-pending-results", value = "2")
 class SubscriptionClientTest {
 
     // tag::models[]
@@ -145,6 +155,54 @@ class SubscriptionClientTest {
         SubscriptionServer.Connection connection = SubscriptionServer.connection(label);
         assertEquals(1000, connection.closed.get(WAIT.toSeconds(), TimeUnit.SECONDS));
         assertEquals(COMPLETE, connection.received.get(connection.received.size() - 1));
+    }
+
+    @Test
+    void anAuthenticatedSubscriptionFailsWhenItsConfiguredPendingResultLimitIsExceeded() throws Exception {
+        String label = UUID.randomUUID().toString();
+        CountDownLatch terminal = new CountDownLatch(1);
+        AtomicInteger results = new AtomicInteger();
+        AtomicBoolean completed = new AtomicBoolean();
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        AtomicReference<Subscription> demand = new AtomicReference<>();
+
+        client.subscribe(ticks(true, label), new Credentials("secret")).subscribe(new Subscriber<>() {
+            @Override
+            public void onSubscribe(Subscription subscription) {
+                // Keep demand at zero so the server's three results exceed the configured limit of two.
+                demand.set(subscription);
+            }
+
+            @Override
+            public void onNext(GraphQLResponse<Tick> result) {
+                results.incrementAndGet();
+            }
+
+            @Override
+            public void onError(Throwable throwable) {
+                failure.set(throwable);
+                terminal.countDown();
+            }
+
+            @Override
+            public void onComplete() {
+                completed.set(true);
+                terminal.countDown();
+            }
+        });
+
+        boolean terminated = terminal.await(WAIT.toSeconds(), TimeUnit.SECONDS);
+        if (!terminated) {
+            demand.get().cancel();
+        }
+        assertTrue(terminated);
+        assertTrue(failure.get() instanceof GraphQLSubscriptionOverflowException);
+        GraphQLSubscriptionOverflowException overflow = (GraphQLSubscriptionOverflowException) failure.get();
+        assertEquals("subscription-overflow", overflow.getCode());
+        assertEquals(1008, overflow.getCloseCode());
+        assertEquals(0, results.get());
+        assertFalse(completed.get());
+        assertEquals(1008, SubscriptionServer.connection(label).closed.get(WAIT.toSeconds(), TimeUnit.SECONDS));
     }
 
     @Test

@@ -47,6 +47,7 @@ public final class DefaultGraphQLWebSocketClient implements GraphQLWebSocketClie
     private final GraphQLCodec codec;
     private final TaskScheduler scheduler;
     private final Duration ackTimeout;
+    private final int maxPendingResults;
     private final String path;
 
     /**
@@ -56,13 +57,16 @@ public final class DefaultGraphQLWebSocketClient implements GraphQLWebSocketClie
      * @param codec      the codec of requests and responses
      * @param scheduler  the scheduler of the acknowledgement timeout
      * @param ackTimeout how long a subscription waits for {@code connection_ack}
+     * @param maxPendingResults the maximum number of subscription results buffered without demand
      * @param path       the path of the WebSocket endpoint
      */
-    public DefaultGraphQLWebSocketClient(WebSocketClient transport, GraphQLCodec codec, TaskScheduler scheduler, Duration ackTimeout, String path) {
+    public DefaultGraphQLWebSocketClient(WebSocketClient transport, GraphQLCodec codec, TaskScheduler scheduler, Duration ackTimeout,
+                                         int maxPendingResults, String path) {
         this.transport = transport;
         this.codec = codec;
         this.scheduler = scheduler;
         this.ackTimeout = ackTimeout;
+        this.maxPendingResults = maxPendingResults;
         this.path = path;
     }
 
@@ -115,7 +119,8 @@ public final class DefaultGraphQLWebSocketClient implements GraphQLWebSocketClie
                 if (customizer != null) {
                     customizer.accept(http);
                 }
-                connection = new SubscriptionConnection<>(transport, http, codec, scheduler, ackTimeout, init, subscribe, decoder, subscriber);
+                connection = new SubscriptionConnection<>(transport, http, codec, scheduler, ackTimeout, maxPendingResults, init, subscribe, decoder,
+                        subscriber);
             } catch (RuntimeException e) {
                 subscriber.onSubscribe(NoSubscription.INSTANCE);
                 subscriber.onError(e);

@@ -15,28 +15,39 @@
  */
 package example.client
 
+import io.micronaut.context.annotation.Property
 import io.micronaut.graphql.tools.client.GraphQLRequest
+import io.micronaut.graphql.tools.client.GraphQLResponse
 import io.micronaut.graphql.tools.client.GraphQLWebSocketClient
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient
 import io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionRejectedException
 import io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionTimeoutException
 import io.micronaut.graphql.tools.client.exceptions.GraphQLSubprotocolException
 import io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException
+import io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException
 import io.micronaut.serde.annotation.Serdeable
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.DisabledIfSystemProperty
+import org.reactivestreams.Subscriber
+import org.reactivestreams.Subscription
 import reactor.core.publisher.Flux
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 // the JDK HTTP client has no WebSocket support
 @DisabledIfSystemProperty(named = "graphql.test.http-client", matches = "jdk")
 @MicronautTest
+@Property(name = "micronaut.graphql.tools.client.subscriptions.max-pending-results", value = "2")
 class SubscriptionClientTest(
     // tag::client[]
     @GraphQLClient(id = "/", webSocketEndpoint = "/subscriptions") private val client: GraphQLWebSocketClient,
@@ -127,6 +138,50 @@ class SubscriptionClientTest(
         val connection = SubscriptionServer.connection(label)
         assertEquals(1000, connection.closed.get(WAIT.seconds, TimeUnit.SECONDS))
         assertEquals(COMPLETE, connection.received.last())
+    }
+
+    @Test
+    fun anAuthenticatedSubscriptionFailsWhenItsConfiguredPendingResultLimitIsExceeded() {
+        val label = UUID.randomUUID().toString()
+        val terminal = CountDownLatch(1)
+        val results = AtomicInteger()
+        val completed = AtomicBoolean()
+        val failure = AtomicReference<Throwable>()
+        val demand = AtomicReference<Subscription>()
+
+        client.subscribe(ticks(true, label), Credentials("secret")).subscribe(object : Subscriber<GraphQLResponse<Tick>> {
+            override fun onSubscribe(subscription: Subscription) {
+                // Keep demand at zero so the server's three results exceed the configured limit of two.
+                demand.set(subscription)
+            }
+
+            override fun onNext(result: GraphQLResponse<Tick>) {
+                results.incrementAndGet()
+            }
+
+            override fun onError(throwable: Throwable) {
+                failure.set(throwable)
+                terminal.countDown()
+            }
+
+            override fun onComplete() {
+                completed.set(true)
+                terminal.countDown()
+            }
+        })
+
+        val terminated = terminal.await(WAIT.seconds, TimeUnit.SECONDS)
+        if (!terminated) {
+            demand.get().cancel()
+        }
+        assertTrue(terminated)
+        assertTrue(failure.get() is GraphQLSubscriptionOverflowException)
+        val overflow = failure.get() as GraphQLSubscriptionOverflowException
+        assertEquals("subscription-overflow", overflow.code)
+        assertEquals(1008, overflow.closeCode)
+        assertEquals(0, results.get())
+        assertFalse(completed.get())
+        assertEquals(1008, SubscriptionServer.connection(label).closed.get(WAIT.seconds, TimeUnit.SECONDS))
     }
 
     @Test

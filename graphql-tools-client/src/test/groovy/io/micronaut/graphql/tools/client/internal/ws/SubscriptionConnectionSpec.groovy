@@ -17,6 +17,7 @@ package io.micronaut.graphql.tools.client.internal.ws
 
 import io.micronaut.context.ApplicationContext
 import io.micronaut.graphql.tools.client.GraphQLResponse
+import io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException
 import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec
 import io.micronaut.scheduling.TaskScheduler
 import io.micronaut.websocket.WebSocketSession
@@ -42,7 +43,7 @@ class SubscriptionConnectionSpec extends Specification {
             sendAsync(_) >> CompletableFuture.completedFuture(null)
         }
         Function decoder = { node -> new GraphQLResponse([:], true, [], [:], null) }
-        def connection = new SubscriptionConnection(null, null, codec, Mock(TaskScheduler), Duration.ofSeconds(5), 'init', 'subscribe', decoder, subscriber)
+        def connection = new SubscriptionConnection(null, null, codec, Mock(TaskScheduler), Duration.ofSeconds(5), 64, 'init', 'subscribe', decoder, subscriber)
         connection.onOpen(session)
         connection.onMessage('{"type":"connection_ack"}')
         connection.onMessage('{"id":"1","type":"next","payload":{"data":{}}}')
@@ -66,7 +67,7 @@ class SubscriptionConnectionSpec extends Specification {
             sendAsync(_) >> CompletableFuture.completedFuture(null)
         }
         Function decoder = { node -> new GraphQLResponse([:], true, [], [:], null) }
-        def connection = new SubscriptionConnection(null, null, codec, Mock(TaskScheduler), Duration.ofSeconds(5), 'init', 'subscribe', decoder, subscriber)
+        def connection = new SubscriptionConnection(null, null, codec, Mock(TaskScheduler), Duration.ofSeconds(5), 64, 'init', 'subscribe', decoder, subscriber)
         connection.onOpen(session)
         connection.onMessage('{"type":"connection_ack"}')
         connection.onMessage('{"id":"1","type":"next","payload":{"data":{}}}')
@@ -90,7 +91,7 @@ class SubscriptionConnectionSpec extends Specification {
             sendAsync(_) >> CompletableFuture.completedFuture(null)
         }
         Function decoder = { node -> new GraphQLResponse([:], true, [], [:], null) }
-        def connection = new SubscriptionConnection(null, null, codec, Mock(TaskScheduler), Duration.ofSeconds(5), 'init', 'subscribe', decoder, subscriber)
+        def connection = new SubscriptionConnection(null, null, codec, Mock(TaskScheduler), Duration.ofSeconds(5), 64, 'init', 'subscribe', decoder, subscriber)
         connection.onOpen(session)
         connection.onMessage('{"type":"connection_ack"}')
         connection.onMessage('{"id":"1","type":"next","payload":{"data":{}}}')
@@ -104,5 +105,63 @@ class SubscriptionConnectionSpec extends Specification {
         0 * subscriber.onComplete()
         0 * subscriber.onError(_)
         1 * session.close(_)
+    }
+
+    void "overflowing the pending result queue fails and closes with policy violation"() {
+        given:
+        def subscriber = Mock(Subscriber)
+        def session = Mock(WebSocketSession) {
+            isOpen() >> true
+            sendAsync(_) >> CompletableFuture.completedFuture(null)
+        }
+        Function decoder = { node -> new GraphQLResponse([:], true, [], [:], null) }
+        def connection = new SubscriptionConnection(null, null, codec, Mock(TaskScheduler), Duration.ofSeconds(5), 64, 'init', 'subscribe', decoder, subscriber)
+        connection.onOpen(session)
+        connection.onMessage('{"type":"connection_ack"}')
+        def next = '{"id":"1","type":"next","payload":{"data":{}}}'
+
+        when:
+        64.times { connection.onMessage(next) }
+
+        then:
+        0 * subscriber.onError(_)
+        0 * subscriber.onNext(_)
+        0 * subscriber.onComplete()
+        0 * session.close(_)
+
+        when:
+        connection.onMessage(next)
+
+        then:
+        1 * subscriber.onError({ it instanceof GraphQLSubscriptionOverflowException && it.code == 'subscription-overflow' && it.closeCode == 1008 && it.message.contains('64') })
+        0 * subscriber.onNext(_)
+        0 * subscriber.onComplete()
+        1 * session.close({ it.code == 1008 && it.reason == 'Pending result limit exceeded' })
+    }
+
+    void "a subscription can drain exactly its pending result limit and continue"() {
+        given:
+        def subscriber = Mock(Subscriber)
+        def session = Mock(WebSocketSession) {
+            isOpen() >> true
+            sendAsync(_) >> CompletableFuture.completedFuture(null)
+        }
+        Function decoder = { node -> new GraphQLResponse([:], true, [], [:], null) }
+        def connection = new SubscriptionConnection(null, null, codec, Mock(TaskScheduler), Duration.ofSeconds(5), 2, 'init', 'subscribe', decoder, subscriber)
+        connection.onOpen(session)
+        connection.onMessage('{"type":"connection_ack"}')
+        def next = '{"id":"1","type":"next","payload":{"data":{}}}'
+
+        when:
+        2.times { connection.onMessage(next) }
+        connection.request(2)
+        connection.onMessage(next)
+        connection.request(1)
+
+        then:
+        3 * subscriber.onNext(_)
+        0 * subscriber.onError(_)
+        0 * subscriber.onComplete()
+        0 * session.close(_)
     }
 }

@@ -98,6 +98,13 @@ public class GraphQLClientConfiguration {
         return value;
     }
 
+    private static int positiveSubscription(String property, int value) {
+        if (value <= 0) {
+            throw new ConfigurationException(SUBSCRIPTIONS_PREFIX + "." + property + " must be positive: " + value);
+        }
+        return value;
+    }
+
     /**
      * The configuration of the subscriptions, under {@value #SUBSCRIPTIONS_PREFIX}.
      */
@@ -111,7 +118,11 @@ public class GraphQLClientConfiguration {
         /** The default of {@link #getConnectionAckTimeout()}. */
         public static final Duration DEFAULT_CONNECTION_ACK_TIMEOUT = Duration.ofSeconds(10);
 
+        /** The default of {@link #getMaxPendingResults()}. */
+        public static final int DEFAULT_MAX_PENDING_RESULTS = 64;
+
         private Duration connectionAckTimeout = DEFAULT_CONNECTION_ACK_TIMEOUT;
+        private int maxPendingResults = DEFAULT_MAX_PENDING_RESULTS;
 
         /**
          * @return how long a subscription waits for {@code connection_ack} after it sent {@code connection_init}
@@ -128,6 +139,22 @@ public class GraphQLClientConfiguration {
          */
         public void setConnectionAckTimeout(Duration connectionAckTimeout) {
             this.connectionAckTimeout = connectionAckTimeout;
+        }
+
+        /**
+         * @return the maximum number of subscription results buffered while the subscriber has no demand
+         */
+        public int getMaxPendingResults() {
+            return maxPendingResults;
+        }
+
+        /**
+         * Sets the maximum number of subscription results buffered while the subscriber has no demand. Default: 64.
+         *
+         * @param maxPendingResults the positive result count limit
+         */
+        public void setMaxPendingResults(int maxPendingResults) {
+            this.maxPendingResults = positiveSubscription("max-pending-results", maxPendingResults);
         }
     }
 

@@ -59,7 +59,7 @@ final class GraphQLWebSocketClientFactory {
                     + "@Inject @GraphQLClient(\"books\") GraphQLWebSocketClient client");
         }
         return new DefaultGraphQLWebSocketClient(registry.getWebSocketClient(registryMetadata(metadata)), codec, scheduler,
-                subscriptions.getConnectionAckTimeout(), path(metadata));
+                subscriptions.getConnectionAckTimeout(), subscriptions.getMaxPendingResults(), path(metadata));
     }
 
     /**

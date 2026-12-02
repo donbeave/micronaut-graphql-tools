@@ -16,6 +16,7 @@
 package example.client
 
 import groovy.transform.Canonical
+import io.micronaut.context.annotation.Property
 import io.micronaut.graphql.tools.client.GraphQLRequest
 import io.micronaut.graphql.tools.client.GraphQLResponse
 import io.micronaut.graphql.tools.client.GraphQLWebSocketClient
@@ -24,19 +25,27 @@ import io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionRejectedExc
 import io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionTimeoutException
 import io.micronaut.graphql.tools.client.exceptions.GraphQLSubprotocolException
 import io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException
+import io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException
 import io.micronaut.serde.annotation.Serdeable
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
+import org.reactivestreams.Subscriber
+import org.reactivestreams.Subscription
 import reactor.core.publisher.Flux
 import spock.lang.IgnoreIf
 import spock.lang.Specification
 
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 // the JDK HTTP client has no WebSocket support
 @IgnoreIf({ System.getProperty('graphql.test.http-client') == 'jdk' })
 @MicronautTest
+@Property(name = 'micronaut.graphql.tools.client.subscriptions.max-pending-results', value = '2')
 class SubscriptionClientTest extends Specification {
 
     // tag::models[]
@@ -141,6 +150,52 @@ class SubscriptionClientTest extends Specification {
         def connection = SubscriptionServer.connection(label)
         connection.closed.get(10, TimeUnit.SECONDS) == 1000
         connection.received.last() == '{"id":"1","type":"complete"}'
+    }
+
+    def 'an authenticated subscription fails when its configured pending result limit is exceeded'() {
+        given:
+        String label = UUID.randomUUID().toString()
+        def terminal = new CountDownLatch(1)
+        def results = new AtomicInteger()
+        def completed = new AtomicBoolean()
+        def failure = new AtomicReference<Throwable>()
+        def demand = new AtomicReference<Subscription>()
+
+        when:
+        client.subscribe(ticks(true, label), new Credentials('secret')).subscribe(new Subscriber<GraphQLResponse<Tick>>() {
+            void onSubscribe(Subscription subscription) {
+                // Keep demand at zero so the server's three results exceed the configured limit of two.
+                demand.set(subscription)
+            }
+
+            void onNext(GraphQLResponse<Tick> result) {
+                results.incrementAndGet()
+            }
+
+            void onError(Throwable throwable) {
+                failure.set(throwable)
+                terminal.countDown()
+            }
+
+            void onComplete() {
+                completed.set(true)
+                terminal.countDown()
+            }
+        })
+        boolean terminalSignal = terminal.await(WAIT.toSeconds(), TimeUnit.SECONDS)
+        if (!terminalSignal) {
+            demand.get().cancel()
+        }
+
+        then:
+        terminalSignal
+        failure.get() instanceof GraphQLSubscriptionOverflowException
+        GraphQLSubscriptionOverflowException overflow = (GraphQLSubscriptionOverflowException) failure.get()
+        overflow.code == 'subscription-overflow'
+        overflow.closeCode == 1008
+        results.get() == 0
+        !completed.get()
+        SubscriptionServer.connection(label).closed.get(WAIT.toSeconds(), TimeUnit.SECONDS) == 1008
     }
 
     def 'a server that speaks another subprotocol is named'() {

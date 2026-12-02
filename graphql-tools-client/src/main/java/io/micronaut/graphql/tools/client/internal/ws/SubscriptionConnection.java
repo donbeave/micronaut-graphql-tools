@@ -23,6 +23,7 @@ import io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionRejectedExc
 import io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionTimeoutException;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException;
+import io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException;
 import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec;
 import io.micronaut.http.MutableHttpRequest;
 import io.micronaut.json.tree.JsonNode;
@@ -34,8 +35,7 @@ import org.reactivestreams.Subscriber;
 import org.reactivestreams.Subscription;
 
 import java.time.Duration;
-import java.util.Queue;
-import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.ArrayDeque;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -67,12 +67,13 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
     private final GraphQLCodec codec;
     private final TaskScheduler scheduler;
     private final Duration ackTimeout;
+    private final int maxPendingResults;
     private final String initMessage;
     private final String subscribeMessage;
     private final Function<JsonNode, GraphQLResponse<R>> decoder;
     private final Subscriber<? super GraphQLResponse<R>> subscriber;
 
-    private final Queue<GraphQLResponse<R>> queue = new ConcurrentLinkedQueue<>();
+    private final ArrayDeque<GraphQLResponse<R>> queue = new ArrayDeque<>();
     private final AtomicLong requested = new AtomicLong();
     private final AtomicInteger wip = new AtomicInteger();
     private volatile boolean done;
@@ -87,13 +88,14 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
     private Subscription connecting;
 
     SubscriptionConnection(WebSocketClient client, MutableHttpRequest<?> handshake, GraphQLCodec codec, TaskScheduler scheduler, Duration ackTimeout,
-                           String initMessage, String subscribeMessage, Function<JsonNode, GraphQLResponse<R>> decoder,
+                           int maxPendingResults, String initMessage, String subscribeMessage, Function<JsonNode, GraphQLResponse<R>> decoder,
                            Subscriber<? super GraphQLResponse<R>> subscriber) {
         this.client = client;
         this.handshake = handshake;
         this.codec = codec;
         this.scheduler = scheduler;
         this.ackTimeout = ackTimeout;
+        this.maxPendingResults = maxPendingResults;
         this.initMessage = initMessage;
         this.subscribeMessage = subscribeMessage;
         this.decoder = decoder;
@@ -137,10 +139,10 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
             previous = state;
             state = State.DONE;
             cancelTimer();
+            queue.clear();
             current = session;
             pending = connecting;
         }
-        queue.clear();
         if (previous == State.DONE) {
             return;
         }
@@ -156,14 +158,18 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
 
     @Override
     public void onOpen(WebSocketSession opened) {
+        boolean stopped;
         synchronized (this) {
-            if (state != State.CONNECTING) {
-                close(opened, new CloseReason(NORMAL, "Subscription cancelled"));
-                return;
+            stopped = state != State.CONNECTING;
+            if (!stopped) {
+                session = opened;
+                state = State.AWAITING_ACK;
+                ackTimer = scheduler.schedule(ackTimeout, this::ackTimedOut);
             }
-            session = opened;
-            state = State.AWAITING_ACK;
-            ackTimer = scheduler.schedule(ackTimeout, this::ackTimedOut);
+        }
+        if (stopped) {
+            close(opened, new CloseReason(NORMAL, "Subscription cancelled"));
+            return;
         }
         send(opened, initMessage);
     }
@@ -244,11 +250,24 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
             throw new GraphQLClientException(GraphQLClientException.DECODE_ERROR, "A next message has no payload object");
         }
         GraphQLResponse<R> response = decoder.apply(payload);
+        WebSocketSession current = null;
+        boolean overflow = false;
         synchronized (this) {
             if (state != State.ACTIVE) {
                 return;
             }
-            queue.add(response);
+            if (queue.size() >= maxPendingResults) {
+                current = session;
+                selectImmediateFailureLocked(new GraphQLSubscriptionOverflowException(maxPendingResults));
+                overflow = true;
+            } else {
+                queue.addLast(response);
+            }
+        }
+        if (overflow) {
+            close(current, new CloseReason(GraphQLSubscriptionOverflowException.CLOSE_CODE, "Pending result limit exceeded"));
+            drain();
+            return;
         }
         drain();
     }
@@ -405,12 +424,7 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
             active = state == State.ACTIVE;
             current = session;
             pending = connecting;
-            state = State.DONE;
-            cancelTimer();
-            failure = error;
-            done = true;
-            immediateFailure = true;
-            queue.clear();
+            selectImmediateFailureLocked(error);
         }
         if (cleanup) {
             if (current != null) {
@@ -423,6 +437,15 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
             }
         }
         drain();
+    }
+
+    private void selectImmediateFailureLocked(Throwable error) {
+        state = State.DONE;
+        cancelTimer();
+        failure = error;
+        done = true;
+        immediateFailure = true;
+        queue.clear();
     }
 
     private void drain() {
@@ -441,6 +464,7 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
                 synchronized (this) {
                     stopped = cancelled || terminated;
                     if (stopped) {
+                        queue.clear();
                         item = null;
                     } else if (immediateFailure) {
                         queue.clear();
@@ -449,7 +473,7 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
                         terminal = true;
                         terminalError = failure;
                     } else {
-                        item = emitted == limit ? null : queue.poll();
+                        item = emitted == limit ? null : queue.pollFirst();
                         if (item == null && done && queue.isEmpty()) {
                             terminated = true;
                             terminal = true;
@@ -461,7 +485,6 @@ final class SubscriptionConnection<R> implements Subscription, WsListener {
                     if (emitted != 0 && limit != Long.MAX_VALUE) {
                         requested.addAndGet(-emitted);
                     }
-                    queue.clear();
                     return;
                 }
                 if (terminal) {
