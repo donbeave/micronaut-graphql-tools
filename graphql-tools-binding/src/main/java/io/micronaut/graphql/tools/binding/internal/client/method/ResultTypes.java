@@ -65,8 +65,14 @@ final class ResultTypes {
     static final String JSON_TYPE_INFO = "com.fasterxml.jackson.annotation.JsonTypeInfo";
     static final String JSON_SUB_TYPES = "com.fasterxml.jackson.annotation.JsonSubTypes";
     static final String JSON_TYPE_NAME = "com.fasterxml.jackson.annotation.JsonTypeName";
+    private static final String JSON_DESERIALIZE = "com.fasterxml.jackson.databind.annotation.JsonDeserialize";
     static final String JSON_ENUM_DEFAULT = "com.fasterxml.jackson.annotation.JsonEnumDefaultValue";
     static final String TYPENAME = ClientTypenames.TYPENAME;
+
+    private static final String SERDE_CONFIG = "io.micronaut.serde.config.annotation.SerdeConfig";
+    private static final String SERDE_SUBTYPED = SERDE_CONFIG + "$SerSubtyped";
+    private static final String SERDE_DESERIALIZABLE = "io.micronaut.serde.annotation.Serdeable$Deserializable";
+    private static final String DEFAULT_IMPLEMENTATION = "io.micronaut.context.annotation.DefaultImplementation";
 
     private static final Set<String> NO_DEFAULT = Set.of("java.lang.Void", "com.fasterxml.jackson.annotation.JsonTypeInfo$None");
 
@@ -356,6 +362,13 @@ final class ResultTypes {
             }
         }
         String defaultName = defaultClass == null ? "" : typeName(defaultClass);
+        JClass effectiveDefault = defaultClass == null || invalid.contains(defaultClass) ? null : resolveDefault(defaultClass);
+        if (defaultClass != null && !invalid.contains(defaultClass) && effectiveDefault == null) {
+            invalid.add(defaultClass);
+            add(at, "the defaultImpl " + JavaTypes.simple(defaultClass) + " has no concrete deserialization target, so a response with an object type "
+                            + "the client does not know cannot be read",
+                    "declare a concrete class or record as defaultImpl, or give it a concrete assignable as target");
+        }
         for (String objectName : branches.possibleTypes) {
             String subtype = subtypes.get(objectName);
             if (subtype == null && defaultClass != null && defaultName.equals(objectName)) {
@@ -374,12 +387,58 @@ final class ResultTypes {
             }
             GraphQLType object = selections.type(objectName);
             if (object instanceof GraphQLObjectType objectType) {
-                matchObject(TypeRef.of(subtype), objectType, branches.forType(objectName), path + "(" + objectName + ")", at);
+                TypeRef resultType = subtype.equals(defaultClass) && effectiveDefault != null
+                        ? TypeRef.of(effectiveDefault.name()) : TypeRef.of(subtype);
+                matchObject(resultType, objectType, branches.forType(objectName), path + "(" + objectName + ")", at);
             }
         }
-        if (defaultClass != null && !invalid.contains(defaultClass) && type instanceof GraphQLFieldsContainer container) {
-            matchObject(TypeRef.of(defaultClass), container, branches.common, path + "(other)", at);
+        if (effectiveDefault != null && defaultClass != null && !invalid.contains(defaultClass) && type instanceof GraphQLFieldsContainer container) {
+            matchObject(TypeRef.of(effectiveDefault.name()), container, branches.common, path + "(other)", at);
         }
+    }
+
+    @Nullable
+    private JClass resolveDefault(String defaultClass) {
+        JClass declared = resolve(TypeRef.of(defaultClass));
+        if (declared == null) {
+            return null;
+        }
+        AnnotationView annotations = declared.declaredAnnotations();
+
+        List<String> normalizedAs = annotations.classValues(SERDE_CONFIG, "deserAs");
+        if (!normalizedAs.isEmpty()) {
+            return concreteAssignableTarget(normalizedAs.get(0), declared);
+        }
+
+        List<String> jacksonAs = annotations.classValues(JSON_DESERIALIZE, "as");
+        if (!jacksonAs.isEmpty() && !jacksonAs.get(0).equals("java.lang.Void")) {
+            return concreteAssignableTarget(jacksonAs.get(0), declared);
+        }
+
+        List<String> serdeAs = annotations.classValues(SERDE_DESERIALIZABLE, "as");
+        if (!serdeAs.isEmpty() && !serdeAs.get(0).equals("java.lang.Void")) {
+            return concreteAssignableTarget(serdeAs.get(0), declared);
+        }
+
+        if (!declared.annotations().has(SERDE_SUBTYPED)) {
+            List<String> implementations = annotations.classValues(DEFAULT_IMPLEMENTATION, "value");
+            if (!implementations.isEmpty()) {
+                return concreteAssignableTarget(implementations.get(0), declared);
+            }
+        }
+
+        TypeRef declaredType = TypeRef.of(defaultClass);
+        return concreteObject(declaredType, declared) ? declared : null;
+    }
+
+    @Nullable
+    private JClass concreteAssignableTarget(String targetName, JClass declared) {
+        JClass target = resolve(TypeRef.of(targetName));
+        if (target == null || !concreteObject(TypeRef.of(targetName), target)
+                || !target.isAssignableTo(declared.name())) {
+            return null;
+        }
+        return target;
     }
 
     private boolean assignableSubtype(String className, JClass base, String role, @Nullable DocumentLocation at) {

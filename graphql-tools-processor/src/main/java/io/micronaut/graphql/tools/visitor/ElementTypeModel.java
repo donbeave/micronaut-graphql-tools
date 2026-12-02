@@ -302,8 +302,12 @@ final class ElementTypeModel implements TypeModel {
     }
 
     private static AnnotationView view(@Nullable AnnotationMetadata metadata) {
+        return view(metadata, false);
+    }
+
+    private static AnnotationView view(@Nullable AnnotationMetadata metadata, boolean declared) {
         return metadata == null || metadata == AnnotationMetadata.EMPTY_METADATA
-                ? AnnotationView.none() : new MetadataView(metadata);
+                ? AnnotationView.none() : new MetadataView(metadata, declared);
     }
 
     // the name that Class#getName gives, which the startup prints in a method signature
@@ -331,22 +335,26 @@ final class ElementTypeModel implements TypeModel {
         return "[L" + name + ";";
     }
 
-    private record MetadataView(AnnotationMetadata metadata) implements AnnotationView {
+    private record MetadataView(AnnotationMetadata metadata, boolean declared) implements AnnotationView {
+
+        private Optional<? extends AnnotationValue<?>> annotation(String name) {
+            return declared ? metadata.findDeclaredAnnotation(name) : metadata.findAnnotation(name);
+        }
 
         @Override
         public boolean has(String annotation) {
-            return metadata.hasStereotype(annotation);
+            return declared ? annotation(annotation).isPresent() : metadata.hasStereotype(annotation);
         }
 
         @Override
         public Optional<String> stringValue(String annotation, String member) {
-            return metadata.stringValue(annotation, member);
+            return declared ? annotation(annotation).flatMap(value -> value.stringValue(member)) : metadata.stringValue(annotation, member);
         }
 
         @Override
         public List<String> classValues(String annotation, String member) {
             List<String> names = new ArrayList<>();
-            metadata.findAnnotation(annotation).ifPresent(value -> {
+            annotation(annotation).ifPresent(value -> {
                 for (AnnotationClassValue<?> classValue : value.annotationClassValues(member)) {
                     names.add(classValue.getName());
                 }
@@ -357,7 +365,7 @@ final class ElementTypeModel implements TypeModel {
         @Override
         public List<NamedClass> namedClasses(String annotation, String member, String classMember, String nameMember) {
             List<NamedClass> result = new ArrayList<>();
-            metadata.findAnnotation(annotation).ifPresent(value -> {
+            annotation(annotation).ifPresent(value -> {
                 for (AnnotationValue<Annotation> nested : value.getAnnotations(member)) {
                     nested.annotationClassValue(classMember).ifPresent(it -> {
                         List<String> names = new ArrayList<>();
@@ -419,6 +427,11 @@ final class ElementTypeModel implements TypeModel {
         @Override
         public AnnotationView annotations() {
             return view(element.getAnnotationMetadata());
+        }
+
+        @Override
+        public AnnotationView declaredAnnotations() {
+            return view(element.getAnnotationMetadata(), true);
         }
 
         @Override

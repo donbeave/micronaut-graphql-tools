@@ -48,6 +48,13 @@ public interface JClass {
     AnnotationView annotations();
 
     /**
+     * @return the annotations declared on the class and their stereotypes, inherited annotations excluded
+     */
+    default AnnotationView declaredAnnotations() {
+        return annotations();
+    }
+
+    /**
      * @return exactly what {@code @Executable(processOnStartup)} exposes on a bean: the public instance methods, inherited
      * ones included, without the {@code Object} methods, the synthetic and bridge methods, the {@code GroovyObject}
      * methods and the Kotlin {@code $default}, {@code componentN} and {@code copy} methods. Empty for a class that is not
