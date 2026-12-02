@@ -26,6 +26,23 @@ class InputRecursionSpec extends AbstractSpec {
 
     static final String SPEC_NODE_FIRST = "InputRecursionSpecNodeFirst"
     static final String SPEC_EDGE_FIRST = "InputRecursionSpecEdgeFirst"
+    static final String SPEC_SELF = "InputRecursionSpecSelf"
+
+    @Language("GraphQL")
+    static final String SCHEMA_SELF = """
+schema {
+  query: Query
+}
+
+type Query {
+  tree(root: TreeInput!): String!
+}
+
+input TreeInput {
+  value: Int!
+  children: [TreeInput!]
+}
+"""
 
     // two input types that refer to each other: whichever the walk reaches first, the other one holds its converter
     @Language("GraphQL")
@@ -103,6 +120,18 @@ input EdgeInput {
         result.data.graph == EXPECTED
     }
 
+    void "an input type that refers to itself is converted at every level"() {
+        given:
+        startContext(SCHEMA_SELF, SPEC_SELF)
+
+        when:
+        def result = executeQuery('{ tree(root: {value: 1, children: [{value: 2}, {value: 3, children: [{value: 4}]}]}) }')
+
+        then:
+        result.errors.isEmpty()
+        result.data.tree == '1(2,3(4))'
+    }
+
     @Requires(property = 'spec.name', value = SPEC_NODE_FIRST)
     @Singleton
     @GraphQLRootResolver
@@ -118,6 +147,15 @@ input EdgeInput {
     static class EdgeFirstQuery {
         String graph(EdgeInput edge, NodeInput root) {
             return "${root.show()} | ${edge.show()}"
+        }
+    }
+
+    @Requires(property = 'spec.name', value = SPEC_SELF)
+    @Singleton
+    @GraphQLRootResolver
+    static class SelfQuery {
+        String tree(TreeInput root) {
+            root.show()
         }
     }
 
@@ -138,6 +176,16 @@ input EdgeInput {
 
         String show() {
             return target ? "${weight}->${target.show()}" : "${weight}"
+        }
+    }
+
+    @GraphQLInput
+    static class TreeInput {
+        int value
+        List<TreeInput> children
+
+        String show() {
+            children ? "${value}(${children.collect { it.show() }.join(',')})" : value.toString()
         }
     }
 }

@@ -1,3 +1,3 @@
 {
-  page(offset: 1, first: 2)
+  page(first: 2, offset: 1)
 }
