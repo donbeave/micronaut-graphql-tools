@@ -38,6 +38,7 @@ client:
   title: Client
   clientLowLevel: Low-Level Client
   clientDeclarative: Declarative Client
+  clientSubscriptions: Subscriptions
   clientChecks: Compile-Time Checks
   clientErrorHandling: Errors
   clientConfiguration: Configuration

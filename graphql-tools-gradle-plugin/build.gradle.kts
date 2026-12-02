@@ -9,6 +9,7 @@ plugins {
 // classpath or on the application's classpath. The plugin compiles with --release 17 against the Gradle API of the wrapper and
 // uses only API that Gradle 8.14 has too.
 dependencies {
+    compileOnly(mn.micronaut.core)
     compileOnly(project(":micronaut-graphql-tools-codegen"))
 
     testImplementation(project(":micronaut-graphql-tools-codegen"))

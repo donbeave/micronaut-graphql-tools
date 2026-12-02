@@ -19,6 +19,8 @@ import io.micronaut.context.annotation.ConfigurationProperties;
 import io.micronaut.context.exceptions.ConfigurationException;
 import io.micronaut.core.annotation.Internal;
 
+import java.time.Duration;
+
 /**
  * The configuration of the client, under {@value #PREFIX}.
  */
@@ -28,6 +30,9 @@ public class GraphQLClientConfiguration {
 
     /** The prefix of the keys of the client. */
     public static final String PREFIX = "micronaut.graphql.tools.client";
+
+    /** The prefix of the keys of the subscriptions. */
+    public static final String SUBSCRIPTIONS_PREFIX = PREFIX + "." + Subscriptions.NAME;
 
     private VersionCheck versionCheck = VersionCheck.WARN;
     private int maxSessionCookies = CookieJar.Limits.DEFAULT.count();
@@ -91,6 +96,67 @@ public class GraphQLClientConfiguration {
             throw new ConfigurationException(PREFIX + "." + property + " must be positive: " + value);
         }
         return value;
+    }
+
+    private static int positiveSubscription(String property, int value) {
+        if (value <= 0) {
+            throw new ConfigurationException(SUBSCRIPTIONS_PREFIX + "." + property + " must be positive: " + value);
+        }
+        return value;
+    }
+
+    /**
+     * The configuration of the subscriptions, under {@value #SUBSCRIPTIONS_PREFIX}.
+     */
+    @Internal
+    @ConfigurationProperties(Subscriptions.NAME)
+    public static class Subscriptions {
+
+        /** The name of this group of keys under {@link GraphQLClientConfiguration#PREFIX}. */
+        public static final String NAME = "subscriptions";
+
+        /** The default of {@link #getConnectionAckTimeout()}. */
+        public static final Duration DEFAULT_CONNECTION_ACK_TIMEOUT = Duration.ofSeconds(10);
+
+        /** The default of {@link #getMaxPendingResults()}. */
+        public static final int DEFAULT_MAX_PENDING_RESULTS = 64;
+
+        private Duration connectionAckTimeout = DEFAULT_CONNECTION_ACK_TIMEOUT;
+        private int maxPendingResults = DEFAULT_MAX_PENDING_RESULTS;
+
+        /**
+         * @return how long a subscription waits for {@code connection_ack} after it sent {@code connection_init}
+         */
+        public Duration getConnectionAckTimeout() {
+            return connectionAckTimeout;
+        }
+
+        /**
+         * Sets how long a subscription waits for {@code connection_ack} after it sent {@code connection_init}; when it passes, the
+         * subscription fails with a {@code GraphQLConnectionTimeoutException}. Default: 10 seconds.
+         *
+         * @param connectionAckTimeout the timeout, positive
+         */
+        public void setConnectionAckTimeout(Duration connectionAckTimeout) {
+            this.connectionAckTimeout = connectionAckTimeout;
+        }
+
+        /**
+         * @return the maximum number of subscription results waiting for delivery
+         */
+        public int getMaxPendingResults() {
+            return maxPendingResults;
+        }
+
+        /**
+         * Sets the maximum number of subscription results waiting for delivery. If the queue is already at this limit when a new result
+         * arrives, the subscription fails even when demand is outstanding. Default: 64.
+         *
+         * @param maxPendingResults the positive result count limit
+         */
+        public void setMaxPendingResults(int maxPendingResults) {
+            this.maxPendingResults = positiveSubscription("max-pending-results", maxPendingResults);
+        }
     }
 
     /**
