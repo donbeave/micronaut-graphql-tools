@@ -717,7 +717,9 @@ private fun verifyPlatformTypes(holder: Holder, input: HolderInput) {
             assert platformResult != null: "Could not find platform-named enum result fields from ${platformPayload.name}"
             clientEnumNames(swapClientKinds).each { name ->
                 def expected = loader.loadClass("com.example.model.${name}")
-                clientEnumShapes(swapClientKinds).findAll { it[0].contains(name) }.each { shape ->
+                clientEnumShapes(swapClientKinds).findAll { shape ->
+                    shape[1].replace('[', '').replace(']', '').replace('!', '') == name
+                }.each { shape ->
                     assertFieldType(platformResult, shape[0], expected, shape[1].startsWith('['))
                 }
             }
