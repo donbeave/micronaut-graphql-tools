@@ -21,10 +21,11 @@ unit=${RETRY_WAIT_SECONDS:-60}
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 download_failure='Could not (GET|HEAD|download|transfer|resolve) |declares a non-resolvable dependency'
+guarded_download_failure='Could not (GET|HEAD|download|transfer) |Could not resolve (host|name|proxy) '
 
 only_download_failures() {
   # Gradle reports each failure separately under --continue. Each description must give a download cause.
-  awk -F "'" -v download_failure="$download_failure" '
+  awk -F "'" -v download_failure="$download_failure" -v guarded_download_failure="$guarded_download_failure" '
     /^> Task / {
       split($0, banner, /[[:space:]]+/)
       pom_task = banner[3] ~ /:checkPom$/ && banner[4] == "FAILED" ? banner[3] : ""
@@ -34,16 +35,17 @@ only_download_failures() {
       else invalid_pom[pom_task] = 1
     }
     /^\* What went wrong:$/ {
-      if (in_failure && !download) exit 1
+      if (in_failure && (!download || deterministic_failure)) exit 1
       in_failure = 1
       download = 0
+      deterministic_failure = 0
       failed_task = ""
       guarded_task = 0
       direct_cause = 0
       next
     }
     in_failure && /^\* (Try|Exception is):$|^=+$/ {
-      if (!download) exit 1
+      if (!download || deterministic_failure) exit 1
       in_failure = 0
     }
     /There were failing tests|^.* > .* FAILED$|[0-9]+ tests completed, [0-9]+ failed/ { exit 1 }
@@ -63,10 +65,13 @@ only_download_failures() {
     in_failure {
       cause = $0
       sub(/^[[:blank:]]*(>[[:blank:]]+)?/, "", cause)
+      if (guarded_task && cause ~ /No matching variant/) deterministic_failure = 1
       if (cause ~ /^Compilation (failed|error)/) exit 1
-      if ((!guarded_task || direct_cause) && (cause ~ "^(" download_failure ")" || cause ~ /^POM .*declares a non-resolvable dependency/)) download = 1
+      if ((!guarded_task || direct_cause) &&
+        ((guarded_task && cause ~ "^(" guarded_download_failure ")") ||
+          (!guarded_task && (cause ~ "^(" download_failure ")" || cause ~ /^POM .*declares a non-resolvable dependency/)))) download = 1
     }
-    END { if (in_failure && !download) exit 1 }
+    END { if (in_failure && (!download || deterministic_failure)) exit 1 }
   ' "$log"
 }
 

@@ -54,6 +54,21 @@ Execution failed for task ':example:$task'.
 * Try:" 1
   expect "resolution-$task" 0 2 recovered
 done
+stub variant "* What went wrong:
+Execution failed for task ':example:test'.
+> Could not resolve all files for configuration ':example:testRuntimeClasspath'.
+   > No matching variant of com.example:library:1.0 was found.
+
+* Try:" 1
+expect variant 1 1 "No matching variant"
+stub variantanddownload "* What went wrong:
+Execution failed for task ':example:test'.
+> Could not resolve all files for configuration ':example:testRuntimeClasspath'.
+   > Could not GET 'https://repo.maven.apache.org/x'. Received status code 429
+   > No matching variant of com.example:library:1.0 was found.
+
+* Try:" 1
+expect variantanddownload 1 1 "No matching variant"
 stub nestedtest "* What went wrong:
 Execution failed for task ':example:test'.
 > Test execution failed.
@@ -61,6 +76,13 @@ Execution failed for task ':example:test'.
 
 * Try:" 1
 expect nestedtest 1 1 "Test execution failed"
+stub resolution404 "* What went wrong:
+Execution failed for task ':example:test'.
+> Could not resolve all files for configuration ':example:testRuntimeClasspath'.
+   > Could not GET 'https://repo.maven.apache.org/x'. Received status code 404
+
+* Try:" 1
+expect resolution404 0 2 recovered
 resolution_failure="1: Task failed with an exception.
 -----------
 * What went wrong:
