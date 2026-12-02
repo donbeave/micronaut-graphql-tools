@@ -451,8 +451,20 @@ final class ElementTypeModel implements TypeModel {
             List<NamedClass> result = new ArrayList<>();
             metadata.findAnnotation(annotation).ifPresent(value -> {
                 for (AnnotationValue<Annotation> nested : value.getAnnotations(member)) {
-                    nested.annotationClassValue(classMember).ifPresent(it -> result.add(new NamedClass(it.getName(),
-                            nested.stringValue(nameMember).orElse(""))));
+                    nested.annotationClassValue(classMember).ifPresent(it -> {
+                        List<String> names = new ArrayList<>();
+                        nested.stringValue(nameMember).filter(name -> !name.isEmpty()).ifPresent(names::add);
+                        for (String name : nested.stringValues("names")) {
+                            if (!name.isEmpty()) {
+                                names.add(name);
+                            }
+                        }
+                        if (names.isEmpty()) {
+                            result.add(new NamedClass(it.getName(), ""));
+                        } else {
+                            names.forEach(name -> result.add(new NamedClass(it.getName(), name)));
+                        }
+                    });
                 }
             });
             return result;

@@ -48,7 +48,7 @@ The result of an operation method is checked against the selection of its operat
 * A scalar is looked up in the scalar catalog, as for the variables. A scalar that the catalog does not know is mapped by the Java type that the position declares, and one client must map it to one type (`[client-scalar-conflict]`).
 * An enum field needs a Java enum with a constant for every value of the schema enum, so that no response fails to decode, or a constant marked `@JsonEnumDefaultValue` that reads the others, or a `String`.
 * An object field needs a class, a record or a data class, and the check goes on into the selection of that field.
-* A `Map` or an `Object` fits any position and is not checked below it.
+* For result-shape checks, a plain `Object` fits any position. A `Map` fits only object, interface, and union results, whose fields are not checked.
 
 === Interfaces and unions
 

@@ -15,7 +15,6 @@
  */
 package io.micronaut.graphql.tools.binding.internal.client.method;
 
-import graphql.language.SelectionSet;
 import graphql.schema.GraphQLEnumType;
 import graphql.schema.GraphQLEnumValueDefinition;
 import graphql.schema.GraphQLFieldDefinition;
@@ -44,9 +43,12 @@ import io.micronaut.graphql.tools.binding.internal.model.TypeModel;
 import io.micronaut.graphql.tools.binding.internal.model.TypeRef;
 import io.micronaut.graphql.tools.binding.internal.schema.ScalarCatalog;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -69,6 +71,8 @@ final class ResultTypes {
     static final String TYPENAME = ClientTypenames.TYPENAME;
 
     private static final Set<String> NO_DEFAULT = Set.of("java.lang.Void", "com.fasterxml.jackson.annotation.JsonTypeInfo$None");
+    private static final int COVERAGE_WORK_BUDGET = 2_000_000;
+    private static final int COVERAGE_MAX_DEPTH = 64;
 
     private final TypeModel model;
     private final ClientScalars scalars;
@@ -84,15 +88,8 @@ final class ResultTypes {
         this.findings = findings;
     }
 
-    /**
-     * @param declared the declared type of the result, or of a property of the class that it declares
-     * @param type     the schema type at the position
-     * @param fields   the fields that select the position, one per occurrence of its response key; the first has the type
-     * @param path     what the position is called in a message, such as {@code book.author}
-     * @param absent   whether the position can be absent from the response although its type is non-null
-     */
-    void match(TypeRef declared, GraphQLType type, List<ClientSelections.SelectedField> fields, String path, boolean absent) {
-        boolean nonNull = type instanceof GraphQLNonNull && !absent;
+    void match(TypeRef declared, GraphQLType type, List<ClientSelections.SelectedField> fields, String path, FieldPresence presence) {
+        boolean nonNull = type instanceof GraphQLNonNull && presence == FieldPresence.ALWAYS;
         GraphQLType inner = type instanceof GraphQLNonNull wrapped ? wrapped.getWrappedType() : type;
         DocumentLocation at = location(fields);
         TypeRef value = declared;
@@ -103,19 +100,38 @@ final class ResultTypes {
         // a primitive array is a reference: only the type of one of its elements is a primitive that cannot hold null
         boolean primitive = declared.primitive() && !declared.array();
         if (!nonNull && !optional && (primitive || declared.kotlin() && declared.nullability() == Nullability.NON_NULL)) {
+            String fix = primitive ? "declare the wrapper type (" + JavaTypes.simple(JavaTypes.box(declared.rawName())) + ") or an Optional"
+                    : "declare the type nullable";
+            if (presence != FieldPresence.ALWAYS && type instanceof GraphQLNonNull) {
+                fix += ", or select the field unconditionally";
+            } else {
+                fix += primitive ? ", or make the schema type non-null" : "";
+            }
+            String reason = switch (presence) {
+                case OMITTABLE -> "field can be left out of the response by @skip or @include";
+                case UNPROVEN -> "checker could not prove that the field is present in every response from its conditions";
+                case ALWAYS -> "GraphQL type " + GraphQLTypeUtil.simplePrint(type) + " is nullable";
+            };
             add(at, "the type of " + describe(path) + " is " + (primitive ? "the primitive " : "non-null ")
-                    + JavaTypes.simple(declared.rawName()) + ", and the " + (absent && type instanceof GraphQLNonNull
-                    ? "field can be left out of the response by @skip or @include" : "GraphQL type " + GraphQLTypeUtil.simplePrint(type)
-                    + " is nullable") + ", so a null cannot be read",
-                    primitive ? "declare the wrapper type (" + JavaTypes.simple(JavaTypes.box(declared.rawName()))
-                            + ") or an Optional, or make the schema type non-null" : "declare the type nullable");
+                    + JavaTypes.simple(declared.rawName()) + ", and the " + reason + ", so a null cannot be read", fix);
         }
-        if (value == null || JavaTypes.OBJECT.equals(value.rawName()) || isMap(value)) {
+        if (value == null) {
             return;
         }
         if (value.array() && !(inner instanceof GraphQLList)) {
             add(at, "the type of " + describe(path) + " is an array, and the GraphQL type " + GraphQLTypeUtil.simplePrint(type) + " is not a list",
                     "declare the type of the value, or make the schema type a list");
+            return;
+        }
+        if (!value.array() && JavaTypes.OBJECT.equals(value.rawName())) {
+            return;
+        }
+        if (isMap(value)) {
+            if (!isComposite(inner)) {
+                add(at, "the type of " + describe(path) + " is a Map, and the GraphQL type " + GraphQLTypeUtil.simplePrint(type)
+                        + " is not an object, interface, or union result",
+                        "declare a type compatible with the GraphQL type, or use a Map for an object, interface, or union result");
+            }
             return;
         }
         if (inner instanceof GraphQLList list) {
@@ -125,9 +141,9 @@ final class ResultTypes {
         } else if (inner instanceof GraphQLEnumType enumeration) {
             matchEnum(value, enumeration, path, at);
         } else if (inner instanceof GraphQLObjectType object) {
-            matchObject(value, object, selections.collect(sets(fields), object).common, path, at);
+            matchObject(value, object, selections.collectNested(fields, object).common, path, at);
         } else if (inner instanceof GraphQLInterfaceType || inner instanceof GraphQLUnionType) {
-            matchAbstract(value, inner, selections.collect(sets(fields), inner), path, at);
+            matchAbstract(value, inner, selections.collectNested(fields, inner), path, at);
         }
     }
 
@@ -140,11 +156,23 @@ final class ResultTypes {
      */
     void matchObject(TypeRef declared, GraphQLFieldsContainer type, Map<String, List<ClientSelections.SelectedField>> byKey,
                      String path, @Nullable DocumentLocation at) {
+        if (declared.array()) {
+            add(at, "the type of " + describe(path) + " is an array, and the GraphQL type is the object type " + type.getName()
+                    + ", whose selected fields are read into the properties of a class",
+                    "declare a class, a record or a data class with a property for each selected field, or a Map");
+            return;
+        }
         JClass target = resolveParameterized(declared);
         if (target == null || JavaTypes.OBJECT.equals(declared.rawName()) || target.isAssignableTo(JavaTypes.MAP)) {
             return;
         }
-        if (declared.primitive() || target.kind() == JClass.Kind.ENUM || declared.rawName().startsWith("java.") || target.kind() == JClass.Kind.INTERFACE) {
+        if (target.kind() == JClass.Kind.ABSTRACT_CLASS) {
+            add(at, "the type of " + describe(path) + " is the abstract class " + JavaTypes.simple(target.name()) + ", and the GraphQL type is the "
+                    + "object type " + type.getName() + ", which needs a concrete class",
+                    "declare a concrete class, a record or a data class with a property for each selected field, or a Map");
+            return;
+        }
+        if (!concreteObject(declared, target)) {
             add(at, "the type of " + describe(path) + " is " + JavaTypes.simple(declared.rawName()) + ", and the GraphQL type is the object "
                     + "type " + type.getName() + ", whose selected fields are read into the properties of a class",
                     "declare a class, a record or a data class with a property for each selected field, or a Map");
@@ -159,11 +187,14 @@ final class ResultTypes {
         }
         for (Map.Entry<String, List<ClientSelections.SelectedField>> entry : byKey.entrySet()) {
             String key = entry.getKey();
-            List<ClientSelections.SelectedField> fields = entry.getValue();
-            if (TYPENAME.equals(fields.get(0).field().getName())) {
+            List<ClientSelections.SelectedField> fields = present(entry.getValue());
+            if (fields.isEmpty()) {
                 continue;
             }
             JProperty property = properties.get(key);
+            if (TYPENAME.equals(fields.get(0).field().getName()) && key.equals(TYPENAME) && property == null) {
+                continue;
+            }
             if (property == null) {
                 add(ClientDocuments.location(fields.get(0).field().getSourceLocation()), "the selection of " + describe(path) + " includes the field " + key
                         + ", which " + target.name() + " has no settable property for (the response key is the alias, or the name of "
@@ -173,7 +204,7 @@ final class ResultTypes {
             }
             GraphQLFieldDefinition definition = definition(type, fields.get(0));
             if (definition != null) {
-                match(property.type(), definition.getType(), fields, child(path, key), absent(fields));
+                match(property.type(), definition.getType(), fields, child(path, key), presence(property.type(), definition.getType(), fields));
             }
         }
     }
@@ -184,9 +215,27 @@ final class ResultTypes {
      * @param fields   the occurrences of the root field in the operation
      */
     void matchField(TypeRef declared, String key, List<ClientSelections.SelectedField> fields) {
-        GraphQLFieldDefinition definition = definition(fields.get(0));
+        if (fields.isEmpty()) {
+            return;
+        }
+        List<ClientSelections.SelectedField> selected = present(fields);
+        if (selected.isEmpty()) {
+            matchOmittedRoot(declared, key, fields);
+            return;
+        }
+        GraphQLFieldDefinition definition = definition(selected.get(0));
         if (definition != null) {
-            match(declared, definition.getType(), fields, key, absent(fields));
+            match(declared, definition.getType(), selected, key, presence(declared, definition.getType(), selected));
+        }
+    }
+
+    private void matchOmittedRoot(TypeRef declared, String path, List<ClientSelections.SelectedField> fields) {
+        boolean primitive = declared.primitive() && !declared.array();
+        if (!JavaTypes.isOptional(declared) && (primitive || declared.kotlin() && declared.nullability() == Nullability.NON_NULL)) {
+            add(location(fields), "the type of " + describe(path) + " is " + (primitive ? "the primitive " : "non-null ")
+                    + JavaTypes.simple(declared.rawName()) + ", and the field can be left out of the response by @skip or @include, "
+                    + "so a null cannot be read", primitive ? "declare the wrapper type (" + JavaTypes.simple(JavaTypes.box(declared.rawName()))
+                    + ") or an Optional, or select the field unconditionally" : "declare the type nullable, or select the field unconditionally");
         }
     }
 
@@ -210,7 +259,7 @@ final class ResultTypes {
         }
         if (element != null) {
             // a directive can leave the list out, it cannot make an element of a present list null
-            match(element, list.getWrappedType(), fields, path + "[]", false);
+            match(element, list.getWrappedType(), fields, path + "[]", FieldPresence.ALWAYS);
         }
     }
 
@@ -270,12 +319,36 @@ final class ResultTypes {
             return;
         }
         boolean polymorphic = target.kind() == JClass.Kind.INTERFACE || target.kind() == JClass.Kind.ABSTRACT_CLASS;
-        if (branches.specific.isEmpty() && !polymorphic && type instanceof GraphQLFieldsContainer common) {
+        if (concreteObject(value, target) && type instanceof GraphQLUnionType && onlyUnaliasedTypename(branches)) {
+            // __typename alone has no result properties that need a subtype mapping
+            return;
+        }
+        if (!hasSpecificFields(branches) && !polymorphic && type instanceof GraphQLFieldsContainer common) {
             // nothing but the fields that every type has: one class reads them, and the type name is ignored
             matchObject(value, common, branches.common, path, at);
             return;
         }
         polymorphism(value, target, type, branches, path, at);
+    }
+
+    private static boolean concreteObject(TypeRef declared, JClass target) {
+        return !declared.primitive() && !declared.rawName().startsWith("java.")
+                && (target.kind() == JClass.Kind.CLASS || target.kind() == JClass.Kind.RECORD);
+    }
+
+    private static boolean onlyUnaliasedTypename(ClientSelections.Branches branches) {
+        return (!branches.common.isEmpty() || !branches.specific.isEmpty()) && onlyUnaliasedTypename(branches.common)
+                && branches.specific.values().stream().allMatch(ResultTypes::onlyUnaliasedTypename);
+    }
+
+    private static boolean onlyUnaliasedTypename(Map<String, List<ClientSelections.SelectedField>> fields) {
+        return fields.values().stream().flatMap(List::stream).allMatch(selected -> TYPENAME.equals(selected.field().getName())
+                && TYPENAME.equals(selected.field().getResultKey()));
+    }
+
+    private static boolean propertyInclusion(String inclusion) {
+        return inclusion.equals("PROPERTY") || inclusion.endsWith(".PROPERTY")
+                || inclusion.equals("EXISTING_PROPERTY") || inclusion.endsWith(".EXISTING_PROPERTY");
     }
 
     // the type must read the type name into a subtype: a polymorphic type with a branch for each object type that the selection names
@@ -296,11 +369,15 @@ final class ResultTypes {
         }
         String property = annotations.stringValue(JSON_TYPE_INFO, "property").orElse("");
         String use = annotations.stringValue(JSON_TYPE_INFO, "use").orElse("");
-        if (!property.equals(TYPENAME) || !use.endsWith("NAME")) {
+        String inclusion = annotations.stringValue(JSON_TYPE_INFO, "include").orElse("PROPERTY");
+        if (!property.equals(TYPENAME) || !use.endsWith("NAME") || !propertyInclusion(inclusion)) {
             add(at, "the type of " + describe(path) + " is " + JavaTypes.simple(value.rawName()) + ", whose @JsonTypeInfo reads "
-                    + (property.isEmpty() ? "no property" : "the property " + property) + (use.endsWith("NAME") ? "" : " with use " + use)
+                    + (property.isEmpty() ? "no property" : "the property " + property)
+                    + (propertyInclusion(inclusion) ? "" : " with inclusion " + inclusion)
+                    + (use.endsWith("NAME") ? "" : " with use " + use)
                     + ", and the client tells the object types apart by the response field __typename",
-                    "use @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = \"__typename\", defaultImpl = Other.class)");
+                    "use @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = \"__typename\", "
+                            + "defaultImpl = Other.class)");
             return;
         }
         List<String> defaults = annotations.classValues(JSON_TYPE_INFO, "defaultImpl").stream().filter(it -> !NO_DEFAULT.contains(it)).toList();
@@ -310,16 +387,39 @@ final class ResultTypes {
                     "add a record for the other types and name it with defaultImpl");
         }
         Map<String, String> subtypes = new LinkedHashMap<>();
+        Set<String> checked = new TreeSet<>();
+        Set<String> invalid = new TreeSet<>();
         for (AnnotationView.NamedClass subtype : annotations.namedClasses(JSON_SUB_TYPES, "value", "value", "name")) {
-            subtypes.put(subtype.name().isEmpty() ? typeName(subtype.className()) : subtype.name(), subtype.className());
+            if (checked.add(subtype.className()) && !assignableSubtype(subtype.className(), target, "subtype", at)) {
+                invalid.add(subtype.className());
+            }
+            String name = subtype.name().isEmpty() ? typeName(subtype.className()) : subtype.name();
+            subtypes.put(name, subtype.className());
         }
-        for (Map.Entry<String, Map<String, List<ClientSelections.SelectedField>>> branch : branches.specific.entrySet()) {
-            String objectName = branch.getKey();
+        String defaultClass = defaults.isEmpty() ? null : defaults.get(0);
+        for (String defaultType : defaults) {
+            if (checked.add(defaultType) && !assignableSubtype(defaultType, target, "defaultImpl", at)) {
+                invalid.add(defaultType);
+            }
+        }
+        String defaultName = defaultClass == null ? "" : typeName(defaultClass);
+        for (String objectName : branches.possibleTypes) {
+            if (branches.specific.containsKey(objectName) && onlyTypename(branches.forType(objectName))) {
+                continue;
+            }
             String subtype = subtypes.get(objectName);
+            if (subtype == null && defaultClass != null && defaultName.equals(objectName)) {
+                subtype = defaultClass;
+            }
             if (subtype == null) {
-                add(at, "the type of " + describe(path) + " is " + JavaTypes.simple(value.rawName()) + ", which has no subtype named "
-                        + objectName + ", an object type that the selection names", "add a subtype for " + objectName + " to @JsonSubTypes, or "
-                        + "remove its fragment from the selection");
+                if (branches.specific.containsKey(objectName)) {
+                    add(at, "the type of " + describe(path) + " is " + JavaTypes.simple(value.rawName()) + ", which has no subtype named "
+                            + objectName + ", an object type that the selection names", "add a subtype for " + objectName + " to @JsonSubTypes, or "
+                            + "remove its fragment from the selection");
+                }
+                continue;
+            }
+            if (invalid.contains(subtype)) {
                 continue;
             }
             GraphQLType object = selections.type(objectName);
@@ -327,9 +427,32 @@ final class ResultTypes {
                 matchObject(TypeRef.of(subtype), objectType, branches.forType(objectName), path + "(" + objectName + ")", at);
             }
         }
-        if (!defaults.isEmpty() && type instanceof GraphQLFieldsContainer container) {
-            matchObject(TypeRef.of(defaults.get(0)), container, branches.common, path + "(other)", at);
+        if (defaultClass != null && !invalid.contains(defaultClass) && type instanceof GraphQLFieldsContainer container) {
+            matchObject(TypeRef.of(defaultClass), container, branches.common, path + "(other)", at);
         }
+    }
+
+    private boolean assignableSubtype(String className, JClass base, String role, @Nullable DocumentLocation at) {
+        JClass subtype = resolve(TypeRef.of(className));
+        if (subtype != null && subtype.isAssignableTo(base.name())) {
+            return true;
+        }
+        add(at, "the " + role + " " + JavaTypes.simple(className) + " is not assignable to " + JavaTypes.simple(base.name()),
+                "use a class that extends or implements " + JavaTypes.simple(base.name()));
+        return false;
+    }
+
+    private static boolean hasSpecificFields(ClientSelections.Branches branches) {
+        return branches.specific.values().stream().flatMap(it -> it.values().stream()).flatMap(List::stream)
+                .anyMatch(it -> !isUnaliasedTypename(it.field()));
+    }
+
+    private static boolean onlyTypename(Map<String, List<ClientSelections.SelectedField>> fields) {
+        return fields.values().stream().flatMap(List::stream).allMatch(it -> isUnaliasedTypename(it.field()));
+    }
+
+    private static boolean isUnaliasedTypename(graphql.language.Field field) {
+        return TYPENAME.equals(field.getName()) && field.getAlias() == null;
     }
 
     // the name that Jackson gives a subtype that names none: its @JsonTypeName, or its simple class name
@@ -340,7 +463,8 @@ final class ResultTypes {
     }
 
     private @Nullable GraphQLFieldDefinition definition(ClientSelections.SelectedField selected) {
-        return selected.scope() == null ? null : selected.scope().getFieldDefinition(selected.field().getName());
+        GraphQLFieldDefinition definition = selected.scope() == null ? null : selected.scope().getFieldDefinition(selected.field().getName());
+        return definition == null ? selections.introspectionDefinition(selected) : definition;
     }
 
     private @Nullable GraphQLFieldDefinition definition(GraphQLFieldsContainer type, ClientSelections.SelectedField selected) {
@@ -353,18 +477,311 @@ final class ResultTypes {
         return definition(selected);
     }
 
-    private static boolean absent(List<ClientSelections.SelectedField> fields) {
-        return fields.stream().allMatch(ClientSelections.SelectedField::conditional);
-    }
-
-    private static List<SelectionSet> sets(List<ClientSelections.SelectedField> fields) {
-        List<SelectionSet> sets = new ArrayList<>();
-        for (ClientSelections.SelectedField selected : fields) {
-            if (selected.field().getSelectionSet() != null) {
-                sets.add(selected.field().getSelectionSet());
+    private static FieldPresence presence(TypeRef declared, GraphQLType type, List<ClientSelections.SelectedField> fields) {
+        boolean primitive = declared.primitive() && !declared.array();
+        boolean kotlinNonNull = declared.kotlin() && declared.nullability() == Nullability.NON_NULL;
+        if (!(type instanceof GraphQLNonNull) || JavaTypes.isOptional(declared) || !(primitive || kotlinNonNull) || fields.isEmpty()) {
+            return FieldPresence.ALWAYS;
+        }
+        for (ClientSelections.SelectedField field : fields) {
+            Presence occurrence = field.presence();
+            if (!occurrence.never() && occurrence.guards().isEmpty()) {
+                return FieldPresence.ALWAYS;
             }
         }
-        return sets;
+        List<Presence> owners = fields.get(0).ownerPresence();
+        CoverageBudget budget = new CoverageBudget(COVERAGE_WORK_BUDGET);
+        Set<Set<Presence.Guard>> exact = new HashSet<>();
+        for (ClientSelections.SelectedField field : fields) {
+            Presence occurrence = field.presence();
+            if (!budget.spend(1L + occurrence.guards().size())) {
+                return FieldPresence.UNPROVEN;
+            }
+            if (!occurrence.never()) {
+                exact.add(Set.copyOf(occurrence.guards()));
+            }
+        }
+        boolean unproven = false;
+        for (Presence owner : owners) {
+            if (!budget.spend(1L + owner.guards().size())) {
+                unproven = true;
+                break;
+            }
+            if (owner.never()) {
+                continue;
+            }
+            Coverage coverage = covered(owner, fields, exact, budget);
+            if (coverage == Coverage.MISSING) {
+                return FieldPresence.OMITTABLE;
+            }
+            if (coverage == Coverage.UNKNOWN) {
+                unproven = true;
+            }
+        }
+        return unproven ? FieldPresence.UNPROVEN : FieldPresence.ALWAYS;
+    }
+
+    private static Coverage covered(Presence owner, List<ClientSelections.SelectedField> fields, Set<Set<Presence.Guard>> exact,
+                                    CoverageBudget budget) {
+        if (exact.contains(Set.of()) || exact.contains(owner.guards())) {
+            return Coverage.COVERED;
+        }
+        List<Set<Presence.Guard>> cubes = new ArrayList<>();
+        for (ClientSelections.SelectedField field : fields) {
+            Presence occurrence = field.presence();
+            long compatibilityWork = 1L + (long) occurrence.guards().size() * (owner.guards().size() + 1L);
+            if (!budget.spend(compatibilityWork)) {
+                return Coverage.UNKNOWN;
+            }
+            if (occurrence.never() || !compatible(owner, occurrence)) {
+                continue;
+            }
+            Set<Presence.Guard> residual = new LinkedHashSet<>(occurrence.guards());
+            residual.removeAll(owner.guards());
+            if (residual.isEmpty()) {
+                return Coverage.COVERED;
+            }
+            cubes.add(residual);
+        }
+        if (cubes.isEmpty()) {
+            return Coverage.MISSING;
+        }
+        return covered(cubes, budget);
+    }
+
+    private static Coverage covered(List<Set<Presence.Guard>> cubes, CoverageBudget budget) {
+        ArrayDeque<CoverageState> pending = new ArrayDeque<>();
+        pending.push(new CoverageState(cubes, 0));
+        while (!pending.isEmpty()) {
+            if (!budget.spend(1)) {
+                return Coverage.UNKNOWN;
+            }
+            CoverageState state = pending.pop();
+            Coverage singleton = singletonCoverage(state.cubes(), budget);
+            if (singleton == Coverage.COVERED) {
+                continue;
+            }
+            if (singleton != null) {
+                return singleton;
+            }
+            List<Set<Presence.Guard>> simplified = simplify(state.cubes(), budget);
+            if (simplified == null) {
+                return Coverage.UNKNOWN;
+            }
+            if (simplified.stream().anyMatch(Set::isEmpty)) {
+                continue;
+            }
+            if (simplified.isEmpty()) {
+                return Coverage.MISSING;
+            }
+            if (state.depth() >= COVERAGE_MAX_DEPTH) {
+                return Coverage.UNKNOWN;
+            }
+            String variable = branchVariable(simplified, budget);
+            if (variable == null) {
+                return Coverage.UNKNOWN;
+            }
+            List<Set<Presence.Guard>> no = specialize(simplified, variable, false, budget);
+            List<Set<Presence.Guard>> yes = specialize(simplified, variable, true, budget);
+            if (no == null || yes == null) {
+                return Coverage.UNKNOWN;
+            }
+            pending.push(new CoverageState(no, state.depth() + 1));
+            pending.push(new CoverageState(yes, state.depth() + 1));
+        }
+        return Coverage.COVERED;
+    }
+
+    private static @Nullable Coverage singletonCoverage(List<Set<Presence.Guard>> cubes, CoverageBudget budget) {
+        Map<String, Boolean> values = new HashMap<>();
+        for (Set<Presence.Guard> cube : cubes) {
+            if (!budget.spend(1)) {
+                return Coverage.UNKNOWN;
+            }
+            if (cube.isEmpty()) {
+                return Coverage.COVERED;
+            }
+            if (cube.size() != 1) {
+                return null;
+            }
+            Presence.Guard guard = cube.iterator().next();
+            Boolean previous = values.putIfAbsent(guard.variable(), guard.value());
+            if (previous != null && previous != guard.value()) {
+                return Coverage.COVERED;
+            }
+        }
+        return Coverage.MISSING;
+    }
+
+    private static @Nullable List<Set<Presence.Guard>> simplify(List<Set<Presence.Guard>> input, CoverageBudget budget) {
+        LinkedHashSet<Set<Presence.Guard>> unique = new LinkedHashSet<>();
+        for (Set<Presence.Guard> cube : input) {
+            if (!budget.spend(1 + cube.size())) {
+                return null;
+            }
+            unique.add(Set.copyOf(cube));
+        }
+        List<Set<Presence.Guard>> cubes = new ArrayList<>(unique);
+        boolean changed;
+        do {
+            changed = false;
+            if (cubes.stream().anyMatch(Set::isEmpty)) {
+                return List.of(Set.of());
+            }
+            Map<MergeKey, Integer> seen = new HashMap<>();
+            outer:
+            for (int i = 0; i < cubes.size(); i++) {
+                Set<Presence.Guard> cube = cubes.get(i);
+                for (Presence.Guard guard : cube) {
+                    if (!budget.spend(1L + cube.size())) {
+                        return null;
+                    }
+                    Set<Presence.Guard> remainder = new HashSet<>(cube);
+                    remainder.remove(guard);
+                    Set<Presence.Guard> signature = Set.copyOf(remainder);
+                    MergeKey key = new MergeKey(signature, guard.variable(), guard.value());
+                    Integer opposite = seen.get(new MergeKey(signature, guard.variable(), !guard.value()));
+                    if (opposite != null) {
+                        cubes.remove(i);
+                        cubes.remove(opposite.intValue());
+                        cubes.add(signature);
+                        changed = true;
+                        break outer;
+                    }
+                    seen.putIfAbsent(key, i);
+                }
+            }
+            if (changed) {
+                continue;
+            }
+            for (int i = 0; i < cubes.size() && !changed; i++) {
+                Set<Presence.Guard> left = cubes.get(i);
+                for (int j = i + 1; j < cubes.size(); j++) {
+                    Set<Presence.Guard> right = cubes.get(j);
+                    if (!budget.spend(1 + Math.min(left.size(), right.size()))) {
+                        return null;
+                    }
+                    if (left.size() <= right.size() && right.containsAll(left)) {
+                        cubes.remove(j);
+                        changed = true;
+                        break;
+                    }
+                    if (right.size() < left.size() && left.containsAll(right)) {
+                        cubes.remove(i);
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+        } while (changed);
+        return cubes;
+    }
+
+    private static @Nullable String branchVariable(List<Set<Presence.Guard>> cubes, CoverageBudget budget) {
+        Map<String, int[]> counts = new HashMap<>();
+        Set<String> singletons = new HashSet<>();
+        for (Set<Presence.Guard> cube : cubes) {
+            if (cube.size() == 1) {
+                singletons.add(cube.iterator().next().variable());
+            }
+            for (Presence.Guard guard : cube) {
+                if (!budget.spend(1)) {
+                    return null;
+                }
+                counts.computeIfAbsent(guard.variable(), ignored -> new int[2])[guard.value() ? 1 : 0]++;
+            }
+        }
+        String best = null;
+        int bestOpposite = -1;
+        int bestSingleton = -1;
+        int bestTotal = -1;
+        for (Map.Entry<String, int[]> entry : counts.entrySet()) {
+            int[] polarities = entry.getValue();
+            int opposite = Math.min(polarities[0], polarities[1]);
+            int singleton = singletons.contains(entry.getKey()) ? 1 : 0;
+            int total = polarities[0] + polarities[1];
+            if (opposite > bestOpposite || opposite == bestOpposite && singleton > bestSingleton
+                    || opposite == bestOpposite && singleton == bestSingleton && total > bestTotal
+                    || opposite == bestOpposite && singleton == bestSingleton && total == bestTotal
+                    && (best == null || entry.getKey().compareTo(best) < 0)) {
+                best = entry.getKey();
+                bestOpposite = opposite;
+                bestSingleton = singleton;
+                bestTotal = total;
+            }
+        }
+        return best;
+    }
+
+    private static @Nullable List<Set<Presence.Guard>> specialize(List<Set<Presence.Guard>> cubes, String variable, boolean value,
+                                                                 CoverageBudget budget) {
+        List<Set<Presence.Guard>> result = new ArrayList<>(cubes.size());
+        Presence.Guard chosen = new Presence.Guard(variable, value);
+        Presence.Guard opposite = new Presence.Guard(variable, !value);
+        for (Set<Presence.Guard> cube : cubes) {
+            if (!budget.spend(1L + cube.size())) {
+                return null;
+            }
+            if (cube.contains(opposite)) {
+                continue;
+            }
+            if (cube.contains(chosen)) {
+                Set<Presence.Guard> remainder = new LinkedHashSet<>(cube);
+                remainder.remove(chosen);
+                result.add(remainder);
+            } else {
+                result.add(cube);
+            }
+        }
+        return result;
+    }
+
+    private static boolean compatible(Presence owner, Presence occurrence) {
+        return occurrence.guards().stream().noneMatch(guard -> owner.guards().contains(new Presence.Guard(guard.variable(), !guard.value())));
+    }
+
+    private record CoverageState(List<Set<Presence.Guard>> cubes, int depth) {
+    }
+
+    private enum FieldPresence {
+        ALWAYS,
+        OMITTABLE,
+        UNPROVEN
+    }
+
+    private enum Coverage {
+        COVERED,
+        MISSING,
+        UNKNOWN
+    }
+
+    private record MergeKey(Set<Presence.Guard> remainder, String variable, boolean value) {
+    }
+
+    private static final class CoverageBudget {
+
+        private long remaining;
+
+        CoverageBudget(long remaining) {
+            this.remaining = remaining;
+        }
+
+        boolean spend(long amount) {
+            if (amount > remaining) {
+                return false;
+            }
+            remaining -= amount;
+            return true;
+        }
+    }
+
+    private static List<ClientSelections.SelectedField> present(List<ClientSelections.SelectedField> fields) {
+        for (ClientSelections.SelectedField field : fields) {
+            if (field.presence().never()) {
+                return fields.stream().filter(it -> !it.presence().never()).toList();
+            }
+        }
+        return fields;
     }
 
     private static @Nullable DocumentLocation location(List<ClientSelections.SelectedField> fields) {
@@ -374,6 +791,10 @@ final class ResultTypes {
     private boolean isMap(TypeRef value) {
         JClass declared = value.array() || value.primitive() ? null : resolve(value);
         return declared != null && declared.isAssignableTo(JavaTypes.MAP);
+    }
+
+    private static boolean isComposite(GraphQLType type) {
+        return type instanceof GraphQLObjectType || type instanceof GraphQLInterfaceType || type instanceof GraphQLUnionType;
     }
 
     private @Nullable JClass resolve(TypeRef value) {

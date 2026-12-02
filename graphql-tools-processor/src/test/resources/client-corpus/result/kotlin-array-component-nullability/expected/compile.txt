@@ -1,0 +1,2 @@
+client-result-shape example.BookClient#nonNullElements() inline:1:25
+client-result-shape example.BookClient#omittedNonNullArray() inline:1:29

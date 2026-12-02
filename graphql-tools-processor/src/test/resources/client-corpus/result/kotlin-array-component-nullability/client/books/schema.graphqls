@@ -1,0 +1,4 @@
+type Query {
+  labels: [String]!
+  nonNullLabels: [String!]
+}
