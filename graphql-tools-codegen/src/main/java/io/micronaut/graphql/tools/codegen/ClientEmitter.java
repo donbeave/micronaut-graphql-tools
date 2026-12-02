@@ -487,7 +487,7 @@ final class ClientEmitter implements Emitter {
                     .addStatement("$T node = decoder.decodeNode()", JSON_NODE);
             MethodSpec.Builder body = read;
             if (scoped) {
-                read.addStatement("return $T.once(node, $T.class, scope -> read(node, scope))", FRAGMENT_READS, self);
+                read.addStatement("return $T.once(node, scope -> read(node, scope))", FRAGMENT_READS);
                 body = MethodSpec.methodBuilder("read").addModifiers(Modifier.PRIVATE).returns(self)
                         .addException(java.io.IOException.class).addParameter(JSON_NODE, "node")
                         .addParameter(FRAGMENT_SCOPE, "scope");
@@ -498,7 +498,9 @@ final class ClientEmitter implements Emitter {
                 ClassName record = JavaTypes.className(((TypeRef.Reference) fragment.type()).target());
                 String variable = "fragment" + fragmentValues.size();
                 if (scoped) {
-                    body.addStatement("$T $L = scope.spread(() -> mapper.readValueFromTree(node, $T.of($T.class)))", record, variable, ARGUMENT, record);
+                    String target = ((TypeRef.Reference) fragment.type()).target().qualifiedName();
+                    body.addStatement("$T $L = scope.$L($T.class, () -> mapper.readValueFromTree(node, $T.of($T.class)))", record, variable,
+                            readers.contains(target) || abstractTypes.contains(target) ? "spread" : "value", record, ARGUMENT, record);
                 } else {
                     body.addStatement("$T $L = mapper.readValueFromTree(node, $T.of($T.class))", record, variable, ARGUMENT, record);
                 }

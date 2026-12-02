@@ -35,9 +35,13 @@ class BranchingFragmentsTest extends Specification {
         def book = data.allBooks().get(0)
         def a = book.fragments().branchA20()
         def b = book.fragments().branchA19()
+        def five = a.fragments().branchA19().fragments().branchA18().fragments().branchA17().fragments().branchA16().fragments().branchA15().fragments().branchA14().fragments().branchA13().fragments().branchA12().fragments().branchA11().fragments().branchA10().fragments().branchA9().fragments().branchA8().fragments().branchA7().fragments().branchA6().fragments().branchA5()
 
         then:
         a.fragments().branchA19().is(b)
+        five.fragments().branchA3().is(five.fragments().branchA4().fragments().branchA3())
+        five.fragments().branchA3().fragments().branchA1().is(five.fragments().branchA4().fragments().branchA2().fragments().branchA1())
+        five.fragments().branchA3().fragments().branchA2().fragments().branchA1().is(five.fragments().branchA4().fragments().branchA2().fragments().branchA1())
         a.fragments().branchA18().is(b.fragments().branchA18())
         a.fragments().branchA18().is(a.fragments().branchA19().fragments().branchA18())
         a.fragments().branchA19().fragments().branchA18().fragments().branchA17().fragments().branchA16().fragments().branchA15().fragments().branchA14().fragments().branchA13().fragments().branchA12().fragments().branchA11().fragments().branchA10().fragments().branchA9().fragments().branchA8().fragments().branchA7().fragments().branchA6().fragments().branchA5().fragments().branchA4().fragments().branchA3().fragments().branchA2().fragments().branchA0().id() == '1'

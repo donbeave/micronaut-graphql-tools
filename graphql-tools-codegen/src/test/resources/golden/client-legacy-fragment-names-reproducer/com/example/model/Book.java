@@ -3,7 +3,6 @@ package com.example.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.micronaut.core.type.Argument;
-import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -57,12 +56,8 @@ public record Book(
             @Override
             public Details deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Details> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, Details.class, scope -> read(node, scope));
-            }
-
-            private Details read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                BookDetails fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(BookDetails.class)));
+                BookDetails fragment0 = mapper.readValueFromTree(node, Argument.of(BookDetails.class));
                 return new Details(wire.__typename(), wire.title(), new Fragments(fragment0));
             }
         }

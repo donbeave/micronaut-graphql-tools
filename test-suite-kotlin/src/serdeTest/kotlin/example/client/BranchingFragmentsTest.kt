@@ -43,6 +43,13 @@ class BranchingFragmentsTest {
         assertSame(b, a.fragments().branchA19())
         assertSame(b.fragments().branchA18(), a.fragments().branchA18())
         assertSame(a.fragments().branchA18(), a.fragments().branchA19().fragments().branchA18())
+        val five = book.fragments().branchA20().fragments().branchA19().fragments().branchA18().fragments().branchA17().fragments()
+                .branchA16().fragments().branchA15().fragments().branchA14().fragments().branchA13().fragments().branchA12().fragments()
+                .branchA11().fragments().branchA10().fragments().branchA9().fragments().branchA8().fragments().branchA7().fragments()
+                .branchA6().fragments().branchA5()
+        assertSame(five.fragments().branchA3(), five.fragments().branchA4().fragments().branchA3())
+        assertSame(five.fragments().branchA3().fragments().branchA1(), five.fragments().branchA4().fragments().branchA2().fragments().branchA1())
+        assertSame(five.fragments().branchA3().fragments().branchA2().fragments().branchA1(), five.fragments().branchA4().fragments().branchA2().fragments().branchA1())
         assertEquals("1", a.fragments().branchA19().fragments().branchA18().fragments().branchA17().fragments().branchA16().fragments().branchA15().fragments().branchA14().fragments().branchA13().fragments().branchA12().fragments().branchA11().fragments().branchA10().fragments().branchA9().fragments().branchA8().fragments().branchA7().fragments().branchA6().fragments().branchA5().fragments().branchA4().fragments().branchA3().fragments().branchA2().fragments().branchA0().id())
     }
 }

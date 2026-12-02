@@ -66,20 +66,45 @@ public final class FragmentReads {
         }
 
         /**
-         * Reads a fragment that the object spreads: the deserializer that the read reaches takes the value of this scope when it has one.
+         * Reads a fragment that the object spreads and that has a deserializer with a scope of its own: the value of the first read is
+         * returned without a new read, and a read that is made reaches the deserializer of the fragment, which takes this scope.
          *
+         * @param type the fragment
          * @param read the read of the fragment from the object of this scope
          * @param <T>  the fragment
          * @return the fragment
          * @throws IOException if the object cannot be read
          */
-        public <T> T spread(Read<T> read) throws IOException {
-            SPREAD.set(this);
-            try {
-                return read.read();
-            } finally {
-                SPREAD.remove();
+        public <T> T spread(Class<T> type, Read<T> read) throws IOException {
+            Object value = known.get(type);
+            if (value == null) {
+                SPREAD.set(this);
+                try {
+                    value = read.read();
+                } finally {
+                    SPREAD.remove();
+                }
+                known.put(type, value);
             }
+            return type.cast(value);
+        }
+
+        /**
+         * Reads a fragment that the object spreads and that is a plain record: the value of the first read is returned without a new read.
+         *
+         * @param type the fragment
+         * @param read the read of the fragment from the object of this scope
+         * @param <T>  the fragment
+         * @return the fragment
+         * @throws IOException if the object cannot be read
+         */
+        public <T> T value(Class<T> type, Read<T> read) throws IOException {
+            Object value = known.get(type);
+            if (value == null) {
+                value = read.read();
+                known.put(type, value);
+            }
+            return type.cast(value);
         }
     }
 
@@ -100,29 +125,20 @@ public final class FragmentReads {
     }
 
     /**
-     * Reads a record of the object once: a read that a spread of the same object started for the same record returns the value of the
-     * first read.
+     * Gives a read of a record its scope: the one that a spread of the same object started, or a new one for the object.
      *
      * @param node the JSON object that is read
-     * @param type the record
      * @param body the read, which gets the scope of the object
      * @param <T>  the record
      * @return the record
      * @throws IOException if the object cannot be read
      */
-    public static <T> T once(Object node, Class<T> type, Body<T> body) throws IOException {
+    public static <T> T once(Object node, Body<T> body) throws IOException {
         Scope scope = SPREAD.get();
         SPREAD.remove();
-        if (scope != null && (scope.node == node || scope.node.equals(node))) {
-            Object value = scope.known.get(type);
-            if (value != null) {
-                return type.cast(value);
-            }
-        } else {
+        if (scope == null || !(scope.node == node || scope.node.equals(node))) {
             scope = new Scope(node);
         }
-        T value = body.read(scope);
-        scope.known.put(type, value);
-        return value;
+        return body.read(scope);
     }
 }

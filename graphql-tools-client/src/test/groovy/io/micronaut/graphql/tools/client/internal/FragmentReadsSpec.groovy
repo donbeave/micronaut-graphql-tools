@@ -19,57 +19,89 @@ import spock.lang.Specification
 
 class FragmentReadsSpec extends Specification {
 
-    def 'a spread of the same object reads a fragment once'() {
+    def 'a spread of the same object looks the fragment up before it reads it'() {
         given:
         def node = [id: 1]
         int reads = 0
 
         when:
-        def first = FragmentReads.once(node, String, { scope ->
-            def a = scope.spread { FragmentReads.once(node, Integer, { reads++; 7 }) }
-            def b = scope.spread { FragmentReads.once(node, Integer, { reads++; 8 }) }
-            "${a}${b}".toString()
-        })
+        def values = FragmentReads.once(node, { scope ->
+            [scope.spread(Integer) { reads++; 7 }, scope.spread(Integer) { reads++; 8 }]
+        } as FragmentReads.Body)
 
         then:
-        first == '77'
+        values == [7, 7]
         reads == 1
+    }
+
+    def 'a plain fragment is read once for the object as well'() {
+        given:
+        def node = [id: 1]
+        int reads = 0
+
+        when:
+        def values = FragmentReads.once(node, { scope ->
+            [scope.value(Integer) { reads++; 7 }, scope.value(Integer) { reads++; 8 }]
+        } as FragmentReads.Body)
+
+        then:
+        values == [7, 7]
+        reads == 1
+    }
+
+    def 'the deserializer that a spread reaches takes the scope of the spread'() {
+        given:
+        def node = [id: 1]
+        def inner = null
+
+        when:
+        def outer = null
+        FragmentReads.once(node, { scope ->
+            outer = scope
+            scope.spread(String) { FragmentReads.once(node, { s -> inner = s; 'x' } as FragmentReads.Body) }
+        } as FragmentReads.Body)
+
+        then:
+        inner.is(outer)
     }
 
     def 'a read of another object has a scope of its own'() {
         given:
         def parent = [id: 1]
         def child = [id: 2]
+        def inner = null
 
         when:
-        def values = FragmentReads.once(parent, String, { scope ->
-            def inParent = scope.spread { FragmentReads.once(parent, Integer, { 1 }) }
-            def inChild = scope.spread { FragmentReads.once(child, Integer, { 2 }) }
-            [inParent, inChild]
+        def outer = null
+        FragmentReads.once(parent, { scope ->
+            outer = scope
+            scope.spread(String) { FragmentReads.once(child, { s -> inner = s; 'x' } as FragmentReads.Body) }
         } as FragmentReads.Body)
 
         then:
-        values == [1, 2]
+        !inner.is(outer)
     }
 
     def 'a failed read leaves no scope behind for the next read'() {
         given:
         def node = [id: 1]
+        def first = null
 
         when:
-        FragmentReads.once(node, String, { scope ->
-            scope.spread { throw new IOException('boom') }
+        FragmentReads.once(node, { scope ->
+            first = scope
+            scope.spread(String) { throw new IOException('boom') }
         } as FragmentReads.Body)
 
         then:
         thrown(IOException)
 
         when:
-        int reads = 0
-        def value = FragmentReads.once(node, Integer, { reads++; 5 } as FragmentReads.Body)
+        def second = null
+        FragmentReads.once(node, { scope -> second = scope; 5 } as FragmentReads.Body)
 
         then:
-        value == 5
-        reads == 1
+        second != null
+        !second.is(first)
     }
 }
