@@ -28,7 +28,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  * authenticates, `silent` never acknowledges, `expired` closes with 4401, and any other token or none closes with 4403. A
  * subscription streams the ticks 1 to 3 and completes, unless its variable `hang` is true.
  */
-@ServerWebSocket(value = "/subscriptions", subprotocols = ["graphql-transport-ws"])
+@ServerWebSocket(value = "/subscriptions", subprotocols = "graphql-transport-ws")
 class SubscriptionServer(private val mapper: ObjectMapper) {
 
     @OnMessage
@@ -64,7 +64,7 @@ class SubscriptionServer(private val mapper: ObjectMapper) {
     /**
      * A server that speaks the legacy subprotocol.
      */
-    @ServerWebSocket(value = "/legacy-subscriptions", subprotocols = ["graphql-ws"])
+    @ServerWebSocket(value = "/legacy-subscriptions", subprotocols = "graphql-ws")
     class Legacy {
 
         @OnMessage
