@@ -51,13 +51,16 @@ public final class DefaultGraphQLSession implements GraphQLSession {
      * @param client  the client that sends the requests
      * @param path    the path of the endpoint on the server
      * @param headers the fixed headers
+     * @param cookies the cookies to start with
      * @param clock   the clock that the expiry of a cookie is measured with
      */
-    public DefaultGraphQLSession(DefaultGraphQLHttpClient client, String path, Map<String, String> headers, Clock clock) {
+    public DefaultGraphQLSession(DefaultGraphQLHttpClient client, String path, Map<String, String> headers, List<Cookie> cookies,
+                                 Clock clock) {
         this.client = client;
         this.path = path;
         this.headers = new LinkedHashMap<>(headers);
         this.jar = new CookieJar(clock);
+        this.jar.seed(cookies);
     }
 
     @Override
@@ -78,6 +81,16 @@ public final class DefaultGraphQLSession implements GraphQLSession {
     @Override
     public GraphQLSession newSession(Map<String, String> headers) {
         return client.newSession(headers);
+    }
+
+    @Override
+    public GraphQLSession newSession(List<Cookie> cookies) {
+        return client.newSession(cookies);
+    }
+
+    @Override
+    public GraphQLSession newSession(Map<String, String> headers, List<Cookie> cookies) {
+        return client.newSession(headers, cookies);
     }
 
     @Override

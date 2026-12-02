@@ -183,6 +183,30 @@ In Maven it is the same pair of entries in the string form of the options:
 include::{samples}/client-layouts/scalars/long-number.pom.xml[tags=long-number]
 ----
 
+A `YearMonth` scalar defaults to `java.time.YearMonth` with the `STRING` wire form, so `APOLLO_LEGACY` generates a typed `YearMonth` value and reads and writes its ISO string. If the old client kept that JSON string as a raw value, override the class with `java.lang.Object`. The wire-form preset follows the mapped class: `Object` has no scalar wire form, so Micronaut Serialization reads a JSON string as a Java `String`, held by the generated `Object` field. For a books schema with `Book.published: YearMonth`, the Gradle DSL is:
+
+[source,kotlin]
+----
+import io.micronaut.graphql.tools.gradle.options.Mode
+import io.micronaut.graphql.tools.gradle.options.client.ClientStyle
+
+graphqlTools {
+    codegen {
+        mode = Mode.CLIENT
+        packageName = "example.books"
+        client {
+            style = ClientStyle.APOLLO_LEGACY
+        }
+        scalars {
+            register("YearMonth") {
+                type = "java.lang.Object"
+            }
+        }
+    }
+}
+----
+
+The generated `published()` accessor has static type `Object` and contains a `String` at runtime. No codec or wire-form override is needed. See <<codegenClientScalars,Custom scalars and their wire forms>> for the scalar options.
 [[migrationEnvelope]]
 == The envelope and a wrapper that you own
 
