@@ -61,13 +61,13 @@ public record Wrapper(
         @Override
         public Wrapper deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Wrapper> type) throws IOException {
             JsonNode node = decoder.decodeNode();
-            return FragmentReads.once(node, Wrapper.class, () -> read(node));
+            return FragmentReads.once(node, Wrapper.class, scope -> read(node, scope));
         }
 
-        private Wrapper read(JsonNode node) throws IOException {
+        private Wrapper read(JsonNode node, FragmentReads.Scope scope) throws IOException {
             Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-            Aliased fragment0 = mapper.readValueFromTree(node, Argument.of(Aliased.class));
-            com.example.model.fragment.Item fragment1 = mapper.readValueFromTree(node, Argument.of(com.example.model.fragment.Item.class));
+            Aliased fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(Aliased.class)));
+            com.example.model.fragment.Item fragment1 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(com.example.model.fragment.Item.class)));
             return new Wrapper(wire.first(), wire.second(), wire.node(), wire.nodes(), wire.items(), new Fragments(fragment0, fragment1));
         }
     }

@@ -199,12 +199,12 @@ public final class MIxedOperationQuery implements OperationDescriptor<MIxedOpera
             @Override
             public MixedCase deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super MixedCase> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, MixedCase.class, () -> read(node));
+                return FragmentReads.once(node, MixedCase.class, scope -> read(node, scope));
             }
 
-            private MixedCase read(JsonNode node) throws IOException {
+            private MixedCase read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                BookParts fragment0 = mapper.readValueFromTree(node, Argument.of(BookParts.class));
+                BookParts fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(BookParts.class)));
                 return new MixedCase(wire.__typename(), wire.genre(), new Fragments(fragment0));
             }
         }

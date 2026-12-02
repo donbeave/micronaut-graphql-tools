@@ -211,13 +211,13 @@ public final class GetReviewedQuery implements OperationDescriptor<GetReviewedQu
             @Override
             public Book deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Book> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, Book.class, () -> read(node));
+                return FragmentReads.once(node, Book.class, scope -> read(node, scope));
             }
 
-            private Book read(JsonNode node) throws IOException {
+            private Book read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                com.example.model.Details fragment0 = mapper.readValueFromTree(node, Argument.of(com.example.model.Details.class));
-                com.example.model.Review fragment1 = mapper.readValueFromTree(node, Argument.of(com.example.model.Review.class));
+                com.example.model.Details fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(com.example.model.Details.class)));
+                com.example.model.Review fragment1 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(com.example.model.Review.class)));
                 return new Book(wire.__typename(), wire.details(), wire.review(), wire.id(), new Fragments(fragment0, fragment1));
             }
         }

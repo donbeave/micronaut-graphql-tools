@@ -200,12 +200,12 @@ public final class GetLibraryQuery implements OperationDescriptor<GetLibraryQuer
             @Override
             public Library deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Library> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, Library.class, () -> read(node));
+                return FragmentReads.once(node, Library.class, scope -> read(node, scope));
             }
 
-            private Library read(JsonNode node) throws IOException {
+            private Library read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                LibraryParts fragment0 = mapper.readValueFromTree(node, Argument.of(LibraryParts.class));
+                LibraryParts fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(LibraryParts.class)));
                 return new Library(wire.__typename(), wire.name(), wire.featured(), new Fragments(fragment0));
             }
         }

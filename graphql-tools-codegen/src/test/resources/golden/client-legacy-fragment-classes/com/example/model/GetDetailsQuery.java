@@ -222,12 +222,12 @@ public final class GetDetailsQuery implements OperationDescriptor<GetDetailsQuer
             @Override
             public Shelf deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Shelf> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, Shelf.class, () -> read(node));
+                return FragmentReads.once(node, Shelf.class, scope -> read(node, scope));
             }
 
-            private Shelf read(JsonNode node) throws IOException {
+            private Shelf read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                ShelfDetails fragment0 = mapper.readValueFromTree(node, Argument.of(ShelfDetails.class));
+                ShelfDetails fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(ShelfDetails.class)));
                 return new Shelf(wire.__typename(), wire.name(), wire.id(), wire.items(), wire.owner(), wire.nodes(), wire.node(), wire.featured(), new Fragments(fragment0));
             }
         }

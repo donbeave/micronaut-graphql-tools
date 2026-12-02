@@ -259,13 +259,13 @@ public final class FindNodeQuery implements OperationDescriptor<FindNodeQuery.Va
             @Override
             public AsBook deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsBook> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, AsBook.class, () -> read(node));
+                return FragmentReads.once(node, AsBook.class, scope -> read(node, scope));
             }
 
-            private AsBook read(JsonNode node) throws IOException {
+            private AsBook read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                NodeDetails fragment0 = mapper.readValueFromTree(node, Argument.of(NodeDetails.class));
-                NodeId fragment1 = mapper.readValueFromTree(node, Argument.of(NodeId.class));
+                NodeDetails fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(NodeDetails.class)));
+                NodeId fragment1 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(NodeId.class)));
                 return new AsBook(wire.__typename(), wire.id(), wire.title(), wire.author(), new Fragments(fragment0, fragment1));
             }
         }
@@ -323,13 +323,13 @@ public final class FindNodeQuery implements OperationDescriptor<FindNodeQuery.Va
             @Override
             public AsAuthor deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsAuthor> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, AsAuthor.class, () -> read(node));
+                return FragmentReads.once(node, AsAuthor.class, scope -> read(node, scope));
             }
 
-            private AsAuthor read(JsonNode node) throws IOException {
+            private AsAuthor read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                NodeDetails fragment0 = mapper.readValueFromTree(node, Argument.of(NodeDetails.class));
-                NodeId fragment1 = mapper.readValueFromTree(node, Argument.of(NodeId.class));
+                NodeDetails fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(NodeDetails.class)));
+                NodeId fragment1 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(NodeId.class)));
                 return new AsAuthor(wire.__typename(), wire.id(), wire.name(), new Fragments(fragment0, fragment1));
             }
         }
@@ -378,13 +378,13 @@ public final class FindNodeQuery implements OperationDescriptor<FindNodeQuery.Va
             @Override
             public AsNode deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsNode> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, AsNode.class, () -> read(node));
+                return FragmentReads.once(node, AsNode.class, scope -> read(node, scope));
             }
 
-            private AsNode read(JsonNode node) throws IOException {
+            private AsNode read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                NodeDetails fragment0 = mapper.readValueFromTree(node, Argument.of(NodeDetails.class));
-                NodeId fragment1 = mapper.readValueFromTree(node, Argument.of(NodeId.class));
+                NodeDetails fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(NodeDetails.class)));
+                NodeId fragment1 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(NodeId.class)));
                 return new AsNode(wire.__typename(), wire.id(), new Fragments(fragment0, fragment1));
             }
         }

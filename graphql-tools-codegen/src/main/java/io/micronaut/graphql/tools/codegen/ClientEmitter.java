@@ -80,6 +80,7 @@ final class ClientEmitter implements Emitter {
     private static final ClassName JSON_IGNORE_PROPERTIES = ClassName.get(JACKSON, "JsonIgnoreProperties");
     private static final ClassName JSON_MAPPER = ClassName.get("io.micronaut.json", "JsonMapper");
     private static final ClassName FRAGMENT_READS = ClassName.get("io.micronaut.graphql.tools.client.internal", "FragmentReads");
+    private static final ClassName FRAGMENT_SCOPE = ClassName.get("io.micronaut.graphql.tools.client.internal", "FragmentReads", "Scope");
     private static final ClassName JSON_NODE = ClassName.get("io.micronaut.json.tree", "JsonNode");
     private static final ClassName GRAPHQL_VARIABLE = ClassName.get("io.micronaut.graphql.tools.client.annotation", "GraphQLVariable");
     private static final ClassName JSON_INCLUDE = ClassName.get(JACKSON, "JsonInclude");
@@ -476,15 +477,16 @@ final class ClientEmitter implements Emitter {
                     .addParameter(DECODER, "decoder").addParameter(DECODER_CONTEXT, "context")
                     .addParameter(ParameterizedTypeName.get(ARGUMENT, WildcardTypeName.supertypeOf(self)), "type")
                     .addStatement("$T node = decoder.decodeNode()", JSON_NODE)
-                    .addStatement("return $T.once(node, $T.class, () -> read(node))", FRAGMENT_READS, self);
+                    .addStatement("return $T.once(node, $T.class, scope -> read(node, scope))", FRAGMENT_READS, self);
             MethodSpec.Builder body = MethodSpec.methodBuilder("read").addModifiers(Modifier.PRIVATE).returns(self)
                     .addException(java.io.IOException.class).addParameter(JSON_NODE, "node")
+                    .addParameter(FRAGMENT_SCOPE, "scope")
                     .addStatement("$T wire = mapper.readValueFromTree(node, $T.of($T.class))", wire, ARGUMENT, wire);
             List<CodeBlock> fragmentValues = new ArrayList<>();
             for (Field fragment : held.fields()) {
                 ClassName record = JavaTypes.className(((TypeRef.Reference) fragment.type()).target());
                 String variable = "fragment" + fragmentValues.size();
-                body.addStatement("$T $L = mapper.readValueFromTree(node, $T.of($T.class))", record, variable, ARGUMENT, record);
+                body.addStatement("$T $L = scope.spread(() -> mapper.readValueFromTree(node, $T.of($T.class)))", record, variable, ARGUMENT, record);
                 fragmentValues.add(CodeBlock.of("$L", variable));
             }
             List<CodeBlock> values = new ArrayList<>();

@@ -234,12 +234,12 @@ public final class WithMixedQuery implements OperationDescriptor<WithMixedQuery.
             @Override
             public MixedCase deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super MixedCase> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, MixedCase.class, () -> read(node));
+                return FragmentReads.once(node, MixedCase.class, scope -> read(node, scope));
             }
 
-            private MixedCase read(JsonNode node) throws IOException {
+            private MixedCase read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                MIxedFragment fragment0 = mapper.readValueFromTree(node, Argument.of(MIxedFragment.class));
+                MIxedFragment fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(MIxedFragment.class)));
                 return new MixedCase(wire.__typename(), wire.title(), new Fragments(fragment0));
             }
         }

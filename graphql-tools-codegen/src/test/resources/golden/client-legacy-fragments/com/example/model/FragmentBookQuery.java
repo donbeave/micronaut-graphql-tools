@@ -211,12 +211,12 @@ public final class FragmentBookQuery implements OperationDescriptor<FragmentBook
             @Override
             public Book deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Book> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, Book.class, () -> read(node));
+                return FragmentReads.once(node, Book.class, scope -> read(node, scope));
             }
 
-            private Book read(JsonNode node) throws IOException {
+            private Book read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                BookTitle fragment0 = mapper.readValueFromTree(node, Argument.of(BookTitle.class));
+                BookTitle fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(BookTitle.class)));
                 return new Book(wire.__typename(), wire.id(), wire.title(), wire.genre(), new Fragments(fragment0));
             }
         }

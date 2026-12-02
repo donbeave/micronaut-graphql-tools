@@ -66,12 +66,12 @@ public record ShelfDetails(
         public ShelfDetails deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super ShelfDetails> type) throws
                 IOException {
             JsonNode node = decoder.decodeNode();
-            return FragmentReads.once(node, ShelfDetails.class, () -> read(node));
+            return FragmentReads.once(node, ShelfDetails.class, scope -> read(node, scope));
         }
 
-        private ShelfDetails read(JsonNode node) throws IOException {
+        private ShelfDetails read(JsonNode node, FragmentReads.Scope scope) throws IOException {
             Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-            ShelfParts fragment0 = mapper.readValueFromTree(node, Argument.of(ShelfParts.class));
+            ShelfParts fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(ShelfParts.class)));
             return new ShelfDetails(wire.name(), wire.id(), wire.items(), wire.owner(), wire.nodes(), wire.node(), wire.featured(), new Fragments(fragment0));
         }
     }

@@ -254,12 +254,12 @@ public final class FragmentSearchQuery implements OperationDescriptor<FragmentSe
             @Override
             public AsBook deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsBook> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, AsBook.class, () -> read(node));
+                return FragmentReads.once(node, AsBook.class, scope -> read(node, scope));
             }
 
-            private AsBook read(JsonNode node) throws IOException {
+            private AsBook read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                BookTitle fragment0 = mapper.readValueFromTree(node, Argument.of(BookTitle.class));
+                BookTitle fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(BookTitle.class)));
                 return new AsBook(wire.__typename(), wire.title(), wire.genre(), new Fragments(fragment0));
             }
         }
@@ -306,12 +306,12 @@ public final class FragmentSearchQuery implements OperationDescriptor<FragmentSe
             @Override
             public AsAuthor deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsAuthor> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, AsAuthor.class, () -> read(node));
+                return FragmentReads.once(node, AsAuthor.class, scope -> read(node, scope));
             }
 
-            private AsAuthor read(JsonNode node) throws IOException {
+            private AsAuthor read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                AuthorName fragment0 = mapper.readValueFromTree(node, Argument.of(AuthorName.class));
+                AuthorName fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(AuthorName.class)));
                 return new AsAuthor(wire.__typename(), wire.name(), new Fragments(fragment0));
             }
         }

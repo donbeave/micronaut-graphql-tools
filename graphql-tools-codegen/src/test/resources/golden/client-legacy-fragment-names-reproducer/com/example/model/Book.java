@@ -57,12 +57,12 @@ public record Book(
             @Override
             public Details deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Details> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, Details.class, () -> read(node));
+                return FragmentReads.once(node, Details.class, scope -> read(node, scope));
             }
 
-            private Details read(JsonNode node) throws IOException {
+            private Details read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                BookDetails fragment0 = mapper.readValueFromTree(node, Argument.of(BookDetails.class));
+                BookDetails fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(BookDetails.class)));
                 return new Details(wire.__typename(), wire.title(), new Fragments(fragment0));
             }
         }

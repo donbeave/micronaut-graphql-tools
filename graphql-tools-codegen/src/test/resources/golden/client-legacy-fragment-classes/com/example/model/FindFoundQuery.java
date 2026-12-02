@@ -258,12 +258,12 @@ public final class FindFoundQuery implements OperationDescriptor<FindFoundQuery.
             @Override
             public AsItem deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsItem> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, AsItem.class, () -> read(node));
+                return FragmentReads.once(node, AsItem.class, scope -> read(node, scope));
             }
 
-            private AsItem read(JsonNode node) throws IOException {
+            private AsItem read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                ItemParts fragment0 = mapper.readValueFromTree(node, Argument.of(ItemParts.class));
+                ItemParts fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(ItemParts.class)));
                 return new AsItem(wire.__typename(), wire.name(), wire.next(), wire.tags(), new Fragments(fragment0));
             }
         }
@@ -320,12 +320,12 @@ public final class FindFoundQuery implements OperationDescriptor<FindFoundQuery.
             @Override
             public AsShelf deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsShelf> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
-                return FragmentReads.once(node, AsShelf.class, () -> read(node));
+                return FragmentReads.once(node, AsShelf.class, scope -> read(node, scope));
             }
 
-            private AsShelf read(JsonNode node) throws IOException {
+            private AsShelf read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                ShelfParts fragment0 = mapper.readValueFromTree(node, Argument.of(ShelfParts.class));
+                ShelfParts fragment0 = scope.spread(() -> mapper.readValueFromTree(node, Argument.of(ShelfParts.class)));
                 return new AsShelf(wire.__typename(), wire.id(), wire.items(), wire.owner(), wire.nodes(), wire.node(), wire.featured(), new Fragments(fragment0));
             }
         }
