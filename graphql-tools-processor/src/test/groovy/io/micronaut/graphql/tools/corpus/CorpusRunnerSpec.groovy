@@ -330,6 +330,39 @@ class CorpusRunnerSpec extends Specification {
         baseResult << [null, '{ broken']
     }
 
+    void "a language override leaves a malformed shared result for its inheritor to repair"() {
+        given:
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{ broken'],
+                'max-entries: 0\n', [
+                'a/execution.graphql'            : '{ value }\n',
+                'a/kotlin/example/Resolver.kt'   : 'package example\nclass Resolver\n',
+                'a/expected/java/execution.json': '{"data":{"value":"java"}}\n',
+                'corpus-language-differences.txt': 'max-entries: 1\na java execution.json distinct result\n',
+        ])
+        Map<Language, Verdict> outcomes = [
+                (Language.JAVA)  : Verdict.bound(null, null, [data: [value: 'java']]),
+                (Language.KOTLIN): Verdict.bound(null, null, [data: [value: 'kotlin']]),
+        ]
+        Corpus javaCorpus = new Corpus(root)
+        CorpusRunner javaRunner = new CorpusRunner(javaCorpus, [new StubCompiler(Language.JAVA)],
+                new LanguageStubBinder(outcomes), new StubCompileTimeBinder(Verdict.unavailable()), true)
+        String sharedBeforeKotlin
+
+        when:
+        javaRunner.run(javaCorpus.byName('a'), Language.JAVA)
+        sharedBeforeKotlin = Files.readString(dir.resolve('a/expected/execution.json'))
+        Corpus kotlinCorpus = new Corpus(root)
+        CorpusRunner kotlinRunner = new CorpusRunner(kotlinCorpus, [new StubCompiler(Language.KOTLIN)],
+                new LanguageStubBinder(outcomes), new StubCompileTimeBinder(Verdict.unavailable()), true)
+        kotlinRunner.run(kotlinCorpus.byName('a'), Language.KOTLIN)
+
+        then:
+        sharedBeforeKotlin == '{ broken'
+        Files.readString(dir.resolve('a/expected/execution.json')) == '{"data":{"value":"kotlin"}}\n'
+        Files.readString(dir.resolve('a/expected/java/execution.json')) == '{"data":{"value":"java"}}\n'
+        new Corpus(root).problems == []
+    }
+
     void "the first language inheriting the base refreshes it without adding equivalent overrides"() {
         given:
         String oldBase = '{"data":{"value":"shared"}}\n'

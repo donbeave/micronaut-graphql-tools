@@ -260,7 +260,7 @@ final class CorpusRunner {
             oldBase = null
             invalidExecutionBase = false
         }
-        boolean repairBase = invalidExecutionBase || !hasBase && language == sharedWriter
+        boolean repairBase = language == sharedWriter && (!hasBase || invalidExecutionBase)
         if (hasBase && !repairBase && c.hasOwnExpected(language, file)) {
             if (sameExpected(file, oldBase, text)) {
                 deleteExpectedOverride(c, language, file)
