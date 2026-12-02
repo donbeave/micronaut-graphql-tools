@@ -157,9 +157,14 @@ public final class GraphQLClientVisitor implements TypeElementVisitor<Object, Ob
                         operation.variables(), PayloadMode.DATA, operation.definition(), operation.fragments(), operation.schema());
             }
             if (operation != null && outcome.findings().isEmpty()) {
-                ClientMethod shape = current.elements.method(method, request.member());
-                List<Finding> rules = new ArrayList<>(ClientVariableRules.check(shape, operation, current.elements.model(), scalars));
-                rules.addAll(ClientResultRules.check(shape, operation, current.elements.model(), scalars));
+                List<Finding> rules;
+                try {
+                    ClientMethod shape = current.elements.method(client, method, request.member());
+                    rules = new ArrayList<>(ClientVariableRules.check(shape, operation, current.elements.model(), scalars));
+                    rules.addAll(ClientResultRules.check(shape, operation, current.elements.model(), scalars));
+                } finally {
+                    current.elements.clearClientResultTypes();
+                }
                 for (Finding finding : rules) {
                     current.findings++;
                     context.fail(FindingRenderer.render(finding), method);

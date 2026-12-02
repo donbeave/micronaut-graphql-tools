@@ -1,0 +1,6 @@
+client-result-shape example.BookClient#boxed() inline:1:17
+client-result-shape example.BookClient#direct() inline:1:9
+client-result-shape example.BookClient#inherited() inline:1:21
+client-result-shape example.BookClient#items() inline:1:9
+client-result-shape example.BookClient#primitiveArray() inline:1:9
+client-result-shape example.BookClient#primitiveEnum() inline:1:9

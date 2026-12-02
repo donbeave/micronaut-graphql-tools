@@ -38,11 +38,13 @@ import io.micronaut.inject.ast.ParameterElement;
 import io.micronaut.inject.ast.PropertyElement;
 import io.micronaut.inject.ast.PropertyElementQuery;
 import io.micronaut.inject.ast.WildcardElement;
+import io.micronaut.inject.visitor.VisitorContext;
 
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -90,7 +92,11 @@ final class ElementTypeModel implements TypeModel {
     private final Map<String, ClassElement> reachable = new HashMap<>();
     private final Map<String, ElementClass> classes = new HashMap<>();
     private final Map<TypeRef, ElementClass> parameterized = new HashMap<>();
+    private final Map<TypeRef, ResultTypeCursor> resultCursors = new IdentityHashMap<>();
+    private final Map<TypeRef, ElementClass> resultClasses = new IdentityHashMap<>();
     private final Map<String, MethodElement> methods = new HashMap<>();
+    @Nullable
+    private ResultTypeCursor activeResultCursor;
 
     // looks a class up by name, for a class that an annotation names and no type of the visited class reaches (a subtype in
     // @JsonSubTypes); null for the resolver visitor, which never does
@@ -112,6 +118,23 @@ final class ElementTypeModel implements TypeModel {
      */
     JMethod method(MethodElement method) {
         return new ElementMethod(method);
+    }
+
+    // the client return type keeps its KSP use-site cursor only until this operation's result rules finish
+    TypeRef clientResultReturnType(VisitorContext context, ClassElement client, MethodElement method) {
+        clearClientResultTypes();
+        TypeRef declared = ref(method.getGenericReturnType(), method.getMethodAnnotationMetadata(),
+                !method.isSuspend() && kotlinStub(method.getDeclaringType()));
+        ResultTypeCursor cursor = isKotlin(client) ? KspResultTypes.methodReturnType(context, client, method) : null;
+        activeResultCursor = cursor;
+        return resultType(declared, cursor);
+    }
+
+    // do not retain KSType instances after this operation
+    void clearClientResultTypes() {
+        resultCursors.clear();
+        resultClasses.clear();
+        activeResultCursor = null;
     }
 
     /**
@@ -159,6 +182,43 @@ final class ElementTypeModel implements TypeModel {
     public JClass resolveParameterized(TypeRef ref) {
         ElementClass specialized = parameterized.get(ref);
         return specialized == null ? resolve(ref) : specialized;
+    }
+
+    @Override
+    public JClass resolveClientResult(TypeRef ref) {
+        ElementClass resolved = resultClasses.get(ref);
+        if (resolved == null) {
+            resolved = (ElementClass) resolveParameterized(ref);
+        }
+        ResultTypeCursor cursor = resultCursors.get(ref);
+        if (cursor == null && activeResultCursor != null) {
+            cursor = KspResultTypes.classType(resolved.element, activeResultCursor);
+        }
+        return cursor == null ? resolved : new ElementClass(resolved.element, resolved.erasure, cursor);
+    }
+
+    private TypeRef resultType(TypeRef declared, @Nullable ResultTypeCursor cursor) {
+        if (cursor == null) {
+            return declared;
+        }
+        TypeRef component = declared.componentType() == null ? null : resultType(declared.componentType(), cursor.component());
+        List<TypeRef> arguments = new ArrayList<>();
+        if (component != null) {
+            arguments.addAll(component.typeArguments());
+        } else {
+            for (int i = 0; i < declared.typeArguments().size(); i++) {
+                arguments.add(resultType(declared.typeArguments().get(i), cursor.argument(i)));
+            }
+        }
+        Nullability nullability = cursor.nullability() == Nullability.UNKNOWN ? declared.nullability() : cursor.nullability();
+        boolean kotlin = declared.kotlin() || cursor.nullability() != Nullability.UNKNOWN;
+        TypeRef resolved = new TypeRef(declared.rawName(), arguments, nullability, declared.primitive(), kotlin, component);
+        resultCursors.put(resolved, cursor);
+        ElementClass specialized = parameterized.get(declared);
+        if (specialized != null) {
+            resultClasses.put(resolved, specialized);
+        }
+        return resolved;
     }
 
     /**
@@ -404,6 +464,8 @@ final class ElementTypeModel implements TypeModel {
         private final ClassElement element;
         private final ClassElement erasure;
         @Nullable
+        private final ResultTypeCursor resultCursor;
+        @Nullable
         private List<JMethod> bindable;
         @Nullable
         private ResolverMarkers markers;
@@ -411,8 +473,13 @@ final class ElementTypeModel implements TypeModel {
         private List<PropertyElement> beanProperties;
 
         ElementClass(ClassElement element, ClassElement erasure) {
+            this(element, erasure, null);
+        }
+
+        ElementClass(ClassElement element, ClassElement erasure, @Nullable ResultTypeCursor resultCursor) {
             this.element = element;
             this.erasure = erasure;
+            this.resultCursor = resultCursor;
         }
 
         ClassElement element() {
@@ -500,7 +567,8 @@ final class ElementTypeModel implements TypeModel {
 
         @Override
         public List<JProperty> readableProperties() {
-            return beanProperties().stream().filter(it -> !it.isWriteOnly()).<JProperty>map(ElementProperty::new).toList();
+            return beanProperties().stream().filter(it -> !it.isWriteOnly())
+                    .<JProperty>map(it -> new ElementProperty(it, resultCursor)).toList();
         }
 
         @Override
@@ -513,7 +581,7 @@ final class ElementTypeModel implements TypeModel {
                     .collect(Collectors.toSet());
             return beanProperties().stream()
                     .filter(it -> !it.isReadOnly() || constructorArguments.contains(it.getName()))
-                    .<JProperty>map(ElementProperty::new)
+                    .<JProperty>map(it -> new ElementProperty(it, resultCursor))
                     .toList();
         }
 
@@ -549,9 +617,19 @@ final class ElementTypeModel implements TypeModel {
 
         @Override
         public List<TypeRef> typeArgumentsOf(String supertypeBinaryName) {
-            return element.getTypeArguments(supertypeBinaryName).values().stream()
+            List<TypeRef> arguments = element.getTypeArguments(supertypeBinaryName).values().stream()
                     .map(it -> argument(it, Set.of()))
                     .toList();
+            if (resultCursor == null || !"java.lang.Iterable".equals(supertypeBinaryName) || arguments.isEmpty()) {
+                return arguments;
+            }
+            ResultTypeCursor elementCursor = resultCursor.iterableElement();
+            if (elementCursor == null) {
+                return arguments;
+            }
+            List<TypeRef> resolved = new ArrayList<>(arguments);
+            resolved.set(0, resultType(resolved.get(0), elementCursor));
+            return resolved;
         }
 
         @Override
@@ -660,9 +738,12 @@ final class ElementTypeModel implements TypeModel {
     private final class ElementProperty implements JProperty {
 
         private final PropertyElement property;
+        @Nullable
+        private final ResultTypeCursor resultCursor;
 
-        ElementProperty(PropertyElement property) {
+        ElementProperty(PropertyElement property, @Nullable ResultTypeCursor resultCursor) {
             this.property = property;
+            this.resultCursor = resultCursor;
         }
 
         @Override
@@ -672,7 +753,8 @@ final class ElementTypeModel implements TypeModel {
 
         @Override
         public TypeRef type() {
-            return ref(property.getGenericType(), property.getAnnotationMetadata(), kotlinStub(property.getDeclaringType()));
+            TypeRef declared = ref(property.getGenericType(), property.getAnnotationMetadata(), kotlinStub(property.getDeclaringType()));
+            return resultCursor == null ? declared : resultType(declared, resultCursor.property(property));
         }
 
         @Override
