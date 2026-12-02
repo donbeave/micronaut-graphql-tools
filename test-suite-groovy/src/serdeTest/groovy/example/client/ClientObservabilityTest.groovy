@@ -16,6 +16,7 @@
 package example.client
 
 import io.micrometer.core.instrument.MeterRegistry
+import io.micrometer.core.instrument.Timer
 import io.micronaut.graphql.tools.client.GraphQLHttpClient
 import io.micronaut.graphql.tools.client.GraphQLRequest
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient
@@ -23,6 +24,8 @@ import io.micronaut.graphql.tools.micrometer.GraphQLMetrics
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import spock.lang.Specification
+
+import java.util.concurrent.TimeUnit
 
 @MicronautTest(environments = ClientObservabilityFixtures.ENVIRONMENT)
 class ClientObservabilityTest extends Specification {
@@ -48,11 +51,7 @@ class ClientObservabilityTest extends Specification {
 
         then:
         response.errors().isEmpty()
-        def timer = meters.find(GraphQLMetrics.CLIENT_REQUEST_TIMER)
-                .tags(GraphQLMetrics.OPERATION_TAG, 'ClientMetrics', GraphQLMetrics.OPERATION_TYPE_TAG, 'query',
-                        GraphQLMetrics.OUTCOME_TAG, GraphQLMetrics.SUCCESS)
-                .timer()
-        timer != null
+        Timer timer = awaitClientTimer('ClientMetrics')
         timer.count() == 1
     }
     // end::client-metrics[]
@@ -64,11 +63,22 @@ class ClientObservabilityTest extends Specification {
         then:
         response.errors().isEmpty()
         response.data().size() == 5
-        def timer = meters.find(GraphQLMetrics.CLIENT_REQUEST_TIMER)
-                .tags(GraphQLMetrics.OPERATION_TAG, 'allBooks', GraphQLMetrics.OPERATION_TYPE_TAG, 'query',
-                        GraphQLMetrics.OUTCOME_TAG, GraphQLMetrics.SUCCESS)
-                .timer()
-        timer != null
+        Timer timer = awaitClientTimer('allBooks')
         timer.count() == 1
+    }
+
+    private Timer awaitClientTimer(String operationName) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline) {
+            Timer timer = meters.find(GraphQLMetrics.CLIENT_REQUEST_TIMER)
+                    .tags(GraphQLMetrics.OPERATION_TAG, operationName, GraphQLMetrics.OPERATION_TYPE_TAG, 'query',
+                            GraphQLMetrics.OUTCOME_TAG, GraphQLMetrics.SUCCESS)
+                    .timer()
+            if (timer != null && timer.count() > 0) {
+                return timer
+            }
+            Thread.sleep(10L)
+        }
+        throw new IllegalStateException("Timed out waiting for the client request timer for ${operationName}")
     }
 }

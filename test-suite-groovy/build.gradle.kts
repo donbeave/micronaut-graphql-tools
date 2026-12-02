@@ -267,7 +267,11 @@ configurations {
 dependencies {
     "clientSmokeImplementation"(projects.micronautGraphqlToolsClient)
     "clientSmokeImplementation"(projects.micronautGraphqlToolsMicrometer)
+    "clientSmokeImplementation"(projects.micronautGraphqlToolsOpentelemetry)
     "clientSmokeImplementation"(mnMicrometer.micronaut.micrometer.core)
+    "clientSmokeImplementation"(mnTracing.micronaut.tracing.opentelemetry)
+    "clientSmokeImplementation"(mnTracing.micronaut.tracing.opentelemetry.http)
+    "clientSmokeImplementation"("io.opentelemetry:opentelemetry-sdk-testing")
     "clientSmokeImplementation"(mnSerde.micronaut.serde.jackson)
     "clientSmokeImplementation"(mn.micronaut.http.client)
     "clientSmokeImplementation"(mn.micronaut.retry)

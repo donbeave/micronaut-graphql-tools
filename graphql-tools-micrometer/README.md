@@ -7,16 +7,17 @@ Gradle project `:micronaut-graphql-tools-micrometer`, folder `graphql-tools-micr
 
 Request metrics with Micrometer for the GraphQL executions of the library, built on the conventions of Micronaut Micrometer.
 Add the module and a `MeterRegistry` bean (Micronaut Micrometer provides it) and the metrics appear. When the application also
-has `graphql-tools-client`, the module records its GraphQL client calls. Micrometer is not a dependency of the module: it compiles
-against `micronaut-micrometer-core` from its version catalog, `compileOnly`. The spans are in the sibling module
+has `graphql-tools-client`, the module records dispatched HTTP query and mutation requests. It compiles against
+`micronaut-micrometer-core` from its version catalog, `compileOnly`; Micrometer is not a dependency of the module. The spans are
+in the sibling module
 `graphql-tools-opentelemetry`.
 
 ## Responsibility
 
 - One `RequestObserver` bean (`@Internal`, from `graphql-tools`) that records server metrics, and one `ClientRequestObserver`
   bean (`@Internal`, from `graphql-tools-client`) when that module is present.
-- The `graphql.request` server timer and the `graphql.client.requests` timer, both tagged by operation name (capped, with
-  `other` and `anonymous`) and outcome. The client timer is also tagged by operation type. The DataLoader counters
+- The `graphql.request` server timer and the `graphql.client.requests` timer for dispatched HTTP queries and mutations, both
+  tagged by operation name (capped, with `other` and `anonymous`) and outcome. The client timer is also tagged by operation type. The DataLoader counters
   (`graphql.dataloader.batches`, `.batch.keys`) are guarded by `@RequiresMetrics` and
   `micronaut.metrics.binders.graphql.enabled`.
 - The configuration: `micronaut.metrics.binders.graphql.enabled` and `.max-operations`.

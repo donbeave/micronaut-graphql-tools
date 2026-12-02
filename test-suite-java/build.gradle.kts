@@ -160,7 +160,11 @@ dependencies {
     "serdeTestImplementation"(sharedFixtures.output)
     "serdeTestImplementation"(projects.micronautGraphqlToolsClient)
     "serdeTestImplementation"(projects.micronautGraphqlToolsMicrometer)
+    "serdeTestImplementation"(projects.micronautGraphqlToolsOpentelemetry)
     "serdeTestImplementation"(mnMicrometer.micronaut.micrometer.core)
+    "serdeTestImplementation"(mnTracing.micronaut.tracing.opentelemetry)
+    "serdeTestImplementation"(mnTracing.micronaut.tracing.opentelemetry.http)
+    "serdeTestImplementation"("io.opentelemetry:opentelemetry-sdk-testing")
     "serdeTestImplementation"(mnSerde.micronaut.serde.jackson)
     "serdeTestImplementation"(mn.micronaut.http.client)
     // the subscriptions of the client: the WebSocket client and the server of the synthetic subscription endpoint, and Reactor to consume a stream in a test

@@ -16,17 +16,22 @@
 package example.client
 
 import io.micrometer.core.instrument.MeterRegistry
+import io.micrometer.core.instrument.Timer
 import io.micronaut.graphql.tools.client.GraphQLHttpClient
 import io.micronaut.graphql.tools.client.GraphQLRequest
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient
 import io.micronaut.graphql.tools.micrometer.GraphQLMetrics
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import io.opentelemetry.api.common.AttributeKey
+import io.opentelemetry.api.trace.SpanKind
+import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
+import io.opentelemetry.sdk.trace.data.SpanData
 import jakarta.inject.Inject
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.concurrent.TimeUnit
 
 @MicronautTest(environments = [ClientObservabilityFixtures.ENVIRONMENT])
 class ClientObservabilityTest {
@@ -41,26 +46,28 @@ class ClientObservabilityTest {
     @Inject
     lateinit var meters: MeterRegistry
 
+    @Inject
+    lateinit var spanExporter: InMemorySpanExporter
+
     // tag::client-metrics[]
     @Test
-    fun aClientCallHasATimerTaggedByOperationAndType() {
+    fun aClientCallHasATimerAndOutboundSpanTaggedByOperationAndType() {
         val request = GraphQLRequest.builder()
             .document("query ClientMetrics { allBooks { title } }")
             .operationName("ClientMetrics")
             .build()
 
+        spanExporter.reset()
         val response = client.executeBlocking(request)
 
         assertTrue(response.errors().isEmpty())
-        val timer = meters.find(GraphQLMetrics.CLIENT_REQUEST_TIMER)
-            .tags(
-                GraphQLMetrics.OPERATION_TAG, "ClientMetrics",
-                GraphQLMetrics.OPERATION_TYPE_TAG, "query",
-                GraphQLMetrics.OUTCOME_TAG, GraphQLMetrics.SUCCESS
-            )
-            .timer()
-        assertNotNull(timer)
+        val timer = awaitClientTimer("ClientMetrics")
         assertEquals(1L, timer.count())
+
+        val span = awaitClientSpan("ClientMetrics")
+        assertEquals(SpanKind.CLIENT, span.kind)
+        assertEquals("ClientMetrics", span.attributes.get(AttributeKey.stringKey("graphql.operation.name")))
+        assertEquals("query", span.attributes.get(AttributeKey.stringKey("graphql.operation.type")))
     }
     // end::client-metrics[]
 
@@ -70,14 +77,40 @@ class ClientObservabilityTest {
 
         assertTrue(response.errors().isEmpty())
         assertEquals(5, response.data()!!.size)
-        val timer = meters.find(GraphQLMetrics.CLIENT_REQUEST_TIMER)
-            .tags(
-                GraphQLMetrics.OPERATION_TAG, "allBooks",
-                GraphQLMetrics.OPERATION_TYPE_TAG, "query",
-                GraphQLMetrics.OUTCOME_TAG, GraphQLMetrics.SUCCESS
-            )
-            .timer()
-        assertNotNull(timer)
+        val timer = awaitClientTimer("allBooks")
         assertEquals(1L, timer.count())
+    }
+
+    private fun awaitClientTimer(operationName: String): Timer {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline) {
+            val timer = meters.find(GraphQLMetrics.CLIENT_REQUEST_TIMER)
+                .tags(
+                    GraphQLMetrics.OPERATION_TAG, operationName,
+                    GraphQLMetrics.OPERATION_TYPE_TAG, "query",
+                    GraphQLMetrics.OUTCOME_TAG, GraphQLMetrics.SUCCESS
+                )
+                .timer()
+            if (timer != null && timer.count() > 0) {
+                return timer
+            }
+            Thread.sleep(10)
+        }
+        throw AssertionError("Timed out waiting for the client request timer for $operationName")
+    }
+
+    private fun awaitClientSpan(operationName: String): SpanData {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline) {
+            val span = spanExporter.finishedSpanItems.firstOrNull { candidate ->
+                candidate.kind == SpanKind.CLIENT &&
+                    candidate.attributes.get(AttributeKey.stringKey("graphql.operation.name")) == operationName
+            }
+            if (span != null) {
+                return span
+            }
+            Thread.sleep(10)
+        }
+        throw AssertionError("Timed out waiting for the outbound client span for $operationName")
     }
 }

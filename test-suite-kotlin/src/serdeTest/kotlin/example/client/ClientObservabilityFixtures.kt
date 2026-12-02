@@ -20,6 +20,9 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.micronaut.context.annotation.Bean
 import io.micronaut.context.annotation.Factory
 import io.micronaut.context.annotation.Requires
+import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
+import io.opentelemetry.sdk.trace.SpanProcessor
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
 import jakarta.inject.Singleton
 
 @Factory
@@ -33,4 +36,14 @@ class ClientObservabilityFixtures {
     @Singleton
     @Requires(env = [ENVIRONMENT])
     fun meterRegistry(): MeterRegistry = SimpleMeterRegistry()
+
+    @Bean
+    @Singleton
+    @Requires(env = [ENVIRONMENT])
+    fun spanExporter(): InMemorySpanExporter = InMemorySpanExporter.create()
+
+    @Bean
+    @Singleton
+    @Requires(env = [ENVIRONMENT])
+    fun spanProcessor(exporter: InMemorySpanExporter): SpanProcessor = SimpleSpanProcessor.create(exporter)
 }
