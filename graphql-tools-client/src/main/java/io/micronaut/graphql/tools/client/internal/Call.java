@@ -19,10 +19,8 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
-import io.micronaut.graphql.tools.client.OperationType;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException;
 import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec;
-import io.micronaut.graphql.tools.client.internal.observer.ClientRequestObserver;
 import io.micronaut.graphql.tools.client.internal.observer.ClientRequestOutcome;
 import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpResponse;
@@ -40,7 +38,7 @@ import java.util.function.Consumer;
  * @param <R> the type of the result
  */
 @Internal
-final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpResponse<byte[]>> {
+class Call<R> extends CompletableFuture<R> implements Subscriber<HttpResponse<byte[]>> {
 
     private final GraphQLCodec codec;
     private final Argument<?> responseType;
@@ -55,53 +53,6 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
         this.responseType = responseType;
         this.unwrap = unwrap;
         this.outcome = outcome;
-    }
-
-    Call(GraphQLCodec codec, Argument<?> responseType, boolean unwrap, Outcome outcome, @Nullable Consumer<HttpHeaders> observer,
-         ClientRequestObserver[] observers, @Nullable String operationName, @Nullable OperationType operationType) {
-        this.observer = observers == null || observers.length == 0 ? observer
-                : ClientCallObservation.start(observers, operationName, operationType, observer);
-        this.codec = codec;
-        this.responseType = responseType;
-        this.unwrap = unwrap;
-        this.outcome = outcome;
-        ClientCallObservation callObservation = clientCallObservation();
-        if (callObservation != null) {
-            super.whenComplete((result, failure) -> callObservation.completionObserved());
-        }
-    }
-
-    @Override
-    public boolean complete(R result) {
-        return completeObserved(result, ClientRequestOutcome.ERROR);
-    }
-
-    @Override
-    public boolean completeExceptionally(Throwable failure) {
-        return completeExceptionallyObserved(failure);
-    }
-
-    @Override
-    public boolean cancel(boolean mayInterruptIfRunning) {
-        ClientCallObservation observation = clientCallObservation();
-        boolean cancelled;
-        if (observation == null) {
-            cancelled = super.cancel(mayInterruptIfRunning);
-        } else {
-            boolean accepted = false;
-            observation.beginCompletion();
-            try {
-                cancelled = super.cancel(mayInterruptIfRunning);
-                accepted = cancelled;
-            } finally {
-                observation.finishCompletion(accepted, ClientRequestOutcome.ERROR);
-            }
-        }
-        Subscription current = subscription;
-        if (cancelled && current != null) {
-            current.cancel();
-        }
-        return cancelled;
     }
 
     @Override
@@ -181,7 +132,7 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
                 yield null;
             }
         };
-        completeObserved((R) result, response.errors().isEmpty() ? ClientRequestOutcome.SUCCESS : ClientRequestOutcome.ERROR);
+        completeResponse((R) result, response.errors().isEmpty() ? ClientRequestOutcome.SUCCESS : ClientRequestOutcome.ERROR);
     }
 
     @Override
@@ -192,41 +143,31 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
         fail(new GraphQLTransportException("The server sent no response", GraphQLTransportException.NO_STATUS, null, false, null));
     }
 
-    private boolean completeObserved(R result, ClientRequestOutcome outcome) {
-        ClientCallObservation observation = clientCallObservation();
-        if (observation == null) {
-            return super.complete(result);
-        }
-        boolean accepted = false;
-        observation.beginCompletion();
-        try {
-            accepted = super.complete(result);
-            return accepted;
-        } finally {
-            observation.finishCompletion(accepted, outcome);
-        }
+    CompletableFuture<R> resultFuture() {
+        return this;
     }
 
     private boolean fail(Throwable failure) {
-        return completeExceptionallyObserved(failure);
+        return completeExceptionally(failure);
     }
 
-    private boolean completeExceptionallyObserved(Throwable failure) {
-        ClientCallObservation observation = clientCallObservation();
-        if (observation == null) {
-            return super.completeExceptionally(failure);
-        }
-        boolean accepted = false;
-        observation.beginCompletion();
-        try {
-            accepted = super.completeExceptionally(failure);
-            return accepted;
-        } finally {
-            observation.finishCompletion(accepted, ClientRequestOutcome.ERROR);
-        }
+    boolean completeResponse(R result, ClientRequestOutcome requestOutcome) {
+        return super.complete(result);
     }
 
-    private @Nullable ClientCallObservation clientCallObservation() {
-        return observer instanceof ClientCallObservation observation ? observation : null;
+    @Override
+    public boolean cancel(boolean mayInterruptIfRunning) {
+        boolean cancelled = super.cancel(mayInterruptIfRunning);
+        if (cancelled) {
+            cancelSubscription();
+        }
+        return cancelled;
+    }
+
+    final void cancelSubscription() {
+        Subscription current = subscription;
+        if (current != null) {
+            current.cancel();
+        }
     }
 }

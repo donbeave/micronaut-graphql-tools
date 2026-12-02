@@ -38,6 +38,7 @@ import spock.lang.Unroll
 
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
@@ -238,6 +239,159 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         dependent.get(1, TimeUnit.SECONDS).data() == [a: 1]
     }
 
+    @Unroll
+    void "a public #timeoutMode completion ends the observation as an error"() {
+        given:
+        def observer = new RecordingObserver()
+        def publisher = new DelayedPublisher()
+        def transport = Mock(HttpClient)
+        1 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> publisher
+        def client = client(transport, observer)
+
+        when:
+        CompletableFuture<?> future = client.executeAsync(request('Lookup', OperationType.QUERY))
+        if (timeoutMode == 'orTimeout') {
+            future.orTimeout(50, TimeUnit.MILLISECONDS)
+        } else {
+            future.completeOnTimeout(null, 50, TimeUnit.MILLISECONDS)
+        }
+        Object result = null
+        Throwable failure = null
+        try {
+            result = future.get(2, TimeUnit.SECONDS)
+        } catch (ExecutionException e) {
+            failure = e.cause
+        }
+
+        then:
+        if (timeoutMode == 'orTimeout') {
+            failure instanceof TimeoutException
+        } else {
+            result == null
+            failure == null
+        }
+        observer.outcomes == [ClientRequestOutcome.ERROR]
+
+        when:
+        publisher.respond()
+
+        then:
+        observer.outcomes == [ClientRequestOutcome.ERROR]
+
+        where:
+        timeoutMode << ['orTimeout', 'completeOnTimeout']
+    }
+
+    void "completeAsync preserves supplier failures and skips an already completed source"() {
+        given:
+        def observer = new RecordingObserver()
+        def publisher = new DelayedPublisher()
+        def transport = Mock(HttpClient)
+        1 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> publisher
+        def client = client(transport, observer)
+        def queuedTasks = []
+        Executor executor = { Runnable task -> queuedTasks.add(task) } as Executor
+        def failure = new IllegalArgumentException('async supplier failed')
+
+        when:
+        CompletableFuture<?> future = client.executeAsync(request('Lookup', OperationType.QUERY))
+        future.completeAsync({ -> throw failure } as Supplier<Object>, executor)
+
+        then:
+        !future.isDone()
+        observer.outcomes.isEmpty()
+        queuedTasks.size() == 1
+
+        when:
+        queuedTasks.remove(0).run()
+        CompletionException completion = null
+        try {
+            future.join()
+        } catch (CompletionException e) {
+            completion = e
+        }
+
+        then:
+        completion != null
+        completion.cause.is(failure)
+        observer.outcomes == [ClientRequestOutcome.ERROR]
+
+        when:
+        publisher.respond()
+
+        then:
+        observer.outcomes == [ClientRequestOutcome.ERROR]
+
+        when:
+        def completedPublisher = new DelayedPublisher()
+        def completedTransport = Mock(HttpClient)
+        1 * completedTransport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> completedPublisher
+        def completedObserver = new RecordingObserver()
+        CompletableFuture<?> completedFuture = client(completedTransport, completedObserver)
+                .executeAsync(request('AlreadyDone', OperationType.QUERY))
+        completedPublisher.respond()
+        def supplierCalls = new AtomicInteger()
+        def completedTasks = []
+        Executor completedExecutor = { Runnable task -> completedTasks.add(task) } as Executor
+        completedFuture.completeAsync({ -> supplierCalls.incrementAndGet(); null } as Supplier<Object>, completedExecutor)
+        completedTasks.remove(0).run()
+
+        then:
+        supplierCalls.get() == 0
+        completedFuture.get(1, TimeUnit.SECONDS).data() == [a: 1]
+        completedObserver.outcomes == [ClientRequestOutcome.SUCCESS]
+    }
+
+    void "obtruding a pending result ends the observation as an error"() {
+        given:
+        def observer = new RecordingObserver()
+        def valuePublisher = new DelayedPublisher()
+        def failurePublisher = new DelayedPublisher()
+        def transport = Mock(HttpClient)
+        2 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >>> [valuePublisher, failurePublisher]
+        def client = client(transport, observer)
+        def failure = new IllegalStateException('obtruded failure')
+
+        when:
+        CompletableFuture<?> valueFuture = client.executeAsync(request('Value', OperationType.QUERY))
+        CompletableFuture<?> failureFuture = client.executeAsync(request('Failure', OperationType.QUERY))
+        valueFuture.obtrudeValue(null)
+        failureFuture.obtrudeException(failure)
+        valuePublisher.respond()
+        failurePublisher.respond()
+
+        then:
+        valueFuture.get(1, TimeUnit.SECONDS) == null
+        failureFuture.handle { value, thrown -> thrown }.get(1, TimeUnit.SECONDS).is(failure)
+        observer.outcomes == [ClientRequestOutcome.ERROR, ClientRequestOutcome.ERROR]
+    }
+
+    @Unroll
+    void "an obtrusion during observer notification is applied after the initial result (#exceptional)"() {
+        given:
+        def observer = new ReentrantObtrusionObserver(exceptional)
+        def publisher = new DelayedPublisher()
+        def transport = Mock(HttpClient)
+        1 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> publisher
+        def client = client(transport, observer)
+
+        when:
+        CompletableFuture<?> future = client.executeAsync(request('Lookup', OperationType.QUERY))
+        observer.future = future
+        publisher.respond()
+
+        then:
+        observer.outcomes == [ClientRequestOutcome.SUCCESS]
+        if (exceptional) {
+            future.handle { value, failure -> failure }.get(1, TimeUnit.SECONDS).is(observer.failure)
+        } else {
+            future.get(1, TimeUnit.SECONDS) == null
+        }
+
+        where:
+        exceptional << [false, true]
+    }
+
     void "an observer cannot cancel a successful transport result from its end hook"() {
         given:
         def observer = new ReentrantCancellationObserver()
@@ -394,6 +548,33 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         void end(Object token, String operationName, OperationType operationType, ClientRequestOutcome outcome) {
             outcomes.add(outcome)
             cancellationAccepted = future.cancel(false)
+        }
+    }
+
+    private static final class ReentrantObtrusionObserver implements ClientRequestObserver {
+
+        private final boolean exceptional
+        final IllegalStateException failure = new IllegalStateException('reentrant obtrusion')
+        CompletableFuture<?> future
+        final List<ClientRequestOutcome> outcomes = []
+
+        ReentrantObtrusionObserver(boolean exceptional) {
+            this.exceptional = exceptional
+        }
+
+        @Override
+        Object start(String operationName, OperationType operationType) {
+            new Object()
+        }
+
+        @Override
+        void end(Object token, String operationName, OperationType operationType, ClientRequestOutcome outcome) {
+            outcomes.add(outcome)
+            if (exceptional) {
+                future.obtrudeException(failure)
+            } else {
+                future.obtrudeValue(null)
+            }
         }
     }
 

@@ -26,8 +26,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * The per-call tokens of the optional observers. It also carries the response-header callback of a session so that an unobserved
- * call keeps the same single callback field and allocates no observation state.
+ * The per-call tokens of the optional observers and the response-header callback of a session.
  */
 @Internal
 final class ClientCallObservation implements Consumer<HttpHeaders> {
@@ -39,8 +38,6 @@ final class ClientCallObservation implements Consumer<HttpHeaders> {
     private final @Nullable String operationName;
     private final OperationType operationType;
     private final @Nullable Consumer<HttpHeaders> responseHeadersObserver;
-    private int completing;
-    private boolean completionSeen;
     private boolean ended;
 
     private ClientCallObservation(ClientRequestObserver[] observers, Object[] tokens, @Nullable String operationName,
@@ -52,11 +49,11 @@ final class ClientCallObservation implements Consumer<HttpHeaders> {
         this.responseHeadersObserver = responseHeadersObserver;
     }
 
-    static @Nullable Consumer<HttpHeaders> start(@Nullable ClientRequestObserver[] observers, @Nullable String operationName,
-                                                 @Nullable OperationType operationType,
-                                                 @Nullable Consumer<HttpHeaders> responseHeadersObserver) {
-        if (observers == null || observers.length == 0) {
-            return responseHeadersObserver;
+    static ClientCallObservation start(ClientRequestObserver[] observers, @Nullable String operationName,
+                                       @Nullable OperationType operationType,
+                                       @Nullable Consumer<HttpHeaders> responseHeadersObserver) {
+        if (observers.length == 0) {
+            throw new IllegalArgumentException("At least one observer is required");
         }
         OperationType requiredType = Objects.requireNonNull(operationType, "operationType");
         Object[] tokens = new Object[observers.length];
@@ -71,37 +68,13 @@ final class ClientCallObservation implements Consumer<HttpHeaders> {
         return new ClientCallObservation(observers, tokens, operationName, requiredType, responseHeadersObserver);
     }
 
-    void beginCompletion() {
-        synchronized (this) {
-            completing++;
-        }
-    }
-
-    void finishCompletion(boolean accepted, ClientRequestOutcome outcome) {
-        boolean notify = false;
-        ClientRequestOutcome completedOutcome = outcome;
-        synchronized (this) {
-            completing--;
-            if (accepted) {
-                notify = claimEnd();
-            } else if (completionSeen && completing == 0 && claimEnd()) {
-                completedOutcome = ClientRequestOutcome.ERROR;
-                notify = true;
-            }
-        }
-        if (notify) {
-            notifyObservers(completedOutcome);
-        }
-    }
-
-    void completionObserved() {
+    void end(ClientRequestOutcome outcome) {
         boolean notify;
         synchronized (this) {
-            completionSeen = true;
-            notify = completing == 0 && claimEnd();
+            notify = claimEnd();
         }
         if (notify) {
-            notifyObservers(ClientRequestOutcome.ERROR);
+            notifyObservers(outcome);
         }
     }
 

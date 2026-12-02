@@ -84,8 +84,7 @@ class CallObservationSpec extends Specification {
         def observer = new RecordingObserver()
         def callbackCalls = new AtomicInteger()
         Consumer<HttpHeaders> headerObserver = { callbackCalls.incrementAndGet() }
-        def call = new Call<>(codec, codec.responseType(Argument.mapOf(String, Object), false), false, Outcome.RESPONSE,
-                headerObserver, [observer].toArray(new ClientRequestObserver[0]), 'Lookup', OperationType.QUERY)
+        def call = observedCall([observer], headerObserver)
 
         when:
         call.onNext(response('{"data":{"a":1}}'))
@@ -201,12 +200,16 @@ class CallObservationSpec extends Specification {
         recording.outcomes == [ClientRequestOutcome.ERROR]
     }
 
-    private Call<?> call(RecordingObserver observer) {
-        call([observer])
+    private ObservedCall<?> call(RecordingObserver observer) {
+        observedCall([observer])
     }
 
-    private Call<?> call(List<ClientRequestObserver> observers) {
-        new Call<>(codec, codec.responseType(Argument.mapOf(String, Object), false), false, Outcome.RESPONSE, null,
+    private ObservedCall<?> call(List<ClientRequestObserver> observers) {
+        observedCall(observers)
+    }
+
+    private ObservedCall<?> observedCall(List<ClientRequestObserver> observers, Consumer<HttpHeaders> headerObserver = null) {
+        new ObservedCall<>(codec, codec.responseType(Argument.mapOf(String, Object), false), false, Outcome.RESPONSE, headerObserver,
                 observers.toArray(new ClientRequestObserver[0]), 'Lookup', OperationType.QUERY)
     }
 

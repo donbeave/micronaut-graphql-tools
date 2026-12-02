@@ -288,12 +288,11 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
             http.setAttribute(GraphQLClientAttributes.OPERATION_TYPE, operationType);
         }
         ClientRequestObserver[] activeObservers = observers;
-        Call<R> call;
-        if (activeObservers.length == 0) {
-            call = new Call<>(codec, responseType, unwrap, outcome, responseHeadersObserver);
-        } else {
-            call = new Call<>(codec, responseType, unwrap, outcome, responseHeadersObserver, activeObservers, operationName, operationType);
-        }
+        Call<R> call = activeObservers.length == 0
+                ? new Call<>(codec, responseType, unwrap, outcome, responseHeadersObserver)
+                : new ObservedCall<>(codec, responseType, unwrap, outcome, responseHeadersObserver, activeObservers, operationName,
+                        operationType);
+        CompletableFuture<R> result = call.resultFuture();
         try {
             Publisher<HttpResponse<byte[]>> exchange = transport.exchange(http, BYTES, BYTES);
             exchange.subscribe(call);
@@ -303,7 +302,7 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
                 throw error;
             }
         }
-        return call;
+        return result;
     }
 
     private MutableHttpRequest<?> build(GraphQLRequest<?> request) {
