@@ -59,7 +59,7 @@ public final class DefaultGraphQLSession implements GraphQLSession {
         this.client = client;
         this.path = path;
         this.headers = new LinkedHashMap<>(headers);
-        this.jar = new CookieJar(clock);
+        this.jar = new CookieJar(clock, client.cookieLimits());
         this.jar.seed(cookies);
     }
 

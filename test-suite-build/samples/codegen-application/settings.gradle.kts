@@ -4,7 +4,7 @@
 pluginManagement {
     repositories {
         maven {
-            url = uri("https://maven.pkg.github.com/donbeave/micronaut-graphql-tools")
+            url = uri("https://maven.pkg.github.com/tailrocks/micronaut-graphql-tools")
             // tag::credentials[]
             credentials {
                 username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
@@ -23,7 +23,7 @@ dependencyResolutionManagement {
     repositories {
         mavenCentral()
         maven {
-            url = uri("https://maven.pkg.github.com/donbeave/micronaut-graphql-tools")
+            url = uri("https://maven.pkg.github.com/tailrocks/micronaut-graphql-tools")
             // tag::library-credentials[]
             credentials {
                 username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")

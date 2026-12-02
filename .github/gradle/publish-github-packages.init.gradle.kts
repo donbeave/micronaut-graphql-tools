@@ -10,8 +10,8 @@
 //
 // This file is temporary: it is kept through the 1.0 line and deleted at the Foundation contribution (#217).
 
-val registryUrl = "https://maven.pkg.github.com/donbeave/micronaut-graphql-tools"
-val repositoryUrl = "https://github.com/donbeave/micronaut-graphql-tools"
+val registryUrl = "https://maven.pkg.github.com/tailrocks/micronaut-graphql-tools"
+val repositoryUrl = "https://github.com/tailrocks/micronaut-graphql-tools"
 
 // The only projects that are published: the library, the annotation processor, the shared binding rules module, the standard
 // scalars module, the Micrometer module, the OpenTelemetry module, the upload module, the security module, the testing module,
@@ -45,11 +45,11 @@ allprojects {
                         // The repository is the source of truth for a pre-release preview: the module is not an official
                         // Micronaut module until the Foundation contribution.
                         description.set("${project.description ?: project.findProperty("projectDesc") ?: name.get()} " +
-                                "(pre-release preview from github.com/donbeave/micronaut-graphql-tools; not an official Micronaut Foundation release)")
+                                "(pre-release preview from github.com/tailrocks/micronaut-graphql-tools; not an official Micronaut Foundation release)")
                         url.set(repositoryUrl)
                         scm {
-                            connection.set("scm:git:https://github.com/donbeave/micronaut-graphql-tools.git")
-                            developerConnection.set("scm:git:ssh://git@github.com/donbeave/micronaut-graphql-tools.git")
+                            connection.set("scm:git:https://github.com/tailrocks/micronaut-graphql-tools.git")
+                            developerConnection.set("scm:git:ssh://git@github.com/tailrocks/micronaut-graphql-tools.git")
                             url.set(repositoryUrl)
                         }
                         issueManagement {

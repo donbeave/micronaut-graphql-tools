@@ -60,6 +60,7 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
     private final GraphQLCodec codec;
     private final String endpoint;
     private final String path;
+    private final CookieJar.Limits cookieLimits;
 
     /**
      * Creates a client.
@@ -70,10 +71,15 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
      * @param path      the path of the endpoint on the server, which the cookies of a session are matched against
      */
     public DefaultGraphQLHttpClient(HttpClient transport, GraphQLCodec codec, String endpoint, String path) {
+        this(transport, codec, endpoint, path, CookieJar.Limits.DEFAULT);
+    }
+
+    DefaultGraphQLHttpClient(HttpClient transport, GraphQLCodec codec, String endpoint, String path, CookieJar.Limits cookieLimits) {
         this.transport = transport;
         this.codec = codec;
         this.endpoint = endpoint;
         this.path = path;
+        this.cookieLimits = cookieLimits;
     }
 
     @Override
@@ -94,6 +100,10 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
     @Override
     public GraphQLSession newSession(Map<String, String> headers, List<GraphQLSession.Cookie> cookies) {
         return new DefaultGraphQLSession(this, path, headers, cookies, Clock.systemUTC());
+    }
+
+    CookieJar.Limits cookieLimits() {
+        return cookieLimits;
     }
 
     @Override
