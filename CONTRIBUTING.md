@@ -112,7 +112,7 @@ Responses keep their null fields (#45): `example.nullfields` sends raw HTTP requ
 
 ### The execution-behaviour TCK
 
-`test-suite-tck` holds the execution behaviour the library promises (argument binding, enums, null handling, return types, errors and `data: null`, error mapping through a `DataFetcherExceptionHandler`, abstract types, DataLoaders, bean scopes, introspection, variables, aliases, fragments) as scenarios that are written once and run in all three suites: `example.tck.GraphQLToolsTckTest` in `test-suite-java` and `test-suite-kotlin` (JUnit 5, also under `nativeTest`) and `example.tck.GraphQLToolsTckSpec` in `test-suite-groovy` (Spock, JVM only). `./gradlew :test-suite-tck:test` checks the scenario files themselves (listed, complete, well-formed JSON) without a suite; the three suites run the scenarios: `./gradlew :test-suite-java:test --tests 'example.tck.*'` (and the same for Kotlin and Groovy). The whole TCK (9 scenarios) takes about 1.5 to 7 seconds in each suite on a laptop, starting one application per scenario; the first scenario of a JVM carries about 4.7 seconds of warm-up, the others 0.1 to 0.4 seconds each.
+`test-suite-tck` holds the execution behaviour the library promises (argument binding, enums, null handling, return types, errors and `data: null`, error mapping through a `DataFetcherExceptionHandler`, abstract types, DataLoaders, bean scopes, introspection, variables, aliases, fragments) as scenarios that are written once and run in all three suites: `example.tck.GraphQLToolsTckTest` in `test-suite-java` and `test-suite-kotlin` (JUnit 5, also under `nativeTest`) and `example.tck.GraphQLToolsTckSpec` in `test-suite-groovy` (Spock, JVM only). `./gradlew :test-suite-tck:test` checks the scenario files themselves (listed, complete, well-formed JSON) without a suite; the three suites run the scenarios: `./gradlew :test-suite-java:test --tests 'example.tck.*'` (and the same for Kotlin and Groovy). Each suite starts one application per scenario. The cases in a scenario share that application's state.
 
 A scenario is a directory under `test-suite-tck/src/main/resources/tck/`:
 
@@ -134,7 +134,11 @@ To add a scenario:
 
 The shared fixtures register their DataLoaders as `BatchLoader` beans: the library creates the registry of each execution, and a `DataLoaderRegistry` bean fails the startup.
 
-An ordinary TCK case sends one operation as an HTTP POST and checks its response. The catalog lists separate HTTP cases (`http-access`, `http`, and `http-conformance`) and a WebSocket case (`websocket`). It also lists `per-execution-context` and `async-context`. Find the catalog in `test-suite-tck/src/main/resources/tck/scenarios.txt`. Multi-event subscription and schema-discovery assertions need fixtures suited to those checks. Keep their Groovy specs until equivalent coverage exists.
+An ordinary TCK case sends one operation as an HTTP POST and checks its response. Among the catalog's scenario ids are `http-access`, `http`, `http-conformance`, `websocket`, `per-execution-context`, and `async-context`. The `websocket` entry's `on-event-loop.graphql` query is sent as an HTTP POST, with `graphql.graphql-ws.enabled=true` in its `config.properties`.
+
+The actual `graphql-transport-ws` checks run separately through `WebSocketTck`. Java and Kotlin run them from `example.tck.WebSocketTest`, and Groovy runs them from `example.tck.WebSocketSpec`. Each protocol check starts its own application.
+
+Multi-event subscription and schema-discovery assertions need fixtures suited to those checks. Keep their Groovy specs until equivalent coverage exists.
 
 ### Groovy spec migration
 
