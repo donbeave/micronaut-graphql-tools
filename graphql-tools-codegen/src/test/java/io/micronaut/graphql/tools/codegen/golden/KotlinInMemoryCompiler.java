@@ -122,6 +122,8 @@ public final class KotlinInMemoryCompiler implements InMemoryCompiler {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new AssertionError(e);
+        } catch (ClassNotFoundException e) {
+            throw new AssertionError("The Kotlin compiler did not produce " + className, e);
         } finally {
             delete(work);
         }
