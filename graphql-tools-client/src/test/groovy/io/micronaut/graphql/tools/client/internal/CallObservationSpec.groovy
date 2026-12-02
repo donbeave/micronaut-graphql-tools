@@ -59,7 +59,7 @@ class CallObservationSpec extends Specification {
         call.onComplete()
 
         then:
-        call.get(1, TimeUnit.SECONDS).data() == [a: 1]
+        call.resultFuture().get(1, TimeUnit.SECONDS).data() == [a: 1]
         observer.startedNames == ['Lookup']
         observer.startedTypes == [OperationType.QUERY]
         observer.outcomes == [ClientRequestOutcome.SUCCESS]
@@ -75,7 +75,7 @@ class CallObservationSpec extends Specification {
         call.onNext(response('{"errors":[{"message":"failed"}]}'))
 
         then:
-        call.get(1, TimeUnit.SECONDS).errors()*.message() == ['failed']
+        call.resultFuture().get(1, TimeUnit.SECONDS).errors()*.message() == ['failed']
         observer.outcomes == [ClientRequestOutcome.ERROR]
     }
 
@@ -90,7 +90,7 @@ class CallObservationSpec extends Specification {
         call.onNext(response('{"data":{"a":1}}'))
 
         then:
-        call.get(1, TimeUnit.SECONDS).data() == [a: 1]
+        call.resultFuture().get(1, TimeUnit.SECONDS).data() == [a: 1]
         callbackCalls.get() == 1
         observer.outcomes == [ClientRequestOutcome.SUCCESS]
     }
@@ -104,7 +104,7 @@ class CallObservationSpec extends Specification {
         call.onComplete()
 
         then:
-        call.isCompletedExceptionally()
+        call.resultFuture().isCompletedExceptionally()
         observer.outcomes == [ClientRequestOutcome.ERROR]
     }
 
@@ -117,7 +117,7 @@ class CallObservationSpec extends Specification {
         call.onError(new IllegalStateException('connection failed'))
 
         then:
-        call.isCompletedExceptionally()
+        call.resultFuture().isCompletedExceptionally()
         observer.outcomes == [ClientRequestOutcome.ERROR]
     }
 
@@ -128,7 +128,7 @@ class CallObservationSpec extends Specification {
         def subscription = new TestSubscription()
 
         when:
-        def cancelled = call.cancel(true)
+        def cancelled = call.resultFuture().cancel(true)
         call.onSubscribe(subscription)
         call.onNext(response('{"data":{"a":1}}'))
 
@@ -154,7 +154,7 @@ class CallObservationSpec extends Specification {
         def cancelThread = Thread.start {
             ready.countDown()
             start.await()
-            call.cancel(true)
+            call.resultFuture().cancel(true)
         }
         assert ready.await(5, TimeUnit.SECONDS)
         start.countDown()
@@ -162,7 +162,7 @@ class CallObservationSpec extends Specification {
         cancelThread.join()
 
         then:
-        call.isDone()
+        call.resultFuture().isDone()
         observer.outcomes.size() == 1
         observer.outcomes[0] in [ClientRequestOutcome.SUCCESS, ClientRequestOutcome.ERROR]
     }
@@ -178,7 +178,7 @@ class CallObservationSpec extends Specification {
         call.onNext(response('{"data":{"a":1}}'))
 
         then:
-        call.get(1, TimeUnit.SECONDS).data() == [a: 1]
+        call.resultFuture().get(1, TimeUnit.SECONDS).data() == [a: 1]
         failedStart.endCalls == 0
         failedEnd.endCalls == 1
         recording.outcomes == [ClientRequestOutcome.SUCCESS]
@@ -191,11 +191,11 @@ class CallObservationSpec extends Specification {
         def call = call([failedEnd, recording])
 
         when:
-        def cancelled = call.cancel(true)
+        def cancelled = call.resultFuture().cancel(true)
 
         then:
         cancelled
-        call.isCancelled()
+        call.resultFuture().isCancelled()
         failedEnd.endCalls == 1
         recording.outcomes == [ClientRequestOutcome.ERROR]
     }

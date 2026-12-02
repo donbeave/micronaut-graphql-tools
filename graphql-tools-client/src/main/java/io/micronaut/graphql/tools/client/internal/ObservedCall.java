@@ -43,14 +43,9 @@ final class ObservedCall<R> extends Call<R> {
 
     private final ClientCallObservation observation;
     private final ResultFuture resultFuture = new ResultFuture();
-    private final Object sourceMonitor = new Object();
-    private boolean sourceTerminalClaimed;
-    private boolean cancellationClaimed;
-    private boolean publicCompletionPublished;
-    private boolean replacementPending;
-    private boolean replacementExceptional;
-    private R replacementValue;
-    private Throwable replacementFailure;
+    private final Object publicationMonitor = new Object();
+    private boolean publicationReady;
+    private Replacement<R> replacement;
 
     ObservedCall(GraphQLCodec codec, Argument<?> responseType, boolean unwrap, Outcome outcome,
                  @Nullable Consumer<HttpHeaders> responseHeadersObserver, ClientRequestObserver[] observers,
@@ -88,30 +83,30 @@ final class ObservedCall<R> extends Call<R> {
     @Override
     public boolean cancel(boolean mayInterruptIfRunning) {
         if (resultFuture.isDone()) {
-            return resultFuture.isCancelled();
-        }
-        if (!claimSourceTerminal(true)) {
-            synchronized (sourceMonitor) {
-                return cancellationClaimed;
+            boolean cancelled = resultFuture.isCancelled();
+            if (cancelled) {
+                cancelSubscription();
             }
+            return cancelled;
         }
         CancellationException cancellation = new CancellationException();
         boolean accepted = super.completeExceptionally(cancellation);
-        if (!accepted) {
-            return false;
+        if (accepted) {
+            try {
+                publish(null, cancellation, ClientRequestOutcome.ERROR);
+            } finally {
+                cancelSubscription();
+            }
+            return true;
         }
-        try {
-            publish(null, cancellation, ClientRequestOutcome.ERROR);
-        } finally {
+        boolean cancelled = resultFuture.isDone() ? resultFuture.isCancelled() : isCancelled();
+        if (cancelled) {
             cancelSubscription();
         }
-        return true;
+        return cancelled;
     }
 
     private boolean completeSourceValue(R result, ClientRequestOutcome outcome) {
-        if (!claimSourceTerminal(false)) {
-            return false;
-        }
         if (!super.complete(result)) {
             return false;
         }
@@ -120,9 +115,6 @@ final class ObservedCall<R> extends Call<R> {
     }
 
     private boolean completeSourceFailure(Throwable failure) {
-        if (!claimSourceTerminal(false)) {
-            return false;
-        }
         if (!super.completeExceptionally(failure)) {
             return false;
         }
@@ -130,100 +122,68 @@ final class ObservedCall<R> extends Call<R> {
         return true;
     }
 
-    private boolean claimSourceTerminal(boolean cancellation) {
-        synchronized (sourceMonitor) {
-            if (sourceTerminalClaimed) {
-                return false;
-            }
-            sourceTerminalClaimed = true;
-            cancellationClaimed = cancellation;
-            return true;
-        }
-    }
-
-    private boolean sourceTerminalClaimed() {
-        synchronized (sourceMonitor) {
-            return sourceTerminalClaimed;
-        }
-    }
-
     private void publish(@Nullable R value, @Nullable Throwable failure, ClientRequestOutcome outcome) {
         try {
             observation.end(outcome);
         } finally {
-            try {
-                if (failure == null) {
-                    resultFuture.publishValue(value);
-                } else {
-                    resultFuture.publishFailure(failure);
-                }
-            } finally {
-                drainReplacements();
+            Replacement<R> pending;
+            synchronized (publicationMonitor) {
+                publicationReady = true;
+                pending = replacement;
+                replacement = null;
+            }
+            if (pending == null) {
+                publishResult(value, failure);
+            } else {
+                publishResult(pending.value(), pending.failure(), pending.exceptional());
             }
         }
     }
 
     private void applyObtrudedValue(R value) {
-        if (claimSourceTerminal(false)) {
-            if (super.complete(value)) {
-                publish(value, null, ClientRequestOutcome.ERROR);
-                return;
-            }
+        if (super.complete(value)) {
+            publish(value, null, ClientRequestOutcome.ERROR);
+            return;
         }
-        queueOrApplyReplacement(value, null, false);
+        queueOrApplyReplacement(new Replacement<>(value, null, false));
     }
 
     private void applyObtrudedException(Throwable failure) {
         Objects.requireNonNull(failure, "failure");
-        if (claimSourceTerminal(false)) {
-            if (super.completeExceptionally(failure)) {
-                publish(null, failure, ClientRequestOutcome.ERROR);
+        if (super.completeExceptionally(failure)) {
+            publish(null, failure, ClientRequestOutcome.ERROR);
+            return;
+        }
+        queueOrApplyReplacement(new Replacement<>(null, failure, true));
+    }
+
+    private void queueOrApplyReplacement(Replacement<R> next) {
+        synchronized (publicationMonitor) {
+            if (!publicationReady) {
+                replacement = next;
                 return;
             }
         }
-        queueOrApplyReplacement(null, failure, true);
+        resultFuture.applyObtrusion(next.value(), next.failure(), next.exceptional());
     }
 
-    private void queueOrApplyReplacement(@Nullable R value, @Nullable Throwable failure, boolean exceptional) {
-        synchronized (sourceMonitor) {
-            if (!publicCompletionPublished) {
-                replacementPending = true;
-                replacementExceptional = exceptional;
-                replacementValue = value;
-                replacementFailure = failure;
-                return;
-            }
-        }
-        applyReplacement(value, failure, exceptional);
-    }
-
-    private void drainReplacements() {
-        while (true) {
-            R value;
-            Throwable failure;
-            boolean exceptional;
-            synchronized (sourceMonitor) {
-                if (!replacementPending) {
-                    publicCompletionPublished = true;
-                    return;
-                }
-                value = replacementValue;
-                failure = replacementFailure;
-                exceptional = replacementExceptional;
-                replacementPending = false;
-                replacementValue = null;
-                replacementFailure = null;
-            }
-            applyReplacement(value, failure, exceptional);
-        }
-    }
-
-    private void applyReplacement(@Nullable R value, @Nullable Throwable failure, boolean exceptional) {
-        if (exceptional) {
-            resultFuture.applyObtrusion(failure);
+    private void publishResult(@Nullable R value, @Nullable Throwable failure) {
+        if (failure == null) {
+            resultFuture.publishValue(value);
         } else {
-            resultFuture.applyObtrusion(value);
+            resultFuture.publishFailure(failure);
         }
+    }
+
+    private void publishResult(@Nullable R value, @Nullable Throwable failure, boolean exceptional) {
+        if (exceptional) {
+            resultFuture.publishFailure(Objects.requireNonNull(failure, "failure"));
+        } else {
+            resultFuture.publishValue(value);
+        }
+    }
+
+    private record Replacement<T>(@Nullable T value, @Nullable Throwable failure, boolean exceptional) {
     }
 
     private final class ResultFuture extends CompletableFuture<R> {
@@ -253,7 +213,7 @@ final class ObservedCall<R> extends Call<R> {
             Objects.requireNonNull(supplier, "supplier");
             Objects.requireNonNull(executor, "executor");
             executor.execute(() -> {
-                if (sourceTerminalClaimed()) {
+                if (ObservedCall.this.isDone()) {
                     return;
                 }
                 R value;
@@ -286,12 +246,12 @@ final class ObservedCall<R> extends Call<R> {
             super.completeExceptionally(failure);
         }
 
-        private void applyObtrusion(@Nullable R value) {
-            super.obtrudeValue(value);
-        }
-
-        private void applyObtrusion(Throwable failure) {
-            super.obtrudeException(failure);
+        private void applyObtrusion(@Nullable R value, @Nullable Throwable failure, boolean exceptional) {
+            if (exceptional) {
+                super.obtrudeException(Objects.requireNonNull(failure, "failure"));
+            } else {
+                super.obtrudeValue(value);
+            }
         }
     }
 }

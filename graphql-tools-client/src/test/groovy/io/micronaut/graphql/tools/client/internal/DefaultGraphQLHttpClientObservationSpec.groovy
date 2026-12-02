@@ -37,6 +37,7 @@ import spock.lang.Specification
 import spock.lang.Unroll
 
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import java.util.concurrent.CountDownLatch
@@ -239,6 +240,28 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         dependent.get(1, TimeUnit.SECONDS).data() == [a: 1]
     }
 
+    void "an inline continuation sees an immediate obtrusion"() {
+        given:
+        def observer = new RecordingObserver()
+        def publisher = new DelayedPublisher()
+        def transport = Mock(HttpClient)
+        1 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> publisher
+        def client = client(transport, observer)
+
+        when:
+        CompletableFuture<?> future = client.executeAsync(request('Lookup', OperationType.QUERY))
+        def dependent = future.thenApply { result ->
+            future.obtrudeValue(null)
+            future.join()
+        }
+        publisher.respond()
+
+        then:
+        dependent.get(1, TimeUnit.SECONDS) == null
+        future.get(1, TimeUnit.SECONDS) == null
+        observer.outcomes == [ClientRequestOutcome.SUCCESS]
+    }
+
     @Unroll
     void "a public #timeoutMode completion ends the observation as an error"() {
         given:
@@ -378,13 +401,18 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         when:
         CompletableFuture<?> future = client.executeAsync(request('Lookup', OperationType.QUERY))
         observer.future = future
+        def firstContinuation = exceptional
+                ? future.handle { value, failure -> failure }
+                : future.thenApply { value -> value }
         publisher.respond()
 
         then:
         observer.outcomes == [ClientRequestOutcome.SUCCESS]
         if (exceptional) {
+            firstContinuation.get(1, TimeUnit.SECONDS).is(observer.failure)
             future.handle { value, failure -> failure }.get(1, TimeUnit.SECONDS).is(observer.failure)
         } else {
+            firstContinuation.get(1, TimeUnit.SECONDS) == null
             future.get(1, TimeUnit.SECONDS) == null
         }
 
@@ -432,7 +460,28 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         observer.outcomes == [ClientRequestOutcome.ERROR]
     }
 
-    void "a null external failure does not strand an observation completion attempt"() {
+    void "cancelling a call completed with CancellationException cancels its subscription"() {
+        given:
+        def observer = new RecordingObserver()
+        def publisher = new DelayedPublisher()
+        def transport = Mock(HttpClient)
+        1 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> publisher
+        def client = client(transport, observer)
+
+        when:
+        CompletableFuture<?> future = client.executeAsync(request('Lookup', OperationType.QUERY))
+        boolean completed = future.completeExceptionally(new CancellationException('cancelled externally'))
+        boolean cancelled = future.cancel(true)
+
+        then:
+        completed
+        cancelled
+        future.isCancelled()
+        publisher.subscription.cancelled
+        observer.outcomes == [ClientRequestOutcome.ERROR]
+    }
+
+    void "a null external failure leaves response completion available"() {
         given:
         def observer = new RecordingObserver()
         def publisher = new DelayedPublisher()
@@ -455,7 +504,7 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         observer.outcomes == [ClientRequestOutcome.SUCCESS]
     }
 
-    void "an inherited inline completeAsync falls back to an error observation"() {
+    void "an inline completeAsync supplier ends the observation as an error"() {
         given:
         def observer = new RecordingObserver()
         def publisher = new DelayedPublisher()
@@ -608,11 +657,12 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
     private static final class DelayedPublisher implements Publisher<HttpResponse<byte[]>> {
 
         private Subscriber<? super HttpResponse<byte[]>> subscriber
+        final RecordingSubscription subscription = new RecordingSubscription()
 
         @Override
         void subscribe(Subscriber<? super HttpResponse<byte[]>> subscriber) {
             this.subscriber = subscriber
-            subscriber.onSubscribe(new RecordingSubscription())
+            subscriber.onSubscribe(subscription)
         }
 
         void respond() {
