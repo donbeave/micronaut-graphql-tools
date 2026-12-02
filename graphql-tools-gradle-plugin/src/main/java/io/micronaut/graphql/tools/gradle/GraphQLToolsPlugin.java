@@ -104,6 +104,7 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         project.getDependencies().add(CODEGEN_CONFIGURATION, coordinate(CODEGEN_ARTIFACT, version));
 
         extension.getCodegenSpecs().all(spec -> configure(project, extension, spec));
+        PostCompileVerificationWiring.wire(project);
         CompileTimeWiring.wire(project, extension);
 
         project.getPluginManager().withPlugin("java", plugin -> {

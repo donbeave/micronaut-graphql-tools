@@ -74,6 +74,7 @@ val buildToolsTest by tasks.registering(Test::class) {
     systemProperty("sample.kotlin", pluginPin("org.jetbrains.kotlin.jvm"))
     systemProperty("sample.ksp", pluginPin("com.google.devtools.ksp"))
     systemProperty("sample.groovy", libs.versions.groovy.get())
+    systemProperty("sample.gradle.version", gradle.gradleVersion)
     outputs.upToDateWhen { false }
 }
 // The compile time of the checks (#418): gradle-profiler scenarios (profiler/compile-time.scenarios) run against copies of the samples,

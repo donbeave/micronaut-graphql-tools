@@ -19,6 +19,8 @@ import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.gradle.options.Language
 import io.micronaut.graphql.tools.gradle.options.Mode
 import org.gradle.api.plugins.JavaPluginExtension
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+import org.gradle.jvm.toolchain.JvmVendorSpec
 import org.gradle.testfixtures.ProjectBuilder
 import spock.lang.Specification
 
@@ -48,6 +50,52 @@ class GraphQLToolsPluginSpec extends Specification {
         !project.configurations.graphqlToolsCodegen.canBeResolved
         project.configurations.graphqlToolsCodegenClasspath.canBeResolved
         project.configurations.graphqlToolsCodegenClasspath.extendsFrom == [project.configurations.graphqlToolsCodegen] as Set
+    }
+
+    def "post-compile verification uses the main runtime classpath and follows classes"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.pluginManager.apply('io.micronaut.graphql.tools')
+
+        expect:
+        project.tasks.findByName('verifyGraphQL') == null
+
+        when:
+        project.pluginManager.apply('java')
+        def java = project.extensions.getByType(JavaPluginExtension)
+        int javaVersion = Runtime.version().feature()
+        java.toolchain.languageVersion.set(JavaLanguageVersion.of(javaVersion))
+
+        then:
+        def task = project.tasks.getByName('verifyGraphQL') as VerifyGraphQLTask
+        task.group == 'verification'
+        task.dependsOn.contains('classes')
+        task.javaLauncher.present
+        task.runtimeClasspath.files == java.sourceSets.main.runtimeClasspath.files
+        task.javaLauncher.get().metadata.languageVersion.asInt() == javaVersion
+        task.manifestFile.get().asFile == project.layout.buildDirectory.file('reports/graphql-tools/binding.manifest').get().asFile
+    }
+
+    def "post-compile verification observes toolchain constraints configured after the plugin"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.pluginManager.apply('io.micronaut.graphql.tools')
+        project.pluginManager.apply('java')
+        def java = project.extensions.getByType(JavaPluginExtension)
+        def task = project.tasks.getByName('verifyGraphQL') as VerifyGraphQLTask
+        java.toolchain.languageVersion.set(JavaLanguageVersion.of(Runtime.version().feature()))
+        java.toolchain.vendor.set(JvmVendorSpec.matching('unavailable-late-toolchain-vendor'))
+
+        when:
+        task.javaLauncher.get()
+
+        then:
+        def failure = thrown(Exception)
+        def messages = []
+        for (Throwable cause = failure; cause != null; cause = cause.cause) {
+            messages << cause.toString()
+        }
+        messages.join('\n').contains('unavailable-late-toolchain-vendor')
     }
 
     def "codegen configures the main spec and a name creates another spec with its own task"() {
