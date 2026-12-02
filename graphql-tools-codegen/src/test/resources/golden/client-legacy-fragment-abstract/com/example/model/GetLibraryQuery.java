@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.OperationType;
+import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -199,6 +200,10 @@ public final class GetLibraryQuery implements OperationDescriptor<GetLibraryQuer
             @Override
             public Library deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Library> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, Library.class, () -> read(node));
+            }
+
+            private Library read(JsonNode node) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
                 LibraryParts fragment0 = mapper.readValueFromTree(node, Argument.of(LibraryParts.class));
                 return new Library(wire.__typename(), wire.name(), wire.featured(), new Fragments(fragment0));

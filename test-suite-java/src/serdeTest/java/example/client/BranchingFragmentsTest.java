@@ -44,7 +44,7 @@ class BranchingFragmentsTest {
         BranchingBooksQuery.Data data = assertTimeoutPreemptively(Duration.ofSeconds(20), () -> mapper.readValue(
                 "{\"allBooks\":[{\"id\":\"1\",\"title\":\"T\"}]}", BranchingBooksQuery.Data.class));
 
-        BranchingBooksQuery.AllBooks book = data.allBooks().get(0);
+        BranchingBooksQuery.AllBook book = data.allBooks().get(0);
         BranchA20 a = book.fragments().branchA20();
         BranchB20 b = book.fragments().branchB20();
         assertSame(a.fragments().branchA19(), b.fragments().branchA19());

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.OperationType;
+import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -210,6 +211,10 @@ public final class GetShelvesQuery implements OperationDescriptor<GetShelvesQuer
             @Override
             public Shelf deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Shelf> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, Shelf.class, () -> read(node));
+            }
+
+            private Shelf read(JsonNode node) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
                 ShelfParts fragment0 = mapper.readValueFromTree(node, Argument.of(ShelfParts.class));
                 return new Shelf(wire.__typename(), wire.name(), wire.id(), wire.items(), wire.owner(), wire.nodes(), wire.node(), wire.featured(), new Fragments(fragment0));

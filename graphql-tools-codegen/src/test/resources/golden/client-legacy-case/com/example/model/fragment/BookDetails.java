@@ -4,6 +4,7 @@ import com.example.model.type.Genre;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.micronaut.core.type.Argument;
+import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -54,6 +55,10 @@ public record BookDetails(
         @Override
         public BookDetails deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super BookDetails> type) throws IOException {
             JsonNode node = decoder.decodeNode();
+            return FragmentReads.once(node, BookDetails.class, () -> read(node));
+        }
+
+        private BookDetails read(JsonNode node) throws IOException {
             Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
             BookParts fragment0 = mapper.readValueFromTree(node, Argument.of(BookParts.class));
             return new BookDetails(wire.title(), wire.genre(), new Fragments(fragment0));

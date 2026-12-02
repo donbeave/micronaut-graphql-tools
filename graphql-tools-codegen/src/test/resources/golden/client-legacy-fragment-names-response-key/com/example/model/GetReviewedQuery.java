@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.OperationType;
+import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -210,6 +211,10 @@ public final class GetReviewedQuery implements OperationDescriptor<GetReviewedQu
             @Override
             public Book deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Book> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, Book.class, () -> read(node));
+            }
+
+            private Book read(JsonNode node) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
                 com.example.model.Details fragment0 = mapper.readValueFromTree(node, Argument.of(com.example.model.Details.class));
                 com.example.model.Review fragment1 = mapper.readValueFromTree(node, Argument.of(com.example.model.Review.class));

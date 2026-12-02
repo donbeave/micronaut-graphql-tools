@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.OperationType;
+import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -250,6 +251,10 @@ public final class FragmentNodeQuery implements OperationDescriptor<FragmentNode
             @Override
             public AsBook deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsBook> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, AsBook.class, () -> read(node));
+            }
+
+            private AsBook read(JsonNode node) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
                 BookId fragment0 = mapper.readValueFromTree(node, Argument.of(BookId.class));
                 BookTitle fragment1 = mapper.readValueFromTree(node, Argument.of(BookTitle.class));
@@ -301,6 +306,10 @@ public final class FragmentNodeQuery implements OperationDescriptor<FragmentNode
             @Override
             public AsNode deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsNode> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, AsNode.class, () -> read(node));
+            }
+
+            private AsNode read(JsonNode node) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
                 BookId fragment0 = mapper.readValueFromTree(node, Argument.of(BookId.class));
                 return new AsNode(wire.__typename(), wire.id(), new Fragments(fragment0));

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.OperationType;
+import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -210,6 +211,10 @@ public final class GetBookQuery implements OperationDescriptor<GetBookQuery.Vari
             @Override
             public Book deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Book> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, Book.class, () -> read(node));
+            }
+
+            private Book read(JsonNode node) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
                 Author fragment0 = mapper.readValueFromTree(node, Argument.of(Author.class));
                 return new Book(wire.__typename(), wire.author(), wire.details(), wire.review(), new Fragments(fragment0));
@@ -258,6 +263,10 @@ public final class GetBookQuery implements OperationDescriptor<GetBookQuery.Vari
             @Override
             public Details deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Details> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, Details.class, () -> read(node));
+            }
+
+            private Details read(JsonNode node) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
                 BookDetails fragment0 = mapper.readValueFromTree(node, Argument.of(BookDetails.class));
                 return new Details(wire.__typename(), wire.title(), new Fragments(fragment0));
@@ -306,6 +315,10 @@ public final class GetBookQuery implements OperationDescriptor<GetBookQuery.Vari
             @Override
             public Review deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Review> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, Review.class, () -> read(node));
+            }
+
+            private Review read(JsonNode node) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
                 com.example.model.Review fragment0 = mapper.readValueFromTree(node, Argument.of(com.example.model.Review.class));
                 return new Review(wire.__typename(), wire.text(), new Fragments(fragment0));

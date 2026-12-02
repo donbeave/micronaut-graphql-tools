@@ -9,6 +9,7 @@ import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.OperationType;
+import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -233,6 +234,10 @@ public final class WithMixedQuery implements OperationDescriptor<WithMixedQuery.
             @Override
             public MixedCase deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super MixedCase> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, MixedCase.class, () -> read(node));
+            }
+
+            private MixedCase read(JsonNode node) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
                 MIxedFragment fragment0 = mapper.readValueFromTree(node, Argument.of(MIxedFragment.class));
                 return new MixedCase(wire.__typename(), wire.title(), new Fragments(fragment0));
