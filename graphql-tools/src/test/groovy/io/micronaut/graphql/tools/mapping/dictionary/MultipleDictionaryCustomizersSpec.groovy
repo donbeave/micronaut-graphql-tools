@@ -28,7 +28,10 @@ import org.intellij.lang.annotations.Language
 
 class MultipleDictionaryCustomizersSpec extends AbstractSpec {
 
+    static final String SPEC_NAME = "MultipleDictionaryCustomizersSpec"
     static final String CONFLICTING = "MultipleDictionaryCustomizersSpec.conflicting"
+
+    static final List<String> CALLS = Collections.synchronizedList([])
 
     @Language("GraphQL")
     static final String SCHEMA = """
@@ -51,6 +54,24 @@ type Second {
 }
 """
 
+    void setup() {
+        CALLS.clear()
+    }
+
+    void "two customizers register their types on one dictionary, lowest order first"() {
+        given:
+        startContext(SCHEMA, SPEC_NAME)
+
+        when:
+        def result = executeQuery('{ a: find(first: true) { __typename } b: find(first: false) { __typename } }')
+
+        then:
+        result.errors.isEmpty()
+        result.data.a.__typename == 'First'
+        result.data.b.__typename == 'Second'
+        CALLS == ['FirstTypes', 'SecondTypes']
+    }
+
     void "a type that two customizers map fails the startup"() {
         when:
         startContext(SCHEMA, CONFLICTING)
@@ -60,6 +81,28 @@ type Second {
         def e = thrown(BeanInstantiationException)
         e.cause instanceof IllegalArgumentException
         e.cause.message.contains('GraphQL type `First`')
+    }
+
+    @Requires(property = 'spec.name', value = SPEC_NAME)
+    @Singleton
+    @Order(1)
+    static class FirstTypes implements GraphQLSchemaMappingDictionaryCustomizer {
+        @Override
+        void customize(SchemaMappingDictionary dictionary) {
+            CALLS << 'FirstTypes'
+            dictionary.registerType('First', First)
+        }
+    }
+
+    @Requires(property = 'spec.name', value = SPEC_NAME)
+    @Singleton
+    @Order(2)
+    static class SecondTypes implements GraphQLSchemaMappingDictionaryCustomizer {
+        @Override
+        void customize(SchemaMappingDictionary dictionary) {
+            CALLS << 'SecondTypes'
+            dictionary.registerType('Second', Second)
+        }
     }
 
     @Requires(property = 'spec.name', value = CONFLICTING)
@@ -79,6 +122,15 @@ type Second {
         @Override
         void customize(SchemaMappingDictionary dictionary) {
             dictionary.registerType('First', Other)
+        }
+    }
+
+    @Requires(property = 'spec.name', value = SPEC_NAME)
+    @Singleton
+    @GraphQLRootResolver
+    static class Query {
+        Result find(boolean first) {
+            first ? new First() : new Second()
         }
     }
 

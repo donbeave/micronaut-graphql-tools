@@ -29,7 +29,10 @@ import spock.lang.Unroll
 import static io.micronaut.graphql.tools.mapping.abstracttype.JavaAmbiguousMembers.Bagged
 import static io.micronaut.graphql.tools.mapping.abstracttype.JavaAmbiguousMembers.Boxed
 import static io.micronaut.graphql.tools.mapping.abstracttype.JavaAmbiguousMembers.BoxedAndBagged
+import static io.micronaut.graphql.tools.mapping.abstracttype.JavaAmbiguousMembers.Marked
+import static io.micronaut.graphql.tools.mapping.abstracttype.JavaAmbiguousMembers.MarkedAndStamped
 import static io.micronaut.graphql.tools.mapping.abstracttype.JavaAmbiguousMembers.OnlyBoxed
+import static io.micronaut.graphql.tools.mapping.abstracttype.JavaAmbiguousMembers.Stamped
 import static io.micronaut.graphql.tools.mapping.abstracttype.JavaAmbiguousMembers.Wrapped
 import io.micronaut.graphql.tools.exceptions.SchemaBindingException
 import io.micronaut.graphql.tools.binding.BindingCode
@@ -39,6 +42,28 @@ class AbstractTypeAmbiguitySpec extends AbstractSpec {
     static final String UNION = "AbstractTypeAmbiguitySpec.union"
     static final String INTERFACE = "AbstractTypeAmbiguitySpec.interface"
     static final String CHAIN = "AbstractTypeAmbiguitySpec.chain"
+    static final String EXACT = "AbstractTypeAmbiguitySpec.exact"
+
+    @Language("GraphQL")
+    static final String EXACT_SCHEMA = """
+schema {
+  query: Query
+}
+
+type Query {
+  wrapped: Holder
+}
+
+union Holder = Marked | Stamped
+
+type Marked {
+  label: String!
+}
+
+type Stamped {
+  label: String!
+}
+"""
 
     static String schema(String keyword) {
         boolean union = keyword == 'union'
@@ -119,6 +144,18 @@ Map each class to one of them with @GraphQLType(TheJavaInterface.class), or let 
         result.data.note == [__typename: 'Long']
     }
 
+    void "a class mapped by its exact class to one of two ambiguous members does not fail the startup"() {
+        given:
+        startContext(EXACT_SCHEMA, EXACT)
+
+        when:
+        def result = executeQuery("{ wrapped { __typename } }")
+
+        then:
+        result.errors.isEmpty()
+        result.data.wrapped == [__typename: 'Marked']
+    }
+
     interface Wrapper {
     }
 
@@ -183,6 +220,27 @@ Map each class to one of them with @GraphQLType(TheJavaInterface.class), or let 
             return (dictionary) -> dictionary
                     .registerType("Plain", PlainNote)
                     .registerType("Long", LongNote)
+        }
+    }
+
+    @Requires(property = 'spec.name', value = EXACT)
+    @Singleton
+    @GraphQLRootResolver
+    static class ExactQuery {
+        Wrapped wrapped() {
+            return new MarkedAndStamped()
+        }
+    }
+
+    @Requires(property = 'spec.name', value = EXACT)
+    @Factory
+    static class ExactDictionary {
+        @Bean
+        @Singleton
+        GraphQLSchemaMappingDictionaryCustomizer schemaMappingDictionaryCustomizer() {
+            return (dictionary) -> dictionary
+                    .registerType("Marked", Marked)
+                    .registerType("Stamped", Stamped)
         }
     }
 
