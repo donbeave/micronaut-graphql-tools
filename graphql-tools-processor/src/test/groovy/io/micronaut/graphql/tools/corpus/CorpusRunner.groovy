@@ -23,7 +23,10 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermission
 import java.util.concurrent.ConcurrentHashMap
+import java.util.IdentityHashMap
+import java.util.UUID
 import java.util.stream.Stream
 
 /**
@@ -109,6 +112,9 @@ final class CorpusRunner {
      * @throws AssertionError listing every violated assertion
      */
     void run(CorpusCase corpusCase, Language language) {
+        if (corpusCase.executionQueryProblem != null) {
+            throw new AssertionError("${label(corpusCase, language)}: ${corpusCase.executionQueryProblem}".toString())
+        }
         if (update) {
             validateUpdateInputs(corpusCase, language)
         }
@@ -131,7 +137,7 @@ final class CorpusRunner {
                     throw new AssertionError(("${label(corpusCase, language)}: ${runtimeBinder.name} startup message does not contain required text:\n" +
                             "  - missing: ${missingMessage.join(' | ')}\n  - actual: ${actual}").toString())
                 }
-                boolean hasExecutionQuery = corpusCase.executionQuery != null
+                boolean hasExecutionQuery = corpusCase.executionQueryPresent
                 if (hasExecutionQuery && !runtime.bound) {
                     throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because the startup does not bind".toString())
                 }
@@ -149,8 +155,8 @@ final class CorpusRunner {
                 }
                 CorpusCase fresh = CorpusCase.load(corpus.root, corpusCase.dir)
                 List<GoldenEdit> edits = planUpdate(fresh, corpusCase, language, runtime, compile, hasExecutionQuery, executionJson)
-                preflight(fresh, language, edits)
-                apply(edits)
+                preflight(corpus.root, fresh, language, edits)
+                apply(fresh, edits)
                 return
             }
             List<String> failures = compare(corpusCase, language, runtime, compile)
@@ -188,7 +194,7 @@ final class CorpusRunner {
             }
         }
         ExecutionExpectation execution = corpusCase.execution(language)
-        if (corpusCase.executionQuery != null) {
+        if (corpusCase.executionQueryPresent) {
             if (execution == null) {
                 failures.add("${CorpusCase.EXPECTED}/${CorpusCase.EXECUTION_RESULT} is missing or invalid".toString())
             } else if (!runtime.bound) {
@@ -239,7 +245,7 @@ final class CorpusRunner {
         if (corpusCase.messageContains != null && corpusCase.messageContains.empty) {
             throw new AssertionError("${label(corpusCase, language)}: ${CorpusCase.PROPERTIES}: ${CorpusCase.MESSAGE_CONTAINS} must contain at least one nonempty line".toString())
         }
-        boolean hasExecutionQuery = corpusCase.executionQuery != null
+        boolean hasExecutionQuery = corpusCase.executionQueryPresent
         boolean hasExecutionResult = corpusCase.hasBaseExpected(CorpusCase.EXECUTION_RESULT) ||
                 corpusCase.languages().any { Language candidate -> corpusCase.hasOwnExpected(candidate, CorpusCase.EXECUTION_RESULT) }
         if (hasExecutionResult && !hasExecutionQuery) {
@@ -373,7 +379,10 @@ final class CorpusRunner {
         addDelete(edits, corpusCase.expectedPath(language, file), true)
     }
 
-    private static void preflight(CorpusCase corpusCase, Language language, List<GoldenEdit> edits) {
+    private static void preflight(Path corpusRoot, CorpusCase corpusCase, Language language, List<GoldenEdit> edits) {
+        if (!edits.empty) {
+            preflightCaseAncestry(corpusRoot, corpusCase, language)
+        }
         Path expectedRoot = corpusCase.dir.resolve(CorpusCase.EXPECTED)
         edits.each { GoldenEdit edit ->
             boolean exists = Files.exists(edit.path, LinkOption.NOFOLLOW_LINKS)
@@ -384,6 +393,11 @@ final class CorpusRunner {
                 }
                 if (Files.isDirectory(edit.path, LinkOption.NOFOLLOW_LINKS)) {
                     preflightParents(corpusCase, language, edit.path, edit.file, expectedRoot)
+                    preflightMutationParent(corpusCase, language, edit.path, edit.file, expectedRoot)
+                    if (!Files.isReadable(edit.path) || !Files.isExecutable(edit.path)) {
+                        String relative = relativePath(corpusCase, edit.path)
+                        throw new AssertionError("${label(corpusCase, language)}: cannot inspect ${relative} while updating ${CorpusCase.EXPECTED}/${edit.file} because the directory is not readable and searchable".toString())
+                    }
                 }
                 return
             }
@@ -401,6 +415,24 @@ final class CorpusRunner {
                 throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${edit.file} because destination ${relative} is not a regular file".toString())
             }
             preflightParents(corpusCase, language, edit.path, edit.file, expectedRoot)
+            preflightMutationParent(corpusCase, language, edit.path, edit.file, expectedRoot)
+        }
+    }
+
+    private static void preflightCaseAncestry(Path corpusRoot, CorpusCase corpusCase, Language language) {
+        Path root = corpusRoot.toAbsolutePath().normalize()
+        Path caseDir = corpusCase.dir.toAbsolutePath().normalize()
+        if (!caseDir.startsWith(root)) {
+            throw new AssertionError("${label(corpusCase, language)}: cannot update expected files because case path is outside the configured corpus root".toString())
+        }
+        Path relativeCase = root.relativize(caseDir)
+        Path current = root
+        relativeCase.each { Path component ->
+            current = current.resolve(component)
+            if (Files.isSymbolicLink(current)) {
+                String relative = root.relativize(current).toString().replace(File.separatorChar, '/' as char)
+                throw new AssertionError("${label(corpusCase, language)}: cannot update expected files because case path ${relative} is a symbolic link".toString())
+            }
         }
     }
 
@@ -423,42 +455,117 @@ final class CorpusRunner {
         }
     }
 
+    private static void preflightMutationParent(CorpusCase corpusCase, Language language, Path destination,
+                                                String file, Path expectedRoot) {
+        Path parent = destination.parent
+        Path existing = parent
+        while (existing != null && existing.startsWith(expectedRoot) && !Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
+            existing = existing.parent
+        }
+        if (existing == null) {
+            throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${file} because no existing destination parent can be modified".toString())
+        }
+        String relative = relativePath(corpusCase, existing)
+        if (!Files.isWritable(existing) || !Files.isExecutable(existing)) {
+            String relativeDestination = relativePath(corpusCase, destination)
+            throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${relativeDestination} because destination parent ${relative} is not writable and searchable".toString())
+        }
+    }
+
     private static String relativePath(CorpusCase corpusCase, Path path) {
         return corpusCase.dir.relativize(path).toString().replace(File.separatorChar, '/' as char)
     }
 
-    private static void apply(List<GoldenEdit> edits) {
+    private static void apply(CorpusCase corpusCase, List<GoldenEdit> edits) {
+        Path expectedRoot = corpusCase.dir.resolve(CorpusCase.EXPECTED)
+        List<Path> createdDirectories = []
+        Map<GoldenEdit, Path> stagedWrites = new IdentityHashMap<>()
         List<Path> pruneParents = []
-        edits.each { GoldenEdit edit ->
-            if (edit.kind == GoldenEditKind.WRITE) {
-                Files.createDirectories(edit.path.parent)
-                writeStaged(edit.path, edit.text)
-            } else if (edit.kind == GoldenEditKind.DELETE) {
-                Files.deleteIfExists(edit.path)
-            } else if (!pruneParents.contains(edit.path)) {
-                pruneParents.add(edit.path)
+        try {
+            edits.each { GoldenEdit edit ->
+                if (edit.kind == GoldenEditKind.WRITE) {
+                    createExpectedParents(edit.path.parent, expectedRoot, createdDirectories)
+                    Path staged = Files.createTempFile(edit.path.parent, '.corpus-golden-', '.tmp')
+                    stagedWrites.put(edit, staged)
+                    Files.writeString(staged, edit.text, StandardCharsets.UTF_8)
+                    setGoldenPermissions(edit.path, staged)
+                }
             }
+
+            edits.each { GoldenEdit edit ->
+                if (edit.kind == GoldenEditKind.WRITE) {
+                    Files.move(stagedWrites.get(edit), edit.path,
+                            StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                } else if (edit.kind == GoldenEditKind.DELETE) {
+                    Files.deleteIfExists(edit.path)
+                } else if (!pruneParents.contains(edit.path)) {
+                    pruneParents.add(edit.path)
+                }
+            }
+            pruneParents.each { Path parent ->
+                if (Files.isDirectory(parent, LinkOption.NOFOLLOW_LINKS)) {
+                    boolean empty
+                    try (Stream<Path> children = Files.list(parent)) {
+                        empty = !children.findAny().isPresent()
+                    }
+                    if (empty) {
+                        Files.delete(parent)
+                    }
+                }
+            }
+        } finally {
+            stagedWrites.values().each { Path staged -> Files.deleteIfExists(staged) }
+            cleanupEmptyDirectories(createdDirectories)
         }
-        pruneParents.each { Path parent ->
-            if (Files.isDirectory(parent)) {
-                boolean empty
-                try (Stream<Path> children = Files.list(parent)) {
-                    empty = !children.findAny().isPresent()
-                }
-                if (empty) {
-                    Files.delete(parent)
-                }
+    }
+
+    private static void createExpectedParents(Path parent, Path expectedRoot, List<Path> createdDirectories) {
+        List<Path> missing = []
+        Path current = parent
+        while (current != null && current.startsWith(expectedRoot) && !Files.exists(current, LinkOption.NOFOLLOW_LINKS)) {
+            missing.add(current)
+            current = current.parent
+        }
+        missing.reverseEach { Path directory ->
+            Files.createDirectory(directory)
+            createdDirectories.add(directory)
+        }
+    }
+
+    private static void setGoldenPermissions(Path destination, Path staged) {
+        if (!Files.getFileStore(staged.parent).supportsFileAttributeView('posix')) {
+            return
+        }
+        Set<PosixFilePermission> permissions
+        if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) {
+            permissions = Files.getPosixFilePermissions(destination, LinkOption.NOFOLLOW_LINKS)
+        } else {
+            permissions = ordinaryFilePermissions(staged.parent)
+        }
+        Files.setPosixFilePermissions(staged, permissions)
+    }
+
+    private static Set<PosixFilePermission> ordinaryFilePermissions(Path parent) {
+        Path probe = parent.resolve('.corpus-golden-mode-' + UUID.randomUUID().toString() + '.tmp')
+        boolean created = false
+        try {
+            Files.createFile(probe)
+            created = true
+            return Files.getPosixFilePermissions(probe, LinkOption.NOFOLLOW_LINKS)
+        } finally {
+            if (created) {
+                Files.deleteIfExists(probe)
             }
         }
     }
 
-    private static void writeStaged(Path destination, String text) {
-        Path staged = Files.createTempFile(destination.parent, '.corpus-golden-', '.tmp')
-        try {
-            Files.writeString(staged, text, StandardCharsets.UTF_8)
-            Files.move(staged, destination, StandardCopyOption.REPLACE_EXISTING)
-        } finally {
-            Files.deleteIfExists(staged)
+    private static void cleanupEmptyDirectories(List<Path> directories) {
+        directories.reverseEach { Path directory ->
+            try {
+                Files.deleteIfExists(directory)
+            } catch (java.nio.file.DirectoryNotEmptyException ignored) {
+                // A completed write uses the directory; a failed staged update leaves it empty and removable.
+            }
         }
     }
 

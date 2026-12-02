@@ -17,6 +17,7 @@ package io.micronaut.graphql.tools.corpus
 
 import groovy.transform.CompileStatic
 
+import java.io.IOException
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -71,6 +72,10 @@ final class CorpusCase {
     final List<String> runtimeWithout
     /** the operation to run after startup, independent of whether its expected result parses */
     final String executionQuery
+    /** whether {@code execution.graphql} is present, including when its text cannot be decoded */
+    final boolean executionQueryPresent
+    /** a path-specific read problem for {@code execution.graphql}, or {@code null} when it was read successfully */
+    final String executionQueryProblem
     /** nonempty fragments that the startup failure message must contain */
     final List<String> messageContains
     final Map<String, String> config
@@ -90,7 +95,20 @@ final class CorpusCase {
         this.environments = split(properties.getProperty('environments', ''))
         this.runtimeWithout = split(properties.getProperty('runtime.without', ''))
         Path queryFile = dir.resolve(EXECUTION_QUERY)
-        this.executionQuery = Files.isRegularFile(queryFile) ? Files.readString(queryFile, StandardCharsets.UTF_8) : null
+        this.executionQueryPresent = Files.isRegularFile(queryFile)
+        String query = null
+        String queryProblem = null
+        if (executionQueryPresent) {
+            try {
+                query = Files.readString(queryFile, StandardCharsets.UTF_8)
+            } catch (CharacterCodingException e) {
+                queryProblem = "${EXECUTION_QUERY}: is not valid UTF-8".toString()
+            } catch (IOException e) {
+                queryProblem = "${EXECUTION_QUERY}: could not be read".toString()
+            }
+        }
+        this.executionQuery = query
+        this.executionQueryProblem = queryProblem
         String message = properties.getProperty(MESSAGE_CONTAINS)
         this.messageContains = message == null ? null : message.readLines().collect { it.trim() }.findAll { !it.empty }
         Map<String, String> config = new TreeMap<>()
@@ -380,14 +398,14 @@ final class CorpusCase {
             problems.add("${PROPERTIES}: ${MESSAGE_CONTAINS} must contain at least one nonempty line".toString())
         }
 
-        boolean hasQuery = executionQuery != null
+        boolean hasQuery = executionQueryPresent
         boolean hasExpected = baseExpected.containsKey(EXECUTION_RESULT) || expectedFiles.values().any { it.containsKey(EXECUTION_RESULT) }
         if (hasQuery && !hasExpected) {
             problems.add("${EXECUTION_QUERY} requires ${EXPECTED}/${EXECUTION_RESULT}".toString())
         } else if (!hasQuery && hasExpected) {
             problems.add("${EXPECTED}/${EXECUTION_RESULT} requires ${EXECUTION_QUERY}".toString())
         }
-        if (!hasQuery || !hasExpected) {
+        if (!hasQuery || !hasExpected || executionQueryProblem != null) {
             return
         }
         String query = executionQuery

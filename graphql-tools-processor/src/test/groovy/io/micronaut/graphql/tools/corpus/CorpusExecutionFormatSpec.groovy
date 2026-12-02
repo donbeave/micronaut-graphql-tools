@@ -20,6 +20,8 @@ import spock.lang.TempDir
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermission
+import java.nio.file.attribute.PosixFilePermissions
 
 class CorpusExecutionFormatSpec extends Specification {
 
@@ -51,9 +53,119 @@ class CorpusExecutionFormatSpec extends Specification {
         corpus.byName('message').executionQuery == null
     }
 
+    void "invalid UTF-8 execution query is recorded without aborting discovery of a selected valid case"() {
+        given:
+        String originalOnly = System.getProperty('corpus.only')
+        write('corpus-divergences.txt', 'max-entries: 0\n')
+        write('corpus-soundness-exceptions.txt', 'max-entries: 0\n')
+        write('corpus-language-differences.txt', 'max-entries: 0\n')
+        write('execution/case.properties', 'description=execution query\n')
+        write('execution/schema.graphqls', 'type Query { value: String }\n')
+        write('execution/java/example/Resolver.java', 'package example; class Resolver { }\n')
+        write('execution/execution.graphql', '{ value }\n')
+        write('execution/expected/runtime.txt', 'ok\n')
+        write('execution/expected/execution.json', '{"data":{"value":"ready"}}\n')
+        write('invalid/case.properties', 'description=invalid execution query\n')
+        write('invalid/schema.graphqls', 'type Query { value: String }\n')
+        write('invalid/java/example/Resolver.java', 'package example; class Resolver { }\n')
+        write('invalid/expected/runtime.txt', 'ok\n')
+        write('invalid/expected/execution.json', '{"data":{"value":"ready"}}\n')
+        writeBytes('invalid/execution.graphql', [(byte) 0xC3, (byte) 0x28] as byte[])
+
+        Corpus corpus = new Corpus(dir)
+        System.setProperty('corpus.only', 'execution')
+        CorpusRunner runner = new CorpusRunner(corpus, [new JavaCaseCompiler()])
+        List<List<Object>> validUnits
+        List<List<Object>> invalidUnits
+        AssertionError invalidFailure = null
+
+        when:
+        validUnits = runner.units()
+        System.setProperty('corpus.only', 'invalid')
+        invalidUnits = runner.units()
+        try {
+            runner.run(corpus.byName('invalid'), Language.JAVA)
+        } catch (AssertionError e) {
+            invalidFailure = e
+        }
+
+        then:
+        corpus.problems == []
+        corpus.cases*.name == ['execution', 'invalid']
+        corpus.byName('invalid').executionQueryPresent
+        corpus.byName('invalid').executionQuery == null
+        corpus.byName('invalid').executionQueryProblem == 'execution.graphql: is not valid UTF-8'
+        corpus.byName('execution').executionQueryPresent
+        corpus.byName('execution').executionQueryProblem == null
+        validUnits.collect { ((CorpusCase) it[0]).name } == ['execution']
+        invalidUnits.collect { ((CorpusCase) it[0]).name } == ['invalid']
+        invalidFailure != null
+        invalidFailure.message.contains('invalid')
+        invalidFailure.message.contains('execution.graphql: is not valid UTF-8')
+
+        cleanup:
+        if (originalOnly == null) {
+            System.clearProperty('corpus.only')
+        } else {
+            System.setProperty('corpus.only', originalOnly)
+        }
+    }
+
+    void "unreadable execution query is recorded without aborting discovery"() {
+        given:
+        write('corpus-divergences.txt', 'max-entries: 0\n')
+        write('corpus-soundness-exceptions.txt', 'max-entries: 0\n')
+        write('corpus-language-differences.txt', 'max-entries: 0\n')
+        write('case/case.properties', 'description=unreadable execution query\n')
+        write('case/schema.graphqls', 'type Query { value: String }\n')
+        write('case/java/example/Resolver.java', 'package example; class Resolver { }\n')
+        write('case/execution.graphql', '{ value }\n')
+        write('case/expected/runtime.txt', 'ok\n')
+        write('case/expected/execution.json', '{"data":{"value":"ready"}}\n')
+        Path queryFile = dir.resolve('case/execution.graphql')
+        boolean canDenyRead = Files.getFileStore(queryFile).supportsFileAttributeView('posix')
+        boolean permissionsChanged = false
+        Set<PosixFilePermission> originalPermissions = null
+        if (canDenyRead) {
+            originalPermissions = Files.getPosixFilePermissions(queryFile)
+            Files.setPosixFilePermissions(queryFile, PosixFilePermissions.fromString('---------'))
+            permissionsChanged = true
+            canDenyRead = !Files.isReadable(queryFile)
+            if (!canDenyRead) {
+                Files.setPosixFilePermissions(queryFile, originalPermissions)
+                permissionsChanged = false
+            }
+        }
+
+        when:
+        Corpus corpus = new Corpus(dir)
+
+        then:
+        corpus.problems == []
+        corpus.byName('case').executionQueryPresent
+        if (canDenyRead) {
+            assert corpus.byName('case').executionQuery == null
+            assert corpus.byName('case').executionQueryProblem == 'execution.graphql: could not be read'
+        } else {
+            assert corpus.byName('case').executionQuery == '{ value }\n'
+            assert corpus.byName('case').executionQueryProblem == null
+        }
+
+        cleanup:
+        if (permissionsChanged) {
+            Files.setPosixFilePermissions(queryFile, originalPermissions)
+        }
+    }
+
     private void write(String relative, String text) {
         Path file = dir.resolve(relative)
         Files.createDirectories(file.parent)
         Files.writeString(file, text)
+    }
+
+    private void writeBytes(String relative, byte[] bytes) {
+        Path file = dir.resolve(relative)
+        Files.createDirectories(file.parent)
+        Files.write(file, bytes)
     }
 }

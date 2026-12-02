@@ -21,6 +21,9 @@ import spock.lang.TempDir
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermission
+import java.nio.file.attribute.PosixFilePermissions
+import java.util.stream.Stream
 
 /**
  * The tests of the corpus runner itself (#142): the layout rules, runtime and compile assertions, the divergence ceiling and the
@@ -34,6 +37,9 @@ class CorpusRunnerSpec extends Specification {
 
     @TempDir
     Path dir
+
+    @TempDir
+    Path outsideDir
 
     // ------------------------------------------------------------------------------------------------ fixtures
 
@@ -153,6 +159,15 @@ class CorpusRunnerSpec extends Specification {
             return e.message
         }
         return null
+    }
+
+    private static boolean hasStagedGolden(Path directory) {
+        if (!Files.isDirectory(directory)) {
+            return false
+        }
+        try (Stream<Path> files = Files.list(directory)) {
+            return files.anyMatch { Path file -> file.fileName.toString().startsWith('.corpus-golden-') }
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ cases are data
@@ -318,11 +333,16 @@ class CorpusRunnerSpec extends Specification {
 
     void "golden updates replace hard-linked files when their planned texts differ"() {
         given:
+        if (!Files.getFileStore(dir).supportsFileAttributeView('posix')) {
+            return
+        }
         Path root = corpus(['runtime.txt': 'ok\n', 'compile.txt': 'ok\n'])
         Path runtimePath = dir.resolve('a/expected/runtime.txt')
         Path compilePath = dir.resolve('a/expected/compile.txt')
         Files.delete(compilePath)
         Files.createLink(compilePath, runtimePath)
+        Set<PosixFilePermission> originalPermissions = PosixFilePermissions.fromString('rw-r-----')
+        Files.setPosixFilePermissions(runtimePath, originalPermissions)
         CorpusCase c = new Corpus(root).byName('a')
         Verdict runtime = Verdict.failed([MISSING, UNBOUND])
         Verdict compile = Verdict.failed([UNBOUND])
@@ -337,6 +357,118 @@ class CorpusRunnerSpec extends Specification {
         Files.readString(runtimePath) == runtimeText
         Files.readString(compilePath) == UNBOUND.line() + '\n'
         !Files.isSameFile(runtimePath, compilePath)
+        Files.getPosixFilePermissions(runtimePath) == originalPermissions
+        Files.getPosixFilePermissions(compilePath) == originalPermissions
+    }
+
+    void "new golden files use ordinary creation permissions"() {
+        given:
+        if (!Files.getFileStore(dir).supportsFileAttributeView('posix')) {
+            return
+        }
+        Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"old"}}\n'],
+                'max-entries: 0\n', [
+                'a/execution.graphql'                 : '{ value }\n',
+                'a/kotlin/example/Resolver.kt'        : 'package example\nclass Resolver\n',
+        ])
+        Corpus corpus = new Corpus(root)
+        CorpusRunner kotlinRunner = new CorpusRunner(corpus, [new StubCompiler(Language.KOTLIN)],
+                new StubBinder('runtime', Verdict.bound(null, null, [data: [value: 'new']])),
+                new StubCompileTimeBinder(Verdict.unavailable()), true)
+        Path golden = dir.resolve('a/expected/kotlin/execution.json')
+        Set<PosixFilePermission> ordinaryPermissions
+
+        when:
+        kotlinRunner.run(corpus.byName('a'), Language.KOTLIN)
+        Path permissionProbe = Files.createTempFile(golden.parent, '.ordinary-mode-', '.tmp')
+        Files.delete(permissionProbe)
+        Files.createFile(permissionProbe)
+        try {
+            ordinaryPermissions = Files.getPosixFilePermissions(permissionProbe)
+        } finally {
+            Files.deleteIfExists(permissionProbe)
+        }
+
+        then:
+        Files.getPosixFilePermissions(golden) == ordinaryPermissions
+    }
+
+    void "update preflights an unwritable planned parent before replacing any golden"() {
+        given:
+        if (!Files.getFileStore(dir).supportsFileAttributeView('posix')) {
+            return
+        }
+        Path root = corpus(['runtime.txt': UNBOUND.line() + '\n', 'compile.txt': MISSING.line() + '\n'],
+                'max-entries: 0\n', [
+                'a/expected/java/compile.txt'   : UNBOUND.line() + '\n',
+                'corpus-language-differences.txt': 'max-entries: 1\na java compile.txt distinct result\n',
+        ])
+        Path expected = dir.resolve('a/expected')
+        Path javaExpected = expected.resolve('java')
+        Set<PosixFilePermission> originalPermissions = Files.getPosixFilePermissions(javaExpected)
+        Set<PosixFilePermission> blockedPermissions = PosixFilePermissions.fromString('r-xr-xr-x')
+        boolean permissionsChanged = false
+        Throwable failure = null
+        Files.setPosixFilePermissions(javaExpected, blockedPermissions)
+        if (Files.isWritable(javaExpected)) {
+            Files.setPosixFilePermissions(javaExpected, originalPermissions)
+            return
+        }
+        permissionsChanged = true
+        Corpus observed = new Corpus(root)
+        CorpusCase c = observed.byName('a')
+
+        when:
+        try {
+            runner(observed, Language.JAVA, Verdict.bound(), Verdict.bound(), true).run(c, Language.JAVA)
+        } catch (Throwable error) {
+            failure = error
+        }
+
+        then:
+        failure instanceof AssertionError
+        failure.message.contains('expected/java/compile.txt')
+        failure.message.contains('not writable')
+        Files.readString(expected.resolve('runtime.txt')) == UNBOUND.line() + '\n'
+        Files.readString(expected.resolve('compile.txt')) == MISSING.line() + '\n'
+        Files.readString(javaExpected.resolve('compile.txt')) == UNBOUND.line() + '\n'
+        !hasStagedGolden(expected)
+        !hasStagedGolden(javaExpected)
+
+        cleanup:
+        if (permissionsChanged && Files.exists(javaExpected)) {
+            Files.setPosixFilePermissions(javaExpected, originalPermissions)
+        }
+    }
+
+    void "update rejects a symlinked case group before writing outside its corpus root"() {
+        given:
+        Path root = dir.resolve('configured-corpus/root')
+        Files.createDirectories(root)
+        Files.writeString(root.resolve(Corpus.DIVERGENCES), 'max-entries: 0\n')
+        Files.writeString(root.resolve(SoundnessExceptions.FILE), 'max-entries: 0\n')
+        Files.writeString(root.resolve(LanguageDifferences.FILE), 'max-entries: 0\n')
+        Files.writeString(root.resolve(MutationGaps.FILE), 'max-entries: 0\n')
+        Path outsideGroup = outsideDir.resolve('linked-group')
+        Path outsideCase = outsideGroup.resolve('a')
+        Files.createDirectories(outsideCase.resolve('java/example'))
+        Files.createDirectories(outsideCase.resolve('expected'))
+        Files.writeString(outsideCase.resolve('case.properties'), 'description=linked case\ntags=area:test\n')
+        Files.writeString(outsideCase.resolve('schema.graphqls'), 'type Query { a: String }\n')
+        Files.writeString(outsideCase.resolve('java/example/A.java'), 'package example; class A { }\n')
+        Path outsideGolden = outsideCase.resolve('expected/runtime.txt')
+        Files.writeString(outsideGolden, UNBOUND.line() + '\n')
+        Files.createSymbolicLink(root.resolve('linked-group'), outsideGroup)
+        Corpus observed = new Corpus(root)
+        CorpusCase c = observed.byName('linked-group/a')
+
+        when:
+        String failure = message { runner(observed, Language.JAVA, Verdict.bound(), Verdict.unavailable(), true)
+                .run(c, Language.JAVA) }
+
+        then:
+        failure.contains('case path linked-group is a symbolic link')
+        Files.readString(outsideGolden) == UNBOUND.line() + '\n'
     }
 
     void "update mode rejects an execution result whose JSON keys collide after serialization before writing any golden"() {
