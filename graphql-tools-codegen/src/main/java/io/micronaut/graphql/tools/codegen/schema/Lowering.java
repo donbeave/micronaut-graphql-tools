@@ -35,6 +35,7 @@ import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType.Kind;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType;
 import io.micronaut.graphql.tools.codegen.InputOmission;
 import io.micronaut.graphql.tools.codegen.Mode;
+import io.micronaut.graphql.tools.codegen.ModelStyle;
 import io.micronaut.graphql.tools.codegen.NameConstants;
 import io.micronaut.graphql.tools.codegen.Options;
 import io.micronaut.graphql.tools.codegen.Origin;
@@ -660,6 +661,24 @@ final class Lowering {
         }
     }
 
+    private void checkModelWidth(MergedType type, List<Field> fields) {
+        if (options.modelStyle() != ModelStyle.RECORD) {
+            return;
+        }
+        int slots = 0;
+        for (Field field : fields) {
+            if (field.arguments().isEmpty()) {
+                slots += primitive(field) && ((TypeRef.Builtin) field.type()).scalar() == BuiltinScalar.FLOAT ? 2 : 1;
+            }
+        }
+        if (slots > MAX_INPUT_SLOTS) {
+            error(Diagnostic.MODEL_TOO_WIDE, "The object type '" + type.name + "' (" + type.origin + ") has " + fields.size() + " fields that take "
+                    + slots + " parameter slots, and the constructor of its model record takes at most " + MAX_INPUT_SLOTS
+                    + " (a non-null Float takes two). Split the type into smaller ones, or map it to a hand-written class with the option typeMappings."
+                    + type.name + ".", type.origin);
+        }
+    }
+
     private void objectType(MergedType type, List<ModelType> models, List<AbstractType> abstractTypes) {
         Names generated = names.get(type.name);
         if (generated == null) {
@@ -675,6 +694,7 @@ final class Lowering {
                     directives, type.origin));
         } else {
             register(type, "object type");
+            checkModelWidth(type, fields);
             models.add(new ModelType(generated, docs, fields, generatedNames(unionsOf.getOrDefault(type.name, List.of())), implemented,
                     directives, type.origin));
         }

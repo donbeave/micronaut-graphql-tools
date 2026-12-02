@@ -391,6 +391,35 @@ type Query {
                 .contains(Diagnostic.INPUT_TOO_WIDE)
     }
 
+    def "an object type of 254 parameter slots compiles and one more field is an error"() {
+        given:
+        def narrow = 'type Wide {\n' + (1..254).collect { "  f$it: String" }.join('\n') + '\n}\n'
+        def wide = 'type Wide {\n' + (1..255).collect { "  f$it: String" }.join('\n') + '\n}\n'
+
+        expect:
+        new JavaInMemoryCompiler().assertCompiles(generate(narrow))
+        def result = generateResult(wide, options())
+        result.files().isEmpty()
+        result.diagnostics().find { it.code() == Diagnostic.MODEL_TOO_WIDE }.with {
+            assert it.isError()
+            assert it.message().contains("'Wide'")
+            assert it.message().contains('typeMappings.Wide')
+            true
+        }
+    }
+
+    def "a non-null Float of an object type takes two slots, and a bean or a mapped type is not measured"() {
+        given:
+        def over = 'type Wide {\n' + (1..127).collect { "  f$it: Float!" }.join('\n') + '\n  g: Int!\n}\n'
+        def codes = { Options o -> generateResult(over, o).diagnostics()*.code() }
+
+        expect:
+        codes(options()).contains(Diagnostic.MODEL_TOO_WIDE)
+        !generateResult(over.replace('Float!', 'Float'), options()).diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
+        !codes(base().modelStyle(ModelStyle.BEAN).build()).contains(Diagnostic.MODEL_TOO_WIDE)
+        !codes(base().typeMappings(['Wide': 'com.example.hand.Wide']).build()).contains(Diagnostic.MODEL_TOO_WIDE)
+    }
+
     private ClassLoader load(List<GeneratedFile> files = generate(SCHEMA)) {
         new JavaInMemoryCompiler().load(files)
     }
