@@ -227,12 +227,14 @@ final class ClientEmitter implements Emitter {
                     generatedTypesByPackage.computeIfAbsent(names.packageName(), ignored -> new TreeSet<>()).add(names.simpleName());
                 }
             }
+            Map<String, Set<String>> alwaysQualifiedNamesByPackage = JavaEmitter.alwaysQualifiedNamesByPackage(
+                    ir, options, generatedTypesByPackage);
             for (Declared declared : specs.values()) {
                 if (!declared.nested()) {
                     Names names = declared.names();
                     files.add(new GeneratedFile(JavaEmitter.path(names.packageName(), names.simpleName()),
                             JavaEmitter.write(names.packageName(), declared.spec(),
-                                    generatedTypesByPackage.getOrDefault(names.packageName(), Set.of()))));
+                                    alwaysQualifiedNamesByPackage.getOrDefault(names.packageName(), Set.of()))));
                     packages.add(names.packageName());
                 }
             }

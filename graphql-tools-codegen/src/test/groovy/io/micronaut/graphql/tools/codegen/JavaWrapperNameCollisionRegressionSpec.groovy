@@ -119,4 +119,54 @@ type Query { count(value: Int): Int }
         count.parameterTypes.toList() == [java.lang.Integer]
         count.returnType == java.lang.Integer
     }
+
+    def "a mapped nested java.lang type stays qualified when its leaf is generated"() {
+        given:
+        def schema = Files.writeString(dir.resolve('schema.graphqls'), '''
+scalar ThreadState
+type State { threadState: ThreadState }
+type Query { state: State }
+''')
+        def options = Options.builder().packageName('com.example').language(Language.JAVA)
+                .typeMappings([ThreadState: 'java.lang.Thread.State']).build()
+
+        when:
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('out'))
+                .withOptions(options).build().generate()
+
+        then:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty
+        def loader = new JavaInMemoryCompiler().load(result.files())
+        loader.loadClass('com.example.model.State').recordComponents.find { it.name == 'threadState' }.type == java.lang.Thread.State
+    }
+
+    def "a generated java.lang owner remains the target of an annotation class literal"() {
+        given:
+        def schema = Files.writeString(dir.resolve('schema.graphqls'), '''
+scalar ThreadState
+type Thread { state: ThreadState }
+type Query { thread: Thread }
+''')
+        def options = Options.builder().packageName('com.example').language(Language.JAVA)
+                .typeMappings([ThreadState: 'java.lang.Thread.State'])
+                .modelAnnotations(['com.example.Note(Thread.class)']).build()
+        def note = new GeneratedFile('com/example/Note.java', '''
+package com.example;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+@Retention(RetentionPolicy.RUNTIME)
+public @interface Note { Class<?> value(); }
+''')
+
+        when:
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('out'))
+                .withOptions(options).build().generate()
+
+        then:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty
+        def loader = new JavaInMemoryCompiler().load(result.files() + [note])
+        def generatedThread = loader.loadClass('com.example.model.Thread')
+        generatedThread.recordComponents.find { it.name == 'state' }.type == java.lang.Thread.State
+        generatedThread.getAnnotation(loader.loadClass('com.example.Note')).value() == generatedThread
+    }
 }
