@@ -15,6 +15,8 @@
  */
 package io.micronaut.graphql.tools.binding.internal.client.method;
 
+import graphql.language.Argument;
+import graphql.language.BooleanValue;
 import graphql.language.Directive;
 import graphql.language.Field;
 import graphql.language.FragmentDefinition;
@@ -153,7 +155,20 @@ final class ClientSelections {
 
     // a field that a directive may leave out of the response
     private static boolean conditional(List<Directive> directives) {
-        return directives.stream().anyMatch(it -> it.getName().equals("skip") || it.getName().equals("include"));
+        for (Directive directive : directives) {
+            boolean include = directive.getName().equals("include");
+            if (!include && !directive.getName().equals("skip")) {
+                continue;
+            }
+            Argument argument = directive.getArgument("if");
+            if (argument == null || !(argument.getValue() instanceof BooleanValue value)) {
+                return true;
+            }
+            if (value.isValue() != include) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
