@@ -144,7 +144,13 @@ final class ResultTypes {
         if (target == null || JavaTypes.OBJECT.equals(declared.rawName()) || target.isAssignableTo(JavaTypes.MAP)) {
             return;
         }
-        if (declared.primitive() || target.kind() == JClass.Kind.ENUM || declared.rawName().startsWith("java.") || target.kind() == JClass.Kind.INTERFACE) {
+        if (target.kind() == JClass.Kind.ABSTRACT_CLASS) {
+            add(at, "the type of " + describe(path) + " is the abstract class " + JavaTypes.simple(target.name()) + ", and the GraphQL type is the "
+                    + "object type " + type.getName() + ", which needs a concrete class",
+                    "declare a concrete class, a record or a data class with a property for each selected field, or a Map");
+            return;
+        }
+        if (!concreteObject(declared, target)) {
             add(at, "the type of " + describe(path) + " is " + JavaTypes.simple(declared.rawName()) + ", and the GraphQL type is the object "
                     + "type " + type.getName() + ", whose selected fields are read into the properties of a class",
                     "declare a class, a record or a data class with a property for each selected field, or a Map");
@@ -266,12 +272,36 @@ final class ResultTypes {
             return;
         }
         boolean polymorphic = target.kind() == JClass.Kind.INTERFACE || target.kind() == JClass.Kind.ABSTRACT_CLASS;
+        if (concreteObject(value, target) && type instanceof GraphQLUnionType && onlyUnaliasedTypename(branches)) {
+            // __typename alone has no result properties that need a subtype mapping
+            return;
+        }
         if (branches.specific.isEmpty() && !polymorphic && type instanceof GraphQLFieldsContainer common) {
             // nothing but the fields that every type has: one class reads them, and the type name is ignored
             matchObject(value, common, branches.common, path, at);
             return;
         }
         polymorphism(value, target, type, branches, path, at);
+    }
+
+    private static boolean concreteObject(TypeRef declared, JClass target) {
+        return !declared.primitive() && !declared.rawName().startsWith("java.")
+                && (target.kind() == JClass.Kind.CLASS || target.kind() == JClass.Kind.RECORD);
+    }
+
+    private static boolean onlyUnaliasedTypename(ClientSelections.Branches branches) {
+        return (!branches.common.isEmpty() || !branches.specific.isEmpty()) && onlyUnaliasedTypename(branches.common)
+                && branches.specific.values().stream().allMatch(ResultTypes::onlyUnaliasedTypename);
+    }
+
+    private static boolean onlyUnaliasedTypename(Map<String, List<ClientSelections.SelectedField>> fields) {
+        return fields.values().stream().flatMap(List::stream).allMatch(selected -> TYPENAME.equals(selected.field().getName())
+                && TYPENAME.equals(selected.field().getResultKey()));
+    }
+
+    private static boolean propertyInclusion(String inclusion) {
+        return inclusion.equals("PROPERTY") || inclusion.endsWith(".PROPERTY")
+                || inclusion.equals("EXISTING_PROPERTY") || inclusion.endsWith(".EXISTING_PROPERTY");
     }
 
     // the type must read the type name into a subtype: a polymorphic type with a branch for each object type that the selection names
@@ -292,11 +322,15 @@ final class ResultTypes {
         }
         String property = annotations.stringValue(JSON_TYPE_INFO, "property").orElse("");
         String use = annotations.stringValue(JSON_TYPE_INFO, "use").orElse("");
-        if (!property.equals(TYPENAME) || !use.endsWith("NAME")) {
+        String inclusion = annotations.stringValue(JSON_TYPE_INFO, "include").orElse("PROPERTY");
+        if (!property.equals(TYPENAME) || !use.endsWith("NAME") || !propertyInclusion(inclusion)) {
             add(at, "the type of " + describe(path) + " is " + JavaTypes.simple(value.rawName()) + ", whose @JsonTypeInfo reads "
-                    + (property.isEmpty() ? "no property" : "the property " + property) + (use.endsWith("NAME") ? "" : " with use " + use)
+                    + (property.isEmpty() ? "no property" : "the property " + property)
+                    + (propertyInclusion(inclusion) ? "" : " with inclusion " + inclusion)
+                    + (use.endsWith("NAME") ? "" : " with use " + use)
                     + ", and the client tells the object types apart by the response field __typename",
-                    "use @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = \"__typename\", defaultImpl = Other.class)");
+                    "use @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = \"__typename\", "
+                            + "defaultImpl = Other.class)");
             return;
         }
         List<String> defaults = annotations.classValues(JSON_TYPE_INFO, "defaultImpl").stream().filter(it -> !NO_DEFAULT.contains(it)).toList();
@@ -306,16 +340,36 @@ final class ResultTypes {
                     "add a record for the other types and name it with defaultImpl");
         }
         Map<String, String> subtypes = new LinkedHashMap<>();
+        Set<String> checked = new TreeSet<>();
+        Set<String> invalid = new TreeSet<>();
         for (AnnotationView.NamedClass subtype : annotations.namedClasses(JSON_SUB_TYPES, "value", "value", "name")) {
-            subtypes.put(subtype.name().isEmpty() ? typeName(subtype.className()) : subtype.name(), subtype.className());
+            if (checked.add(subtype.className()) && !assignableSubtype(subtype.className(), target, "subtype", at)) {
+                invalid.add(subtype.className());
+            }
+            String name = subtype.name().isEmpty() ? typeName(subtype.className()) : subtype.name();
+            subtypes.put(name, subtype.className());
         }
-        for (Map.Entry<String, Map<String, List<ClientSelections.SelectedField>>> branch : branches.specific.entrySet()) {
-            String objectName = branch.getKey();
+        String defaultClass = defaults.isEmpty() ? null : defaults.get(0);
+        for (String defaultType : defaults) {
+            if (checked.add(defaultType) && !assignableSubtype(defaultType, target, "defaultImpl", at)) {
+                invalid.add(defaultType);
+            }
+        }
+        String defaultName = defaultClass == null ? "" : typeName(defaultClass);
+        for (String objectName : branches.possibleTypes) {
             String subtype = subtypes.get(objectName);
+            if (subtype == null && defaultClass != null && defaultName.equals(objectName)) {
+                subtype = defaultClass;
+            }
             if (subtype == null) {
-                add(at, "the type of " + describe(path) + " is " + JavaTypes.simple(value.rawName()) + ", which has no subtype named "
-                        + objectName + ", an object type that the selection names", "add a subtype for " + objectName + " to @JsonSubTypes, or "
-                        + "remove its fragment from the selection");
+                if (branches.specific.containsKey(objectName)) {
+                    add(at, "the type of " + describe(path) + " is " + JavaTypes.simple(value.rawName()) + ", which has no subtype named "
+                            + objectName + ", an object type that the selection names", "add a subtype for " + objectName + " to @JsonSubTypes, or "
+                            + "remove its fragment from the selection");
+                }
+                continue;
+            }
+            if (invalid.contains(subtype)) {
                 continue;
             }
             GraphQLType object = selections.type(objectName);
@@ -323,9 +377,19 @@ final class ResultTypes {
                 matchObject(TypeRef.of(subtype), objectType, branches.forType(objectName), path + "(" + objectName + ")", at);
             }
         }
-        if (!defaults.isEmpty() && type instanceof GraphQLFieldsContainer container) {
-            matchObject(TypeRef.of(defaults.get(0)), container, branches.common, path + "(other)", at);
+        if (defaultClass != null && !invalid.contains(defaultClass) && type instanceof GraphQLFieldsContainer container) {
+            matchObject(TypeRef.of(defaultClass), container, branches.common, path + "(other)", at);
         }
+    }
+
+    private boolean assignableSubtype(String className, JClass base, String role, @Nullable DocumentLocation at) {
+        JClass subtype = resolve(TypeRef.of(className));
+        if (subtype != null && subtype.isAssignableTo(base.name())) {
+            return true;
+        }
+        add(at, "the " + role + " " + JavaTypes.simple(className) + " is not assignable to " + JavaTypes.simple(base.name()),
+                "use a class that extends or implements " + JavaTypes.simple(base.name()));
+        return false;
     }
 
     // the name that Jackson gives a subtype that names none: its @JsonTypeName, or its simple class name
