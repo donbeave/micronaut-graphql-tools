@@ -63,9 +63,11 @@ final class CookieJar {
     }
 
     synchronized void seed(List<Cookie> initial) {
+        Instant now = clock.instant();
+        discardExpired(now);
         for (Cookie cookie : initial) {
             Cookie checked = validated(cookie);
-            cookies.put(checked.name() + '\u0000' + checked.path(), checked);
+            admit(checked, now);
         }
     }
 

@@ -67,6 +67,61 @@ class CookieJarSpec extends Specification {
         jar.header('/graphql') == 'a=é'
     }
 
+    void "seeds obey the count limit and evict the oldest cookie"() {
+        given:
+        jar = new CookieJar(clock, new CookieJar.Limits(2, 4096))
+
+        when:
+        jar.seed([
+                new Cookie('a', '1', '/', null),
+                new Cookie('b', '2', '/', null),
+                new Cookie('c', '3', '/', null)
+        ])
+
+        then:
+        jar.header('/graphql') == 'b=2; c=3'
+    }
+
+    void "an oversized seed is rejected without replacing or evicting a cookie"() {
+        given:
+        jar = new CookieJar(clock, new CookieJar.Limits(1, 4))
+
+        when:
+        jar.seed([new Cookie('a', '1', '/', null), new Cookie('b', '1234', '/', null)])
+
+        then:
+        jar.header('/graphql') == 'a=1'
+    }
+
+    void "the seed byte limit counts UTF-8 bytes in the path"() {
+        given:
+        jar = new CookieJar(clock, new CookieJar.Limits(1, 4))
+
+        when:
+        jar.seed([new Cookie('a', '1', '/', null), new Cookie('b', '1', '/é', null)])
+
+        then:
+        jar.header('/graphql') == 'a=1'
+    }
+
+    void "a seed defaults its path and expires at its deadline"() {
+        given:
+        Instant expires = clock.now.plusSeconds(60)
+
+        when:
+        jar.seed([new Cookie('sid', 'abc', null, expires)])
+
+        then:
+        jar.header('/graphql') == 'sid=abc'
+        jar.snapshot() == [new Cookie('sid', 'abc', '/', expires)]
+
+        when:
+        clock.now = expires
+
+        then:
+        jar.header('/graphql') == null
+    }
+
     void "elapsed cookies are removed before a new cookie can evict a live one"() {
         given:
         jar = new CookieJar(clock, new CookieJar.Limits(2, 4096))
