@@ -98,10 +98,10 @@ type Long { label: String! }
     def "a scalar codec java.lang reference is diagnosed when a generated type shadows it"() {
         given:
         Path schema = Files.writeString(dir.resolve('client-schema.graphqls'), '''scalar Epoch
-type Query { epoch: Epoch! holder: Long! }
-type Long { label: String! }
+type Query { epoch(request: Long!): Epoch! }
+input Long { value: Int! }
 ''')
-        Path operation = Files.writeString(dir.resolve('client-operation.graphql'), 'query ReadEpoch { epoch holder { label } }')
+        Path operation = Files.writeString(dir.resolve('client-operation.graphql'), 'query ReadEpoch($request: Long!) { epoch(request: $request) }')
         def options = Options.builder().mode(Mode.CLIENT).packageName('com.example').typeMappings([Epoch: 'java.time.Instant'])
                 .scalarWireForms([Epoch: 'EPOCH_MILLIS']).build()
         def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOperationFiles(operation).withOutputDirectory(dir.resolve('client-out'))
@@ -110,8 +110,23 @@ type Long { label: String! }
 
         expect:
         !result.hasErrors()
+        result.files().any { it.path() == 'com/example/model/Long.java' }
         codec?.content()?.contains('Instant.ofEpochMilli(Long.parseLong(')
         collisionMessage(result, 'com.example.model.Long', 'java.lang.Long')
+    }
+
+    def "a java.lang subpackage mapping does not warn about a generated type"() {
+        given:
+        def result = generate('''scalar Handle
+type Query { holder: Holder }
+type Holder { handle: Handle }
+type invoke { label: String! }
+''', OPTIONS.toBuilder().typeMappings([Handle: 'java.lang.invoke.MethodHandle']).build())
+
+        expect:
+        !result.hasErrors()
+        result.files().any { it.path() == 'com/example/model/invoke.java' }
+        result.diagnostics().findAll { it.code() == Diagnostic.NAME_COLLISION }.empty
     }
 
     def "a configured resolver wrapper java.lang reference is diagnosed when a generated type shadows it"() {

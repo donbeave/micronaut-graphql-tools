@@ -34,7 +34,7 @@ import java.util.regex.Pattern;
 /** Collects source files where an unqualified Java platform type is shadowed by a generated type. */
 final class JavaLangCollisions {
 
-    private static final Pattern IMPORT = Pattern.compile("^import\\s+java\\.lang\\.([A-Za-z_$][A-Za-z0-9_$]*(?:\\.[A-Za-z_$][A-Za-z0-9_$]*)*)\\s*;$");
+    private static final Pattern IMPORT = Pattern.compile("^import\\s+java\\.lang\\.([A-Za-z_$][A-Za-z0-9_$]*)\\s*;$");
 
     private final Map<String, Set<String>> generatedTypesByPackage = new TreeMap<>();
     private final Set<Collision> collisions = new TreeSet<>(Comparator.comparing(Collision::generatedType)
@@ -61,13 +61,12 @@ final class JavaLangCollisions {
         }
     }
 
-    void inspect(String packageName, String topLevelType, JavaFile file) {
+    void inspect(String packageName, String topLevelType, JavaFile file, String source) {
         addGenerated(packageName, topLevelType);
         Set<String> generatedTypes = generatedTypesByPackage.get(packageName);
         if (generatedTypes == null || generatedTypes.size() < 2) {
             return;
         }
-        String source = file.toString();
         boolean referencesSibling = generatedTypes.stream()
                 .filter(type -> !type.equals(topLevelType))
                 .anyMatch(type -> containsIdentifier(source, type));
@@ -123,7 +122,7 @@ final class JavaLangCollisions {
             Matcher matcher = IMPORT.matcher(line);
             if (matcher.matches()) {
                 sawImport = true;
-                imported.add(matcher.group(1).split("\\.")[0]);
+                imported.add(matcher.group(1));
                 continue;
             }
             if (line.startsWith("import ")) {

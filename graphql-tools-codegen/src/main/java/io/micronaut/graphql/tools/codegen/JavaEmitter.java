@@ -521,10 +521,11 @@ final class JavaEmitter implements Emitter {
                 .indent("    ")
                 .skipJavaLangImports(true)
                 .build();
+        String source = file.toString();
         if (collisions != null) {
-            collisions.inspect(packageName, type.name, file);
+            collisions.inspect(packageName, type.name, file, source);
         }
-        return file.toString();
+        return source;
     }
 
     static void generated(TypeSpec.Builder spec, Options options) {
