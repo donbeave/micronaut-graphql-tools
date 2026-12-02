@@ -76,13 +76,19 @@ final class JavaEmitter implements Emitter {
     private static final String JSPECIFY = "org.jspecify.annotations";
 
     private final boolean groovy;
+    private final JavaLangCollisions collisions;
 
     JavaEmitter() {
-        this(false);
+        this(false, null);
     }
 
     JavaEmitter(boolean groovy) {
+        this(groovy, null);
+    }
+
+    JavaEmitter(boolean groovy, JavaLangCollisions collisions) {
         this.groovy = groovy;
+        this.collisions = collisions;
     }
 
     @Override
@@ -93,7 +99,7 @@ final class JavaEmitter implements Emitter {
     @Override
     public List<GeneratedFile> emit(Ir ir, Options options) {
         if (options.mode() == Mode.CLIENT) {
-            return new ClientEmitter().emit(ir, options);
+            return new ClientEmitter().emit(ir, options, collisions);
         }
         List<GeneratedFile> files = new ArrayList<>();
         TreeSet<String> packages = new TreeSet<>();
@@ -166,7 +172,7 @@ final class JavaEmitter implements Emitter {
         if (groovy) {
             spec.addAnnotation(COMPILE_STATIC);
         }
-        return write(packageName, spec);
+        return write(packageName, spec, collisions);
     }
 
     private String enumFile(EnumType type, Options options) {
@@ -215,7 +221,7 @@ final class JavaEmitter implements Emitter {
         for (Names implemented : type.implemented()) {
             spec.addSuperinterface(ClassName.get(implemented.packageName(), implemented.simpleName()));
         }
-        JavaTypes types = new JavaTypes(options.nullableAnnotation());
+        JavaTypes types = new JavaTypes(options.nullableAnnotation(), collisions);
         for (Field field : accessors) {
             MethodSpec.Builder accessor = MethodSpec.methodBuilder(bean ? getter(field.name()) : field.name())
                     .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
@@ -230,7 +236,7 @@ final class JavaEmitter implements Emitter {
     private String recordFile(ModelType type, Options options) {
         Names names = type.names();
         if (groovy) {
-            return source(names.packageName(), GroovyClasses.model(type, options, false));
+            return source(names.packageName(), GroovyClasses.model(type, options, false, collisions));
         }
         TypeSpec.Builder spec = TypeSpec.recordBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
         generated(spec, options);
@@ -247,7 +253,7 @@ final class JavaEmitter implements Emitter {
         for (Names member : type.memberOf()) {
             spec.addSuperinterface(ClassName.get(member.packageName(), member.simpleName()));
         }
-        JavaTypes types = new JavaTypes(options.nullableAnnotation());
+        JavaTypes types = new JavaTypes(options.nullableAnnotation(), collisions);
         for (Field field : components) {
             ParameterSpec.Builder component = ParameterSpec.builder(types.component(field), field.name());
             directiveAnnotations(field.directives(), options).forEach(component::addAnnotation);
@@ -270,7 +276,7 @@ final class JavaEmitter implements Emitter {
     private String beanFile(ModelType type, Options options) {
         Names names = type.names();
         if (groovy) {
-            return source(names.packageName(), GroovyClasses.model(type, options, true));
+            return source(names.packageName(), GroovyClasses.model(type, options, true, collisions));
         }
         TypeSpec.Builder spec = TypeSpec.classBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
         generated(spec, options);
@@ -286,7 +292,7 @@ final class JavaEmitter implements Emitter {
         for (Names member : type.memberOf()) {
             spec.addSuperinterface(ClassName.get(member.packageName(), member.simpleName()));
         }
-        JavaTypes types = new JavaTypes(options.nullableAnnotation());
+        JavaTypes types = new JavaTypes(options.nullableAnnotation(), collisions);
         List<Field> properties = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
         for (Field field : properties) {
             spec.addField(FieldSpec.builder(types.component(field), field.name(), Modifier.PRIVATE).build());
@@ -349,7 +355,7 @@ final class JavaEmitter implements Emitter {
     private String inputFile(InputType type, Options options) {
         Names names = type.names();
         if (groovy) {
-            return source(names.packageName(), GroovyClasses.input(type, options));
+            return source(names.packageName(), GroovyClasses.input(type, options, collisions));
         }
         TypeSpec.Builder spec = TypeSpec.recordBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
         generated(spec, options);
@@ -361,7 +367,7 @@ final class JavaEmitter implements Emitter {
                     field.origin()));
         }
         recordDocumentation(spec, type.docs(), documented);
-        JavaTypes types = new JavaTypes(options.nullableAnnotation());
+        JavaTypes types = new JavaTypes(options.nullableAnnotation(), collisions);
         for (InputField field : type.fields()) {
             TypeName componentType = field.omission() ? omissionValue(types, field.type()) : types.component(field.type(), false);
             ParameterSpec.Builder component = ParameterSpec.builder(componentType, field.name());
@@ -385,7 +391,7 @@ final class JavaEmitter implements Emitter {
         TypeName source = contract.source() == null ? null : ClassName.bestGuess(contract.source());
         spec.addSuperinterface(source == null ? ClassName.bestGuess(contract.marker())
                 : ParameterizedTypeName.get(ClassName.bestGuess(contract.marker()), source));
-        JavaTypes types = new JavaTypes(options.nullableAnnotation());
+        JavaTypes types = new JavaTypes(options.nullableAnnotation(), collisions);
         for (ContractMethod method : contract.methods()) {
             boolean generic = method.wrapper().shape() == Wrapper.Shape.GENERIC;
             boolean subscription = contract.operation() == Operation.SUBSCRIPTION;
@@ -506,11 +512,19 @@ final class JavaEmitter implements Emitter {
     }
 
     static String write(String packageName, TypeSpec.Builder spec) {
-        return JavaFile.builder(packageName, spec.build())
+        return write(packageName, spec, null);
+    }
+
+    static String write(String packageName, TypeSpec.Builder spec, JavaLangCollisions collisions) {
+        TypeSpec type = spec.build();
+        JavaFile file = JavaFile.builder(packageName, type)
                 .indent("    ")
                 .skipJavaLangImports(true)
-                .build()
-                .toString();
+                .build();
+        if (collisions != null) {
+            collisions.inspect(packageName, type.name, file);
+        }
+        return file.toString();
     }
 
     static void generated(TypeSpec.Builder spec, Options options) {

@@ -36,9 +36,15 @@ final class JavaTypes {
     static final ClassName DATA_FETCHER_RESULT = ClassName.get("graphql.execution", "DataFetcherResult");
 
     private final AnnotationSpec nullable;
+    private final JavaLangCollisions collisions;
 
     JavaTypes(String nullableAnnotation) {
+        this(nullableAnnotation, null);
+    }
+
+    JavaTypes(String nullableAnnotation, JavaLangCollisions collisions) {
         this.nullable = nullableAnnotation.isEmpty() ? null : AnnotationSpec.builder(ClassName.bestGuess(nullableAnnotation)).build();
+        this.collisions = collisions;
     }
 
     TypeName component(Field field) {
@@ -162,18 +168,24 @@ final class JavaTypes {
         return packageName.isEmpty() ? simpleName : packageName + "." + simpleName;
     }
 
-    private static TypeName erased(TypeRef type) {
+    private TypeName erased(TypeRef type) {
+        TypeName name;
         if (type instanceof TypeRef.Builtin builtin) {
-            return switch (builtin.scalar()) {
+            name = switch (builtin.scalar()) {
                 case ID, STRING -> ClassName.get(String.class);
                 case INT -> ClassName.get(Integer.class);
                 case FLOAT -> ClassName.get(Double.class);
                 case BOOLEAN -> ClassName.get(Boolean.class);
             };
         } else if (type instanceof TypeRef.Mapped mapped) {
-            return ClassName.bestGuess(mapped.className());
+            name = ClassName.bestGuess(mapped.className());
+        } else {
+            TypeRef.Reference reference = (TypeRef.Reference) type;
+            name = className(reference.target());
         }
-        TypeRef.Reference reference = (TypeRef.Reference) type;
-        return className(reference.target());
+        if (collisions != null && name instanceof ClassName className) {
+            collisions.recordReference(className);
+        }
+        return name;
     }
 }

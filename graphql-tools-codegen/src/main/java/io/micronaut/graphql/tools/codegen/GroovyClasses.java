@@ -46,7 +46,7 @@ final class GroovyClasses {
     private GroovyClasses() {
     }
 
-    static TypeSpec.Builder model(ModelType type, Options options, boolean mutable) {
+    static TypeSpec.Builder model(ModelType type, Options options, boolean mutable, JavaLangCollisions collisions) {
         Names names = type.names();
         TypeSpec.Builder spec = TypeSpec.classBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
         JavaEmitter.generated(spec, options);
@@ -63,7 +63,7 @@ final class GroovyClasses {
         for (Names member : type.memberOf()) {
             spec.addSuperinterface(ClassName.get(member.packageName(), member.simpleName()));
         }
-        JavaTypes types = new JavaTypes(options.nullableAnnotation());
+        JavaTypes types = new JavaTypes(options.nullableAnnotation(), collisions);
         for (Field field : type.fields()) {
             if (field.arguments().isEmpty()) {
                 property(spec, field.name(), types.component(field), mutable, field.docs(), field.directives(), options);
@@ -72,7 +72,7 @@ final class GroovyClasses {
         return spec;
     }
 
-    static TypeSpec.Builder input(InputType type, Options options) {
+    static TypeSpec.Builder input(InputType type, Options options, JavaLangCollisions collisions) {
         Names names = type.names();
         TypeSpec.Builder spec = TypeSpec.classBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
         JavaEmitter.generated(spec, options);
@@ -80,7 +80,7 @@ final class GroovyClasses {
         JavaEmitter.annotateModel(spec, type.directives(), options);
         spec.addAnnotation(CANONICAL);
         JavaEmitter.documentation(spec, type.docs());
-        JavaTypes types = new JavaTypes(options.nullableAnnotation());
+        JavaTypes types = new JavaTypes(options.nullableAnnotation(), collisions);
         for (InputField field : type.fields()) {
             TypeName propertyType = field.omission() ? JavaEmitter.omissionValue(types, field.type()) : types.component(field.type(), false);
             property(spec, field.name(), propertyType, true, field.docs(), field.directives(), options);
