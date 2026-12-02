@@ -13,6 +13,7 @@ type ResolverPaymentMethod {
 extend type Query {
   resolverSubject: ResolverSubject!
   resolverClassSubject: ResolverClassSubject!
+  resolverIntrospectedUser: ResolverIntrospectedUser!
 }
 
 type ResolverClassSubject {
@@ -26,4 +27,9 @@ type ResolverClassSubject {
   testFloat1: Float
   testFloat2: Float
   testID: ID
+}
+
+type ResolverIntrospectedUser {
+  username: String!
+  fullName: String!
 }

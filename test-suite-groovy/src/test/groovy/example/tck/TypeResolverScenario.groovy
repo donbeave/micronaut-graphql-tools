@@ -17,6 +17,7 @@ package example.tck
 
 import graphql.schema.DataFetchingEnvironment
 import io.micronaut.context.annotation.Requires
+import io.micronaut.core.annotation.Introspected
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
@@ -40,6 +41,13 @@ class ResolverClassSubject {
     final String username = 'riley'
 }
 
+@Introspected
+class ResolverIntrospectedUser {
+    String getUsername() {
+        'test'
+    }
+}
+
 @GraphQLType
 class ResolverPaymentMethod {
     final String number
@@ -59,6 +67,10 @@ class TypeResolverQueries {
 
     ResolverClassSubject resolverClassSubject() {
         new ResolverClassSubject()
+    }
+
+    ResolverIntrospectedUser resolverIntrospectedUser() {
+        new ResolverIntrospectedUser()
     }
 }
 
@@ -118,5 +130,14 @@ class ClassSubjectResolver {
 
     String testID(ResolverClassSubject subject) {
         'id'
+    }
+}
+
+@Singleton
+@GraphQLTypeResolver(ResolverIntrospectedUser)
+@Requires(property = 'tck.scenario', value = 'type-resolver')
+class IntrospectedUserResolver {
+    String fullName(ResolverIntrospectedUser user) {
+        "${user.username.capitalize()} User"
     }
 }

@@ -16,7 +16,9 @@
 package example.tck
 
 import graphql.schema.DataFetchingEnvironment
+import graphql.schema.GraphQLNamedType
 import io.micronaut.context.annotation.Requires
+import io.micronaut.core.annotation.Introspected
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
@@ -37,6 +39,11 @@ class ResolverClassSubject {
     val username: String = "riley"
 }
 
+@Introspected
+class ResolverIntrospectedUser {
+    val username: String = "test"
+}
+
 @GraphQLType
 data class ResolverPaymentMethod(val number: String)
 
@@ -47,6 +54,8 @@ class TypeResolverQueries {
     fun resolverSubject(): ResolverSubject = ResolverSubjectBean("taylor")
 
     fun resolverClassSubject(): ResolverClassSubject = ResolverClassSubject()
+
+    fun resolverIntrospectedUser(): ResolverIntrospectedUser = ResolverIntrospectedUser()
 }
 
 @Singleton
@@ -56,10 +65,10 @@ class SubjectResolver {
     fun avatar(subject: ResolverSubject): String = "${subject.getUsername()}.png"
 
     fun sourceAndField(subject: ResolverSubject, environment: DataFetchingEnvironment): String =
-        "${subject.getUsername()}:${environment.parentType.name}:${environment.fieldDefinition.name}"
+        "${subject.getUsername()}:${(environment.parentType as GraphQLNamedType).name}:${environment.fieldDefinition.name}"
 
     fun paymentMethodList(subject: ResolverSubject, environment: DataFetchingEnvironment): List<ResolverPaymentMethod> {
-        check(environment.parentType.name == "ResolverSubject")
+        check((environment.parentType as GraphQLNamedType).name == "ResolverSubject")
         return listOf(ResolverPaymentMethod("123"), ResolverPaymentMethod("456"))
     }
 }
@@ -85,4 +94,11 @@ class ClassSubjectResolver {
     fun testFloat2(subject: ResolverClassSubject): Float? = Float.MIN_VALUE
 
     fun testID(subject: ResolverClassSubject): String = "id"
+}
+
+@Singleton
+@GraphQLTypeResolver(ResolverIntrospectedUser::class)
+@Requires(property = "tck.scenario", value = "type-resolver")
+class IntrospectedUserResolver {
+    fun fullName(user: ResolverIntrospectedUser): String = "${user.username.replaceFirstChar { it.uppercase() }} User"
 }

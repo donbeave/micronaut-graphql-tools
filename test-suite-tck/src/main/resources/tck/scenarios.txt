@@ -21,6 +21,7 @@ error-details
 field-decorator
 type-class-derivation
 type-resolver
+resolver-registration
 resolver-parameters
 constraint-violations
 constraint-violation-mapper

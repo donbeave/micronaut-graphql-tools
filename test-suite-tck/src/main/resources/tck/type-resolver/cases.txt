@@ -2,3 +2,4 @@ source-class
 source-interface
 data-fetching-environment
 standard-scalars
+introspected-entity

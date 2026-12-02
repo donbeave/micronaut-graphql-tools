@@ -16,7 +16,9 @@
 package example.tck;
 
 import graphql.schema.DataFetchingEnvironment;
+import graphql.schema.GraphQLNamedType;
 import io.micronaut.context.annotation.Requires;
+import io.micronaut.core.annotation.Introspected;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
 import io.micronaut.graphql.tools.annotation.GraphQLType;
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver;
@@ -55,6 +57,13 @@ public final class TypeResolverScenario {
         }
     }
 
+    @Introspected
+    public static final class ResolverIntrospectedUser {
+        public String getUsername() {
+            return "test";
+        }
+    }
+
     @GraphQLType
     public static final class ResolverPaymentMethod {
         private final String number;
@@ -79,6 +88,10 @@ public final class TypeResolverScenario {
         public ResolverClassSubject resolverClassSubject() {
             return new ResolverClassSubject();
         }
+
+        public ResolverIntrospectedUser resolverIntrospectedUser() {
+            return new ResolverIntrospectedUser();
+        }
     }
 
     @Singleton
@@ -90,11 +103,12 @@ public final class TypeResolverScenario {
         }
 
         public String sourceAndField(ResolverSubject subject, DataFetchingEnvironment environment) {
-            return subject.getUsername() + ":" + environment.getParentType().getName() + ":" + environment.getFieldDefinition().getName();
+            return subject.getUsername() + ":" + ((GraphQLNamedType) environment.getParentType()).getName()
+                    + ":" + environment.getFieldDefinition().getName();
         }
 
         public java.util.List<ResolverPaymentMethod> paymentMethodList(ResolverSubject subject, DataFetchingEnvironment environment) {
-            if (!environment.getParentType().getName().equals("ResolverSubject")) {
+            if (!((GraphQLNamedType) environment.getParentType()).getName().equals("ResolverSubject")) {
                 throw new IllegalStateException("Unexpected parent type");
             }
             return java.util.List.of(new ResolverPaymentMethod("123"), new ResolverPaymentMethod("456"));
@@ -139,6 +153,15 @@ public final class TypeResolverScenario {
 
         public String testID(ResolverClassSubject subject) {
             return "id";
+        }
+    }
+
+    @Singleton
+    @GraphQLTypeResolver(ResolverIntrospectedUser.class)
+    @Requires(property = "tck.scenario", value = "type-resolver")
+    public static final class IntrospectedUserResolver {
+        public String fullName(ResolverIntrospectedUser user) {
+            return user.getUsername().substring(0, 1).toUpperCase() + user.getUsername().substring(1) + " User";
         }
     }
 }
