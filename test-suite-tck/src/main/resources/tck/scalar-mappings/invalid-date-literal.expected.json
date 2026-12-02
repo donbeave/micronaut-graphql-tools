@@ -2,7 +2,7 @@
   "errors": [
     {
       "message": "@contains:LocalDate",
-      "locations": [{ "line": 1, "column": 13 }],
+      "locations": [{ "line": 1, "column": 12 }],
       "extensions": { "classification": "ValidationError" }
     }
   ]

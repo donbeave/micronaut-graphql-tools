@@ -15,7 +15,13 @@
  */
 package example.tck
 
+import graphql.language.StringValue
+import graphql.schema.Coercing
+import graphql.schema.GraphQLScalarType
+import io.micronaut.context.annotation.Bean
+import io.micronaut.context.annotation.Factory
 import io.micronaut.context.annotation.Requires
+import io.micronaut.graphql.tools.mapping.GraphQLScalarMapping
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.tck.Tck
 import jakarta.inject.Singleton
@@ -31,4 +37,43 @@ class ScalarMappingsRenamedQueries {
     LocalDate renamedDate(LocalDate date) { date.plusDays(1) }
 
     Instant renamedInstant(Instant value) { value }
+}
+
+/** Keeps the example schema's Instant scalar bound while the standard mapping is renamed to Stamp. */
+@Factory
+@Requires(property = Tck.SCENARIO_PROPERTY, value = 'scalar-mappings-renamed')
+class ScalarMappingsRenamedInstantMapping {
+
+    @Bean
+    @Singleton
+    GraphQLScalarMapping instant() {
+        GraphQLScalarType scalar = GraphQLScalarType.newScalar()
+                .name('Instant')
+                .coercing(new InstantCoercing())
+                .build()
+        GraphQLScalarMapping.of(scalar, Instant)
+    }
+
+}
+
+class InstantCoercing implements Coercing<Instant, String> {
+
+    @Override
+    String serialize(Object value) {
+        value.toString()
+    }
+
+    @Override
+    Instant parseValue(Object value) {
+        Instant.parse(value.toString())
+    }
+
+    @Override
+    Instant parseLiteral(Object value) {
+        if (value instanceof StringValue) {
+            return Instant.parse(((StringValue) value).value)
+        }
+        throw new IllegalArgumentException('Instant values must be strings.')
+    }
+
 }
