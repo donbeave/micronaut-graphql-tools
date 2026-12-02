@@ -15,7 +15,9 @@
  */
 package example.tck
 
+import graphql.schema.DataFetchingEnvironment
 import io.micronaut.context.annotation.Requires
+import io.micronaut.graphql.tools.annotation.GraphQLField
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
@@ -26,6 +28,9 @@ import jakarta.inject.Singleton
 class ExtensionBook {
     val title: String = "title"
     val pages: Int = 120
+
+    @GraphQLField
+    fun environment(environment: DataFetchingEnvironment): String = "${environment.parentType.name}.${environment.field.name}"
 }
 
 @Singleton

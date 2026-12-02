@@ -35,13 +35,13 @@ public final class ModelShapesScenario {
     }
 
     @Introspected
-    public record Author(String name) { }
+    public record ModelShapeAuthor(String name) { }
 
     @Introspected
-    public record Book(String title, int pages, Author author, List<String> tags) { }
+    public record ModelShapeBook(String title, int pages, ModelShapeAuthor author, List<String> tags) { }
 
     @GraphQLInput
-    public record BookFilter(String title, Integer minPages, List<String> tags) { }
+    public record ModelShapeBookFilter(String title, Integer minPages, List<String> tags) { }
 
     public sealed interface Payload permits Receipt, Failure { }
 
@@ -107,10 +107,10 @@ public final class ModelShapesScenario {
     @Requires(property = "tck.scenario", value = "model-shapes")
     public static class Queries {
 
-        public List<Book> books(BookFilter filter) {
-            List<Book> all = List.of(
-                    new Book("First", 50, new Author("Ann"), List.of("a")),
-                    new Book("Second", 150, new Author("Bob"), List.of("a", "b")));
+        public List<ModelShapeBook> books(ModelShapeBookFilter filter) {
+            List<ModelShapeBook> all = List.of(
+                    new ModelShapeBook("First", 50, new ModelShapeAuthor("Ann"), List.of("a")),
+                    new ModelShapeBook("Second", 150, new ModelShapeAuthor("Bob"), List.of("a", "b")));
             return all.stream()
                     .filter(book -> filter == null ||
                             (filter.title() == null || book.title().equals(filter.title())) &&

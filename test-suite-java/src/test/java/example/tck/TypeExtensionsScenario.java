@@ -15,7 +15,9 @@
  */
 package example.tck;
 
+import graphql.schema.DataFetchingEnvironment;
 import io.micronaut.context.annotation.Requires;
+import io.micronaut.graphql.tools.annotation.GraphQLField;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
 import io.micronaut.graphql.tools.annotation.GraphQLType;
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver;
@@ -29,6 +31,11 @@ public final class TypeExtensionsScenario {
 
     @GraphQLType
     public static class ExtensionBook {
+        @GraphQLField
+        public String environment(DataFetchingEnvironment environment) {
+            return environment.getParentType().getName() + "." + environment.getField().getName();
+        }
+
         public String getTitle() {
             return "title";
         }

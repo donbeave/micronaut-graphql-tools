@@ -1,5 +1,7 @@
 {
   "data": {
-    "result": { "message": "from a data fetcher result" }
+    "result": { "message": "from a data fetcher result" },
+    "present": "wrapped",
+    "absent": null
   }
 }

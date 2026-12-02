@@ -1,1 +1,1 @@
-unsupported-return-type Book.pages schema.graphqls:14:3
+incorrect-class-mapping Book.pages schema.graphqls:14:3

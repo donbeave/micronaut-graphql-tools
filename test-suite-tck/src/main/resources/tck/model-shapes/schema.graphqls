@@ -1,22 +1,22 @@
 extend type Query {
-  books(filter: BookFilter): [Book!]!
+  books(filter: ModelShapeBookFilter): [ModelShapeBook!]!
   payloads: [Payload!]!
   shapes: [Shape!]!
   labelled: [Labelled!]!
 }
 
-type Author {
+type ModelShapeAuthor {
   name: String!
 }
 
-type Book {
+type ModelShapeBook {
   title: String!
   pages: Int!
-  author: Author!
+  author: ModelShapeAuthor!
   tags: [String!]!
 }
 
-input BookFilter {
+input ModelShapeBookFilter {
   title: String
   minPages: Int
   tags: [String!]

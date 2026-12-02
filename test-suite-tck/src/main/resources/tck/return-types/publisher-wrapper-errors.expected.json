@@ -1,0 +1,35 @@
+{
+  "data": {
+    "rx2Failing": null,
+    "rx3Failing": null,
+    "futurePublisherFailing": null,
+    "singleResultFailing": null,
+    "plain": { "message": "hello" }
+  },
+  "errors": [
+    {
+      "message": "Internal server error",
+      "locations": [{ "line": 2, "column": 3 }],
+      "path": ["rx2Failing"],
+      "extensions": { "code": "INTERNAL_ERROR", "classification": "DataFetchingException" }
+    },
+    {
+      "message": "Internal server error",
+      "locations": [{ "line": 3, "column": 3 }],
+      "path": ["rx3Failing"],
+      "extensions": { "code": "INTERNAL_ERROR", "classification": "DataFetchingException" }
+    },
+    {
+      "message": "Internal server error",
+      "locations": [{ "line": 4, "column": 3 }],
+      "path": ["futurePublisherFailing"],
+      "extensions": { "code": "INTERNAL_ERROR", "classification": "DataFetchingException" }
+    },
+    {
+      "message": "Internal server error",
+      "locations": [{ "line": 5, "column": 3 }],
+      "path": ["singleResultFailing"],
+      "extensions": { "code": "INTERNAL_ERROR", "classification": "DataFetchingException" }
+    }
+  ]
+}

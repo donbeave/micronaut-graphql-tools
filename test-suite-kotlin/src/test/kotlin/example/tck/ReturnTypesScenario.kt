@@ -23,20 +23,34 @@ import graphql.language.SourceLocation
 import graphql.execution.DataFetcherResult
 import graphql.schema.DataFetchingEnvironment
 import io.micronaut.context.annotation.Requires
+import io.micronaut.core.async.annotation.SingleResult
+import io.micronaut.core.async.publisher.CompletableFuturePublisher
+import io.micronaut.core.async.publisher.Publishers
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
+import io.reactivex.Completable
+import io.reactivex.Maybe
+import io.reactivex.Single
+import io.reactivex.rxjava3.core.Completable as Rx3Completable
+import io.reactivex.rxjava3.core.Maybe as Rx3Maybe
+import io.reactivex.rxjava3.core.Single as Rx3Single
+import org.reactivestreams.Publisher
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
 import java.util.Optional
 import java.util.OptionalDouble
 import java.util.OptionalInt
+import java.util.OptionalLong
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 
 // The fixtures of the TCK scenario `return-types`.
 
 @GraphQLType
-class Greeting(val message: String)
+class Greeting(val message: String) {
+    val note: Optional<String> get() = Optional.of("a note")
+    val missingNote: Optional<String> get() = Optional.empty()
+}
 
 @GraphQLType
 class Scalars {
@@ -58,6 +72,8 @@ class ReturnTypesQueries {
 
     fun absent(): Optional<Greeting> = Optional.empty()
 
+    fun optionalNames(): List<Optional<String>> = listOf(Optional.of("one"), Optional.empty(), Optional.of("three"))
+
     fun future(name: String): CompletionStage<Greeting> = CompletableFuture.supplyAsync { Greeting("hello $name") }
 
     fun futureList(): CompletionStage<List<Greeting>> = CompletableFuture.supplyAsync { listOf(Greeting("one"), Greeting("two")) }
@@ -65,6 +81,11 @@ class ReturnTypesQueries {
     fun futureAbsent(): CompletionStage<Optional<Greeting>> = CompletableFuture.completedFuture(Optional.empty())
 
     fun result(): DataFetcherResult<Greeting> = DataFetcherResult.newResult<Greeting>().data(Greeting("from a data fetcher result")).build()
+
+    fun optionalResult(present: Boolean): DataFetcherResult<Optional<String>> =
+        DataFetcherResult.newResult<Optional<String>>()
+            .data(if (present) Optional.of("wrapped") else Optional.empty())
+            .build()
 
     fun partial(environment: DataFetchingEnvironment): DataFetcherResult<List<Greeting?>> =
         DataFetcherResult.newResult<List<Greeting?>>()
@@ -84,6 +105,12 @@ class ReturnTypesQueries {
 
     fun primitiveRatio(): OptionalDouble = OptionalDouble.of(0.5)
 
+    fun primitiveAbsentRatio(): OptionalDouble = OptionalDouble.empty()
+
+    fun primitiveLong(): OptionalLong = OptionalLong.of(9_000_000_000L)
+
+    fun primitiveAbsentLong(): OptionalLong = OptionalLong.empty()
+
     fun primitiveCounts(): List<OptionalInt> = listOf(OptionalInt.of(1), OptionalInt.empty(), OptionalInt.of(3))
 
     // tag::publisher-returns[]
@@ -93,6 +120,8 @@ class ReturnTypesQueries {
     // end::publisher-returns[]
 
     fun reactiveAbsent(): Mono<Greeting> = Mono.empty()
+
+    fun reactiveRequired(): Mono<Greeting> = Mono.empty()
 
     fun reactiveNone(): Flux<Greeting> = Flux.empty()
 
@@ -104,6 +133,43 @@ class ReturnTypesQueries {
     fun reactiveList(): Mono<List<Greeting>> = Mono.just(listOf(Greeting("list-one"), Greeting("list-two")))
 
     fun reactiveNested(): Flux<List<Int>> = Flux.just(listOf(1, 2), listOf(3))
+
+    fun rx2Single(): Single<String> = Single.just("rx2 single")
+
+    fun rx2Maybe(): Maybe<String> = Maybe.just("rx2 maybe")
+
+    fun rx2Completable(): Completable = Completable.complete()
+
+    fun rx2Failing(): Single<String> = Single.error(IllegalStateException("rx2 publisher failed"))
+
+    fun rx3Single(): Rx3Single<String> = Rx3Single.just("rx3 single")
+
+    fun rx3Maybe(): Rx3Maybe<String> = Rx3Maybe.just("rx3 maybe")
+
+    fun rx3EmptyMaybe(): Rx3Maybe<String> = Rx3Maybe.empty()
+
+    fun rx3Completable(): Rx3Completable = Rx3Completable.complete()
+
+    fun rx3Failing(): Rx3Single<String> = Rx3Single.error(IllegalStateException("rx3 publisher failed"))
+
+    fun futurePublisher(): CompletableFuturePublisher<String> =
+        Publishers.fromCompletableFuture(
+            CompletableFuture.supplyAsync { "future publisher" }
+        ) as CompletableFuturePublisher<String>
+
+    fun futurePublisherFailing(): CompletableFuturePublisher<String> =
+        Publishers.fromCompletableFuture(
+            CompletableFuture.failedFuture<String>(IllegalStateException("future publisher failed"))
+        ) as CompletableFuturePublisher<String>
+
+    @SingleResult
+    fun singleResultPublisher(): Publisher<String> = Flux.just("single publisher")
+
+    @SingleResult
+    fun singleResultFlux(): Flux<String> = Flux.just("first", "ignored")
+
+    @SingleResult
+    fun singleResultFailing(): Flux<String> = Flux.error(IllegalStateException("single publisher failed"))
 }
 
 @Singleton

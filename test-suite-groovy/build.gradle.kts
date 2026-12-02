@@ -24,6 +24,9 @@ dependencies {
     testImplementation(mnTest.micronaut.test.spock)
     testImplementation(mn.micronaut.http.client)
     testImplementation(projects.testSuiteTck) // the execution-behaviour TCK (#53)
+    // Supported RxJava 2 and 3 return wrappers, shared with the library's contract tests.
+    testImplementation(mnRxjava3.micronaut.rxjava3)
+    testImplementation(mnRxjava2.micronaut.rxjava2)
     // The metrics and tracing modules and the libraries their tests observe with: the Micrometer and OpenTelemetry integrations of
     // Micronaut, and an in-memory span exporter (#24). Test scope: the application itself does not depend on them.
     testImplementation(projects.micronautGraphqlToolsMicrometer)

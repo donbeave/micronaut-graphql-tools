@@ -1,0 +1,14 @@
+{
+  "data": {
+    "rx2Single": "rx2 single",
+    "rx2Maybe": "rx2 maybe",
+    "rx2Completable": null,
+    "rx3Single": "rx3 single",
+    "rx3Maybe": "rx3 maybe",
+    "rx3EmptyMaybe": null,
+    "rx3Completable": null,
+    "futurePublisher": "future publisher",
+    "singleResultPublisher": "single publisher",
+    "singleResultFlux": "first"
+  }
+}

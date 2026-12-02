@@ -16,7 +16,9 @@
 package example.tck
 
 import groovy.transform.CompileStatic
+import graphql.schema.DataFetchingEnvironment
 import io.micronaut.context.annotation.Requires
+import io.micronaut.graphql.tools.annotation.GraphQLField
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
@@ -26,6 +28,11 @@ import jakarta.inject.Singleton
 @CompileStatic
 @GraphQLType
 class ExtensionBook {
+    @GraphQLField
+    String environment(DataFetchingEnvironment environment) {
+        return "${environment.parentType.name}.${environment.field.name}"
+    }
+
     String getTitle() {
         return 'title'
     }

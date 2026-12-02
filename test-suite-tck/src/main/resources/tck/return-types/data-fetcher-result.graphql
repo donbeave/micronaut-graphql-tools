@@ -1,3 +1,5 @@
 {
   result { message }
+  present: optionalResult(present: true)
+  absent: optionalResult(present: false)
 }

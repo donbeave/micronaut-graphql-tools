@@ -10,4 +10,5 @@ type ExtensionBook {
 extend type ExtensionBook {
   pages: Int
   author: String
+  environment: String!
 }
