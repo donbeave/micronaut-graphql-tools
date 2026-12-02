@@ -152,16 +152,26 @@ public final class ResolverRegistrationScenario {
 
     @Singleton
     @Requires(property = "tck.scenario", value = "resolver-registration")
-    public static class ContractQueries extends AbstractGreetingContract implements ContractQuery {
-        @Override
-        @Counted
-        public ContractNovel contractNovel() {
-            return new ContractNovel("T-" + CountedInterceptor.ROOT_CALLS.get(), new ContractWriter("N"));
-        }
-
+    public static final class AbstractGreetingResolver extends AbstractGreetingContract {
         @Override
         public String abstractGreeting() {
             return "hello";
+        }
+    }
+
+    @Singleton
+    @Requires(property = "tck.scenario", value = "resolver-registration")
+    public static class ContractQueries implements ContractQuery {
+        private final ResolverCallCounts callCounts;
+
+        public ContractQueries(ResolverCallCounts callCounts) {
+            this.callCounts = callCounts;
+        }
+
+        @Override
+        @Counted
+        public ContractNovel contractNovel() {
+            return new ContractNovel("T-" + callCounts.rootCalls.get(), new ContractWriter("N"));
         }
 
         public InheritedBook inheritedBook() {
@@ -196,11 +206,16 @@ public final class ResolverRegistrationScenario {
     @Singleton
     @Requires(property = "tck.scenario", value = "resolver-registration")
     public static class ContractResolvers implements NovelContract, WriterContract {
+        private final ResolverCallCounts callCounts;
+
+        public ContractResolvers(ResolverCallCounts callCounts) {
+            this.callCounts = callCounts;
+        }
+
         @Override
         @Counted
         public String bookExtra(ContractNovel novel) {
-            return "b-" + novel.getTitle() + "-" + CountedInterceptor.ROOT_CALLS.get() + "-"
-                    + CountedInterceptor.TYPE_CALLS.get();
+            return "b-" + novel.getTitle() + "-" + callCounts.typeCalls.get();
         }
 
         @Override
@@ -365,20 +380,28 @@ public final class ResolverRegistrationScenario {
     public @interface Counted {
     }
 
+    @Singleton
+    @Requires(property = "tck.scenario", value = "resolver-registration")
+    public static final class ResolverCallCounts {
+        final AtomicInteger rootCalls = new AtomicInteger();
+        final AtomicInteger typeCalls = new AtomicInteger();
+    }
+
     @InterceptorBean(Counted.class)
     @Requires(property = "tck.scenario", value = "resolver-registration")
     public static final class CountedInterceptor implements MethodInterceptor<Object, Object> {
-        static final AtomicInteger ROOT_CALLS = new AtomicInteger();
-        static final AtomicInteger TYPE_CALLS = new AtomicInteger();
+        private final ResolverCallCounts callCounts;
+
+        public CountedInterceptor(ResolverCallCounts callCounts) {
+            this.callCounts = callCounts;
+        }
 
         @Override
         public Object intercept(MethodInvocationContext<Object, Object> context) {
             if (context.getMethodName().equals("contractNovel")) {
-                ROOT_CALLS.set(0);
-                ROOT_CALLS.incrementAndGet();
+                callCounts.rootCalls.incrementAndGet();
             } else if (context.getMethodName().equals("bookExtra")) {
-                TYPE_CALLS.set(0);
-                TYPE_CALLS.incrementAndGet();
+                callCounts.typeCalls.incrementAndGet();
             }
             return context.proceed();
         }

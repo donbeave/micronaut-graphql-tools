@@ -1,9 +1,4 @@
 # Extends the Query (and Mutation) of the example schema that every suite serves; the types below must not clash with its names.
-scalar Long
-scalar Short
-scalar BigDecimal
-scalar BigInteger
-
 type ResolverSubject {
   username: String!
   avatar: String!
@@ -32,6 +27,11 @@ type ResolverClassSubject {
   testFloat1: Float
   testFloat2: Float
   testID: ID
+  asyncTestString: String
+  asyncTestBoolean: Boolean
+  asyncTestInt: Int
+  asyncTestFloat: Float
+  asyncTestID: ID
   extendedLong1: Long
   extendedLong2: Long
   extendedShort1: Short

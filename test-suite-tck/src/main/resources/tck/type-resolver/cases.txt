@@ -4,7 +4,6 @@ data-fetching-environment
 standard-scalars
 standard-arguments
 standard-input
-extended-scalars
 extended-arguments
 extended-input
 introspected-entity

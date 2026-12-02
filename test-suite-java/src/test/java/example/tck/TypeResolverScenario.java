@@ -63,6 +63,10 @@ public final class TypeResolverScenario {
         }
     }
 
+    @GraphQLType
+    public static final class ResolverRequiredScalarSubject {
+    }
+
     @Introspected
     public static final class ResolverIntrospectedUser {
         public String getUsername() {
@@ -181,6 +185,26 @@ public final class TypeResolverScenario {
             return "id";
         }
 
+        public CompletionStage<String> asyncTestString(ResolverClassSubject subject) {
+            return CompletableFuture.completedFuture("test");
+        }
+
+        public CompletionStage<Boolean> asyncTestBoolean(ResolverClassSubject subject) {
+            return CompletableFuture.completedFuture(false);
+        }
+
+        public CompletionStage<Integer> asyncTestInt(ResolverClassSubject subject) {
+            return CompletableFuture.completedFuture(Integer.MIN_VALUE);
+        }
+
+        public CompletionStage<Float> asyncTestFloat(ResolverClassSubject subject) {
+            return CompletableFuture.completedFuture(Float.MIN_VALUE);
+        }
+
+        public CompletionStage<String> asyncTestID(ResolverClassSubject subject) {
+            return CompletableFuture.completedFuture("id");
+        }
+
         public long extendedLong1(ResolverClassSubject subject) {
             return Long.MAX_VALUE;
         }
@@ -286,6 +310,140 @@ public final class TypeResolverScenario {
     public static final class IntrospectedUserResolver {
         public String fullName(ResolverIntrospectedUser user) {
             return user.getUsername().substring(0, 1).toUpperCase() + user.getUsername().substring(1) + " User";
+        }
+    }
+
+    @Singleton
+    @GraphQLRootResolver
+    @Requires(property = "tck.scenario", value = "type-resolver-required")
+    public static final class RequiredScalarQueries {
+        public ResolverRequiredScalarSubject resolverRequiredScalarSubject() {
+            return new ResolverRequiredScalarSubject();
+        }
+    }
+
+    @Singleton
+    @GraphQLTypeResolver(ResolverRequiredScalarSubject.class)
+    @Requires(property = "tck.scenario", value = "type-resolver-required")
+    public static final class RequiredScalarResolver {
+        public String testString(ResolverRequiredScalarSubject subject) {
+            return "test";
+        }
+
+        public boolean testBoolean1(ResolverRequiredScalarSubject subject) {
+            return true;
+        }
+
+        public Boolean testBoolean2(ResolverRequiredScalarSubject subject) {
+            return false;
+        }
+
+        public int testInt1(ResolverRequiredScalarSubject subject) {
+            return Integer.MAX_VALUE;
+        }
+
+        public Integer testInt2(ResolverRequiredScalarSubject subject) {
+            return Integer.MIN_VALUE;
+        }
+
+        public float testFloat1(ResolverRequiredScalarSubject subject) {
+            return Float.MAX_VALUE;
+        }
+
+        public Float testFloat2(ResolverRequiredScalarSubject subject) {
+            return Float.MIN_VALUE;
+        }
+
+        public String testID(ResolverRequiredScalarSubject subject) {
+            return "id";
+        }
+
+        public CompletionStage<String> asyncTestString(ResolverRequiredScalarSubject subject) {
+            return CompletableFuture.completedFuture("test");
+        }
+
+        public CompletionStage<Boolean> asyncTestBoolean(ResolverRequiredScalarSubject subject) {
+            return CompletableFuture.completedFuture(false);
+        }
+
+        public CompletionStage<Integer> asyncTestInt(ResolverRequiredScalarSubject subject) {
+            return CompletableFuture.completedFuture(Integer.MIN_VALUE);
+        }
+
+        public CompletionStage<Float> asyncTestFloat(ResolverRequiredScalarSubject subject) {
+            return CompletableFuture.completedFuture(Float.MIN_VALUE);
+        }
+
+        public CompletionStage<String> asyncTestID(ResolverRequiredScalarSubject subject) {
+            return CompletableFuture.completedFuture("id");
+        }
+
+        public long extendedLong1(ResolverRequiredScalarSubject subject) {
+            return Long.MAX_VALUE;
+        }
+
+        public Long extendedLong2(ResolverRequiredScalarSubject subject) {
+            return Long.MIN_VALUE;
+        }
+
+        public short extendedShort1(ResolverRequiredScalarSubject subject) {
+            return Short.MAX_VALUE;
+        }
+
+        public Short extendedShort2(ResolverRequiredScalarSubject subject) {
+            return Short.MIN_VALUE;
+        }
+
+        public BigDecimal extendedBigDecimal(ResolverRequiredScalarSubject subject) {
+            return BigDecimal.ZERO;
+        }
+
+        public BigInteger extendedBigInteger(ResolverRequiredScalarSubject subject) {
+            return BigInteger.ONE;
+        }
+
+        public CompletionStage<Long> extendedAsyncLong(ResolverRequiredScalarSubject subject) {
+            return CompletableFuture.completedFuture(Long.MIN_VALUE);
+        }
+
+        public CompletionStage<Short> extendedAsyncShort(ResolverRequiredScalarSubject subject) {
+            return CompletableFuture.completedFuture(Short.MIN_VALUE);
+        }
+
+        public CompletionStage<BigDecimal> extendedAsyncBigDecimal(ResolverRequiredScalarSubject subject) {
+            return CompletableFuture.completedFuture(BigDecimal.ZERO);
+        }
+
+        public CompletionStage<BigInteger> extendedAsyncBigInteger(ResolverRequiredScalarSubject subject) {
+            return CompletableFuture.completedFuture(BigInteger.ONE);
+        }
+
+        public String standardScalarArguments(ResolverRequiredScalarSubject subject,
+                String testString, boolean testBoolean1, Boolean testBoolean2, int testInt1,
+                Integer testInt2, float testFloat1, Float testFloat2, String testID) {
+            return ClassSubjectResolver.standardValues(testString, testBoolean1, testBoolean2, testInt1,
+                    testInt2, testFloat1, testFloat2, testID) ? "valid" : "invalid";
+        }
+
+        public String standardScalarInputs(ResolverRequiredScalarSubject subject,
+                ResolverRequiredStandardInput input) {
+            return ClassSubjectResolver.standardValues(input.testString(), input.testBoolean1(),
+                    input.testBoolean2(), input.testInt1(), input.testInt2(), input.testFloat1(),
+                    input.testFloat2(), input.testID()) ? "valid" : "invalid";
+        }
+
+        public String extendedScalarArguments(ResolverRequiredScalarSubject subject,
+                long testLong1, Long testLong2, short testShort1, Short testShort2,
+                BigDecimal testBigDecimal, BigInteger testBigInteger) {
+            return ClassSubjectResolver.extendedValues(testLong1, testLong2, testShort1,
+                    testShort2, testBigDecimal, testBigInteger) ? "valid" : "invalid";
+        }
+
+        public String extendedScalarInputs(ResolverRequiredScalarSubject subject,
+                ResolverRequiredExtendedInput input) {
+            return ClassSubjectResolver.extendedValues(input.testLong1(), input.testLong2(),
+                    input.testShort1(), input.testShort2(), input.testBigDecimal(),
+                    input.testBigInteger()) ? "valid" : "invalid";
         }
     }
 }

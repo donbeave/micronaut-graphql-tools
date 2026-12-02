@@ -8,6 +8,11 @@
     testFloat1
     testFloat2
     testID
+      asyncTestString
+      asyncTestBoolean
+      asyncTestInt
+      asyncTestFloat
+      asyncTestID
       extendedLong1
       extendedLong2
       extendedShort1

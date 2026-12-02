@@ -30,10 +30,6 @@ import io.micronaut.graphql.tools.resolver.MutationResolver
 import io.micronaut.graphql.tools.resolver.QueryResolver
 import io.micronaut.graphql.tools.resolver.TypeResolver
 import jakarta.inject.Singleton
-import java.lang.annotation.ElementType
-import java.lang.annotation.Retention
-import java.lang.annotation.RetentionPolicy
-import java.lang.annotation.Target
 import java.util.concurrent.atomic.AtomicInteger
 
 /** The fixtures of the TCK scenario `resolver-registration`. */
@@ -80,10 +76,23 @@ abstract class AbstractGreetingContract {
 
 @Singleton
 @Requires(property = "tck.scenario", value = "resolver-registration")
-class ContractQueries : AbstractGreetingContract(), ContractQuery {
+class AbstractGreetingResolver : AbstractGreetingContract() {
+    override fun abstractGreeting(): String = "hello"
+}
+
+@Singleton
+@Requires(property = "tck.scenario", value = "resolver-registration")
+class ResolverCallCounts {
+    val rootCalls = AtomicInteger()
+    val typeCalls = AtomicInteger()
+}
+
+@Singleton
+@Requires(property = "tck.scenario", value = "resolver-registration")
+open class ContractQueries(private val callCounts: ResolverCallCounts) : ContractQuery {
     @Counted
     override fun contractNovel(): ContractNovel =
-        ContractNovel("T-${CountedInterceptor.ROOT_CALLS.get()}", ContractWriter("N"))
+        ContractNovel("T-${callCounts.rootCalls.get()}", ContractWriter("N"))
 
     override fun inheritedBook(): InheritedBook = InheritedBook("inherited")
 
@@ -93,7 +102,6 @@ class ContractQueries : AbstractGreetingContract(), ContractQuery {
 
     override fun coordinateNovel(): CoordinateBook = CoordinateBook("Emma")
 
-    override fun abstractGreeting(): String = "hello"
 }
 
 @GraphQLTypeResolver(ContractNovel::class)
@@ -110,9 +118,10 @@ interface WriterContract {
 
 @Singleton
 @Requires(property = "tck.scenario", value = "resolver-registration")
-class ContractResolvers : NovelContract, WriterContract {
+open class ContractResolvers(private val callCounts: ResolverCallCounts) : NovelContract, WriterContract {
     @Counted
-    override fun bookExtra(novel: ContractNovel): String = "b-${novel.title}"
+    override fun bookExtra(novel: ContractNovel): String =
+        "b-${novel.title}-${callCounts.typeCalls.get()}"
 
     override fun authorExtra(writer: ContractWriter): String = "a-${writer.name}"
 
@@ -236,26 +245,13 @@ annotation class Counted
 
 @InterceptorBean(Counted::class)
 @Requires(property = "tck.scenario", value = "resolver-registration")
-class CountedInterceptor : MethodInterceptor<Any, Any> {
+class CountedInterceptor(private val callCounts: ResolverCallCounts) : MethodInterceptor<Any, Any> {
     override fun intercept(context: MethodInvocationContext<Any, Any>): Any {
         when (context.methodName) {
-            "contractNovel" -> {
-                ROOT_CALLS.set(0)
-                ROOT_CALLS.incrementAndGet()
-            }
-            "bookExtra" -> {
-                TYPE_CALLS.set(0)
-                TYPE_CALLS.incrementAndGet()
-            }
+            "contractNovel" -> callCounts.rootCalls.incrementAndGet()
+            "bookExtra" -> callCounts.typeCalls.incrementAndGet()
         }
         return context.proceed()
-    }
-
-    companion object {
-        @JvmField
-        val ROOT_CALLS = AtomicInteger()
-        @JvmField
-        val TYPE_CALLS = AtomicInteger()
     }
 }
 

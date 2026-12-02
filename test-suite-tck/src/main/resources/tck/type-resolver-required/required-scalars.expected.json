@@ -1,0 +1,33 @@
+{
+  "data": {
+    "resolverRequiredScalarSubject": {
+      "testString": "test",
+      "testBoolean1": true,
+      "testBoolean2": false,
+      "testInt1": 2147483647,
+      "testInt2": -2147483648,
+      "testFloat1": 3.4028234663852886E38,
+      "testFloat2": 1.401298464324817E-45,
+      "testID": "id",
+      "asyncTestString": "test",
+      "asyncTestBoolean": false,
+      "asyncTestInt": -2147483648,
+      "asyncTestFloat": 1.401298464324817E-45,
+      "asyncTestID": "id",
+      "extendedLong1": 9223372036854775807,
+      "extendedLong2": -9223372036854775808,
+      "extendedShort1": 32767,
+      "extendedShort2": -32768,
+      "extendedBigDecimal": 0,
+      "extendedBigInteger": 1,
+      "extendedAsyncLong": -9223372036854775808,
+      "extendedAsyncShort": -32768,
+      "extendedAsyncBigDecimal": 0,
+      "extendedAsyncBigInteger": 1,
+      "standardScalarArguments": "valid",
+      "standardScalarInputs": "valid",
+      "extendedScalarArguments": "valid",
+      "extendedScalarInputs": "valid"
+    }
+  }
+}

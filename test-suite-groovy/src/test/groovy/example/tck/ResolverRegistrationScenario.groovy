@@ -119,11 +119,33 @@ abstract class AbstractGreetingContract {
 
 @Singleton
 @Requires(property = 'tck.scenario', value = 'resolver-registration')
-class ContractQueries extends AbstractGreetingContract implements ContractQuery {
+class AbstractGreetingResolver extends AbstractGreetingContract {
+    @Override
+    String abstractGreeting() {
+        'hello'
+    }
+}
+
+@Singleton
+@Requires(property = 'tck.scenario', value = 'resolver-registration')
+class ResolverCallCounts {
+    final AtomicInteger rootCalls = new AtomicInteger()
+    final AtomicInteger typeCalls = new AtomicInteger()
+}
+
+@Singleton
+@Requires(property = 'tck.scenario', value = 'resolver-registration')
+class ContractQueries implements ContractQuery {
+    private final ResolverCallCounts callCounts
+
+    ContractQueries(ResolverCallCounts callCounts) {
+        this.callCounts = callCounts
+    }
+
     @Override
     @Counted
     ContractNovel contractNovel() {
-        new ContractNovel("T-${CountedInterceptor.ROOT_CALLS.get()}", new ContractWriter('N'))
+        new ContractNovel("T-${callCounts.rootCalls.get()}", new ContractWriter('N'))
     }
 
     @Override
@@ -146,10 +168,6 @@ class ContractQueries extends AbstractGreetingContract implements ContractQuery 
         new CoordinateBook('Emma')
     }
 
-    @Override
-    String abstractGreeting() {
-        'hello'
-    }
 }
 
 @GraphQLTypeResolver(ContractNovel)
@@ -167,10 +185,16 @@ interface WriterContract {
 @Singleton
 @Requires(property = 'tck.scenario', value = 'resolver-registration')
 class ContractResolvers implements NovelContract, WriterContract {
+    private final ResolverCallCounts callCounts
+
+    ContractResolvers(ResolverCallCounts callCounts) {
+        this.callCounts = callCounts
+    }
+
     @Override
     @Counted
     String bookExtra(ContractNovel novel) {
-        "b-${novel.title}-${CountedInterceptor.ROOT_CALLS.get()}-${CountedInterceptor.TYPE_CALLS.get()}"
+        "b-${novel.title}-${callCounts.typeCalls.get()}"
     }
 
     @Override
@@ -338,17 +362,18 @@ class CoordinateNovelResolver {
 @InterceptorBean(Counted)
 @Requires(property = 'tck.scenario', value = 'resolver-registration')
 class CountedInterceptor implements MethodInterceptor<Object, Object> {
-    static final AtomicInteger ROOT_CALLS = new AtomicInteger()
-    static final AtomicInteger TYPE_CALLS = new AtomicInteger()
+    private final ResolverCallCounts callCounts
+
+    CountedInterceptor(ResolverCallCounts callCounts) {
+        this.callCounts = callCounts
+    }
 
     @Override
     Object intercept(MethodInvocationContext<Object, Object> context) {
         if (context.methodName == 'contractNovel') {
-            ROOT_CALLS.set(0)
-            ROOT_CALLS.incrementAndGet()
+            callCounts.rootCalls.incrementAndGet()
         } else if (context.methodName == 'bookExtra') {
-            TYPE_CALLS.set(0)
-            TYPE_CALLS.incrementAndGet()
+            callCounts.typeCalls.incrementAndGet()
         }
         context.proceed()
     }
