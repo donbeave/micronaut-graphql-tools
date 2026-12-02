@@ -1,0 +1,2 @@
+1) example.UserResolver roles(example.User user)
+  2) example.UserResolver roles(example.User user, graphql.schema.DataFetchingEnvironment env)

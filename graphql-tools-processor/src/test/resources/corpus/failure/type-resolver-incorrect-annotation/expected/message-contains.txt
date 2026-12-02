@@ -1,0 +1,1 @@
+[incorrect-annotation] Empty value member for @GraphQLTypeResolver annotation in example.UserResolver class.

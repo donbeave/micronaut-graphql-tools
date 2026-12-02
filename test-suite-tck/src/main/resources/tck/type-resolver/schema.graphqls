@@ -1,0 +1,21 @@
+# Extends the Query (and Mutation) of the example schema that every suite serves; the types below must not clash with its names.
+type ResolverSubject {
+  username: String!
+  avatar: String!
+  sourceAndField: String!
+  paymentMethodList: [ResolverPaymentMethod!]!
+}
+
+type ResolverPaymentMethod {
+  number: String!
+}
+
+extend type Query {
+  resolverSubject: ResolverSubject!
+  resolverClassSubject: ResolverClassSubject!
+}
+
+type ResolverClassSubject {
+  username: String!
+  avatar: String!
+}

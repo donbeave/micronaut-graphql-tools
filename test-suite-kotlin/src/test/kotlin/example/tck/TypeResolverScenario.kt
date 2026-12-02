@@ -1,0 +1,72 @@
+/*
+ * Copyright 2021-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package example.tck
+
+import graphql.schema.DataFetchingEnvironment
+import io.micronaut.context.annotation.Requires
+import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
+import io.micronaut.graphql.tools.annotation.GraphQLType
+import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
+import jakarta.inject.Singleton
+
+/** The fixtures of the TCK scenario `type-resolver`. */
+interface ResolverSubject {
+    fun getUsername(): String
+}
+
+@GraphQLType(ResolverSubject::class)
+class ResolverSubjectBean(private val label: String) : ResolverSubject {
+    override fun getUsername(): String = label
+}
+
+@GraphQLType
+class ResolverClassSubject {
+    val username: String = "riley"
+}
+
+@GraphQLType
+data class ResolverPaymentMethod(val number: String)
+
+@Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "type-resolver")
+class TypeResolverQueries {
+    fun resolverSubject(): ResolverSubject = ResolverSubjectBean("taylor")
+
+    fun resolverClassSubject(): ResolverClassSubject = ResolverClassSubject()
+}
+
+@Singleton
+@GraphQLTypeResolver(ResolverSubject::class)
+@Requires(property = "tck.scenario", value = "type-resolver")
+class SubjectResolver {
+    fun avatar(subject: ResolverSubject): String = "${subject.getUsername()}.png"
+
+    fun sourceAndField(subject: ResolverSubject, environment: DataFetchingEnvironment): String =
+        "${subject.getUsername()}:${environment.parentType.name}:${environment.fieldDefinition.name}"
+
+    fun paymentMethodList(subject: ResolverSubject, environment: DataFetchingEnvironment): List<ResolverPaymentMethod> {
+        check(environment.parentType.name == "ResolverSubject")
+        return listOf(ResolverPaymentMethod("123"), ResolverPaymentMethod("456"))
+    }
+}
+
+@Singleton
+@GraphQLTypeResolver(ResolverClassSubject::class)
+@Requires(property = "tck.scenario", value = "type-resolver")
+class ClassSubjectResolver {
+    fun avatar(subject: ResolverClassSubject): String = "${subject.username}.png"
+}
