@@ -1,3 +1,5 @@
+import io.micronaut.build.docs.PublishGuideTask
+
 plugins {
     id("io.micronaut.build.internal.parent")
 
@@ -6,6 +8,11 @@ plugins {
     id("org.jetbrains.kotlin.jvm") version "2.1.21" apply false
     id("com.google.devtools.ksp") version "2.1.21-2.0.2" apply false
     id("io.micronaut.aot") version "4.6.2" apply false
+}
+
+val guideInputProcessor = providers.gradleProperty("codegen.kotlin.processor").getOrElse("ksp")
+if (guideInputProcessor !in setOf("ksp", "kapt")) {
+    throw GradleException("Unsupported -Pcodegen.kotlin.processor=$guideInputProcessor. Supported processors: ksp, kapt.")
 }
 
 if (providers.gradleProperty("graphqlJavaVersion").isPresent) {
@@ -97,7 +104,9 @@ subprojects {
 
 // The guide takes its code examples from the docs-examples-* and test-suite-* sources with the `snippet::` macro. The macro reads them behind
 // Gradle's back, so without these inputs a changed or removed example would leave publishGuide up to date.
-tasks.named("publishGuide") {
+val guideInputSource = "../build-guide-inputs/$guideInputProcessor"
+tasks.named<PublishGuideTask>("publishGuide") {
+    properties.put("guide-input-source", guideInputSource)
     dependsOn(
         ":test-suite-codegen-java:compileJava",
         ":test-suite-codegen-kotlin:compileKotlin",
@@ -107,13 +116,13 @@ tasks.named("publishGuide") {
         "docs-examples-*/src/main/**", "docs-examples-*/src/test/**") })
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("snippetSources")
-    inputs.dir(project(":test-suite-codegen-java").layout.buildDirectory.dir("generated/guideInputs/java"))
+    inputs.dir(project(":test-suite-codegen-java").layout.projectDirectory.dir("build-guide-inputs/$guideInputProcessor/java"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("codegenJavaGeneratedSources")
-    inputs.dir(project(":test-suite-codegen-kotlin").layout.projectDirectory.dir("build/generated/guideInputs/kotlin"))
+    inputs.dir(project(":test-suite-codegen-kotlin").layout.projectDirectory.dir("build-guide-inputs/$guideInputProcessor/kotlin"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("codegenKotlinGeneratedSources")
-    inputs.dir(project(":test-suite-codegen-groovy").layout.buildDirectory.dir("generated/guideInputs/groovy"))
+    inputs.dir(project(":test-suite-codegen-groovy").layout.projectDirectory.dir("build-guide-inputs/$guideInputProcessor/groovy"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("codegenGroovyGeneratedSources")
 }

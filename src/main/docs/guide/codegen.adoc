@@ -14,7 +14,7 @@ For a schema in server mode the generator writes these sources, in the packages 
 
 | Enum | An enum, `@Introspected` | `model`
 | Object type | A record, or a bean with `modelStyle` `BEAN` (<<codegenModelStyle,Bean models>>) | `model`
-| Input type | A record, in every style (<<codegenInputTypes,Input types>>) | `model`
+| Input type | A Java record, Kotlin data class or Groovy mutable class (<<codegenInputTypes,Input types>>) | `model`
 | Interface and union | A sealed interface that permits its generated members | `model`
 | Field of `Query`, `Mutation` and `Subscription` | A resolver contract for each field, or one for each operation type (`rootContracts`) | `resolver`
 | Field of an object type that needs a resolver | A resolver contract for each type, or each field (`typeContracts`, `resolverFields`) | `resolver`
@@ -53,15 +53,15 @@ In server mode the generator annotates each enum with `@Introspected`, because t
 [[codegenInputTypes]]
 == Input types
 
-The generator writes each input type in the model package in the selected language. Java uses a record, Kotlin uses a data class, and Groovy uses a class with properties. Each type is `@Introspected`, which lets the library create it through its constructor. Its constructor parameters and properties follow the schema field order, including fields from `extend input` after fields from the base definition.
+The generator writes each input type in the model package in the selected language. Java uses a record, Kotlin uses a data class, and Groovy uses a mutable class with properties. Each type is `@Introspected`. The library binds Java inputs through the canonical record constructor and Kotlin inputs through the data class's primary constructor. For Groovy, it creates the object with a no-argument constructor and sets its properties. Generated fields follow schema order, including fields from `extend input` after fields from the base definition.
 
 In Java, non-null `Int`, `Float`, and `Boolean` fields use primitives. A non-null field with a default value uses the same type because the server applies the default. A nullable field uses a reference type annotated with `nullableAnnotation`, such as `@Nullable String`. A list uses `java.util.List` of its element type. The generated input types have value equality, so you can use them as data loader keys.
 
-snippet::example.guide.inputs.model.Contact[project-base="test-suite-codegen", source="../build/generated/guideInputs", languages="java,kotlin,groovy", tags="input", indent="0"]
+snippet::example.guide.inputs.model.Contact[project-base="test-suite-codegen", source="{guide-input-source}", languages="java,kotlin,groovy", tags="input", indent="0"]
 
 A left-out field and an explicit `null` are both `null` in the plain input. To tell them apart, set `inputOmission` to `ARGUMENT_VALUE`. Every selected nullable field then uses `api:io.micronaut.graphql.tools.input.ArgumentValue[]` of its reference type, and the generated input receives `ArgumentValue.omitted()` when the request leaves the field out. `omissionFields` narrows the choice to `Type.field` selectors, where either part may be `*`: `ContactPatch.*` selects every field of one input type, and `*.city` selects `city` in every input type. An empty list selects every nullable field. A non-null field never uses `ArgumentValue`, because the request cannot leave it out without a default. A selector that matches no nullable field reports the `unused-omission-field` warning.
 
-snippet::example.guide.inputs.model.ContactPatch[project-base="test-suite-codegen", source="../build/generated/guideInputs", languages="java,kotlin,groovy", tags="input", indent="0"]
+snippet::example.guide.inputs.model.ContactPatch[project-base="test-suite-codegen", source="{guide-input-source}", languages="java,kotlin,groovy", tags="input", indent="0"]
 
 Omission needs no runtime setting. The option `micronaut.graphql.tools.input.detect-omission` is removed. An `ArgumentValue` component or property tracks omission; an input without one pays nothing for it (see <<inputs,Inputs>>). Setting the removed option fails at startup.
 
@@ -178,7 +178,7 @@ With `modelStyle` set to `BEAN` the generator writes each object type as a mutab
 | `@Introspected` | Yes | Yes
 | `equals`, `hashCode`, `toString` | Of the record | Written over the fields
 | Field with arguments or a resolver field | Not a component | Not a property
-| Input type | Record | Record, in every case
+| Input type | Java record | Java record, regardless of `modelStyle`
 |===
 
 The `BEAN` style is checked end to end: the module `test-suite-codegen-java-bean` runs the whole sample application, with no hand-written glue, in strict mode over beans that the generator wrote.

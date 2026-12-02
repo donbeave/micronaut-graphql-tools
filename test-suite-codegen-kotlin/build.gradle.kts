@@ -29,6 +29,7 @@ repositories {
 // One schema for every language suite (#188); the suites differ only in the language, the model style and the generator options.
 val sharedSchemaRoot = rootProject.layout.projectDirectory.dir("config/codegen-suites/resources")
 val sharedSchema = sharedSchemaRoot.dir("graphql")
+val guideInputOutput = layout.projectDirectory.dir("build-guide-inputs/$processor")
 
 // The Kotlin counterpart of test-suite-codegen-java (#187): the sources of the application's contracts and models are the Kotlin output of
 // the code generator, written by an internal build task and compiled with this module by Kotlin. The selected processor runs Micronaut
@@ -123,8 +124,8 @@ val generateGuideInputs = tasks.register<GenerateServerCode>("generateGuideInput
         "omissionFields.size=2", "omissionFields.0=ContactPatch.*", "omissionFields.1=Address.city"))
     launcher.set(rootProject.layout.projectDirectory.file("config/server-codegen/GenerateServerCode.java"))
     generatorClasspath.from(serverCodegen)
-    sourcesDirectory.set(layout.projectDirectory.dir("build/generated/guideInputs/kotlin"))
-    resourcesDirectory.set(layout.projectDirectory.dir("build/generated/guideInputs/resources"))
+    sourcesDirectory.set(guideInputOutput.dir("kotlin"))
+    resourcesDirectory.set(guideInputOutput.dir("resources"))
     doFirst { cleanOutputs() }
     doLast {
         listOf("Contact", "ContactPatch").forEach { name ->
@@ -137,7 +138,7 @@ val generateGuideInputs = tasks.register<GenerateServerCode>("generateGuideInput
     }
 }
 tasks.named<Delete>("clean") {
-    delete(layout.projectDirectory.dir("build/generated/guideInputs"))
+    delete(guideInputOutput)
 }
 kotlin.sourceSets.main {
     kotlin.srcDir(generateServerCode.flatMap { it.sourcesDirectory })

@@ -84,16 +84,21 @@ val publishedModulePaths = rootProject.subprojects.map { it.path }.filter { path
 
 tasks.named<Test>("test") {
     val repositoryRoot = rootProject.layout.projectDirectory
+    val guideInputProcessor = providers.gradleProperty("codegen.kotlin.processor").getOrElse("ksp")
+    if (guideInputProcessor !in setOf("ksp", "kapt")) {
+        throw GradleException("Unsupported -Pcodegen.kotlin.processor=$guideInputProcessor. Supported processors: ksp, kapt.")
+    }
     systemProperty("docs.root", repositoryRoot.asFile.absolutePath)
+    systemProperty("guide-input-source", "../build-guide-inputs/$guideInputProcessor")
     dependsOn(
         ":test-suite-codegen-java:generateGuideInputs",
         ":test-suite-codegen-kotlin:generateGuideInputs",
         ":test-suite-codegen-groovy:generateGuideInputs",
     )
     inputs.files(
-        rootProject.project(":test-suite-codegen-java").layout.buildDirectory.dir("generated/guideInputs/java"),
-        rootProject.project(":test-suite-codegen-kotlin").layout.projectDirectory.dir("build/generated/guideInputs/kotlin"),
-        rootProject.project(":test-suite-codegen-groovy").layout.buildDirectory.dir("generated/guideInputs/groovy"),
+        rootProject.project(":test-suite-codegen-java").layout.projectDirectory.dir("build-guide-inputs/$guideInputProcessor/java"),
+        rootProject.project(":test-suite-codegen-kotlin").layout.projectDirectory.dir("build-guide-inputs/$guideInputProcessor/kotlin"),
+        rootProject.project(":test-suite-codegen-groovy").layout.projectDirectory.dir("build-guide-inputs/$guideInputProcessor/groovy"),
     ).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("codegenGuideGeneratedSources")
     val publishedOutputs = publishedModulePaths.flatMap { path ->
         listOf("java", "kotlin", "groovy").map { language -> project(path).layout.buildDirectory.dir("classes/$language/main") }
