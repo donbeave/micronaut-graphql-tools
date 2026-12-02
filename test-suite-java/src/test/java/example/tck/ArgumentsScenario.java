@@ -109,6 +109,57 @@ public final class ArgumentsScenario {
         }
     }
 
+    @GraphQLInput
+    public static class NullableResolverInput {
+        private String firstName;
+        private String lastName;
+
+        public String getFirstName() {
+            return firstName;
+        }
+
+        public void setFirstName(String firstName) {
+            this.firstName = firstName;
+        }
+
+        public String getLastName() {
+            return lastName;
+        }
+
+        public void setLastName(String lastName) {
+            this.lastName = lastName;
+        }
+    }
+
+    @GraphQLInput
+    public static class StandardScalarInput {
+        private String stringValue;
+        private boolean primitiveBoolean;
+        private Boolean boxedBoolean;
+        private int primitiveInt;
+        private Integer boxedInt;
+        private float primitiveFloat;
+        private Float boxedFloat;
+        private String id;
+
+        public String getStringValue() { return stringValue; }
+        public void setStringValue(String stringValue) { this.stringValue = stringValue; }
+        public boolean isPrimitiveBoolean() { return primitiveBoolean; }
+        public void setPrimitiveBoolean(boolean primitiveBoolean) { this.primitiveBoolean = primitiveBoolean; }
+        public Boolean getBoxedBoolean() { return boxedBoolean; }
+        public void setBoxedBoolean(Boolean boxedBoolean) { this.boxedBoolean = boxedBoolean; }
+        public int getPrimitiveInt() { return primitiveInt; }
+        public void setPrimitiveInt(int primitiveInt) { this.primitiveInt = primitiveInt; }
+        public Integer getBoxedInt() { return boxedInt; }
+        public void setBoxedInt(Integer boxedInt) { this.boxedInt = boxedInt; }
+        public float getPrimitiveFloat() { return primitiveFloat; }
+        public void setPrimitiveFloat(float primitiveFloat) { this.primitiveFloat = primitiveFloat; }
+        public Float getBoxedFloat() { return boxedFloat; }
+        public void setBoxedFloat(Float boxedFloat) { this.boxedFloat = boxedFloat; }
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+    }
+
     // tag::constructor-input[]
     @GraphQLInput
     public record Stock(String sku, int quantity, Float weight, List<String> tags, Set<Color> colors,
@@ -324,6 +375,25 @@ public final class ArgumentsScenario {
         public String shape(Shape shape) {
             String points = shape.getPoints().stream().map(point -> point.getX() + "," + point.getY()).collect(Collectors.joining(";"));
             return "name=" + shape.getName() + " color=" + shape.getColor() + " points=" + points + " note=" + shape.getNote();
+        }
+
+        public String nullableArguments(@Nullable NullableResolverInput input,
+                                        @Nullable List<@Nullable NullableResolverInput> inputs,
+                                        @Nullable String text, @Nullable List<@Nullable String> texts) {
+            if (input == null && inputs == null && text == null && texts == null) {
+                return null;
+            }
+            return "input=" + (input == null ? null : input.getFirstName() + " " + input.getLastName())
+                    + " inputs=" + (inputs == null ? null : inputs.stream()
+                    .map(value -> value == null ? null : value.getFirstName() + " " + value.getLastName()).toList())
+                    + " text=" + text + " texts=" + texts;
+        }
+
+        public String requiredScalarInput(StandardScalarInput input) {
+            return "string=" + input.getStringValue() + " primitiveBoolean=" + input.isPrimitiveBoolean()
+                    + " boxedBoolean=" + input.getBoxedBoolean() + " primitiveInt=" + input.getPrimitiveInt()
+                    + " boxedInt=" + input.getBoxedInt() + " primitiveFloat=" + input.getPrimitiveFloat()
+                    + " boxedFloat=" + input.getBoxedFloat() + " id=" + input.getId();
         }
     }
 

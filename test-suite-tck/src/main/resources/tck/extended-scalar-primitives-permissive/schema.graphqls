@@ -1,4 +1,6 @@
-# Uses the extended scalar declarations from the suite's base schema.
+# Long is declared in the suite's base schema; this scenario declares Short locally.
+scalar Short
+
 input NullablePrimitiveScalarsInput {
   testLong: Long
   testShort: Short

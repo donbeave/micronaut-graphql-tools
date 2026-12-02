@@ -22,6 +22,7 @@ import graphql.schema.DataFetchingEnvironment;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
 import io.micronaut.graphql.tools.annotation.GraphQLType;
+import io.micronaut.core.annotation.Introspected;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -83,6 +84,17 @@ public final class ReturnTypesScenario {
         public Double getBig() {
             return null;
         }
+    }
+
+    @Introspected
+    public static class IntrospectedPayload {
+        private final String username;
+
+        public IntrospectedPayload(String username) {
+            this.username = username;
+        }
+
+        public String getUsername() { return username; }
     }
 
     @Singleton
@@ -300,6 +312,29 @@ public final class ReturnTypesScenario {
 
         public CompletionStage<Optional<Greeting>> futureAbsent() {
             return CompletableFuture.completedFuture(Optional.empty());
+        }
+
+        public CompletionStage<String> futureStandardStringNullable() { return CompletableFuture.completedFuture("test"); }
+        public CompletionStage<String> futureStandardStringNonNull() { return CompletableFuture.completedFuture("test"); }
+        public CompletionStage<Boolean> futureStandardBooleanNullable() { return CompletableFuture.completedFuture(false); }
+        public CompletionStage<Boolean> futureStandardBooleanNonNull() { return CompletableFuture.completedFuture(false); }
+        public CompletionStage<Integer> futureStandardIntNullable() { return CompletableFuture.completedFuture(Integer.MIN_VALUE); }
+        public CompletionStage<Integer> futureStandardIntNonNull() { return CompletableFuture.completedFuture(Integer.MIN_VALUE); }
+        public CompletionStage<Float> futureStandardFloatNullable() { return CompletableFuture.completedFuture(Float.MIN_VALUE); }
+        public CompletionStage<Float> futureStandardFloatNonNull() { return CompletableFuture.completedFuture(Float.MIN_VALUE); }
+        public CompletionStage<String> futureStandardIdNullable() { return CompletableFuture.completedFuture("id"); }
+        public CompletionStage<String> futureStandardIdNonNull() { return CompletableFuture.completedFuture("id"); }
+        public CompletionStage<Long> futureLongNullable() { return CompletableFuture.completedFuture(Long.MIN_VALUE); }
+        public CompletionStage<Long> futureLongNonNull() { return CompletableFuture.completedFuture(Long.MIN_VALUE); }
+        public CompletionStage<Short> futureShortNullable() { return CompletableFuture.completedFuture(Short.MIN_VALUE); }
+        public CompletionStage<Short> futureShortNonNull() { return CompletableFuture.completedFuture(Short.MIN_VALUE); }
+        public CompletionStage<BigDecimal> futureBigDecimalNullable() { return CompletableFuture.completedFuture(BigDecimal.ZERO); }
+        public CompletionStage<BigDecimal> futureBigDecimalNonNull() { return CompletableFuture.completedFuture(BigDecimal.ZERO); }
+        public CompletionStage<BigInteger> futureBigIntegerNullable() { return CompletableFuture.completedFuture(BigInteger.ONE); }
+        public CompletionStage<BigInteger> futureBigIntegerNonNull() { return CompletableFuture.completedFuture(BigInteger.ONE); }
+
+        public IntrospectedPayload introspectedPayload() {
+            return new IntrospectedPayload("test");
         }
 
         public DataFetcherResult<Greeting> result() {

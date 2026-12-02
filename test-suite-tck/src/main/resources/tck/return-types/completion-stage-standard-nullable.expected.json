@@ -1,0 +1,9 @@
+{
+  "data": {
+    "futureStandardStringNullable": "test",
+    "futureStandardBooleanNullable": false,
+    "futureStandardIntNullable": -2147483648,
+    "futureStandardFloatNullable": 1.401298464324817e-45,
+    "futureStandardIdNullable": "id"
+  }
+}

@@ -139,6 +139,22 @@ data class ExtendedScalarsNonNullInput(
     val testBigDecimal: BigDecimal,
     val testBigInteger: BigInteger,
 )
+
+@GraphQLInput
+data class NullableResolverInput(val firstName: String?, val lastName: String?)
+
+@GraphQLInput
+data class StandardScalarInput(
+    val stringValue: String,
+    val primitiveBoolean: Boolean,
+    val boxedBoolean: Boolean,
+    val primitiveInt: Int,
+    val boxedInt: Int,
+    val primitiveFloat: Float,
+    val boxedFloat: Float,
+    val id: String,
+)
+
 @Singleton
 @GraphQLRootResolver
 @Requires(property = "tck.scenario", value = "arguments")
@@ -244,6 +260,23 @@ class ArgumentsQueries {
 
     fun shape(shape: Shape): String =
         "name=${shape.name} color=${shape.color} points=${shape.points.joinToString(";") { "${it.x},${it.y}" }} note=${shape.note}"
+
+    fun nullableArguments(
+        input: NullableResolverInput?,
+        inputs: List<NullableResolverInput?>?,
+        text: String?,
+        texts: List<String?>?,
+    ): String? {
+        if (input == null && inputs == null && text == null && texts == null) return null
+        val inputValue = input?.let { "${it.firstName} ${it.lastName}" }
+        val inputListValue = inputs?.map { value -> value?.let { "${it.firstName} ${it.lastName}" } }
+        return "input=$inputValue inputs=$inputListValue text=$text texts=$texts"
+    }
+
+    fun requiredScalarInput(input: StandardScalarInput): String =
+        "string=${input.stringValue} primitiveBoolean=${input.primitiveBoolean} boxedBoolean=${input.boxedBoolean} " +
+            "primitiveInt=${input.primitiveInt} boxedInt=${input.boxedInt} primitiveFloat=${input.primitiveFloat} " +
+            "boxedFloat=${input.boxedFloat} id=${input.id}"
 }
 
 @Singleton

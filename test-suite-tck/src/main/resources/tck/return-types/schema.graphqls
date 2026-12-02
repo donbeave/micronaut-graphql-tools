@@ -1,5 +1,28 @@
 # Extends the Query (and Mutation) of the example schema that every suite serves; the types below must not clash with its names.
+scalar Short
+scalar BigDecimal
+scalar BigInteger
+
 extend type Query {
+  futureStandardStringNullable: String
+  futureStandardBooleanNullable: Boolean
+  futureStandardIntNullable: Int
+  futureStandardFloatNullable: Float
+  futureStandardIdNullable: ID
+  futureStandardStringNonNull: String!
+  futureStandardBooleanNonNull: Boolean!
+  futureStandardIntNonNull: Int!
+  futureStandardFloatNonNull: Float!
+  futureStandardIdNonNull: ID!
+  futureLongNullable: Long
+  futureShortNullable: Short
+  futureBigDecimalNullable: BigDecimal
+  futureBigIntegerNullable: BigInteger
+  futureLongNonNull: Long!
+  futureShortNonNull: Short!
+  futureBigDecimalNonNull: BigDecimal!
+  futureBigIntegerNonNull: BigInteger!
+  introspectedPayload: IntrospectedPayload
   plain: Greeting!
   standardString: String
   standardStringNonNull: String!
@@ -74,6 +97,10 @@ extend type Query {
   reactiveNone: [Greeting!]!
   reactiveFailing: Greeting
   reactiveManyFailing: [Greeting]
+}
+
+type IntrospectedPayload {
+  username: String
 }
 
 type Greeting {

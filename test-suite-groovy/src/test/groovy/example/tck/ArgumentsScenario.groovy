@@ -51,6 +51,26 @@ class Shape {
     String note
 }
 
+@CompileStatic
+@GraphQLInput
+class NullableResolverInput {
+    String firstName
+    String lastName
+}
+
+@CompileStatic
+@GraphQLInput
+class StandardScalarInput {
+    String stringValue
+    boolean primitiveBoolean
+    Boolean boxedBoolean
+    int primitiveInt
+    Integer boxedInt
+    float primitiveFloat
+    Float boxedFloat
+    String id
+}
+
 // tag::constructor-input[]
 @CompileStatic
 @GraphQLInput
@@ -304,6 +324,25 @@ class ArgumentsQueries {
     String shape(Shape shape) {
         String points = shape.points.collect { "${it.x},${it.y}" }.join(';')
         return "name=$shape.name color=$shape.color points=$points note=$shape.note".toString()
+    }
+
+    String nullableArguments(@Nullable NullableResolverInput input,
+                             @Nullable List<@Nullable NullableResolverInput> inputs,
+                             @Nullable String text, @Nullable List<@Nullable String> texts) {
+        if (input == null && inputs == null && text == null && texts == null) {
+            return null
+        }
+        String describedInput = input == null ? null : "$input.firstName $input.lastName".toString()
+        List<String> describedInputs = inputs == null ? null : inputs.collect {
+            it == null ? null : "$it.firstName $it.lastName".toString()
+        }
+        return "input=$describedInput inputs=$describedInputs text=$text texts=$texts".toString()
+    }
+
+    String requiredScalarInput(StandardScalarInput input) {
+        return "string=$input.stringValue primitiveBoolean=$input.primitiveBoolean boxedBoolean=$input.boxedBoolean " +
+                "primitiveInt=$input.primitiveInt boxedInt=$input.boxedInt primitiveFloat=$input.primitiveFloat " +
+                "boxedFloat=$input.boxedFloat id=$input.id".toString()
     }
 }
 

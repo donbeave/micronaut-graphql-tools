@@ -23,12 +23,11 @@ import graphql.language.SourceLocation
 import graphql.execution.DataFetcherResult
 import graphql.schema.DataFetchingEnvironment
 import io.micronaut.context.annotation.Requires
+import io.micronaut.core.annotation.Introspected
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
-import java.math.BigDecimal
-import java.math.BigInteger
 import java.util.LinkedHashSet
 import java.util.LinkedList
 import java.util.Optional
@@ -37,6 +36,8 @@ import java.util.OptionalInt
 import java.util.Queue
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
+import java.math.BigDecimal
+import java.math.BigInteger
 
 // The fixtures of the TCK scenario `return-types`.
 
@@ -51,6 +52,9 @@ class Scalars {
     val id: String get() = "9007199254740993"
     val big: Double? get() = null
 }
+
+@Introspected
+class IntrospectedPayload(val username: String?)
 
 @Singleton
 @GraphQLRootResolver
@@ -164,6 +168,26 @@ class ReturnTypesQueries {
 
     fun reactiveManyFailing(): Flux<Greeting> =
         Flux.concat(Flux.just(Greeting("lost")), Flux.error<Greeting>(IllegalStateException("reactive boom")))
+
+    fun futureStandardStringNullable(): CompletionStage<String?> = CompletableFuture.completedFuture("test")
+    fun futureStandardStringNonNull(): CompletionStage<String> = CompletableFuture.completedFuture("test")
+    fun futureStandardBooleanNullable(): CompletionStage<Boolean?> = CompletableFuture.completedFuture(false)
+    fun futureStandardBooleanNonNull(): CompletionStage<Boolean> = CompletableFuture.completedFuture(false)
+    fun futureStandardIntNullable(): CompletionStage<Int?> = CompletableFuture.completedFuture(Int.MIN_VALUE)
+    fun futureStandardIntNonNull(): CompletionStage<Int> = CompletableFuture.completedFuture(Int.MIN_VALUE)
+    fun futureStandardFloatNullable(): CompletionStage<Float?> = CompletableFuture.completedFuture(Float.MIN_VALUE)
+    fun futureStandardFloatNonNull(): CompletionStage<Float> = CompletableFuture.completedFuture(Float.MIN_VALUE)
+    fun futureStandardIdNullable(): CompletionStage<String?> = CompletableFuture.completedFuture("id")
+    fun futureStandardIdNonNull(): CompletionStage<String> = CompletableFuture.completedFuture("id")
+    fun futureLongNullable(): CompletionStage<Long?> = CompletableFuture.completedFuture(Long.MIN_VALUE)
+    fun futureLongNonNull(): CompletionStage<Long> = CompletableFuture.completedFuture(Long.MIN_VALUE)
+    fun futureShortNullable(): CompletionStage<Short?> = CompletableFuture.completedFuture(Short.MIN_VALUE)
+    fun futureShortNonNull(): CompletionStage<Short> = CompletableFuture.completedFuture(Short.MIN_VALUE)
+    fun futureBigDecimalNullable(): CompletionStage<BigDecimal?> = CompletableFuture.completedFuture(BigDecimal.ZERO)
+    fun futureBigDecimalNonNull(): CompletionStage<BigDecimal> = CompletableFuture.completedFuture(BigDecimal.ZERO)
+    fun futureBigIntegerNullable(): CompletionStage<BigInteger?> = CompletableFuture.completedFuture(BigInteger.ONE)
+    fun futureBigIntegerNonNull(): CompletionStage<BigInteger> = CompletableFuture.completedFuture(BigInteger.ONE)
+    fun introspectedPayload(): IntrospectedPayload? = IntrospectedPayload("test")
 }
 
 // GraphqlErrorBuilder.newError(environment) returns a recursive generic type that the Kotlin compiler cannot resolve against

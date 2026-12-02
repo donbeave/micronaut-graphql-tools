@@ -1,5 +1,10 @@
 plain-and-aliases
 standard-scalars
+completion-stage-standard-nullable
+completion-stage-standard-non-null
+completion-stage-extended-nullable
+completion-stage-extended-non-null
+introspected-only-output
 collection-implementations
 extended-scalars-nullable
 extended-scalars-non-null

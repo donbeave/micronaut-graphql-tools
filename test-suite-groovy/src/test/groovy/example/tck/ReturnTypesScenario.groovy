@@ -21,6 +21,7 @@ import graphql.execution.DataFetcherResult
 import graphql.schema.DataFetchingEnvironment
 import groovy.transform.CompileStatic
 import io.micronaut.context.annotation.Requires
+import io.micronaut.core.annotation.Introspected
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
 
@@ -29,6 +30,8 @@ import reactor.core.publisher.Mono
 
 import java.util.OptionalDouble
 import java.util.OptionalInt
+import java.math.BigDecimal
+import java.math.BigInteger
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 
@@ -66,6 +69,12 @@ class Scalars {
     Double getBig() {
         return null
     }
+}
+
+@CompileStatic
+@Introspected
+class IntrospectedPayload {
+    String username
 }
 
 @CompileStatic
@@ -230,5 +239,28 @@ class ReturnTypesQueries {
 
     Flux<Greeting> reactiveManyFailing() {
         return Flux.concat(Flux.just(new Greeting('lost')), Flux.<Greeting> error(new IllegalStateException('reactive boom')))
+    }
+
+    CompletionStage<String> futureStandardStringNullable() { CompletableFuture.completedFuture('test') }
+    CompletionStage<String> futureStandardStringNonNull() { CompletableFuture.completedFuture('test') }
+    CompletionStage<Boolean> futureStandardBooleanNullable() { CompletableFuture.completedFuture(false) }
+    CompletionStage<Boolean> futureStandardBooleanNonNull() { CompletableFuture.completedFuture(false) }
+    CompletionStage<Integer> futureStandardIntNullable() { CompletableFuture.completedFuture(Integer.MIN_VALUE) }
+    CompletionStage<Integer> futureStandardIntNonNull() { CompletableFuture.completedFuture(Integer.MIN_VALUE) }
+    CompletionStage<Float> futureStandardFloatNullable() { CompletableFuture.completedFuture(Float.MIN_VALUE) }
+    CompletionStage<Float> futureStandardFloatNonNull() { CompletableFuture.completedFuture(Float.MIN_VALUE) }
+    CompletionStage<String> futureStandardIdNullable() { CompletableFuture.completedFuture('id') }
+    CompletionStage<String> futureStandardIdNonNull() { CompletableFuture.completedFuture('id') }
+    CompletionStage<Long> futureLongNullable() { CompletableFuture.completedFuture(Long.MIN_VALUE) }
+    CompletionStage<Long> futureLongNonNull() { CompletableFuture.completedFuture(Long.MIN_VALUE) }
+    CompletionStage<Short> futureShortNullable() { CompletableFuture.completedFuture(Short.MIN_VALUE) }
+    CompletionStage<Short> futureShortNonNull() { CompletableFuture.completedFuture(Short.MIN_VALUE) }
+    CompletionStage<BigDecimal> futureBigDecimalNullable() { CompletableFuture.completedFuture(BigDecimal.ZERO) }
+    CompletionStage<BigDecimal> futureBigDecimalNonNull() { CompletableFuture.completedFuture(BigDecimal.ZERO) }
+    CompletionStage<BigInteger> futureBigIntegerNullable() { CompletableFuture.completedFuture(BigInteger.ONE) }
+    CompletionStage<BigInteger> futureBigIntegerNonNull() { CompletableFuture.completedFuture(BigInteger.ONE) }
+
+    IntrospectedPayload introspectedPayload() {
+        new IntrospectedPayload(username: 'test')
     }
 }

@@ -1,4 +1,8 @@
 # Extends the Query (and Mutation) of the example schema that every suite serves; the types below must not clash with its names.
+scalar Short
+scalar BigDecimal
+scalar BigInteger
+
 enum Color {
   RED
   GREEN
@@ -48,6 +52,22 @@ input CollectionsInput {
   testSet: [String]
   testQueue: [String]
   testIterable: [String]
+}
+
+input NullableResolverInput {
+  firstName: String
+  lastName: String
+}
+
+input StandardScalarInput {
+  stringValue: String!
+  primitiveBoolean: Boolean!
+  boxedBoolean: Boolean!
+  primitiveInt: Int!
+  boxedInt: Int!
+  primitiveFloat: Float!
+  boxedFloat: Float!
+  id: ID!
 }
 
 input StandardListsNullableInput {
@@ -101,6 +121,8 @@ input ExtendedScalarsNonNullInput {
 }
 
 extend type Query {
+  nullableArguments(input: NullableResolverInput, inputs: [NullableResolverInput], text: String, texts: [String]): String
+  requiredScalarInput(input: StandardScalarInput!): String!
   operationStatus(id: ID!): String!
   collections(input: CollectionsInput!): String!
   extendedArgumentsNullable(testLong1: Long, testLong2: Long, testShort1: Short, testShort2: Short, testBigDecimal: BigDecimal, testBigInteger: BigInteger): String!
