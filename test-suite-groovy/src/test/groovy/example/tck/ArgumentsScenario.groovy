@@ -111,6 +111,14 @@ class LoginInput {
 @GraphQLInput
 class PresenceProfile {
     ArgumentValue<String> nickname = ArgumentValue.ofNullable('unset')
+    ArgumentValue<Color> color = ArgumentValue.ofNullable(Color.RED)
+    List<String> tags = ['unset']
+    ArgumentValue<WriteOnlyAddressInput> address = ArgumentValue.ofNullable(new WriteOnlyAddressInput())
+
+    String describe() {
+        return "nickname=${TckArgumentValueDescription.describe(nickname)} color=${TckArgumentValueDescription.describe(color)} " +
+                "tags=$tags address=${TckArgumentValueDescription.describe(address)}".toString()
+    }
 }
 
 @CompileStatic
@@ -132,7 +140,7 @@ class WriteOnlyProfileInput {
     }
 
     String addressState() {
-        return "${storedAddress.cityState()} zip=$storedAddress.zip".toString()
+        return storedAddress == null ? 'address=null' : "${storedAddress.cityState()} zip=$storedAddress.zip".toString()
     }
 }
 
@@ -153,14 +161,29 @@ class WriteOnlyAddressInput {
 
 @CompileStatic
 class TckArgumentValueDescription {
-    static String describe(ArgumentValue<String> value) {
+    static String describe(ArgumentValue<?> value) {
         if (value == null) {
             return 'unset'
         }
         if (value.omitted) {
             return 'omitted'
         }
-        return value.isNull() ? 'null' : "value(${value.getRequired()})".toString()
+        if (value.isNull()) {
+            return 'null'
+        }
+        Object inner = value.getRequired()
+        if (inner instanceof Enum) {
+            Enum enumValue = (Enum) inner
+            return "value(${enumValue.name()} ${enumValue.getDeclaringClass().simpleName})".toString()
+        }
+        if (inner instanceof PresenceProfile) {
+            return "value({${((PresenceProfile) inner).describe()}})".toString()
+        }
+        if (inner instanceof WriteOnlyAddressInput) {
+            WriteOnlyAddressInput address = (WriteOnlyAddressInput) inner
+            return "value({${address.cityState()} zip=${address.zip}})".toString()
+        }
+        return "value(${inner})".toString()
     }
 }
 
@@ -265,7 +288,7 @@ class Shape {
     String name
     Color color
     List<Point> points
-    String note
+    String note = 'unset'
 }
 
 // tag::constructor-input[]
@@ -376,6 +399,10 @@ class ArgumentsQueries implements RenamedArguments {
     }
     // end::by-name[]
 
+    String windowReversed(@GraphQLArgument('in') String scope, int offset, int first) {
+        return "first=$first offset=$offset in=$scope".toString()
+    }
+
     @Override
     String renamed(Integer length, Integer width) {
         return "long=$length short=$width".toString()
@@ -423,14 +450,9 @@ class ArgumentsQueries implements RenamedArguments {
         return "user=${TckArgumentValueDescription.describe(input.user)} password stored=${input.passwordStored()}".toString()
     }
 
-    String profile(ArgumentValue<PresenceProfile> profile) {
-        if (profile.omitted) {
-            return 'profile=omitted'
-        }
-        if (profile.isNull()) {
-            return 'profile=null'
-        }
-        return "profile=value(nickname=${TckArgumentValueDescription.describe(profile.getRequired().nickname)})".toString()
+    String profile(ArgumentValue<PresenceProfile> profile, ArgumentValue<Color> color, ArgumentValue<Integer> limit) {
+        return "profile=${TckArgumentValueDescription.describe(profile)} color=${TckArgumentValueDescription.describe(color)} " +
+                "limit=${TckArgumentValueDescription.describe(limit)}".toString()
     }
 
     String writeOnly(WriteOnlyProfileInput input) {

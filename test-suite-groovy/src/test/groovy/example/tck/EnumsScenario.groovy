@@ -22,6 +22,7 @@ import io.micronaut.core.annotation.Introspected
 import io.micronaut.core.annotation.Nullable
 import io.micronaut.graphql.tools.annotation.GraphQLInput
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
+import java.util.concurrent.atomic.AtomicInteger
 
 // The fixtures of the TCK scenario `enums`.
 
@@ -47,12 +48,23 @@ class Window {
 @Requires(property = 'tck.scenario', value = 'enums')
 class EnumsQueries {
 
+    private final AtomicInteger attemptCount = new AtomicInteger()
+
     int rank(Level level) {
         return level.ordinal()
     }
 
     Level next(Level level) {
         return Level.values()[(level.ordinal() + 1) % Level.values().length]
+    }
+
+    Level attempt(Level level) {
+        attemptCount.incrementAndGet()
+        return level
+    }
+
+    int attemptCount() {
+        return attemptCount.get()
     }
 
     List<Level> pick(List<Level> levels) {

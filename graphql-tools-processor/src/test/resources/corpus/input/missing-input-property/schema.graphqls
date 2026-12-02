@@ -4,6 +4,7 @@ schema {
 
 type Query {
   hello(input: HelloInput): String
+  helloAgain(input: HelloInput): String
 }
 
 input HelloInput {

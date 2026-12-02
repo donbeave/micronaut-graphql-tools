@@ -1,1 +1,2 @@
-field-not-bound HelloInput.lastName schema.graphqls:11:3
+field-not-bound HelloInput.lastName schema.graphqls:12:3
+field-not-bound HelloInput.lastName schema.graphqls:12:3

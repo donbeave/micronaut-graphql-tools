@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "@any",
+      "message": "Variable 'level' has an invalid value: Invalid input for enum 'Level'. Unknown value 'EXTREME'",
       "locations": [
         {
           "line": 1,

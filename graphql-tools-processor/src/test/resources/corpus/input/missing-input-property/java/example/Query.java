@@ -11,4 +11,8 @@ public class Query {
         return input.getFirstName();
     }
 
+    public String helloAgain(HelloInput input) {
+        return input.getFirstName();
+    }
+
 }

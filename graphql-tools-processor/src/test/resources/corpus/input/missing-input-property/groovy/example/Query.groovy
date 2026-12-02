@@ -11,4 +11,8 @@ class Query {
         return input.firstName
     }
 
+    String helloAgain(HelloInput input) {
+        return input.firstName
+    }
+
 }

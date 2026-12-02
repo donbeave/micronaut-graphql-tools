@@ -1,0 +1,5 @@
+{
+  omitted: profile
+  explicitNull: profile(profile: null, color: null, limit: null)
+  given: profile(profile: {}, color: RED, limit: 3)
+}

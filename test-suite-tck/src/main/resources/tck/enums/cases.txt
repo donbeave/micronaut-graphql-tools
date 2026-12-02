@@ -4,9 +4,11 @@ list
 single-value-becomes-a-list
 input-defaults-and-absent-fields
 optional-null-and-omitted
+attempt-valid
 unknown-literal
+unknown-variable-value
+attempt-count
 lower-case-literal
 string-literal
-unknown-variable-value
 null-in-a-list-of-non-null
 introspection

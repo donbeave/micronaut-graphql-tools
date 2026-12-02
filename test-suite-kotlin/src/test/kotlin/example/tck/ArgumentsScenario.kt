@@ -71,7 +71,7 @@ class LoginInput {
     var user: ArgumentValue<String> = ArgumentValue.ofNullable("unset")
     private var storedPassword: String? = null
 
-    fun setPassword(password: String) {
+    fun setPassword(password: String?) {
         storedPassword = password
     }
 
@@ -84,6 +84,13 @@ class LoginInput {
 @GraphQLInput
 class PresenceProfile {
     var nickname: ArgumentValue<String> = ArgumentValue.ofNullable("unset")
+    var color: ArgumentValue<Color> = ArgumentValue.ofNullable(Color.RED)
+    var tags: List<String>? = listOf("unset")
+    var address: ArgumentValue<WriteOnlyAddressInput> = ArgumentValue.ofNullable(WriteOnlyAddressInput())
+
+    fun describe(): String =
+        "nickname=${describeArgumentValue(nickname)} color=${describeArgumentValue(color)} tags=$tags " +
+            "address=${describeArgumentValue(address)}"
 }
 
 @GraphQLInput
@@ -91,7 +98,7 @@ class WriteOnlyProfileInput {
     private var storedNickname: ArgumentValue<String>? = null
     private var storedAddress: WriteOnlyAddressInput? = null
 
-    fun setAddress(address: WriteOnlyAddressInput) {
+    fun setAddress(address: WriteOnlyAddressInput?) {
         storedAddress = address
     }
 
@@ -101,13 +108,13 @@ class WriteOnlyProfileInput {
 
     fun nicknameState(): String = "nickname=${describeArgumentValue(storedNickname)}"
 
-    fun addressState(): String = storedAddress!!.cityState() + " zip=${storedAddress!!.zip}"
+    fun addressState(): String = storedAddress?.let { "${it.cityState()} zip=${it.zip}" } ?: "address=null"
 }
 
 @GraphQLInput
 class WriteOnlyAddressInput {
     private var storedCity: ArgumentValue<String>? = null
-    lateinit var zip: String
+    var zip: String? = null
 
     fun setCity(city: ArgumentValue<String>) {
         storedCity = city
@@ -187,7 +194,7 @@ class Shape {
     lateinit var name: String
     var color: Color? = null
     lateinit var points: List<Point>
-    var note: String? = null
+    var note: String? = "unset"
 }
 
 // tag::constructor-input[]
@@ -251,6 +258,9 @@ class ArgumentsQueries : RenamedArguments {
         "first=$first offset=$offset in=$scope"
     // end::by-name[]
 
+    fun windowReversed(@GraphQLArgument("in") scope: String, offset: Int, first: Int): String =
+        "first=$first offset=$offset in=$scope"
+
     override fun renamed(length: Int, width: Int): String = "long=$length short=$width"
 
     fun shape(shape: Shape): String =
@@ -281,11 +291,8 @@ class ArgumentsQueries : RenamedArguments {
     fun login(input: LoginInput): String =
         "user=${describeArgumentValue(input.user)} password stored=${input.passwordStored()}"
 
-    fun profile(profile: ArgumentValue<PresenceProfile>): String = when {
-        profile.isOmitted -> "profile=omitted"
-        profile.isNull -> "profile=null"
-        else -> "profile=value(nickname=${describeArgumentValue(profile.getRequired().nickname)})"
-    }
+    fun profile(profile: ArgumentValue<PresenceProfile>, color: ArgumentValue<Color>, limit: ArgumentValue<Int>): String =
+        "profile=${describeArgumentValue(profile)} color=${describeArgumentValue(color)} limit=${describeArgumentValue(limit)}"
 
     fun writeOnly(input: WriteOnlyProfileInput): String = input.nicknameState()
 
@@ -368,11 +375,18 @@ class ScaledPointConverter : TypeConverter<Map<*, *>, ScaledPoint> {
     }
 }
 
-private fun describeArgumentValue(value: ArgumentValue<String>?): String = when {
+private fun describeArgumentValue(value: ArgumentValue<*>?): String = when {
     value == null -> "unset"
     value.isOmitted -> "omitted"
     value.isNull -> "null"
-    else -> "value(${value.getRequired()})"
+    else -> "value(${describeArgumentValueValue(value.getRequired())})"
+}
+
+private fun describeArgumentValueValue(value: Any?): String = when (value) {
+    is Enum<*> -> "${value.name} ${value.javaClass.simpleName}"
+    is PresenceProfile -> "{${value.describe()}}"
+    is WriteOnlyAddressInput -> "{${value.cityState()} zip=${value.zip}}"
+    else -> value.toString()
 }
 
 @Singleton

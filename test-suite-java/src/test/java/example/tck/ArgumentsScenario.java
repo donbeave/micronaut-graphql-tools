@@ -195,6 +195,10 @@ public final class ArgumentsScenario {
     @GraphQLInput
     public static class PresenceProfile {
         private ArgumentValue<String> nickname;
+        private ArgumentValue<Color> color;
+        @Nullable
+        private List<String> tags = List.of("unset");
+        private ArgumentValue<WriteOnlyAddressInput> address;
 
         public ArgumentValue<String> getNickname() {
             return nickname;
@@ -202,6 +206,31 @@ public final class ArgumentsScenario {
 
         public void setNickname(ArgumentValue<String> nickname) {
             this.nickname = nickname;
+        }
+
+        public ArgumentValue<Color> getColor() {
+            return color;
+        }
+
+        public void setColor(ArgumentValue<Color> color) {
+            this.color = color;
+        }
+
+        @Nullable
+        public List<String> getTags() {
+            return tags;
+        }
+
+        public void setTags(@Nullable List<String> tags) {
+            this.tags = tags;
+        }
+
+        public ArgumentValue<WriteOnlyAddressInput> getAddress() {
+            return address;
+        }
+
+        public void setAddress(ArgumentValue<WriteOnlyAddressInput> address) {
+            this.address = address;
         }
     }
 
@@ -214,7 +243,7 @@ public final class ArgumentsScenario {
             this.storedNickname = nickname;
         }
 
-        public void setAddress(WriteOnlyAddressInput address) {
+        public void setAddress(@Nullable WriteOnlyAddressInput address) {
             this.storedAddress = address;
         }
 
@@ -223,24 +252,26 @@ public final class ArgumentsScenario {
         }
 
         public String addressState() {
-            return storedAddress.cityState() + " zip=" + storedAddress.getZip();
+            return storedAddress == null ? "address=null" : storedAddress.cityState() + " zip=" + storedAddress.getZip();
         }
     }
 
     @GraphQLInput
     public static class WriteOnlyAddressInput {
         private ArgumentValue<String> storedCity;
+        @Nullable
         private String zip;
 
         public void setCity(ArgumentValue<String> city) {
             this.storedCity = city;
         }
 
+        @Nullable
         public String getZip() {
             return zip;
         }
 
-        public void setZip(String zip) {
+        public void setZip(@Nullable String zip) {
             this.zip = zip;
         }
 
@@ -435,7 +466,7 @@ public final class ArgumentsScenario {
         private String name;
         private Color color;
         private List<Point> points;
-        private String note;
+        private String note = "unset";
 
         public String getName() {
             return name;
@@ -537,6 +568,10 @@ public final class ArgumentsScenario {
         }
         // end::by-name[]
 
+        public String windowReversed(@GraphQLArgument("in") String scope, int offset, int first) {
+            return "first=" + first + " offset=" + offset + " in=" + scope;
+        }
+
         @Override
         public String renamed(Integer length, Integer width) {
             return "long=" + length + " short=" + width;
@@ -586,14 +621,9 @@ public final class ArgumentsScenario {
             return "user=" + describeArgumentValue(input.getUser()) + " password stored=" + input.passwordStored();
         }
 
-        public String profile(ArgumentValue<PresenceProfile> profile) {
-            if (profile.isOmitted()) {
-                return "profile=omitted";
-            }
-            if (profile.isNull()) {
-                return "profile=null";
-            }
-            return "profile=value(nickname=" + describeArgumentValue(profile.getRequired().getNickname()) + ")";
+        public String profile(ArgumentValue<PresenceProfile> profile, ArgumentValue<Color> color, ArgumentValue<Integer> limit) {
+            return "profile=" + describePresenceProfile(profile)
+                    + " color=" + describeArgumentValue(color) + " limit=" + describeArgumentValue(limit);
         }
 
         public String writeOnly(WriteOnlyProfileInput input) {
@@ -714,14 +744,41 @@ public final class ArgumentsScenario {
         return "name=" + describeArgumentValue(input.getName()) + " email=" + describeArgumentValue(input.getEmail());
     }
 
-    private static String describeArgumentValue(ArgumentValue<String> value) {
+    private static String describePresenceProfile(ArgumentValue<PresenceProfile> value) {
         if (value == null) {
             return "unset";
         }
         if (value.isOmitted()) {
             return "omitted";
         }
-        return value.isNull() ? "null" : "value(" + value.getRequired() + ")";
+        if (value.isNull()) {
+            return "null";
+        }
+        PresenceProfile profile = value.getRequired();
+        return "value({nickname=" + describeArgumentValue(profile.getNickname())
+                + " color=" + describeArgumentValue(profile.getColor())
+                + " tags=" + profile.getTags()
+                + " address=" + describeArgumentValue(profile.getAddress()) + "})";
+    }
+
+    private static String describeArgumentValue(ArgumentValue<?> value) {
+        if (value == null) {
+            return "unset";
+        }
+        if (value.isOmitted()) {
+            return "omitted";
+        }
+        if (value.isNull()) {
+            return "null";
+        }
+        Object inner = value.getRequired();
+        if (inner instanceof Enum<?> enumValue) {
+            return "value(" + enumValue.name() + " " + enumValue.getDeclaringClass().getSimpleName() + ")";
+        }
+        if (inner instanceof WriteOnlyAddressInput address) {
+            return "value({" + address.cityState() + " zip=" + address.getZip() + "})";
+        }
+        return "value(" + inner + ")";
     }
 
     private static String className(Object value) {
