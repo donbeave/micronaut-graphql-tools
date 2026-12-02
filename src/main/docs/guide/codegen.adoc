@@ -369,6 +369,24 @@ The shapes side by side:
 | A builder that starts omitted: `limit(2)`, `limit(null)` and `limitInput(InputValue.omitted())`.
 |===
 
+=== Strict MapStruct mappings
+
+The example uses `APOLLO_LEGACY` with `modelPackage` set to `example.model`. This operation and fragment generate `SelectedBookQuery.Book` and its `fragments()` accessor:
+
+[source,graphql]
+----
+query SelectedBook { book { title ...BookDetails } }
+
+fragment BookDetails on Book { title }
+----
+
+If your MapStruct mapper uses `unmappedSourcePolicy = ReportingPolicy.ERROR`, every `APOLLO_LEGACY` result record has a `__typename` source property. A record for a selection that spreads a fragment also has a `fragments` property. MapStruct does not inspect a Java expression to learn which source properties it reads, so it can report `fragments` as unmapped even when the expression reads a fragment accessor. Apply this mapper-side recipe to `APOLLO_LEGACY` result records. Ignore these source properties on the mapping method. Keep `unmappedTargetPolicy = ReportingPolicy.ERROR` to check that every DTO property has a mapping. No generator option is needed.
+
+[source,java]
+----
+include::{samples}/client-layouts/styles/snippets/BookMapper.java[tags=book-mapper]
+----
+
 The page <<fromGeneratedClient,Migrating from a generated-types client>> maps the concepts of such a client to these shapes, shows one test in both styles with a Java, a Kotlin and a Groovy tab, and lists the known gaps of the legacy style.
 
 It combines with `generateInterface`, `scalarWireForms`, `typeMappings` and `nullableAnnotation`.
