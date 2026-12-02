@@ -1,4 +1,4 @@
-query ($date: MappedDate!, $dateTime: MappedDateTime!, $month: MappedMonth, $json: MappedJSON!) {
+query ($date: MappedDate!, $dateTime: MappedDateTime!, $month: MappedMonth = "2027-01", $json: MappedJSON!) {
   echoMappedDate(date: "2026-12-24")
   echoMappedDates(dates: ["2026-12-24", "2027-01-01"])
   echoMappedDateTime(value: "2026-12-24T10:15:30Z")

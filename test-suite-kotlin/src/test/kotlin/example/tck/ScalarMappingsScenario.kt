@@ -165,12 +165,14 @@ class ScalarMappingsQueries {
 
     fun echoAnyMappedJson(@Nullable data: Any?): Any? = data
 
-    fun describeMapped(period: MappedPeriod): String =
-        "from=${period.from} (${period.from.javaClass.simpleName}) " +
+    fun describeMapped(period: MappedPeriod): String {
+        val meta = period.meta as Map<*, *>
+        return "from=${period.from} (${period.from.javaClass.simpleName}) " +
             "until=${period.until} (${period.until?.javaClass?.simpleName}) " +
             "month=${period.month} (${period.month?.javaClass?.simpleName}) " +
-            "meta.source=${period.meta?.get("source")} weight=${period.meta?.get("weight")} " +
+            "meta=[source:${meta["source"]}, weight:${meta["weight"]}] " +
             "days=${period.days} (${period.days?.firstOrNull()?.javaClass?.simpleName})"
+    }
 
     fun attributes(): LinkedHashMap<String, Any> = LinkedHashMap(mapOf("size" to "XL"))
 
@@ -209,8 +211,8 @@ data class MappedEvent(
     val date: LocalDate,
     val createdAt: LocalDateTime,
     val month: YearMonth,
-    val data: Any,
-    val rawData: Any,
+    val data: Map<String, Any?>,
+    val rawData: String,
     val dates: List<LocalDate>
 )
 
@@ -219,7 +221,7 @@ data class MappedPeriod(
     val from: LocalDate,
     val until: LocalDateTime?,
     val month: YearMonth?,
-    val meta: Map<String, Any?>?,
+    val meta: Any?,
     val days: List<LocalDate>?
 )
 

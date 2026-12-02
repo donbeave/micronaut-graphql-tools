@@ -1,6 +1,7 @@
 scalar Date
+scalar Stamp
 
 extend type Query {
   renamedDate(date: Date!): Date!
-  renamedInstant(value: Instant!): Instant!
+  renamedInstant(value: Stamp!): Stamp!
 }

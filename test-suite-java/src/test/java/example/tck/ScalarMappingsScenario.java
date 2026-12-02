@@ -193,10 +193,11 @@ public final class ScalarMappingsScenario {
         }
 
         public String describeMapped(MappedPeriod period) {
+            Map<?, ?> meta = (Map<?, ?>) period.meta();
             return "from=" + period.from() + " (" + period.from().getClass().getSimpleName() + ") until=" + period.until()
                     + " (" + period.until().getClass().getSimpleName() + ") month=" + period.month() + " ("
-                    + period.month().getClass().getSimpleName() + ") meta.source=" + period.meta().get("source")
-                    + " weight=" + period.meta().get("weight") + " days=" + period.days()
+                    + period.month().getClass().getSimpleName() + ") meta=[source:" + meta.get("source")
+                    + ", weight:" + meta.get("weight") + "] days=" + period.days()
                     + " (" + period.days().get(0).getClass().getSimpleName() + ")";
         }
 
@@ -279,12 +280,12 @@ public final class ScalarMappingsScenario {
     }
 
     @GraphQLType
-    public record MappedEvent(LocalDate date, LocalDateTime createdAt, YearMonth month, Object data, Object rawData,
+    public record MappedEvent(LocalDate date, LocalDateTime createdAt, YearMonth month, Map<String, Object> data, String rawData,
                               List<LocalDate> dates) {
     }
 
     @GraphQLInput
-    public record MappedPeriod(LocalDate from, LocalDateTime until, YearMonth month, Map<String, Object> meta,
+    public record MappedPeriod(LocalDate from, LocalDateTime until, YearMonth month, Object meta,
                                List<LocalDate> days) {
     }
 

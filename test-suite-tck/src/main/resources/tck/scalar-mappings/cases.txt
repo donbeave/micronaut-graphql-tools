@@ -9,5 +9,6 @@ json-bean
 float-measurement
 float-root-values
 float-input-values
+invalid-date-literal
 invalid-date-variable
 invalid-positive-int

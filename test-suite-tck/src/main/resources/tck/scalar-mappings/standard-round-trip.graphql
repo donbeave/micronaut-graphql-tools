@@ -1,4 +1,4 @@
-query ($date: LocalDate!, $instant: Instant!, $json: JSON, $month: YearMonth, $duration: Duration!) {
+query ($date: LocalDate!, $instant: Instant!, $json: JSON, $month: YearMonth = "2027-01", $duration: Duration!) {
   event { day at payload }
   echoDate(date: "2026-12-24")
   echoDates(dates: ["2026-12-24", "2027-01-01"])

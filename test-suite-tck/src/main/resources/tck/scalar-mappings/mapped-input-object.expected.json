@@ -1,5 +1,5 @@
 {
   "data": {
-    "describeMapped": "from=2026-12-24 (LocalDate) until=2026-12-24T10:15:30 (LocalDateTime) month=2026-12 (YearMonth) meta.source=test weight=2 days=[2026-12-24, 2027-01-01] (LocalDate)"
+    "describeMapped": "from=2026-12-24 (LocalDate) until=2026-12-24T10:15:30 (LocalDateTime) month=2026-12 (YearMonth) meta=[source:test, weight:2] days=[2026-12-24, 2027-01-01] (LocalDate)"
   }
 }

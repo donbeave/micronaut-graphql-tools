@@ -174,9 +174,10 @@ class ScalarMappingsQueries {
     Object echoAnyMappedJson(@Nullable Object data) { data }
 
     String describeMapped(MappedPeriod period) {
+        Map<String, Object> meta = (Map<String, Object>) period.meta
         "from=${period.from} (${period.from.class.simpleName}) until=${period.until} (${period.until?.class?.simpleName}) " +
-                "month=${period.month} (${period.month?.class?.simpleName}) meta.source=${period.meta?.get('source')} " +
-                "weight=${period.meta?.get('weight')} days=${period.days} (${period.days?.first()?.class?.simpleName})"
+                "month=${period.month} (${period.month?.class?.simpleName}) meta=${meta} " +
+                "days=${period.days} (${period.days?.first()?.class?.simpleName})"
     }
 
     LinkedHashMap<String, Object> attributes() { new LinkedHashMap<>([size: 'XL']) }
@@ -234,11 +235,11 @@ class MappedEvent {
     LocalDate date
     LocalDateTime createdAt
     YearMonth month
-    Object data
-    Object rawData
+    Map<String, Object> data
+    String rawData
     List<LocalDate> dates
 
-    MappedEvent(LocalDate date, LocalDateTime createdAt, YearMonth month, Object data, Object rawData, List<LocalDate> dates) {
+    MappedEvent(LocalDate date, LocalDateTime createdAt, YearMonth month, Map<String, Object> data, String rawData, List<LocalDate> dates) {
         this.date = date
         this.createdAt = createdAt
         this.month = month
@@ -254,7 +255,7 @@ class MappedPeriod {
     LocalDate from
     LocalDateTime until
     YearMonth month
-    Map<String, Object> meta
+    Object meta
     List<LocalDate> days
 }
 
