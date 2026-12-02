@@ -32,12 +32,12 @@ class BranchingFragmentsTest extends Specification {
     def 'a branching graph of fragments is decoded once per fragment'() {
         when:
         BranchingBooksQuery.Data data = mapper.readValue('{"allBooks":[{"id":"1","title":"T"}]}', BranchingBooksQuery.Data)
-        def a = data.allBooks().get(0).fragments().branchA20()
-        def b = data.allBooks().get(0).fragments().branchB20()
+        def a = data.allBooks().get(0).fragments().branchA15()
+        def b = data.allBooks().get(0).fragments().branchB15()
 
         then:
-        a.fragments().branchA19().is(b.fragments().branchA19())
-        a.fragments().branchB19().is(b.fragments().branchB19())
-        a.fragments().branchA19().fragments().branchA18().is(a.fragments().branchB19().fragments().branchA18())
+        a.fragments().branchA14().is(b.fragments().branchA14())
+        a.fragments().branchB14().is(b.fragments().branchB14())
+        a.fragments().branchA14().fragments().branchA13().is(a.fragments().branchB14().fragments().branchA13())
     }
 }

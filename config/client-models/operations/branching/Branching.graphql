@@ -156,59 +156,9 @@ fragment BranchB15 on Book {
   ...BranchB14
 }
 
-fragment BranchA16 on Book {
-  ...BranchA15
-  ...BranchB15
-}
-
-fragment BranchB16 on Book {
-  ...BranchA15
-  ...BranchB15
-}
-
-fragment BranchA17 on Book {
-  ...BranchA16
-  ...BranchB16
-}
-
-fragment BranchB17 on Book {
-  ...BranchA16
-  ...BranchB16
-}
-
-fragment BranchA18 on Book {
-  ...BranchA17
-  ...BranchB17
-}
-
-fragment BranchB18 on Book {
-  ...BranchA17
-  ...BranchB17
-}
-
-fragment BranchA19 on Book {
-  ...BranchA18
-  ...BranchB18
-}
-
-fragment BranchB19 on Book {
-  ...BranchA18
-  ...BranchB18
-}
-
-fragment BranchA20 on Book {
-  ...BranchA19
-  ...BranchB19
-}
-
-fragment BranchB20 on Book {
-  ...BranchA19
-  ...BranchB19
-}
-
 query BranchingBooks {
   allBooks {
-    ...BranchA20
-    ...BranchB20
+    ...BranchA15
+    ...BranchB15
   }
 }

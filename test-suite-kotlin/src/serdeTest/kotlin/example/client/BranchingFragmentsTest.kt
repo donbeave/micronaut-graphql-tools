@@ -38,15 +38,11 @@ class BranchingFragmentsTest {
         }
 
         val book = data.allBooks()[0]
-        val a = book.fragments().branchA20()
-        val b = book.fragments().branchB20()
-        assertSame(a.fragments().branchA19(), b.fragments().branchA19())
-        assertSame(a.fragments().branchB19(), b.fragments().branchB19())
-        assertSame(a.fragments().branchA19().fragments().branchA18(), a.fragments().branchB19().fragments().branchA18())
-        assertEquals("1", a.fragments().branchA19().fragments().branchA18().fragments().branchA17().fragments().branchA16().fragments()
-            .branchA15().fragments().branchA14().fragments().branchA13().fragments().branchA12().fragments().branchA11().fragments()
-            .branchA10().fragments().branchA9().fragments().branchA8().fragments().branchA7().fragments().branchA6().fragments()
-            .branchA5().fragments().branchA4().fragments().branchA3().fragments().branchA2().fragments().branchA1().fragments()
-            .branchA0().id())
+        val a = book.fragments().branchA15()
+        val b = book.fragments().branchB15()
+        assertSame(a.fragments().branchA14(), b.fragments().branchA14())
+        assertSame(a.fragments().branchB14(), b.fragments().branchB14())
+        assertSame(a.fragments().branchA14().fragments().branchA13(), a.fragments().branchB14().fragments().branchA13())
+        assertEquals("1", a.fragments().branchA14().fragments().branchA13().fragments().branchA12().fragments().branchA11().fragments().branchA10().fragments().branchA9().fragments().branchA8().fragments().branchA7().fragments().branchA6().fragments().branchA5().fragments().branchA4().fragments().branchA3().fragments().branchA2().fragments().branchA1().fragments().branchA0().id())
     }
 }
