@@ -20,8 +20,8 @@ import io.micronaut.context.ApplicationContext
 
 /**
  * The native smoke test of the client (#681): Spock cannot run in a native image, so this executable runs the scenarios of the
- * client tests of the `serdeTest` source set against the running native executable of the application, whose address is the
- * only argument. It exits with a non-zero status on the first failure.
+ * client tests of the `serdeTest` source set against the native application and a cookie response fixture.
+ * Their addresses are passed as arguments. It exits with a non-zero status on the first failure.
  */
 @CompileStatic
 class ClientSmoke {
@@ -35,7 +35,10 @@ class ClientSmoke {
                 'micronaut.server.host'               : address.host,
                 'micronaut.server.port'               : address.port,
                 'micronaut.http.services.example.urls': url,
-                'micronaut.http.services.generated.urls': url
+                'micronaut.http.services.generated.urls': url,
+                'micronaut.http.services.cookie-limits.urls': args[1],
+                'micronaut.graphql.tools.client.max-session-cookies': 2,
+                'micronaut.graphql.tools.client.max-session-cookie-bytes': 8
         ] as Map<String, Object>)
         try {
             int scenarios = context.getBean(SmokeScenarios).run()

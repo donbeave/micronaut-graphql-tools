@@ -218,6 +218,9 @@ final class Lowering {
                 }
             }
         }
+        if (options.generateInterface()) {
+            units.add(new Unit(options.packageName(), options.clientInterface(), "client interface", null));
+        }
         collisions();
         checkOptionEntries();
         return new Ir(enums, inputs, result.models(), result.abstractTypes(), scalars, List.of(), List.of(), result.operations(),
