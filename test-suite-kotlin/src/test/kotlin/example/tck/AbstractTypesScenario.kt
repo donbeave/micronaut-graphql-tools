@@ -86,6 +86,24 @@ data class AbstractTypesPlainUnknownError(val message: String = "unknown") : Abs
 @Introspected
 data class AbstractTypesShelfPayload(val error: AbstractTypesShelfError)
 
+interface AbstractTypesWrapper
+
+@GraphQLType
+interface AbstractTypesMarked : AbstractTypesWrapper {
+    val label: String
+}
+
+@GraphQLType
+interface AbstractTypesStamped : AbstractTypesWrapper {
+    val label: String
+}
+
+@Introspected
+@GraphQLType(AbstractTypesMarked::class)
+data class AbstractTypesMarkedAndStamped(
+    override val label: String = "exact",
+) : AbstractTypesMarked, AbstractTypesStamped
+
 // tag::mappings[]
 @Singleton
 @Requires(property = "tck.scenario", value = "abstract-types")
@@ -102,6 +120,8 @@ class AbstractTypesMappings : TckTypeMappings {
             .registerType("AbstractTypesPlainServerError", AbstractTypesPlainServerError::class.java)
             .registerType("AbstractTypesPlainAccessError", AbstractTypesPlainAccessError::class.java)
             .registerType("AbstractTypesShelfPayload", AbstractTypesShelfPayload::class.java)
+            .registerType("AbstractTypesMarked", AbstractTypesMarked::class.java)
+            .registerType("AbstractTypesStamped", AbstractTypesStamped::class.java)
     }
 }
 // end::mappings[]
@@ -130,4 +150,6 @@ class AbstractTypesQueries {
 
     fun abstractTypesShelfPayload(unknown: Boolean): AbstractTypesShelfPayload =
         AbstractTypesShelfPayload(if (unknown) AbstractTypesPlainUnknownError() else AbstractTypesPlainServerError())
+
+    fun abstractTypesChoice(): AbstractTypesWrapper = AbstractTypesMarkedAndStamped()
 }

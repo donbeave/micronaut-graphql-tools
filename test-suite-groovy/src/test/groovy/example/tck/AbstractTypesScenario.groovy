@@ -138,6 +138,29 @@ class AbstractTypesShelfPayload {
     }
 }
 
+@CompileStatic
+interface AbstractTypesWrapper {
+}
+
+@CompileStatic
+@GraphQLType
+interface AbstractTypesMarked extends AbstractTypesWrapper {
+    String getLabel()
+}
+
+@CompileStatic
+@GraphQLType
+interface AbstractTypesStamped extends AbstractTypesWrapper {
+    String getLabel()
+}
+
+@CompileStatic
+@Introspected
+@GraphQLType(AbstractTypesMarked)
+class AbstractTypesMarkedAndStamped implements AbstractTypesMarked, AbstractTypesStamped {
+    String getLabel() { 'exact' }
+}
+
 // tag::mappings[]
 @CompileStatic
 @Singleton
@@ -156,6 +179,8 @@ class AbstractTypesMappings implements TckTypeMappings {
                 .registerType('AbstractTypesPlainServerError', AbstractTypesPlainServerError)
                 .registerType('AbstractTypesPlainAccessError', AbstractTypesPlainAccessError)
                 .registerType('AbstractTypesShelfPayload', AbstractTypesShelfPayload)
+                .registerType('AbstractTypesMarked', AbstractTypesMarked)
+                .registerType('AbstractTypesStamped', AbstractTypesStamped)
     }
 }
 // end::mappings[]
@@ -192,5 +217,9 @@ class AbstractTypesQueries {
     AbstractTypesShelfPayload abstractTypesShelfPayload(boolean unknown) {
         return new AbstractTypesShelfPayload(
                 unknown ? new AbstractTypesPlainUnknownError() : new AbstractTypesPlainServerError())
+    }
+
+    AbstractTypesWrapper abstractTypesChoice() {
+        return new AbstractTypesMarkedAndStamped()
     }
 }

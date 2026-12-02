@@ -44,6 +44,16 @@ union AbstractTypesAuthorError = AbstractTypesServerError | AbstractTypesAccessE
 union AbstractTypesShelfError = AbstractTypesPlainServerError
 union AbstractTypesPlainAuthorError = AbstractTypesPlainServerError | AbstractTypesPlainAccessError
 
+union AbstractTypesChoice = AbstractTypesMarked | AbstractTypesStamped
+
+type AbstractTypesMarked {
+  label: String!
+}
+
+type AbstractTypesStamped {
+  label: String!
+}
+
 type AbstractTypesPlainServerError {
   code: AbstractTypesServerErrorCode!
   message: String!
@@ -65,4 +75,5 @@ extend type Query {
   abstractTypesAuthorError(access: Boolean!): AbstractTypesAuthorError
   abstractTypesPlainAuthorError(access: Boolean!): AbstractTypesPlainAuthorError
   abstractTypesShelfPayload(unknown: Boolean!): AbstractTypesShelfPayload
+  abstractTypesChoice: AbstractTypesChoice!
 }

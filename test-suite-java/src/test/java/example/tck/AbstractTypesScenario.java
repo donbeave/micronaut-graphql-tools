@@ -193,6 +193,28 @@ public final class AbstractTypesScenario {
         }
     }
 
+    public interface AbstractTypesWrapper {
+    }
+
+    @GraphQLType
+    public interface AbstractTypesMarked extends AbstractTypesWrapper {
+        String getLabel();
+    }
+
+    @GraphQLType
+    public interface AbstractTypesStamped extends AbstractTypesWrapper {
+        String getLabel();
+    }
+
+    @GraphQLType(AbstractTypesMarked.class)
+    @Introspected
+    public static final class AbstractTypesMarkedAndStamped
+            implements AbstractTypesMarked, AbstractTypesStamped {
+        public String getLabel() {
+            return "exact";
+        }
+    }
+
 // tag::mappings[]
     @Singleton
     @Requires(property = "tck.scenario", value = "abstract-types")
@@ -209,7 +231,9 @@ public final class AbstractTypesScenario {
                     .registerType("AbstractTypesAccessErrorCode", AbstractTypesAccessErrorCode.class)
                     .registerType("AbstractTypesPlainServerError", AbstractTypesPlainServerError.class)
                     .registerType("AbstractTypesPlainAccessError", AbstractTypesPlainAccessError.class)
-                    .registerType("AbstractTypesShelfPayload", AbstractTypesShelfPayload.class);
+                    .registerType("AbstractTypesShelfPayload", AbstractTypesShelfPayload.class)
+                    .registerType("AbstractTypesMarked", AbstractTypesMarked.class)
+                    .registerType("AbstractTypesStamped", AbstractTypesStamped.class);
         }
     }
 // end::mappings[]
@@ -248,6 +272,10 @@ public final class AbstractTypesScenario {
             return new AbstractTypesShelfPayload(unknown
                     ? new AbstractTypesPlainUnknownError()
                     : new AbstractTypesPlainServerError());
+        }
+
+        public AbstractTypesWrapper abstractTypesChoice() {
+            return new AbstractTypesMarkedAndStamped();
         }
     }
 
