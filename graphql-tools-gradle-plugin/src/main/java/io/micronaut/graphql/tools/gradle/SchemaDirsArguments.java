@@ -17,6 +17,8 @@ package io.micronaut.graphql.tools.gradle;
 
 import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.provider.Property;
+import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.PathSensitive;
@@ -26,10 +28,28 @@ import org.gradle.process.CommandLineArgumentProvider;
 import java.util.List;
 
 /**
- * The {@code -A} options of the compile-time processor for {@code javac}: the schema directories, which are an input of the
- * compile task so that a schema edit reruns it, and the module directory.
+ * The options of the compile-time processor for one compiler: the schema directories and the module directory. Only the content of
+ * the schema directories (by relative path) and the style of the argument are inputs of the compile task. The directories themselves are
+ * absolute in the arguments, which are not inputs, so the cache key of the task is the same in every checkout directory and a schema
+ * edit reruns it.
  */
 public abstract class SchemaDirsArguments implements CommandLineArgumentProvider {
+
+    /** How the compiler takes an option. */
+    public enum Style {
+        /** {@code -Akey=value}, for javac and kapt. */
+        ANNOTATION_PROCESSOR("-A"),
+        /** {@code -Dkey=value}, a system property of the forked Groovy compiler. */
+        SYSTEM_PROPERTY("-D"),
+        /** {@code key=value}, for KSP. */
+        PLAIN("");
+
+        private final String prefix;
+
+        Style(String prefix) {
+            this.prefix = prefix;
+        }
+    }
 
     /**
      * The schema directories.
@@ -48,10 +68,19 @@ public abstract class SchemaDirsArguments implements CommandLineArgumentProvider
     @Internal
     public abstract DirectoryProperty getModuleDir();
 
+    /**
+     * How the options are written.
+     *
+     * @return the style
+     */
+    @Input
+    public abstract Property<Style> getStyle();
+
     @Override
     public Iterable<String> asArguments() {
+        String prefix = getStyle().get().prefix;
         return List.of(
-                "-A" + CompileTimeWiring.SCHEMA_DIRS + "=" + CompileTimeWiring.joined(getDirs().getFiles()),
-                "-A" + CompileTimeWiring.MODULE_DIR + "=" + getModuleDir().get().getAsFile().getAbsolutePath());
+                prefix + CompileTimeWiring.SCHEMA_DIRS + "=" + CompileTimeWiring.joined(getDirs().getFiles()),
+                prefix + CompileTimeWiring.MODULE_DIR + "=" + getModuleDir().get().getAsFile().getAbsolutePath());
     }
 }

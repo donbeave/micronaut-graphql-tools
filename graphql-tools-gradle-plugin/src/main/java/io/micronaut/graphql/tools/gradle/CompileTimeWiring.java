@@ -26,6 +26,9 @@ import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Collection;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /**
@@ -45,51 +48,79 @@ final class CompileTimeWiring {
     }
 
     static void wire(Project project, GraphQLToolsExtension extension) {
-        project.afterEvaluate(evaluated -> {
-            FileCollection dirs = GraphQLToolsPlugin.effectiveSchemaDirs(evaluated, extension, extension.getCodegenSpecs().findByName(CodegenSpec.MAIN));
-            if (declares(evaluated, "annotationProcessor")) {
-                evaluated.getTasks().matching(task -> task.getName().equals("compileJava")).configureEach(task -> {
-                    SchemaDirsArguments arguments = evaluated.getObjects().newInstance(SchemaDirsArguments.class);
-                    arguments.getDirs().from(dirs);
-                    arguments.getModuleDir().set(evaluated.getLayout().getProjectDirectory());
-                    ((JavaCompile) task).getOptions().getCompilerArgumentProviders().add(arguments);
-                });
+        FileCollection dirs = project.files((Callable<FileCollection>) () ->
+                GraphQLToolsPlugin.effectiveSchemaDirs(project, extension, extension.getCodegenSpecs().findByName(CodegenSpec.MAIN)));
+        whenDeclared(project, "annotationProcessor", () ->
+                project.getTasks().withType(JavaCompile.class).matching(task -> task.getName().equals("compileJava")).configureEach(task ->
+                        task.getOptions().getCompilerArgumentProviders().add(arguments(project, dirs, SchemaDirsArguments.Style.ANNOTATION_PROCESSOR))));
+        whenDeclared(project, "compileOnly", () ->
+                project.getTasks().withType(GroovyCompile.class).matching(task -> task.getName().equals("compileGroovy")).configureEach(task ->
+                        task.getOptions().getForkOptions().getJvmArgumentProviders().add(arguments(project, dirs, SchemaDirsArguments.Style.SYSTEM_PROPERTY))));
+        whenDeclared(project, "ksp", () -> project.getPluginManager().withPlugin("com.google.devtools.ksp", plugin -> {
+            Object ksp = project.getExtensions().findByName("ksp");
+            if (ksp == null) {
+                return;
             }
-            if (declares(evaluated, "compileOnly")) {
-                evaluated.getTasks().withType(GroovyCompile.class).matching(task -> task.getName().equals("compileGroovy")).configureEach(task -> {
-                    task.getOptions().getForkOptions().getJvmArgs().add("-D" + SCHEMA_DIRS + "=" + joined(dirs.getFiles()));
-                    task.getOptions().getForkOptions().getJvmArgs().add("-D" + MODULE_DIR + "=" + evaluated.getProjectDir().getAbsolutePath());
-                    track(task, dirs);
-                });
+            try {
+                invoke(ksp, "arg", arguments(project, dirs, SchemaDirsArguments.Style.PLAIN));
+            } catch (IllegalStateException e) {
+                invoke(ksp, "arg", SCHEMA_DIRS, joined(dirs.getFiles()));
+                invoke(ksp, "arg", MODULE_DIR, project.getProjectDir().getAbsolutePath());
+                project.getTasks().matching(task -> task.getName().startsWith("ksp") && task.getName().endsWith("Kotlin"))
+                        .configureEach(task -> track(task, dirs));
             }
-            if (declares(evaluated, "ksp")) {
-                Object ksp = evaluated.getExtensions().findByName("ksp");
-                if (ksp != null) {
-                    invoke(ksp, "arg", SCHEMA_DIRS, joined(dirs.getFiles()));
-                    invoke(ksp, "arg", MODULE_DIR, evaluated.getProjectDir().getAbsolutePath());
-                    evaluated.getTasks().matching(task -> task.getName().startsWith("ksp") && task.getName().endsWith("Kotlin"))
-                            .configureEach(task -> track(task, dirs));
-                }
+        }));
+        whenDeclared(project, "kapt", () -> project.getPluginManager().withPlugin("org.jetbrains.kotlin.kapt", plugin ->
+                project.getTasks().matching(task -> task.getName().equals("kaptKotlin") || task.getName().equals("kaptGenerateStubsKotlin"))
+                        .configureEach(task -> {
+                            SchemaDirsArguments arguments = arguments(project, dirs, SchemaDirsArguments.Style.ANNOTATION_PROCESSOR);
+                            if (!addOptionProvider(task, arguments)) {
+                                Object kapt = project.getExtensions().findByName("kapt");
+                                if (kapt != null) {
+                                    arguments(kapt, SCHEMA_DIRS, joined(dirs.getFiles()));
+                                    arguments(kapt, MODULE_DIR, project.getProjectDir().getAbsolutePath());
+                                }
+                                track(task, dirs);
+                            }
+                        })));
+    }
+
+    private static SchemaDirsArguments arguments(Project project, FileCollection dirs, SchemaDirsArguments.Style style) {
+        SchemaDirsArguments arguments = project.getObjects().newInstance(SchemaDirsArguments.class);
+        arguments.getDirs().from(dirs);
+        arguments.getModuleDir().set(project.getLayout().getProjectDirectory());
+        arguments.getStyle().set(style);
+        return arguments;
+    }
+
+    private static boolean addOptionProvider(org.gradle.api.Task task, SchemaDirsArguments arguments) {
+        try {
+            Object providers = task.getClass().getMethod("getAnnotationProcessorOptionProviders").invoke(task);
+            if (providers instanceof List<?>) {
+                @SuppressWarnings("unchecked")
+                List<Object> list = (List<Object>) providers;
+                list.add(List.of(arguments));
+                return true;
             }
-            if (declares(evaluated, "kapt")) {
-                Object kapt = evaluated.getExtensions().findByName("kapt");
-                if (kapt != null) {
-                    arguments(kapt, SCHEMA_DIRS, joined(dirs.getFiles()));
-                    arguments(kapt, MODULE_DIR, evaluated.getProjectDir().getAbsolutePath());
-                    evaluated.getTasks().matching(task -> task.getName().equals("kaptKotlin") || task.getName().equals("kaptGenerateStubsKotlin"))
-                            .configureEach(task -> track(task, dirs));
-                }
-            }
-        });
+        } catch (ReflectiveOperationException e) {
+            // the task has no such list in this version of the Kotlin plugin
+        }
+        return false;
+    }
+
+    /** Runs the action once, when a dependency on the processor is declared in the configuration, whenever that happens. */
+    private static void whenDeclared(Project project, String configuration, Runnable action) {
+        AtomicBoolean done = new AtomicBoolean();
+        project.getConfigurations().matching(candidate -> candidate.getName().equals(configuration)).configureEach(found ->
+                found.getAllDependencies().configureEach(dependency -> {
+                    if (PROCESSOR.equals(dependency.getName()) && done.compareAndSet(false, true)) {
+                        action.run();
+                    }
+                }));
     }
 
     static String joined(Collection<File> files) {
         return files.stream().map(File::getAbsolutePath).collect(Collectors.joining(File.pathSeparator));
-    }
-
-    private static boolean declares(Project project, String configuration) {
-        var found = project.getConfigurations().findByName(configuration);
-        return found != null && found.getAllDependencies().stream().anyMatch(dependency -> PROCESSOR.equals(dependency.getName()));
     }
 
     private static void track(org.gradle.api.Task task, FileCollection dirs) {
