@@ -56,6 +56,18 @@ type Note @open {
   text: String!
 }
 
+"An open interface type that itself implements the sealed Node."
+interface Labelled implements Node {
+  id: ID!
+  label: String!
+}
+
+"A tag is a hand-written class that implements both the open interface and the sealed one."
+type Tag implements Labelled & Node @open {
+  id: ID!
+  label: String!
+}
+
 union SearchResult = Book | Author
 
 union Citation = Book | Review
@@ -88,6 +100,7 @@ type Query {
   citations: [Citation!]!
   shelf(id: ID!): Shelf
   notes: [Note!]!
+  tags: [Labelled!]!
   started: Instant!
 }
 
