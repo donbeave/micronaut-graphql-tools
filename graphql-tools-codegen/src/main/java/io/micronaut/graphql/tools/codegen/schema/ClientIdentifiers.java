@@ -20,9 +20,8 @@ import io.micronaut.graphql.tools.codegen.Language;
 import java.util.Locale;
 
 /**
- * The name conversions of generated client code are the same in every style. {@link #of(String)} makes variable names valid Java
- * identifiers, so the wire name stays the name of the schema or of the document. {@link #operationMethodName(String)} keeps the
- * operation-derived method name for validation before the interface is emitted.
+ * The name conversions of generated client code are the same in every style. {@link #of(String)} makes names valid Java identifiers,
+ * so the wire name stays the name of the schema or of the document.
  */
 public final class ClientIdentifiers {
 
@@ -36,10 +35,7 @@ public final class ClientIdentifiers {
      * @return the name itself when it needs no change, else the escaped name
      */
     public static String of(String name) {
-        String lowered = name;
-        if (!name.isEmpty() && Character.isUpperCase(name.charAt(0))) {
-            lowered = name.substring(0, 1).toLowerCase(Locale.ROOT) + name.substring(1);
-        }
+        String lowered = operationMethodName(name);
         return ReservedNames.languageOf(Language.JAVA, lowered) != null ? lowered + "_" : lowered;
     }
 
@@ -49,7 +45,7 @@ public final class ClientIdentifiers {
      * @param operation the operation name
      * @return the operation name with its first character in lower case
      */
-    public static String operationMethodName(String operation) {
+    static String operationMethodName(String operation) {
         return !operation.isEmpty() && Character.isUpperCase(operation.charAt(0))
                 ? operation.substring(0, 1).toLowerCase(Locale.ROOT) + operation.substring(1)
                 : operation;
