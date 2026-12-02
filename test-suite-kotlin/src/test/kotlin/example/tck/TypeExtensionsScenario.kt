@@ -16,6 +16,7 @@
 package example.tck
 
 import graphql.schema.DataFetchingEnvironment
+import graphql.schema.GraphQLNamedType
 import io.micronaut.context.annotation.Requires
 import io.micronaut.graphql.tools.annotation.GraphQLField
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
@@ -30,7 +31,10 @@ class ExtensionBook {
     val pages: Int = 120
 
     @GraphQLField
-    fun environment(environment: DataFetchingEnvironment): String = "${environment.parentType.name}.${environment.field.name}"
+    fun environment(environment: DataFetchingEnvironment): String {
+        val parentType = environment.parentType as GraphQLNamedType
+        return "${parentType.name}.${environment.field.name}"
+    }
 }
 
 @Singleton
