@@ -15,8 +15,6 @@
  */
 package io.micronaut.graphql.tools.binding.internal.client.method;
 
-import graphql.language.Argument;
-import graphql.language.BooleanValue;
 import graphql.language.Directive;
 import graphql.language.Field;
 import graphql.language.FragmentDefinition;
@@ -61,27 +59,47 @@ final class ClientSelections {
         this.fragments = fragments;
     }
 
-    /**
-     * @param sets   the selection sets that select on the type, one per field of the same response key
-     * @param parent the type that they select on
-     * @return the fields of the selection
-     */
     Branches collect(List<SelectionSet> sets, GraphQLType parent) {
         Set<String> all = possibleTypes(parent);
         Branches branches = new Branches(all);
+        Presence always = Presence.always();
+        List<Presence> owners = List.of(always);
         for (SelectionSet set : sets) {
-            walk(set, parent, null, all, false, new HashSet<>(), branches);
+            walk(set, parent, null, all, always, owners, true, new HashSet<>(), branches);
         }
         return branches;
     }
 
-    private void walk(SelectionSet set, GraphQLType scope, @Nullable Set<String> applicable, Set<String> all, boolean conditional,
-                      Set<String> spreading, Branches out) {
+    Branches collectNested(List<SelectedField> parents, GraphQLType parent) {
+        Set<String> all = possibleTypes(parent);
+        Branches branches = new Branches(all);
+        List<Presence> owners = parents.stream().map(SelectedField::presence).filter(it -> !it.never()).distinct().toList();
+        if (owners.isEmpty()) {
+            return branches;
+        }
+        for (SelectedField selected : parents) {
+            if (selected.presence().never() || selected.field().getSelectionSet() == null) {
+                continue;
+            }
+            walk(selected.field().getSelectionSet(), parent, null, all, selected.presence(), owners, false, new HashSet<>(), branches);
+        }
+        return branches;
+    }
+
+    private void walk(SelectionSet set, GraphQLType scope, @Nullable Set<String> applicable, Set<String> all, Presence inherited,
+                      List<Presence> owners, boolean preserveNever, Set<String> spreading, Branches out) {
+        if (!preserveNever && inherited.never()) {
+            return;
+        }
         for (Selection<?> selection : set.getSelections()) {
             if (selection instanceof Field field) {
+                Presence presence = withDirectives(inherited, field.getDirectives());
+                if (!preserveNever && presence.never()) {
+                    continue;
+                }
                 SelectedField selected = new SelectedField(field, scope instanceof GraphQLFieldsContainer container ? container : null,
-                        conditional || conditional(field.getDirectives()));
-                if (applicable == null) {
+                        presence, owners);
+                if (applicable == null || (ClientTypenames.TYPENAME.equals(field.getName()) && field.getAlias() == null)) {
                     out.common.computeIfAbsent(field.getResultKey(), key -> new ArrayList<>()).add(selected);
                 } else {
                     for (String type : applicable) {
@@ -93,18 +111,22 @@ final class ClientSelections {
                 GraphQLType type = inline.getTypeCondition() == null ? scope : schema.getType(inline.getTypeCondition().getName());
                 if (type != null) {
                     walk(inline.getSelectionSet(), type, narrow(applicable, type, all), all,
-                            conditional || conditional(inline.getDirectives()), spreading, out);
+                            withDirectives(inherited, inline.getDirectives()), owners, preserveNever, spreading, out);
                 }
             } else if (selection instanceof FragmentSpread spread && spreading.add(spread.getName())) {
                 FragmentDefinition definition = fragments.get(spread.getName());
                 GraphQLType type = definition == null ? null : schema.getType(definition.getTypeCondition().getName());
                 if (type != null) {
                     walk(definition.getSelectionSet(), type, narrow(applicable, type, all), all,
-                            conditional || conditional(spread.getDirectives()), spreading, out);
+                            withDirectives(inherited, spread.getDirectives()), owners, preserveNever, spreading, out);
                 }
                 spreading.remove(spread.getName());
             }
         }
+    }
+
+    private static Presence withDirectives(Presence inherited, List<Directive> directives) {
+        return inherited.never() || directives.isEmpty() ? inherited : inherited.and(Presence.fromDirectives(directives));
     }
 
     // the object types that a fragment on the type applies to, null when it applies to every possible type
@@ -153,32 +175,7 @@ final class ClientSelections {
         return names;
     }
 
-    // a field that a directive may leave out of the response
-    private static boolean conditional(List<Directive> directives) {
-        for (Directive directive : directives) {
-            boolean include = directive.getName().equals("include");
-            if (!include && !directive.getName().equals("skip")) {
-                continue;
-            }
-            Argument argument = directive.getArgument("if");
-            if (argument == null || !(argument.getValue() instanceof BooleanValue value)) {
-                return true;
-            }
-            if (value.isValue() != include) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * One occurrence of a field in a selection.
-     *
-     * @param field       the field node
-     * @param scope       the type that declares the field, null when it has none ({@code __typename} of a union)
-     * @param conditional whether a {@code @skip} or {@code @include} on the field or on a fragment around it may leave it out
-     */
-    record SelectedField(Field field, @Nullable GraphQLFieldsContainer scope, boolean conditional) {
+    record SelectedField(Field field, @Nullable GraphQLFieldsContainer scope, Presence presence, List<Presence> ownerPresence) {
     }
 
     /**
