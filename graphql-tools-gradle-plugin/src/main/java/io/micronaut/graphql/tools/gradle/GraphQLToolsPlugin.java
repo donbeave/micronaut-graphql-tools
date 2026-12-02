@@ -157,8 +157,12 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         project.getConfigurations().named(DEPENDENCY_CLASSPATH_CONFIGURATION, c -> {
             c.extendsFrom(project.getConfigurations().getByName(JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME),
                     project.getConfigurations().getByName(JavaPlugin.COMPILE_ONLY_CONFIGURATION_NAME));
+            // The attributes of compileClasspath include the JVM version, which comes from the Java toolchain: reading a value now would
+            // finalize the toolchain while the build is still configuring, so each value is read when the configuration resolves.
             for (Attribute attribute : compile.getAttributes().keySet()) {
-                c.getAttributes().attribute(attribute, compile.getAttributes().getAttribute(attribute));
+                if (!Usage.USAGE_ATTRIBUTE.equals(attribute) && !LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE.equals(attribute)) {
+                    c.getAttributes().attributeProvider(attribute, project.provider(() -> compile.getAttributes().getAttribute(attribute)));
+                }
             }
             c.getAttributes().attribute(Usage.USAGE_ATTRIBUTE, project.getObjects().named(Usage.class, Usage.JAVA_RUNTIME));
             c.getAttributes().attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
