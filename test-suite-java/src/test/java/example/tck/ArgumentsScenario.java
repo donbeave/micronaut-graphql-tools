@@ -401,6 +401,7 @@ public final class ArgumentsScenario {
         public String getLabel() { return label; }
         public int getSize() { return size; }
         public String getNote() { return note; }
+        public ArgumentValue<String> getTag() { return tag; }
         public void setNote(String note) { this.note = note; }
 
         public String describe() {

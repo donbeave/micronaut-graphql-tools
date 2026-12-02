@@ -162,7 +162,7 @@ class WeightInput {
 }
 
 @GraphQLInput
-class MixedInput(val label: String, val size: Int, private val tag: ArgumentValue<String>) {
+class MixedInput(val label: String, val size: Int, val tag: ArgumentValue<String>) {
     var note: String? = null
 
     fun describe(): String = "${label} ${size} note=${note} tag=${describeArgumentValue(tag)}"

@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "Variable 'level' has an invalid value: Invalid input for enum 'Level'. Unknown value 'EXTREME'",
+      "message": "Variable 'level' has an invalid value: Invalid input for enum 'Level'. No value found for name 'EXTREME'",
       "locations": [
         {
           "line": 1,
