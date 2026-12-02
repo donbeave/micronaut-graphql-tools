@@ -85,6 +85,9 @@ import java.util.TreeMap;
  */
 final class ClientLowering {
 
+    private static final Set<String> OBJECT_METHOD_SIGNATURES = Set.of("equals(java.lang.Object)", "hashCode()", "toString()",
+            "getClass()", "notify()", "notifyAll()", "wait()", "wait(long)", "wait(long,int)");
+
     private static final String SKIP = "skip";
     private static final String INCLUDE = "include";
     private static final String SCHEMA_FIELD = "__schema";
@@ -168,12 +171,78 @@ final class ClientLowering {
         // an operation that failed does not stop the checks of the others: the IR is dropped when a diagnostic is an error
         assembled.forEach((operation, one) -> one.fragments().forEach(canonical::putIfAbsent));
         assembled.forEach(this::operation);
+        checkInterfaceMethods();
         closeInputs();
         return result();
     }
 
     private Result result() {
         return new Result(operations, new ArrayList<>(fragmentNodes.values()), models, abstractTypes, reached);
+    }
+
+    private void checkInterfaceMethods() {
+        if (!options.generateInterface()) {
+            return;
+        }
+        Map<String, OperationDocument> methods = new HashMap<>();
+        for (OperationDocument operation : operations) {
+            String operationName = operation.names().sdlName();
+            String methodName = ClientIdentifiers.operationMethodName(operationName);
+            String keyword = ReservedNames.languageOf(Language.JAVA, methodName);
+            if (keyword != null) {
+                diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.RESERVED_NAME,
+                        "The operation '" + operationName + "' cannot generate the client method '" + methodName + "': it is a "
+                                + keyword + " keyword.", null, operation.origin()));
+            }
+            String signature = methodName + "(" + String.join(",", operation.variables().stream()
+                    .map(this::interfaceParameterType).toList()) + ")";
+            if (OBJECT_METHOD_SIGNATURES.contains(signature)) {
+                diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.OBJECT_METHOD_NAME,
+                        "The operation '" + operationName + "' generates the client method '" + signature
+                                + "', which conflicts with a method of java.lang.Object.", null, operation.origin()));
+            }
+            OperationDocument first = methods.putIfAbsent(methodName, operation);
+            if (first != null) {
+                diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.CLIENT_NAME_COLLISION,
+                        "The operations '" + first.names().sdlName() + "' and '" + operationName
+                                + "' both generate the client method '" + methodName + "'. Rename one of the operations.", null,
+                        operation.origin()));
+            }
+        }
+    }
+
+    private String interfaceParameterType(Variable variable) {
+        if (variable.presence() != Presence.REQUIRED) {
+            return "io.micronaut.graphql.tools.client.InputValue";
+        }
+        TypeRef type = variable.type();
+        if (type instanceof TypeRef.ListOf) {
+            return "java.util.List";
+        }
+        if (type instanceof TypeRef.Builtin builtin) {
+            return switch (builtin.scalar()) {
+                case ID, STRING -> "java.lang.String";
+                case INT -> "int";
+                case FLOAT -> "double";
+                case BOOLEAN -> "boolean";
+            };
+        }
+        if (type instanceof TypeRef.Mapped mapped) {
+            return javaTypeName(mapped.className());
+        }
+        return ((TypeRef.Reference) type).target().qualifiedName();
+    }
+
+    private static String javaTypeName(String name) {
+        return switch (name) {
+            case "Object" -> "java.lang.Object";
+            case "String" -> "java.lang.String";
+            case "Integer" -> "java.lang.Integer";
+            case "Long" -> "java.lang.Long";
+            case "Double" -> "java.lang.Double";
+            case "Boolean" -> "java.lang.Boolean";
+            default -> name;
+        };
     }
 
     // ----- operations
