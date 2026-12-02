@@ -33,7 +33,6 @@ import spock.lang.AutoCleanup
 import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.Unroll
-import spock.util.concurrent.PollingConditions
 
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
@@ -50,11 +49,6 @@ class GraphQLWebSocketClientSpec extends Specification {
     ]).applicationContext
 
     @Shared Clients clients = context.getBean(Clients)
-    PollingConditions eventually = new PollingConditions(timeout: 5)
-
-    def setup() {
-        StubSocket.reset()
-    }
 
     private static GraphQLRequest<Tick> ticks(Map variables = [:]) {
         GraphQLRequest.builder(Tick).document('subscription Ticks($count: Int, $end: String) { ticks }').operationName('Ticks').variables(variables).build()
@@ -64,38 +58,61 @@ class GraphQLWebSocketClientSpec extends Specification {
         Flux.from(publisher).collectList().block(Duration.ofSeconds(10))
     }
 
+    /** A connection payload that names the connection, so that the stub server records it apart from the others. */
+    private static Map payload(String label, Map more = [:]) {
+        [label: label] + more
+    }
+
+    private static String label() {
+        UUID.randomUUID().toString()
+    }
+
+    private static int closeCodeOf(String label) {
+        StubSocket.connection(label).closed.get(5, TimeUnit.SECONDS)
+    }
+
     void "each next message is a response and complete ends the stream"() {
+        given:
+        def label = label()
+
         when:
-        def results = collect(clients.stub.subscribe(ticks()))
+        def results = collect(clients.stub.subscribe(ticks(), payload(label)))
+        def connection = StubSocket.connection(label)
 
         then:
         results*.data() == [new Tick(1), new Tick(2), new Tick(3)]
         results.every { it.errors().isEmpty() && it.hasData() }
-        StubSocket.RECEIVED[0] == '{"type":"connection_init"}'
-        StubSocket.RECEIVED[1].startsWith('{"id":"1","type":"subscribe","payload":{"query":"subscription Ticks')
-        StubSocket.RECEIVED[1].contains('"operationName":"Ticks"')
+        connection.received[0] == '{"type":"connection_init","payload":{"label":"' + label + '"}}'
+        connection.received[1].startsWith('{"id":"1","type":"subscribe","payload":{"query":"subscription Ticks')
+        connection.received[1].contains('"operationName":"Ticks"')
     }
 
     void "the payload bean is sent in connection_init"() {
+        given:
+        def label = label()
+
         when:
-        def results = collect(clients.stub.subscribe(ticks(), new TickPayload('ok', 'secret')))
+        def results = collect(clients.stub.subscribe(ticks(), new TickPayload('ok', 'secret', label)))
 
         then:
         results.size() == 3
-        StubSocket.INITS == [[mode: 'ok', token: 'secret']]
+        StubSocket.connection(label).init == [mode: 'ok', token: 'secret', label: label]
     }
 
     void "a map is a connection payload too"() {
+        given:
+        def label = label()
+
         when:
-        collect(clients.stub.subscribe(ticks(), [mode: 'ok', n: 2]))
+        collect(clients.stub.subscribe(ticks(), payload(label, [mode: 'ok', n: 2])))
 
         then:
-        StubSocket.INITS[0] == [mode: 'ok', n: 2]
+        StubSocket.connection(label).init == [label: label, mode: 'ok', n: 2]
     }
 
     void "a rejection with the close code 4403 is a GraphQLConnectionRejectedException"() {
         when:
-        collect(clients.stub.subscribe(ticks(), [mode: 'reject']))
+        collect(clients.stub.subscribe(ticks(), payload(label(), [mode: 'reject'])))
 
         then:
         def e = thrown(GraphQLConnectionRejectedException)
@@ -105,21 +122,24 @@ class GraphQLWebSocketClientSpec extends Specification {
         !(e instanceof GraphQLTransportException)
     }
 
-    void "a missing connection_ack is a GraphQLConnectionTimeoutException and the client closes the connection"() {
+    void "a missing connection_ack is a GraphQLConnectionTimeoutException and the client closes the connection with 4408"() {
+        given:
+        def label = label()
+
         when:
-        collect(clients.stub.subscribe(ticks(), [mode: 'silent']))
+        collect(clients.stub.subscribe(ticks(), payload(label, [mode: 'silent'])))
 
         then:
         def e = thrown(GraphQLConnectionTimeoutException)
         e.code == 'connection-ack-timeout'
         e.timeout == Duration.ofMillis(400)
-        eventually.within(5) { assert StubSocket.CLOSES.contains(4408) }
+        closeCodeOf(label) == 4408
     }
 
     @Unroll
     void "the close code #code is a GraphQLSubscriptionException with the code"() {
         when:
-        collect(clients.stub.subscribe(ticks(), [mode: "close:${code}".toString()]))
+        collect(clients.stub.subscribe(ticks(), payload(label(), [mode: "close:${code}".toString()])))
 
         then:
         def e = thrown(GraphQLSubscriptionException)
@@ -132,51 +152,64 @@ class GraphQLWebSocketClientSpec extends Specification {
         code << [4400, 4401, 4408, 4409, 4429, 1011]
     }
 
-    void "an error message fails the stream with the errors and closes the connection"() {
-        when:
+    void "an error message fails the stream with the errors and closes the connection with 1000"() {
+        given:
+        def label = label()
         def seen = []
-        Flux.from(clients.stub.subscribe(ticks(end: 'error', count: 1))).doOnNext { seen << it }.blockLast(Duration.ofSeconds(10))
+
+        when:
+        Flux.from(clients.stub.subscribe(ticks(end: 'error', count: 1), payload(label))).doOnNext { seen << it }.blockLast(Duration.ofSeconds(10))
 
         then:
         def e = thrown(GraphQLErrorsException)
         e.errors*.message() == ['boom']
         seen*.data() == [new Tick(1)]
-        eventually.within(5) { assert StubSocket.CLOSES.contains(1000) }
+        closeCodeOf(label) == 1000
     }
 
     void "the server closing the connection normally after the results completes the stream"() {
         expect:
-        collect(clients.stub.subscribe(ticks(end: 'close', count: 2)))*.data() == [new Tick(1), new Tick(2)]
+        collect(clients.stub.subscribe(ticks(end: 'close', count: 2), payload(label())))*.data() == [new Tick(1), new Tick(2)]
     }
 
     void "cancelling sends complete and closes the connection with 1000"() {
+        given:
+        def label = label()
+
         when:
-        def results = Flux.from(clients.stub.subscribe(ticks(end: 'hang', count: 2))).take(1).collectList().block(Duration.ofSeconds(10))
+        def results = Flux.from(clients.stub.subscribe(ticks(end: 'hang', count: 2), payload(label))).take(1).collectList().block(Duration.ofSeconds(10))
+        def connection = StubSocket.connection(label)
 
         then:
         results*.data() == [new Tick(1)]
-        eventually.within(5) {
-            assert StubSocket.CLOSES.contains(1000)
-            assert StubSocket.RECEIVED.last() == '{"id":"1","type":"complete"}'
-        }
+        connection.closed.get(5, TimeUnit.SECONDS) == 1000
+        connection.received.last() == '{"id":"1","type":"complete"}'
     }
 
     void "a ping is answered with a pong"() {
+        given:
+        def label = label()
+
         when:
-        collect(clients.stub.subscribe(ticks(), [mode: 'ping']))
+        collect(clients.stub.subscribe(ticks(), payload(label, [mode: 'ping'])))
+        def connection = StubSocket.connection(label)
+        connection.closed.get(5, TimeUnit.SECONDS)
 
         then:
-        eventually.within(5) { assert StubSocket.RECEIVED.contains('{"type":"pong"}') }
+        connection.received.contains('{"type":"pong"}')
     }
 
     void "a message type that is not in the protocol fails the stream and closes with 4400"() {
+        given:
+        def label = label()
+
         when:
-        collect(clients.stub.subscribe(ticks(), [mode: 'unknown']))
+        collect(clients.stub.subscribe(ticks(), payload(label, [mode: 'unknown'])))
 
         then:
         def e = thrown(GraphQLSubscriptionException)
         e.closeCode == 4400
-        eventually.within(5) { assert StubSocket.CLOSES.contains(4400) }
+        closeCodeOf(label) == 4400
     }
 
     void "a server that answers another subprotocol, or none, fails with the offered and the negotiated subprotocol"() {
@@ -204,33 +237,31 @@ class GraphQLWebSocketClientSpec extends Specification {
 
     void "the results are emitted as the subscriber requests them"() {
         given:
-        def received = []
+        def received = new java.util.concurrent.CopyOnWriteArrayList<Integer>()
         def subscription = new CompletableFuture<Subscription>()
         def finished = new CompletableFuture<Boolean>()
+        def next = new java.util.concurrent.LinkedBlockingQueue<Integer>()
 
         when:
-        clients.stub.subscribe(ticks(count: 5)).subscribe(new Subscriber<GraphQLResponse<Tick>>() {
+        clients.stub.subscribe(ticks(count: 5), payload(label())).subscribe(new Subscriber<GraphQLResponse<Tick>>() {
             void onSubscribe(Subscription s) { subscription.complete(s) }
-            void onNext(GraphQLResponse<Tick> t) { received << t.data().ticks() }
+            void onNext(GraphQLResponse<Tick> t) { received << t.data().ticks; next.add(t.data().ticks) }
             void onError(Throwable t) { finished.completeExceptionally(t) }
             void onComplete() { finished.complete(true) }
         })
         def s = subscription.get(5, TimeUnit.SECONDS)
-        Thread.sleep(300)
 
         then:
+        next.poll(300, TimeUnit.MILLISECONDS) == null
         received.isEmpty()
 
         when:
         s.request(2)
 
         then:
-        eventually.within(5) { assert received == [1, 2] }
-
-        when:
-        Thread.sleep(200)
-
-        then:
+        next.poll(5, TimeUnit.SECONDS) == 1
+        next.poll(5, TimeUnit.SECONDS) == 2
+        next.poll(300, TimeUnit.MILLISECONDS) == null
         received == [1, 2]
 
         when:
@@ -243,26 +274,27 @@ class GraphQLWebSocketClientSpec extends Specification {
 
     void "the subscription is cold: each subscribe opens a connection"() {
         given:
-        def publisher = clients.stub.subscribe(ticks(count: 1))
+        def label = label()
+        def publisher = clients.stub.subscribe(ticks(count: 1), payload(label))
 
         when:
         collect(publisher)
         collect(publisher)
 
         then:
-        StubSocket.INITS.size() == 2
+        StubSocket.connections(label).size() == 2
     }
 
     void "the endpoint is resolved against the path of the service"() {
         expect:
-        collect(clients.prefixed.subscribe(ticks(count: 1)))*.data() == [new Tick(1)]
+        collect(clients.prefixed.subscribe(ticks(count: 1), payload(label())))*.data() == [new Tick(1)]
     }
 
-    void "a request that cannot be encoded is reported through the publisher"() {
+    void "a connection payload that cannot be encoded is reported through the publisher"() {
         when:
         collect(clients.stub.subscribe(ticks(), new Object()))
 
         then:
-        thrown(Exception)
+        thrown(io.micronaut.graphql.tools.client.exceptions.GraphQLClientException)
     }
 }

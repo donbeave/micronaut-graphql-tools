@@ -25,18 +25,29 @@ import io.micronaut.websocket.annotation.ServerWebSocket;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * A synthetic server of the graphql-transport-ws protocol. The {@code mode} of the connection_init payload and the {@code end} of the
- * subscribe variables decide how it behaves.
+ * subscribe variables decide how it behaves. It records what each connection sent and how it closed, by connection: a test finds its
+ * connection by the {@code label} that it puts in the connection_init payload, so tests share no state.
  */
 @ServerWebSocket(value = "/subscriptions", subprotocols = "graphql-transport-ws")
 public class StubSocket {
 
-    public static final List<String> RECEIVED = new CopyOnWriteArrayList<>();
-    public static final List<Integer> CLOSES = new CopyOnWriteArrayList<>();
-    public static final List<Object> INITS = new CopyOnWriteArrayList<>();
+    /**
+     * What one connection sent and how it ended.
+     */
+    public static final class Connection {
+        public final List<String> received = new CopyOnWriteArrayList<>();
+        public final CompletableFuture<Integer> closed = new CompletableFuture<>();
+        public volatile Map<String, Object> init;
+    }
+
+    private static final Map<String, Connection> SESSIONS = new ConcurrentHashMap<>();
+    private static final Map<String, List<Connection>> LABELS = new ConcurrentHashMap<>();
 
     private final ObjectMapper mapper;
 
@@ -44,22 +55,44 @@ public class StubSocket {
         this.mapper = mapper;
     }
 
-    public static void reset() {
-        RECEIVED.clear();
-        CLOSES.clear();
-        INITS.clear();
+    /**
+     * Returns the connections that sent a connection_init with the label, oldest first.
+     *
+     * @param label the label of the connection_init payload
+     * @return the connections
+     */
+    public static List<Connection> connections(String label) {
+        return LABELS.getOrDefault(label, List.of());
+    }
+
+    /**
+     * Returns the one connection that sent a connection_init with the label.
+     *
+     * @param label the label of the connection_init payload
+     * @return the connection
+     */
+    public static Connection connection(String label) {
+        List<Connection> found = connections(label);
+        if (found.size() != 1) {
+            throw new AssertionError("Expected one connection with the label " + label + " but found " + found.size());
+        }
+        return found.get(0);
     }
 
     @OnMessage
     @SuppressWarnings("unchecked")
     public void onMessage(String message, WebSocketSession session) throws IOException {
-        RECEIVED.add(message);
+        Connection connection = SESSIONS.computeIfAbsent(session.getId(), id -> new Connection());
+        connection.received.add(message);
         Map<String, Object> root = mapper.readValue(message, Map.class);
         String type = (String) root.get("type");
         Map<String, Object> payload = (Map<String, Object>) root.get("payload");
         switch (type) {
             case "connection_init" -> {
-                INITS.add(payload == null ? "none" : payload);
+                connection.init = payload;
+                if (payload != null && payload.get("label") != null) {
+                    LABELS.computeIfAbsent(String.valueOf(payload.get("label")), label -> new CopyOnWriteArrayList<>()).add(connection);
+                }
                 String mode = payload == null ? "" : String.valueOf(payload.get("mode"));
                 if (mode.equals("silent")) {
                     return;
@@ -99,7 +132,10 @@ public class StubSocket {
     }
 
     @OnClose
-    public void onClose(CloseReason reason) {
-        CLOSES.add(reason.getCode());
+    public void onClose(CloseReason reason, WebSocketSession session) {
+        Connection connection = SESSIONS.get(session.getId());
+        if (connection != null) {
+            connection.closed.complete(reason.getCode());
+        }
     }
 }

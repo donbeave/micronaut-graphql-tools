@@ -22,7 +22,8 @@ import io.micronaut.serde.annotation.Serdeable;
  *
  * @param mode  what the stub server does
  * @param token a credential
+ * @param label the label that the stub server records the connection under
  */
 @Serdeable
-public record TickPayload(String mode, String token) {
+public record TickPayload(String mode, String token, String label) {
 }

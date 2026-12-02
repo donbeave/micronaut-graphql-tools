@@ -26,7 +26,6 @@ import io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException
 import io.micronaut.serde.annotation.Serdeable;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import reactor.core.publisher.Flux;
@@ -34,6 +33,8 @@ import reactor.core.publisher.Flux;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -67,28 +68,29 @@ class SubscriptionClientTest {
     private static final Duration WAIT = Duration.ofSeconds(10);
     private static final String COMPLETE = "{\"id\":\"1\",\"type\":\"complete\"}";
 
-    @BeforeEach
-    void reset() {
-        SubscriptionServer.reset();
+    private static GraphQLRequest<Tick> ticks(boolean hang, String label) {
+        return GraphQLRequest.builder(Tick.class)
+                .document("subscription Ticks($hang: Boolean, $label: String) { ticks }")
+                .operationName("Ticks")
+                .variable("hang", hang)
+                .variable("label", label)
+                .build();
     }
 
     private static GraphQLRequest<Tick> ticks(boolean hang) {
-        return GraphQLRequest.builder(Tick.class)
-                .document("subscription Ticks($hang: Boolean) { ticks }")
-                .operationName("Ticks")
-                .variable("hang", hang)
-                .build();
+        return ticks(hang, UUID.randomUUID().toString());
     }
 
     @Test
     void anAuthenticatedSubscriptionStreamsTheResults() {
         // tag::authenticated[]
-        List<GraphQLResponse<Tick>> results = Flux.from(client.subscribe(ticks(false), new Credentials("secret")))
+        String label = UUID.randomUUID().toString();
+        List<GraphQLResponse<Tick>> results = Flux.from(client.subscribe(ticks(false, label), new Credentials("secret")))
                 .collectList().block(WAIT);
 
         assertEquals(List.of(new Tick(1), new Tick(2), new Tick(3)), results.stream().map(GraphQLResponse::data).toList());
         // end::authenticated[]
-        assertEquals("{\"type\":\"connection_init\",\"payload\":{\"token\":\"secret\"}}", SubscriptionServer.RECEIVED.get(0));
+        assertEquals("{\"type\":\"connection_init\",\"payload\":{\"token\":\"secret\"}}", SubscriptionServer.connection(label).received.get(0));
     }
 
     @Test
@@ -132,20 +134,17 @@ class SubscriptionClientTest {
     }
 
     @Test
-    void cancellingSendsCompleteAndClosesWithNormalClosure() throws InterruptedException {
+    void cancellingSendsCompleteAndClosesWithNormalClosure() throws Exception {
         // tag::cancel[]
-        List<GraphQLResponse<Tick>> first = Flux.from(client.subscribe(ticks(true), new Credentials("secret")))
+        String label = UUID.randomUUID().toString();
+        List<GraphQLResponse<Tick>> first = Flux.from(client.subscribe(ticks(true, label), new Credentials("secret")))
                 .take(1).collectList().block(WAIT);
 
         assertEquals(List.of(new Tick(1)), first.stream().map(GraphQLResponse::data).toList());
         // end::cancel[]
-        long deadline = System.nanoTime() + WAIT.toNanos();
-        while ((!SubscriptionServer.CLOSES.contains(1000) || !COMPLETE.equals(SubscriptionServer.RECEIVED.get(SubscriptionServer.RECEIVED.size() - 1)))
-                && System.nanoTime() < deadline) {
-            Thread.sleep(20);
-        }
-        assertTrue(SubscriptionServer.CLOSES.contains(1000));
-        assertEquals(COMPLETE, SubscriptionServer.RECEIVED.get(SubscriptionServer.RECEIVED.size() - 1));
+        SubscriptionServer.Connection connection = SubscriptionServer.connection(label);
+        assertEquals(1000, connection.closed.get(WAIT.toSeconds(), TimeUnit.SECONDS));
+        assertEquals(COMPLETE, connection.received.get(connection.received.size() - 1));
     }
 
     @Test

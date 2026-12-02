@@ -30,9 +30,9 @@ import jakarta.inject.Inject
 import reactor.core.publisher.Flux
 import spock.lang.IgnoreIf
 import spock.lang.Specification
-import spock.util.concurrent.PollingConditions
 
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 // the JDK HTTP client has no WebSocket support
 @IgnoreIf({ System.getProperty('graphql.test.http-client') == 'jdk' })
@@ -65,28 +65,26 @@ class SubscriptionClientTest extends Specification {
 
     private static final Duration WAIT = Duration.ofSeconds(10)
 
-    def setup() {
-        SubscriptionServer.reset()
-    }
-
-    private static GraphQLRequest<Tick> ticks(boolean hang) {
+    private static GraphQLRequest<Tick> ticks(boolean hang, String label = UUID.randomUUID().toString()) {
         GraphQLRequest.builder(Tick)
-                .document('subscription Ticks($hang: Boolean) { ticks }')
+                .document('subscription Ticks($hang: Boolean, $label: String) { ticks }')
                 .operationName('Ticks')
                 .variable('hang', hang)
+                .variable('label', label)
                 .build()
     }
 
     def 'an authenticated subscription streams the results'() {
         when:
         // tag::authenticated[]
-        List<GraphQLResponse<Tick>> results = Flux.from(client.subscribe(ticks(false), new Credentials('secret')))
+        String label = UUID.randomUUID().toString()
+        List<GraphQLResponse<Tick>> results = Flux.from(client.subscribe(ticks(false, label), new Credentials('secret')))
                 .collectList().block(WAIT)
 
         then:
         results*.data() == [new Tick(1), new Tick(2), new Tick(3)]
         // end::authenticated[]
-        SubscriptionServer.RECEIVED[0] == '{"type":"connection_init","payload":{"token":"secret"}}'
+        SubscriptionServer.connection(label).received[0] == '{"type":"connection_init","payload":{"token":"secret"}}'
     }
 
     def 'a map is a connection payload too'() {
@@ -133,16 +131,16 @@ class SubscriptionClientTest extends Specification {
     def 'cancelling sends complete and closes with normal closure'() {
         when:
         // tag::cancel[]
-        List<GraphQLResponse<Tick>> first = Flux.from(client.subscribe(ticks(true), new Credentials('secret')))
+        String label = UUID.randomUUID().toString()
+        List<GraphQLResponse<Tick>> first = Flux.from(client.subscribe(ticks(true, label), new Credentials('secret')))
                 .take(1).collectList().block(WAIT)
 
         then:
         first*.data() == [new Tick(1)]
         // end::cancel[]
-        new PollingConditions(timeout: 10).eventually {
-            assert SubscriptionServer.CLOSES.contains(1000)
-            assert SubscriptionServer.RECEIVED.last() == '{"id":"1","type":"complete"}'
-        }
+        def connection = SubscriptionServer.connection(label)
+        connection.closed.get(10, TimeUnit.SECONDS) == 1000
+        connection.received.last() == '{"id":"1","type":"complete"}'
     }
 
     def 'a server that speaks another subprotocol is named'() {

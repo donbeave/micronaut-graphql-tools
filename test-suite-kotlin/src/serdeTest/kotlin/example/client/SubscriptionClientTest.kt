@@ -27,11 +27,12 @@ import io.micronaut.test.extensions.junit5.annotation.MicronautTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.DisabledIfSystemProperty
 import reactor.core.publisher.Flux
 import java.time.Duration
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 // the JDK HTTP client has no WebSocket support
 @DisabledIfSystemProperty(named = "graphql.test.http-client", matches = "jdk")
@@ -51,27 +52,24 @@ class SubscriptionClientTest(
     data class Credentials(val token: String)
     // end::models[]
 
-    @BeforeEach
-    fun reset() {
-        SubscriptionServer.reset()
-    }
-
-    private fun ticks(hang: Boolean): GraphQLRequest<Tick> =
+    private fun ticks(hang: Boolean, label: String = UUID.randomUUID().toString()): GraphQLRequest<Tick> =
         GraphQLRequest.builder(Tick::class.java)
-            .document("subscription Ticks(\$hang: Boolean) { ticks }")
+            .document("subscription Ticks(\$hang: Boolean, \$label: String) { ticks }")
             .operationName("Ticks")
             .variable("hang", hang)
+            .variable("label", label)
             .build()
 
     @Test
     fun anAuthenticatedSubscriptionStreamsTheResults() {
         // tag::authenticated[]
-        val results = Flux.from(client.subscribe(ticks(false), Credentials("secret")))
+        val label = UUID.randomUUID().toString()
+        val results = Flux.from(client.subscribe(ticks(false, label), Credentials("secret")))
             .collectList().block(WAIT)!!
 
         assertEquals(listOf(Tick(1), Tick(2), Tick(3)), results.map { it.data() })
         // end::authenticated[]
-        assertEquals("{\"type\":\"connection_init\",\"payload\":{\"token\":\"secret\"}}", SubscriptionServer.received[0])
+        assertEquals("{\"type\":\"connection_init\",\"payload\":{\"token\":\"secret\"}}", SubscriptionServer.connection(label).received[0])
     }
 
     @Test
@@ -120,17 +118,15 @@ class SubscriptionClientTest(
     @Test
     fun cancellingSendsCompleteAndClosesWithNormalClosure() {
         // tag::cancel[]
-        val first = Flux.from(client.subscribe(ticks(true), Credentials("secret")))
+        val label = UUID.randomUUID().toString()
+        val first = Flux.from(client.subscribe(ticks(true, label), Credentials("secret")))
             .take(1).collectList().block(WAIT)!!
 
         assertEquals(listOf(Tick(1)), first.map { it.data() })
         // end::cancel[]
-        val deadline = System.nanoTime() + WAIT.toNanos()
-        while ((!SubscriptionServer.closes.contains(1000) || SubscriptionServer.received.last() != COMPLETE) && System.nanoTime() < deadline) {
-            Thread.sleep(20)
-        }
-        assertTrue(SubscriptionServer.closes.contains(1000))
-        assertEquals(COMPLETE, SubscriptionServer.received.last())
+        val connection = SubscriptionServer.connection(label)
+        assertEquals(1000, connection.closed.get(WAIT.seconds, TimeUnit.SECONDS))
+        assertEquals(COMPLETE, connection.received.last())
     }
 
     @Test
