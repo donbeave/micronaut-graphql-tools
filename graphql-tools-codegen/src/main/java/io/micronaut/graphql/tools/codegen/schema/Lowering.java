@@ -669,17 +669,19 @@ final class Lowering {
         }
         boolean kotlin = options.language() == Language.KOTLIN;
         int slots = 0;
+        int components = 0;
         for (Field field : fields) {
             if (field.arguments().isEmpty()) {
+                components++;
                 boolean primitive = kotlin ? field.type() instanceof TypeRef.Builtin builtin && !builtin.nullable() : primitive(field);
                 slots += primitive && ((TypeRef.Builtin) field.type()).scalar() == BuiltinScalar.FLOAT ? 2 : 1;
             }
         }
         if (slots > MAX_INPUT_SLOTS) {
-            error(Diagnostic.MODEL_TOO_WIDE, "The object type '" + type.name + "' (" + type.origin + ") has " + fields.size() + " fields that take "
-                    + slots + " parameter slots, and the constructor of its model record takes at most " + MAX_INPUT_SLOTS
-                    + " (a non-null Float takes two). Split the type into smaller ones, or map it to a hand-written class with the option typeMappings."
-                    + type.name + ".", type.origin);
+            error(Diagnostic.MODEL_TOO_WIDE, "The object type '" + type.name + "' (" + type.origin + ") has " + components
+                    + " model components that take " + slots + " JVM parameter slots, and its generated model constructor takes at most "
+                    + MAX_INPUT_SLOTS + " (a primitive double, including Kotlin's non-null Float, takes two). Split the type into smaller ones, or map it to a hand-written class"
+                    + " with the option typeMappings." + type.name + ".", type.origin);
         }
     }
 

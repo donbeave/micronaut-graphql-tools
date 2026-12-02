@@ -25,7 +25,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The width of a model record in Kotlin and Groovy (#923): the widest accepted type compiles, and the first one over is the error
+ * The width of a model constructor in Kotlin and Groovy (#923): the widest accepted type compiles, and the first one over is the error
  * {@code model-too-wide}. A Kotlin data class takes 254 parameter slots like a Java record; a Groovy class has a tuple constructor in
  * both model styles, so the style does not exempt it, and a Kotlin bean has none.
  */
@@ -39,7 +39,7 @@ class ModelWidthSpec extends Specification {
         wide(Language.KOTLIN, ModelStyle.RECORD, fields(255, 'String'))
     }
 
-    def "a non-null Float of a Kotlin data class takes two slots, boxed or not"() {
+    def "a non-null Float in a Kotlin data class takes two JVM parameter slots"() {
         expect:
         new KotlinInMemoryCompiler().assertCompiles(generate(Language.KOTLIN, ModelStyle.RECORD, fields(127, 'Float!')).files())
         wide(Language.KOTLIN, ModelStyle.RECORD, fields(128, 'Float!'))
@@ -62,6 +62,15 @@ class ModelWidthSpec extends Specification {
 
         where:
         style << [ModelStyle.RECORD, ModelStyle.BEAN]
+    }
+
+    def "the model width diagnostic counts only constructor components"() {
+        given:
+        def result = generate(Language.JAVA, ModelStyle.RECORD, fields(255, 'String') + '\n  extra(arg: String): String')
+
+        expect:
+        def diagnostic = result.diagnostics().find { it.code() == Diagnostic.MODEL_TOO_WIDE }
+        diagnostic.message().contains('has 255 model components that take 255 JVM parameter slots')
     }
 
     private boolean wide(Language language, ModelStyle style, String body) {

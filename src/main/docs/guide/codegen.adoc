@@ -71,7 +71,7 @@ Omission needs no setting at runtime. The option `micronaut.graphql.tools.input.
 
 A record constructor takes at most 254 parameter slots, a non-null `Float` counting for two, so an input type with more fields fails the generation with the error `input-too-wide`, which names the type. Split the input type, or map it to a hand-written class with `typeMappings`, which generates nothing for it.
 
-The same limit applies to the model of an object type that has a constructor with a parameter for each field: a Java record or a Kotlin data class (`modelStyle` `RECORD`), and a Groovy class in both model styles, because its tuple constructor takes every property. An object type of more than 254 parameter slots (a non-null `Float` counting for two, in Kotlin boxed or not) fails the generation with the error `model-too-wide`, which names the type. Split the type, map it with `typeMappings`, or, in Java or Kotlin, use `modelStyle` `BEAN`, which has no constructor parameters.
+The model constructor of a generated object type takes at most 254 JVM parameter slots. A Java record or Kotlin data class (`modelStyle` `RECORD`) and a Groovy class in either model style have one constructor parameter for each model component. A primitive `double` takes two slots; a boxed `Double` takes one. Kotlin emits a non-null `Float` as a primitive `double`, so it takes two slots. An object type over the limit fails generation with `model-too-wide`, which names the type. Split the type, map it with `typeMappings`, or, in Java or Kotlin, use `modelStyle` `BEAN`, which has no constructor parameters.
 
 == Unions and interfaces
 
