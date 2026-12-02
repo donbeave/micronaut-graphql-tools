@@ -103,6 +103,18 @@ class CompileTimeBudgetTest {
     }
 
     @Test
+    void failsWhenTheChecksOffCleanBaselineWasNotMeasured(@org.junit.jupiter.api.io.TempDir Path output) throws IOException {
+        Path sample = java.nio.file.Files.createDirectories(output.resolve("a"));
+        java.nio.file.Files.write(sample.resolve("benchmark.csv"), List.of(
+                "scenario,a-clean-on,a-body-on,a-body-off,a-schema-on,a-schema-off",
+                "measured build #1,400,300,300,300,300"));
+        var budget = CompileTimeBudget.parse("a.clean=1000\na.incremental=1000\n");
+        CompileTimeBudget.Outcome outcome = CompileTimeBudget.check(output, budget, 3);
+        assertEquals(List.of("a-clean-off: not measured"), outcome.violations());
+        assertTrue(outcome.report().contains("| a | clean | 400 | - | - | 1000 |"), outcome.report());
+    }
+
+    @Test
     void failsWhenACleanBuildWithTheChecksIsMoreThan125TimesTheBuildWithout(@org.junit.jupiter.api.io.TempDir Path output)
             throws IOException {
         Path sample = java.nio.file.Files.createDirectories(output.resolve("a"));
@@ -165,6 +177,6 @@ class CompileTimeBudgetTest {
     @Test
     void failsWhenABudgetedScenarioWasNotMeasured(@org.junit.jupiter.api.io.TempDir Path output) throws IOException {
         var budget = CompileTimeBudget.parse("a.clean=1000\na.incremental=1000\n");
-        assertEquals(3, CompileTimeBudget.check(output, budget, 3).violations().size());
+        assertEquals(4, CompileTimeBudget.check(output, budget, 3).violations().size());
     }
 }
