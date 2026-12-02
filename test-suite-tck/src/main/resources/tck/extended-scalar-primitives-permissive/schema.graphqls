@@ -18,6 +18,7 @@ input NullableStandardScalarsInput {
 }
 
 extend type Query {
+  ping: String!
   primitiveExtendedArguments(testLong: Long, testShort: Short): String!
   primitiveExtendedInput(input: NullablePrimitiveScalarsInput!): String!
   primitiveStandardArguments(
@@ -31,4 +32,8 @@ extend type Query {
     id: ID
   ): String!
   primitiveStandardInput(input: NullableStandardScalarsInput!): String!
+}
+
+extend type Mutation {
+  ping: String!
 }

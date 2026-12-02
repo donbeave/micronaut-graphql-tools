@@ -24,6 +24,10 @@ extend schema {
   subscription: Subscription
 }
 
+extend type Mutation {
+  status(id: ID!): String!
+}
+
 type Subscription {
   status(id: ID!): String!
   # emits count ticks, from a thread that declares itself an event loop thread

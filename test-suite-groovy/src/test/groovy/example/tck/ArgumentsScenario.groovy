@@ -287,6 +287,11 @@ class ArgumentsQueries {
         return "text=$text number=$number ratio=$ratio flag=$flag id=$id".toString()
     }
 
+    String standardScalarArguments(String text, boolean primitiveBoolean, Boolean boxedBoolean, int primitiveInt,
+                                   Integer boxedInt, float primitiveFloat, Float boxedFloat, String id) {
+        return "$text:$primitiveBoolean:$boxedBoolean:$primitiveInt:$boxedInt:$primitiveFloat:$boxedFloat:$id".toString()
+    }
+
     String defaults(@Nullable String text, @Nullable Integer count, @Nullable Color color) {
         return "text=$text count=$count color=$color".toString()
     }
@@ -402,6 +407,8 @@ class NullableStandardScalarsInput {
 @GraphQLRootResolver
 @Requires(property = 'tck.scenario', value = 'extended-scalar-primitives-permissive')
 class NullablePrimitiveScalarsQueries {
+    String ping() { 'pong' }
+
     String primitiveExtendedArguments(long testLong, short testShort) { "$testLong:$testShort" }
 
     String primitiveExtendedInput(NullablePrimitiveScalarsInput input) { "${input.testLong}:${input.testShort}" }

@@ -38,6 +38,11 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 import java.math.BigDecimal
 import java.math.BigInteger
+import java.lang.Boolean as BoxedBoolean
+import java.lang.Float as BoxedFloat
+import java.lang.Integer as BoxedInteger
+import java.lang.Long as BoxedLong
+import java.lang.Short as BoxedShort
 
 // The fixtures of the TCK scenario `return-types`.
 
@@ -65,10 +70,16 @@ class ReturnTypesQueries {
     fun standardStringNonNull(): String = "test"
     fun standardBooleanPrimitive(): Boolean = true
     fun standardBooleanBoxed(): Boolean? = false
+    fun standardBooleanPrimitiveNullable(): Boolean = true
+    fun standardBooleanBoxedNonNull(): BoxedBoolean = BoxedBoolean::class.java.cast(false)
     fun standardIntPrimitive(): Int = Int.MAX_VALUE
     fun standardIntBoxed(): Int? = Int.MIN_VALUE
+    fun standardIntPrimitiveNullable(): Int = Int.MAX_VALUE
+    fun standardIntBoxedNonNull(): BoxedInteger = BoxedInteger::class.java.cast(Int.MIN_VALUE)
     fun standardFloatPrimitive(): Float = Float.MAX_VALUE
     fun standardFloatBoxed(): Float? = Float.MIN_VALUE
+    fun standardFloatPrimitiveNullable(): Float = Float.MAX_VALUE
+    fun standardFloatBoxedNonNull(): BoxedFloat = BoxedFloat::class.java.cast(Float.MIN_VALUE)
     fun standardId(): String? = "id"
     fun standardIdNonNull(): String = "id"
 
@@ -80,9 +91,9 @@ class ReturnTypesQueries {
     fun testBigIntegerNullable(): BigInteger = BigInteger.ONE
 
     fun testLong1NonNull(): Long = Long.MAX_VALUE
-    fun testLong2NonNull(): Long = Long.MIN_VALUE
+    fun testLong2NonNull(): BoxedLong = BoxedLong::class.java.cast(Long.MIN_VALUE)
     fun testShort1NonNull(): Short = Short.MAX_VALUE
-    fun testShort2NonNull(): Short = Short.MIN_VALUE
+    fun testShort2NonNull(): BoxedShort = BoxedShort::class.java.cast(Short.MIN_VALUE)
     fun testBigDecimalNonNull(): BigDecimal = BigDecimal.ZERO
     fun testBigIntegerNonNull(): BigInteger = BigInteger.ONE
 

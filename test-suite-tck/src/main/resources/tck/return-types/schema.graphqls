@@ -28,10 +28,16 @@ extend type Query {
   standardStringNonNull: String!
   standardBooleanPrimitive: Boolean!
   standardBooleanBoxed: Boolean
+  standardBooleanPrimitiveNullable: Boolean
+  standardBooleanBoxedNonNull: Boolean!
   standardIntPrimitive: Int!
   standardIntBoxed: Int
+  standardIntPrimitiveNullable: Int
+  standardIntBoxedNonNull: Int!
   standardFloatPrimitive: Float!
   standardFloatBoxed: Float
+  standardFloatPrimitiveNullable: Float
+  standardFloatBoxedNonNull: Float!
   standardId: ID
   standardIdNonNull: ID!
   testLong1Nullable: Long

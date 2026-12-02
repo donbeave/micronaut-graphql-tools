@@ -123,6 +123,10 @@ input ExtendedScalarsNonNullInput {
 extend type Query {
   nullableArguments(input: NullableResolverInput, inputs: [NullableResolverInput], text: String, texts: [String]): String
   requiredScalarInput(input: StandardScalarInput!): String!
+  standardScalarArguments(
+    text: String!, primitiveBoolean: Boolean!, boxedBoolean: Boolean!, primitiveInt: Int!,
+    boxedInt: Int!, primitiveFloat: Float!, boxedFloat: Float!, id: ID!
+  ): String!
   operationStatus(id: ID!): String!
   collections(input: CollectionsInput!): String!
   extendedArgumentsNullable(testLong1: Long, testLong2: Long, testShort1: Short, testShort2: Short, testBigDecimal: BigDecimal, testBigInteger: BigInteger): String!

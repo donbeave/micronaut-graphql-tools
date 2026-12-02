@@ -1,5 +1,6 @@
 plain-and-aliases
-standard-scalars
+standard-scalars-nullable
+standard-scalars-non-null
 completion-stage-standard-nullable
 completion-stage-standard-non-null
 completion-stage-extended-nullable

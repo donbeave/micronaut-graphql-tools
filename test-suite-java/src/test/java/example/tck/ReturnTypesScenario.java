@@ -118,6 +118,14 @@ public final class ReturnTypesScenario {
             return false;
         }
 
+        public boolean standardBooleanPrimitiveNullable() {
+            return true;
+        }
+
+        public Boolean standardBooleanBoxedNonNull() {
+            return false;
+        }
+
         public int standardIntPrimitive() {
             return Integer.MAX_VALUE;
         }
@@ -126,11 +134,27 @@ public final class ReturnTypesScenario {
             return Integer.MIN_VALUE;
         }
 
+        public int standardIntPrimitiveNullable() {
+            return Integer.MAX_VALUE;
+        }
+
+        public Integer standardIntBoxedNonNull() {
+            return Integer.MIN_VALUE;
+        }
+
         public float standardFloatPrimitive() {
             return Float.MAX_VALUE;
         }
 
         public Float standardFloatBoxed() {
+            return Float.MIN_VALUE;
+        }
+
+        public float standardFloatPrimitiveNullable() {
+            return Float.MAX_VALUE;
+        }
+
+        public Float standardFloatBoxedNonNull() {
             return Float.MIN_VALUE;
         }
 

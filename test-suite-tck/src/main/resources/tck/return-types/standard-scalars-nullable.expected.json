@@ -1,0 +1,12 @@
+{
+  "data": {
+    "standardString": "test",
+    "standardBooleanPrimitiveNullable": true,
+    "standardBooleanBoxed": false,
+    "standardIntPrimitiveNullable": 2147483647,
+    "standardIntBoxed": -2147483648,
+    "standardFloatPrimitiveNullable": 3.4028234663852886e38,
+    "standardFloatBoxed": 1.401298464324817e-45,
+    "standardId": "id"
+  }
+}

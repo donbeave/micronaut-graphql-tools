@@ -27,7 +27,7 @@ import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.util.LinkedList;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.Set;
@@ -40,6 +40,12 @@ import java.util.stream.Collectors;
 public final class ArgumentsScenario {
 
     private ArgumentsScenario() {
+    }
+
+    private static void requireConversion(boolean condition, String message) {
+        if (!condition) {
+            throw new IllegalStateException(message);
+        }
     }
 
     @Introspected
@@ -258,13 +264,15 @@ public final class ArgumentsScenario {
     public static class Queries {
 
         public String collections(CollectionsInput input) {
-            assert input.getTestList().equals(List.of("test1", "test2"));
-            assert input.getTestSet().equals(Set.of("test1", "test2"));
-            assert input.getTestQueue().equals(new LinkedList<>(List.of("test1", "test2")));
+            requireConversion(List.of("test1", "test2").equals(input.getTestList()), "List input conversion changed");
+            requireConversion(Set.of("test1", "test2").equals(input.getTestSet()), "Set input conversion changed");
+            requireConversion(input.getTestQueue() != null
+                            && List.of("test1", "test2").equals(new ArrayList<>(input.getTestQueue())),
+                    "Queue input conversion changed");
             var iterable = input.getTestIterable().iterator();
-            assert iterable.next().equals("test1");
-            assert iterable.next().equals("test2");
-            assert !iterable.hasNext();
+            requireConversion(iterable.hasNext() && "test1".equals(iterable.next()), "Iterable input lost its first value");
+            requireConversion(iterable.hasNext() && "test2".equals(iterable.next()), "Iterable input lost its second value");
+            requireConversion(!iterable.hasNext(), "Iterable input has extra values");
             return "World";
         }
 
@@ -314,25 +322,33 @@ public final class ArgumentsScenario {
 
         private static void assertExtendedScalars(Long testLong1, Long testLong2, Short testShort1, Short testShort2,
                                                   BigDecimal testBigDecimal, BigInteger testBigInteger) {
-            assert testLong1 == 123L;
-            assert testLong2 == -123L;
-            assert testShort1 == 1;
-            assert testShort2 == -1;
-            assert testBigDecimal.compareTo(BigDecimal.TEN) == 0;
-            assert testBigInteger.equals(BigInteger.TEN);
+            requireConversion(Long.valueOf(123L).equals(testLong1), "First Long input conversion changed");
+            requireConversion(Long.valueOf(-123L).equals(testLong2), "Second Long input conversion changed");
+            requireConversion(Short.valueOf((short) 1).equals(testShort1), "First Short input conversion changed");
+            requireConversion(Short.valueOf((short) -1).equals(testShort2), "Second Short input conversion changed");
+            requireConversion(testBigDecimal != null && testBigDecimal.compareTo(BigDecimal.TEN) == 0,
+                    "BigDecimal input conversion changed");
+            requireConversion(BigInteger.TEN.equals(testBigInteger), "BigInteger input conversion changed");
         }
 
         private static void assertStandardLists(List<String> testString, List<Boolean> testBoolean, List<Integer> testInt,
                                                 List<Float> testFloat, List<String> testId) {
-            assert testString.equals(List.of("test1", "test2"));
-            assert testBoolean.equals(List.of(false, true));
-            assert testInt.equals(List.of(-123, 123));
-            assert testFloat.equals(List.of(-1.23f, 1.23f));
-            assert testId.equals(List.of("id1", "id2"));
+            requireConversion(List.of("test1", "test2").equals(testString), "String list input conversion changed");
+            requireConversion(List.of(false, true).equals(testBoolean), "Boolean list input conversion changed");
+            requireConversion(List.of(-123, 123).equals(testInt), "Int list input conversion changed");
+            requireConversion(List.of(-1.23f, 1.23f).equals(testFloat), "Float list input conversion changed");
+            requireConversion(List.of("id1", "id2").equals(testId), "ID list input conversion changed");
         }
 
         public String scalars(String text, int number, double ratio, boolean flag, String id) {
             return "text=" + text + " number=" + number + " ratio=" + ratio + " flag=" + flag + " id=" + id;
+        }
+
+        public String standardScalarArguments(String text, boolean primitiveBoolean, Boolean boxedBoolean,
+                                              int primitiveInt, Integer boxedInt, float primitiveFloat,
+                                              Float boxedFloat, String id) {
+            return text + ":" + primitiveBoolean + ":" + boxedBoolean + ":" + primitiveInt + ":" + boxedInt + ":"
+                    + primitiveFloat + ":" + boxedFloat + ":" + id;
         }
 
         public String defaults(@Nullable String text, @Nullable Integer count, @Nullable Color color) {
@@ -472,6 +488,10 @@ public final class ArgumentsScenario {
     @GraphQLRootResolver
     @Requires(property = "tck.scenario", value = "extended-scalar-primitives-permissive")
     public static class NullablePrimitiveScalarsQueries {
+        public String ping() {
+            return "pong";
+        }
+
         public String primitiveExtendedArguments(long testLong, short testShort) {
             return testLong + ":" + testShort;
         }

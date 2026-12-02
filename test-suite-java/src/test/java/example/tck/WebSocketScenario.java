@@ -199,6 +199,17 @@ public final class WebSocketScenario {
     @Singleton
     @GraphQLRootResolver
     @Requires(property = "tck.scenario", value = SCENARIO)
+    public static class Mutations {
+
+        @GraphQLSchemaCoordinate("Mutation.status")
+        public String status(String id) {
+            return "mutation " + id;
+        }
+    }
+
+    @Singleton
+    @GraphQLRootResolver
+    @Requires(property = "tck.scenario", value = SCENARIO)
     public static class Subscriptions {
 
         private final CancelledStreams cancelled;

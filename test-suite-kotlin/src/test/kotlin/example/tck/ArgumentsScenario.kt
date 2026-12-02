@@ -25,6 +25,11 @@ import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate
 import java.math.BigDecimal
 import java.math.BigInteger
+import java.lang.Boolean as BoxedBoolean
+import java.lang.Float as BoxedFloat
+import java.lang.Integer as BoxedInteger
+import java.lang.Long as BoxedLong
+import java.lang.Short as BoxedShort
 import java.util.LinkedList
 import java.util.Queue
 import java.util.concurrent.atomic.AtomicInteger
@@ -133,9 +138,9 @@ data class ExtendedScalarsNullableInput(
 @GraphQLInput
 data class ExtendedScalarsNonNullInput(
     val testLong1: Long,
-    val testLong2: Long,
+    val testLong2: BoxedLong,
     val testShort1: Short,
-    val testShort2: Short,
+    val testShort2: BoxedShort,
     val testBigDecimal: BigDecimal,
     val testBigInteger: BigInteger,
 )
@@ -147,11 +152,11 @@ data class NullableResolverInput(val firstName: String?, val lastName: String?)
 data class StandardScalarInput(
     val stringValue: String,
     val primitiveBoolean: Boolean,
-    val boxedBoolean: Boolean,
+    val boxedBoolean: BoxedBoolean,
     val primitiveInt: Int,
-    val boxedInt: Int,
+    val boxedInt: BoxedInteger,
     val primitiveFloat: Float,
-    val boxedFloat: Float,
+    val boxedFloat: BoxedFloat,
     val id: String,
 )
 
@@ -205,16 +210,19 @@ class ArgumentsQueries {
     ): String = assertExtendedScalars(testLong1, testLong2, testShort1, testShort2, testBigDecimal, testBigInteger)
 
     fun extendedArgumentsNonNull(
-        testLong1: Long, testLong2: Long, testShort1: Short, testShort2: Short,
+        testLong1: Long, testLong2: BoxedLong, testShort1: Short, testShort2: BoxedShort,
         testBigDecimal: BigDecimal, testBigInteger: BigInteger,
-    ): String = assertExtendedScalars(testLong1, testLong2, testShort1, testShort2, testBigDecimal, testBigInteger)
+    ): String = assertExtendedScalars(
+        testLong1, testLong2.toLong(), testShort1, testShort2.toShort(), testBigDecimal, testBigInteger,
+    )
 
     fun extendedInputNullable(input: ExtendedScalarsNullableInput): String = assertExtendedScalars(
         input.testLong1, input.testLong2, input.testShort1, input.testShort2, input.testBigDecimal, input.testBigInteger,
     )
 
     fun extendedInputNonNull(input: ExtendedScalarsNonNullInput): String = assertExtendedScalars(
-        input.testLong1, input.testLong2, input.testShort1, input.testShort2, input.testBigDecimal, input.testBigInteger,
+        input.testLong1, input.testLong2.toLong(), input.testShort1, input.testShort2.toShort(),
+        input.testBigDecimal, input.testBigInteger,
     )
 
     private fun assertExtendedScalars(
@@ -232,6 +240,11 @@ class ArgumentsQueries {
 
     fun scalars(text: String, number: Int, ratio: Double, flag: Boolean, id: String): String =
         "text=$text number=$number ratio=$ratio flag=$flag id=$id"
+
+    fun standardScalarArguments(
+        text: String, primitiveBoolean: Boolean, boxedBoolean: BoxedBoolean, primitiveInt: Int,
+        boxedInt: BoxedInteger, primitiveFloat: Float, boxedFloat: BoxedFloat, id: String,
+    ): String = "$text:$primitiveBoolean:$boxedBoolean:$primitiveInt:$boxedInt:$primitiveFloat:$boxedFloat:$id"
 
     fun defaults(text: String?, count: Int?, color: Color?): String = "text=$text count=$count color=$color"
 
@@ -330,6 +343,8 @@ data class NullableStandardScalarsInput(
 @GraphQLRootResolver
 @Requires(property = "tck.scenario", value = "extended-scalar-primitives-permissive")
 class NullablePrimitiveScalarsQueries {
+    fun ping(): String = "pong"
+
     fun primitiveExtendedArguments(testLong: Long, testShort: Short): String = "$testLong:$testShort"
 
     fun primitiveExtendedInput(input: NullablePrimitiveScalarsInput): String = "${input.testLong}:${input.testShort}"

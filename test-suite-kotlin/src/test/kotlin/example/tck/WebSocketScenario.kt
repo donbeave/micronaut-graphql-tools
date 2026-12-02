@@ -134,6 +134,15 @@ class WebSocketQueries(private val cancelled: CancelledStreams) {
 @Singleton
 @GraphQLRootResolver
 @Requires(property = "tck.scenario", value = "websocket")
+class WebSocketMutations {
+
+    @GraphQLSchemaCoordinate("Mutation.status")
+    fun status(id: String): String = "mutation $id"
+}
+
+@Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "websocket")
 class WebSocketSubscriptions(private val cancelled: CancelledStreams) {
 
     @GraphQLSchemaCoordinate("Subscription.status")

@@ -1,1 +1,3 @@
 nullable-primitives
+unscoped-ping-mutation
+unscoped-ping-query

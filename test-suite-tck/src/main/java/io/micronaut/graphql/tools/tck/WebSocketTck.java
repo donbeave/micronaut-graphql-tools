@@ -172,19 +172,31 @@ public final class WebSocketTck {
             Map<String, Object> query = socket.next();
             expect("next", query.get("type"), query);
             expect("2", query.get("id"), query);
+            expect(false, path(query, "payload", "errors") != null, query);
             expect("query query", path(query, "payload", "data", "status"), query);
             complete = socket.next();
             expect("complete", complete.get("type"), complete);
             expect("2", complete.get("id"), complete);
 
-            socket.subscribe("3", "subscription { status(id: \"subscription\") }");
-            Map<String, Object> subscription = socket.next();
-            expect("next", subscription.get("type"), subscription);
-            expect("3", subscription.get("id"), subscription);
-            expect("subscription subscription", path(subscription, "payload", "data", "status"), subscription);
+            socket.subscribe("3", "mutation { status(id: \"mutation\") }");
+            Map<String, Object> mutation = socket.next();
+            expect("next", mutation.get("type"), mutation);
+            expect("3", mutation.get("id"), mutation);
+            expect(false, path(mutation, "payload", "errors") != null, mutation);
+            expect("mutation mutation", path(mutation, "payload", "data", "status"), mutation);
             complete = socket.next();
             expect("complete", complete.get("type"), complete);
             expect("3", complete.get("id"), complete);
+
+            socket.subscribe("4", "subscription { status(id: \"subscription\") }");
+            Map<String, Object> subscription = socket.next();
+            expect("next", subscription.get("type"), subscription);
+            expect("4", subscription.get("id"), subscription);
+            expect(false, path(subscription, "payload", "errors") != null, subscription);
+            expect("subscription subscription", path(subscription, "payload", "data", "status"), subscription);
+            complete = socket.next();
+            expect("complete", complete.get("type"), complete);
+            expect("4", complete.get("id"), complete);
         }
     }
 

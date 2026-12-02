@@ -87,10 +87,16 @@ class ReturnTypesQueries {
     String standardStringNonNull() { 'test' }
     boolean standardBooleanPrimitive() { true }
     Boolean standardBooleanBoxed() { false }
+    boolean standardBooleanPrimitiveNullable() { true }
+    Boolean standardBooleanBoxedNonNull() { false }
     int standardIntPrimitive() { Integer.MAX_VALUE }
     Integer standardIntBoxed() { Integer.MIN_VALUE }
+    int standardIntPrimitiveNullable() { Integer.MAX_VALUE }
+    Integer standardIntBoxedNonNull() { Integer.MIN_VALUE }
     float standardFloatPrimitive() { Float.MAX_VALUE }
     Float standardFloatBoxed() { Float.MIN_VALUE }
+    float standardFloatPrimitiveNullable() { Float.MAX_VALUE }
+    Float standardFloatBoxedNonNull() { Float.MIN_VALUE }
     String standardId() { 'id' }
     String standardIdNonNull() { 'id' }
 

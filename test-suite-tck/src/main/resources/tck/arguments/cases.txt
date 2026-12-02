@@ -1,6 +1,7 @@
 scalars-literals
 nullable-arguments
 required-scalar-input
+standard-scalar-arguments-non-null
 collection-implementations
 operation-query-status
 operation-mutation-status
