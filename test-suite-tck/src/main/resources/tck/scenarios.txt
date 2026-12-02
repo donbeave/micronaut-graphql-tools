@@ -2,6 +2,7 @@
 # A suite without fixtures for a scenario lists it, with a reason, in its tck-exemptions.txt (the list only shrinks).
 arguments
 return-types
+mapped-scalars
 abstract-types
 errors
 data-loader
@@ -20,10 +21,12 @@ error-handling
 error-details
 field-decorator
 type-class-derivation
+type-extensions
 resolver-parameters
 constraint-violations
 constraint-violation-mapper
 sealed-types
+model-shapes
 contributor-loader
 disconnect
 customizer

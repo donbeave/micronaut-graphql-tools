@@ -1,0 +1,32 @@
+scalar Short
+scalar BigDecimal
+scalar BigInteger
+
+extend type Query {
+  nullableAsyncScalarValues: NullableAsyncScalarValues
+  asyncScalarValues: AsyncScalarValues
+}
+
+type AsyncScalarValues {
+  text: String!
+  flag: Boolean!
+  int: Int!
+  float: Float!
+  id: ID!
+  long: Long!
+  short: Short!
+  decimal: BigDecimal!
+  integer: BigInteger!
+}
+
+type NullableAsyncScalarValues {
+  text: String
+  flag: Boolean
+  int: Int
+  float: Float
+  id: ID
+  long: Long
+  short: Short
+  decimal: BigDecimal
+  integer: BigInteger
+}

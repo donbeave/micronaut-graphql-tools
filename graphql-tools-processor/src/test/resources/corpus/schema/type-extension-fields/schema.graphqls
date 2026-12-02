@@ -18,4 +18,5 @@ extend type Query {
 
 extend type Book {
   isbn: String
+  pages: Int
 }

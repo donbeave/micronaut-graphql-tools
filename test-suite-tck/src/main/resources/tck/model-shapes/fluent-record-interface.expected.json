@@ -1,0 +1,8 @@
+{
+  "data": {
+    "labelled": [
+      { "__typename": "RecordNamed", "name": "rec", "rank": 7 },
+      { "__typename": "ClassNamed", "name": "cls", "extra": "extra-cls" }
+    ]
+  }
+}

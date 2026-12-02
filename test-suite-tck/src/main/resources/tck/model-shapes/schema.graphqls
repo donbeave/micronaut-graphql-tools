@@ -1,0 +1,61 @@
+extend type Query {
+  books(filter: BookFilter): [Book!]!
+  payloads: [Payload!]!
+  shapes: [Shape!]!
+  labelled: [Labelled!]!
+}
+
+type Author {
+  name: String!
+}
+
+type Book {
+  title: String!
+  pages: Int!
+  author: Author!
+  tags: [String!]!
+}
+
+input BookFilter {
+  title: String
+  minPages: Int
+  tags: [String!]
+}
+
+union Payload = Receipt | Failure
+
+type Receipt {
+  code: String!
+}
+
+type Failure {
+  reason: String!
+}
+
+interface Shape {
+  name: String!
+}
+
+type Circle implements Shape {
+  name: String!
+  radius: Float!
+}
+
+type Square implements Shape {
+  name: String!
+  side: Float!
+}
+
+interface Labelled {
+  name: String!
+}
+
+type RecordNamed implements Labelled {
+  name: String!
+  rank: Int!
+}
+
+type ClassNamed implements Labelled {
+  name: String!
+  extra: String!
+}
