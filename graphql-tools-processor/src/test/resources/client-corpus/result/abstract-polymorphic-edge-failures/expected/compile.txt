@@ -1,0 +1,8 @@
+client-result-shape example.BookClient#abstractBook() <client>/books/ops/abstract-book.graphql:2:3
+client-result-shape example.BookClient#concreteUnionBranch() <client>/books/ops/concrete-union-branch.graphql:2:3
+client-result-shape example.BookClient#fallback() <client>/books/ops/fallback.graphql:4:7
+client-result-shape example.BookClient#node() <client>/books/ops/node.graphql:3:5
+client-result-shape example.BookClient#wrapper() <client>/books/ops/wrapper.graphql:2:3
+client-result-shape example.BookClient#wrongDefault() <client>/books/ops/wrong-default.graphql:2:3
+client-result-shape example.BookClient#wrongNames() <client>/books/ops/wrong-names.graphql:2:3
+client-result-shape example.BookClient#wrongSubtype() <client>/books/ops/wrong-subtype.graphql:2:3
