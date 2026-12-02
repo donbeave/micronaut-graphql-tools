@@ -68,6 +68,36 @@ class JavaLowercaseTypeNameSpec extends Specification {
         new JavaInMemoryCompiler().assertCompiles(files)
     }
 
+    def "a mapped nested class keeps its enclosing type and compiles"() {
+        given:
+        def files = generateSchema('scalar Date\ntype Pet { born: Date! }\n', Options.builder().packageName('com.example')
+                .nullableAnnotation('').typeMappings([Date: 'com.example.Container.Nested']).build())
+        files += new GeneratedFile('com/example/Container.java', '''package com.example;
+public final class Container {
+    public static final class Nested {}
+}
+''')
+
+        expect:
+        files.find { it.path() == 'com/example/model/Pet.java' }.content().contains('Nested born')
+        new JavaInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "a lowercase nullable annotation is used by the named client operation root field and compiles"() {
+        given:
+        def files = generateClient('type Query { book: Book! }\ntype Book { title: String! }\n',
+                'query GetBook { book { title } }\n', Options.builder().mode(Mode.CLIENT).packageName('com.example')
+                .nullableAnnotation('com.example.nullable').build())
+        files += new GeneratedFile('com/example/nullable.java', 'package com.example; public @interface nullable {}\n')
+        def operation = files.find { it.path() == 'com/example/model/GetBook.java' }
+
+        expect:
+        operation.content().contains('@nullable String getRootField()')
+        def compilation = ClientCompilation.plain(dir.resolve('client-compile'), files)
+        compilation.success
+        compilation.errors.empty
+    }
+
     private List<GeneratedFile> generate(String type, String resolverField) {
         String schema = "type Query { book: ${type}! }\ntype ${type} { title: String! }\n"
         def options = Options.builder().packageName('com.example').resolverFields([resolverField]).build()
@@ -79,6 +109,16 @@ class JavaLowercaseTypeNameSpec extends Specification {
         Path schemaFile = Files.writeString(dir.resolve('schema-' + name + '.graphqls'), schema)
         def result = GraphQLCodeGenerator.builder().withSchemaFiles(schemaFile).withOutputDirectory(dir.resolve('out-' + name))
                 .withOptions(options).build().generate()
+        assert result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty: result.diagnostics().toString()
+        result.files()
+    }
+
+    private List<GeneratedFile> generateClient(String schema, String operation, Options options) {
+        String name = Integer.toHexString((schema + operation).hashCode())
+        Path schemaFile = Files.writeString(dir.resolve('client-schema-' + name + '.graphqls'), schema)
+        Path operationFile = Files.writeString(dir.resolve('client-operation-' + name + '.graphql'), operation)
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schemaFile).withOperationFiles(operationFile)
+                .withOutputDirectory(dir.resolve('client-out-' + name)).withOptions(options).build().generate()
         assert result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty: result.diagnostics().toString()
         result.files()
     }

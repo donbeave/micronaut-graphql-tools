@@ -382,7 +382,7 @@ final class JavaEmitter implements Emitter {
                 : (contract.source() == null ? "the root type " : "the type ") + names.sdlName());
         generated(spec, options);
         options.contractAnnotations().forEach(text -> spec.addAnnotation(annotation(AnnotationTemplate.parse(text), options)));
-        TypeName source = contract.source() == null ? null : ClassName.bestGuess(contract.source());
+        TypeName source = contract.source() == null ? null : JavaTypes.className(contract.source());
         spec.addSuperinterface(source == null ? ClassName.bestGuess(contract.marker())
                 : ParameterizedTypeName.get(ClassName.bestGuess(contract.marker()), source));
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
