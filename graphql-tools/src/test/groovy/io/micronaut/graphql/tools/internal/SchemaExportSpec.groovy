@@ -148,4 +148,22 @@ class SchemaExportSpec extends Specification {
         mapper.writeValueAsString(_ as Object) >> { List<Object> arguments -> groovy.json.JsonOutput.toJson(arguments.get(0)) }
         mapper
     }
+
+    void "introspection export works when request introspection is disabled"() {
+        given:
+        GraphQLSchema schema = new SchemaGenerator().makeExecutableSchema(
+                new SchemaParser().parse('type Query { a: String }'), RuntimeWiring.newRuntimeWiring().build())
+        GraphQLSchema protectedSchema = schema.transform { builder ->
+            builder.codeRegistry(schema.codeRegistry.transform { registry ->
+                registry.fieldVisibility(graphql.schema.visibility.NoIntrospectionGraphqlFieldVisibility.NO_INTROSPECTION_FIELD_VISIBILITY)
+            })
+        }
+
+        when:
+        SchemaExportDocuments documents = SchemaExport.render(protectedSchema, JsonMapper.createDefault())
+
+        then:
+        documents.introspectionJson().contains('"__schema"')
+        documents.sdl().contains('type Query')
+    }
 }

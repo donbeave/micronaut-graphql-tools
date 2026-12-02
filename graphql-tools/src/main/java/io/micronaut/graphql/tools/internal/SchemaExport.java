@@ -20,6 +20,7 @@ import graphql.GraphQL;
 import graphql.introspection.IntrospectionQuery;
 import graphql.schema.GraphQLSchema;
 import graphql.schema.idl.SchemaPrinter;
+import graphql.schema.visibility.DefaultGraphqlFieldVisibility;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.json.JsonMapper;
 
@@ -131,12 +132,18 @@ final class SchemaExport {
                 .includeDirectives(true);
         String sdl = withFinalNewline(new SchemaPrinter(printerOptions).print(schema));
 
-        ExecutionResult result = GraphQL.newGraphQL(schema).build().execute(IntrospectionQuery.INTROSPECTION_QUERY);
+        ExecutionResult result = GraphQL.newGraphQL(withIntrospection(schema)).build().execute(IntrospectionQuery.INTROSPECTION_QUERY);
         if (!result.getErrors().isEmpty()) {
             throw new IllegalStateException("Could not export schema introspection: " + result.getErrors());
         }
         String introspectionJson = withFinalNewline(jsonMapper.writeValueAsString(sort(result.toSpecification())));
         return new SchemaExportDocuments(sdl, introspectionJson);
+    }
+
+    /** Build-time export is not a client request, so request-time introspection protection must not apply. */
+    private static GraphQLSchema withIntrospection(GraphQLSchema schema) {
+        return schema.transform(builder -> builder.codeRegistry(schema.getCodeRegistry().transform(
+                registry -> registry.fieldVisibility(DefaultGraphqlFieldVisibility.DEFAULT_FIELD_VISIBILITY))));
     }
 
     private static Object sort(Object value) {
