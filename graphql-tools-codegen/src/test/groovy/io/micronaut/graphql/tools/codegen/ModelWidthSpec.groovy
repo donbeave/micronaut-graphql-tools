@@ -44,12 +44,12 @@ class ModelWidthSpec extends Specification {
         def oversized = generate(Language.KOTLIN, ModelStyle.RECORD, fields(246, 'String'))
 
         then:
-        oversized.diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
         if (!oversized.files().isEmpty()) {
             org.junit.jupiter.api.Assertions.assertThrows(ClassFormatError) {
                 new KotlinInMemoryCompiler().assertLoads(oversized.files(), 'com.example.model.W')
             }
         }
+        oversized.diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
 
         and: "the largest one-slot shape loads"
         new KotlinInMemoryCompiler().assertLoads(
@@ -61,12 +61,12 @@ class ModelWidthSpec extends Specification {
         def oversized = generate(Language.KOTLIN, ModelStyle.RECORD, fields(125, 'Float!'))
 
         then:
-        oversized.diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
         if (!oversized.files().isEmpty()) {
             org.junit.jupiter.api.Assertions.assertThrows(ClassFormatError) {
                 new KotlinInMemoryCompiler().assertLoads(oversized.files(), 'com.example.model.W')
             }
         }
+        oversized.diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
 
         and:
         new KotlinInMemoryCompiler().assertLoads(
