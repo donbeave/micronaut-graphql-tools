@@ -69,7 +69,8 @@ class DocsCoverageSpec extends Specification {
         def names = publishedClasses('io.micronaut.graphql.tools.client.exceptions', 'java.lang.Throwable')
 
         expect:
-        names == ['GraphQLClientException', 'GraphQLErrorsException', 'GraphQLTransportException']
+        names == ['GraphQLClientException', 'GraphQLConnectionRejectedException', 'GraphQLConnectionTimeoutException', 'GraphQLErrorsException',
+                  'GraphQLSubprotocolException', 'GraphQLSubscriptionException', 'GraphQLTransportException']
         failures('exception', names, 'the client errors section of src/main/docs/guide/exceptions.adoc').empty
         Files.readString(root.resolve(GUIDE + '/exceptions.adoc')).contains('[[clientErrors]]')
     }
