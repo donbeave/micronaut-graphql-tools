@@ -23,7 +23,8 @@ import io.micronaut.http.annotation.ResponseFilter
 
 /**
  * Records the calls of the `example` service on the client side, next to the server side of [AttemptTimeline], so that a call
- * that never completes shows whether the request left the client and whether a response came back.
+ * that never completes shows whether the request left the client and whether a response or a failure came back. The event
+ * "sending" comes before the connection is taken from the pool, so it does not prove that the request was written.
  */
 @ClientFilter(serviceId = ["example"])
 class ClientTimeline(private val timeline: AttemptTimeline) {
@@ -34,7 +35,7 @@ class ClientTimeline(private val timeline: AttemptTimeline) {
     }
 
     @ResponseFilter
-    fun received(response: HttpResponse<*>) {
-        timeline.client("received ${response.status.code}")
+    fun received(response: HttpResponse<*>?, failure: Throwable?) {
+        timeline.client("finished status=${response?.status?.code} failure=${failure?.let { it.javaClass.simpleName + ": " + it.message }}")
     }
 }
