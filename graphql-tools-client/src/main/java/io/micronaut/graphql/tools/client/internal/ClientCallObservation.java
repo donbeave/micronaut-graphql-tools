@@ -39,6 +39,8 @@ final class ClientCallObservation implements Consumer<HttpHeaders> {
     private final @Nullable String operationName;
     private final OperationType operationType;
     private final @Nullable Consumer<HttpHeaders> responseHeadersObserver;
+    private int completing;
+    private boolean completionSeen;
     private boolean ended;
 
     private ClientCallObservation(ClientRequestObserver[] observers, Object[] tokens, @Nullable String operationName,
@@ -69,11 +71,49 @@ final class ClientCallObservation implements Consumer<HttpHeaders> {
         return new ClientCallObservation(observers, tokens, operationName, requiredType, responseHeadersObserver);
     }
 
-    synchronized void end(ClientRequestOutcome outcome) {
+    void beginCompletion() {
+        synchronized (this) {
+            completing++;
+        }
+    }
+
+    void finishCompletion(boolean accepted, ClientRequestOutcome outcome) {
+        boolean notify = false;
+        ClientRequestOutcome completedOutcome = outcome;
+        synchronized (this) {
+            completing--;
+            if (accepted) {
+                notify = claimEnd();
+            } else if (completionSeen && completing == 0 && claimEnd()) {
+                completedOutcome = ClientRequestOutcome.ERROR;
+                notify = true;
+            }
+        }
+        if (notify) {
+            notifyObservers(completedOutcome);
+        }
+    }
+
+    void completionObserved() {
+        boolean notify;
+        synchronized (this) {
+            completionSeen = true;
+            notify = completing == 0 && claimEnd();
+        }
+        if (notify) {
+            notifyObservers(ClientRequestOutcome.ERROR);
+        }
+    }
+
+    private boolean claimEnd() {
         if (ended) {
-            return;
+            return false;
         }
         ended = true;
+        return true;
+    }
+
+    private void notifyObservers(ClientRequestOutcome outcome) {
         for (int i = 0; i < observers.length; i++) {
             if (tokens[i] == FAILED_START) {
                 continue;

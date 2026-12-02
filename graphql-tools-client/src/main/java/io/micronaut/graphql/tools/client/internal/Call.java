@@ -67,42 +67,18 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
         this.outcome = outcome;
         ClientCallObservation callObservation = clientCallObservation();
         if (callObservation != null) {
-            super.whenComplete((result, failure) -> {
-                synchronized (this) {
-                    callObservation.end(ClientRequestOutcome.ERROR);
-                }
-            });
+            super.whenComplete((result, failure) -> callObservation.completionObserved());
         }
     }
 
     @Override
     public boolean complete(R result) {
-        ClientCallObservation observation = clientCallObservation();
-        if (observation == null) {
-            return super.complete(result);
-        }
-        synchronized (this) {
-            boolean completed = super.complete(result);
-            if (completed) {
-                observation.end(ClientRequestOutcome.ERROR);
-            }
-            return completed;
-        }
+        return completeObserved(result, ClientRequestOutcome.ERROR);
     }
 
     @Override
     public boolean completeExceptionally(Throwable failure) {
-        ClientCallObservation observation = clientCallObservation();
-        if (observation == null) {
-            return super.completeExceptionally(failure);
-        }
-        synchronized (this) {
-            boolean completed = super.completeExceptionally(failure);
-            if (completed) {
-                observation.end(ClientRequestOutcome.ERROR);
-            }
-            return completed;
-        }
+        return completeExceptionallyObserved(failure);
     }
 
     @Override
@@ -112,12 +88,13 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
         if (observation == null) {
             cancelled = super.cancel(mayInterruptIfRunning);
         } else {
-            synchronized (this) {
-                if (isDone()) {
-                    return false;
-                }
-                observation.end(ClientRequestOutcome.ERROR);
+            boolean accepted = false;
+            observation.beginCompletion();
+            try {
                 cancelled = super.cancel(mayInterruptIfRunning);
+                accepted = cancelled;
+            } finally {
+                observation.finishCompletion(accepted, ClientRequestOutcome.ERROR);
             }
         }
         Subscription current = subscription;
@@ -215,32 +192,37 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
         fail(new GraphQLTransportException("The server sent no response", GraphQLTransportException.NO_STATUS, null, false, null));
     }
 
-    private void completeObserved(R result, ClientRequestOutcome outcome) {
+    private boolean completeObserved(R result, ClientRequestOutcome outcome) {
         ClientCallObservation observation = clientCallObservation();
         if (observation == null) {
-            super.complete(result);
-            return;
+            return super.complete(result);
         }
-        synchronized (this) {
-            if (isDone()) {
-                return;
-            }
-            observation.end(outcome);
-            super.complete(result);
+        boolean accepted = false;
+        observation.beginCompletion();
+        try {
+            accepted = super.complete(result);
+            return accepted;
+        } finally {
+            observation.finishCompletion(accepted, outcome);
         }
     }
 
     private boolean fail(Throwable failure) {
+        return completeExceptionallyObserved(failure);
+    }
+
+    private boolean completeExceptionallyObserved(Throwable failure) {
         ClientCallObservation observation = clientCallObservation();
         if (observation == null) {
             return super.completeExceptionally(failure);
         }
-        synchronized (this) {
-            if (isDone()) {
-                return false;
-            }
-            observation.end(ClientRequestOutcome.ERROR);
-            return super.completeExceptionally(failure);
+        boolean accepted = false;
+        observation.beginCompletion();
+        try {
+            accepted = super.completeExceptionally(failure);
+            return accepted;
+        } finally {
+            observation.finishCompletion(accepted, ClientRequestOutcome.ERROR);
         }
     }
 

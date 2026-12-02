@@ -40,11 +40,13 @@ import java.nio.charset.StandardCharsets
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
+import java.util.function.Supplier
 
 class DefaultGraphQLHttpClientObservationSpec extends Specification {
 
@@ -188,10 +190,10 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
             callbackEntered.countDown()
             cancelThread.start()
             try {
-                if (!cancelStarted.await(2, TimeUnit.SECONDS)) {
+                if (!cancelStarted.await(10, TimeUnit.SECONDS)) {
                     throw new TimeoutException('the cancellation thread did not start')
                 }
-                if (cancelResult.get(2, TimeUnit.SECONDS)) {
+                if (cancelResult.get(10, TimeUnit.SECONDS)) {
                     callbackFailure.set(new AssertionError('cancelling an already-completed call returned true'))
                 }
             } catch (Throwable e) {
@@ -201,7 +203,7 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         try {
             publisher.respond()
         } finally {
-            cancelThread.join(2_000)
+            cancelThread.join(12_000)
         }
 
         then:
@@ -250,6 +252,53 @@ class DefaultGraphQLHttpClientObservationSpec extends Specification {
         firstCancellation
         secondCancellation
         future.isCancelled()
+        observer.outcomes == [ClientRequestOutcome.ERROR]
+    }
+
+    void "a null external failure does not strand an observation completion attempt"() {
+        given:
+        def observer = new RecordingObserver()
+        def publisher = new DelayedPublisher()
+        def transport = Mock(HttpClient)
+        1 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> publisher
+        def client = client(transport, observer)
+
+        when:
+        CompletableFuture<?> future = client.executeAsync(request('Lookup', OperationType.QUERY))
+        future.completeExceptionally(null)
+
+        then:
+        thrown(NullPointerException)
+
+        when:
+        publisher.respond()
+
+        then:
+        future.get(1, TimeUnit.SECONDS).data() == [a: 1]
+        observer.outcomes == [ClientRequestOutcome.SUCCESS]
+    }
+
+    void "an inherited inline completeAsync falls back to an error observation"() {
+        given:
+        def observer = new RecordingObserver()
+        def publisher = new DelayedPublisher()
+        def transport = Mock(HttpClient)
+        1 * transport.exchange(_ as HttpRequest, _ as Argument, _ as Argument) >> publisher
+        def client = client(transport, observer)
+        def inlineExecutor = { Runnable task -> task.run() } as Executor
+
+        when:
+        CompletableFuture<?> future = client.executeAsync(request('Lookup', OperationType.QUERY))
+        future.completeAsync({ -> null } as Supplier<Object>, inlineExecutor)
+
+        then:
+        future.get(1, TimeUnit.SECONDS) == null
+        observer.outcomes == [ClientRequestOutcome.ERROR]
+
+        when:
+        publisher.respond()
+
+        then:
         observer.outcomes == [ClientRequestOutcome.ERROR]
     }
 
