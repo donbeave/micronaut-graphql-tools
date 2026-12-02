@@ -1,9 +1,15 @@
-# Long is declared in the suite's base schema; this scenario declares Short locally.
+# Long is declared in the suite's base schema; this scenario declares the other extended scalars locally.
 scalar Short
+scalar BigDecimal
+scalar BigInteger
 
 input NullablePrimitiveScalarsInput {
-  testLong: Long
-  testShort: Short
+  primitiveLong: Long
+  boxedLong: Long
+  primitiveShort: Short
+  boxedShort: Short
+  bigDecimal: BigDecimal
+  bigInteger: BigInteger
 }
 
 input NullableStandardScalarsInput {
@@ -19,8 +25,15 @@ input NullableStandardScalarsInput {
 
 extend type Query {
   ping: String!
-  primitiveExtendedArguments(testLong: Long, testShort: Short): String!
-  primitiveExtendedInput(input: NullablePrimitiveScalarsInput!): String!
+  primitiveExtendedArguments(
+    primitiveLong: Long
+    boxedLong: Long
+    primitiveShort: Short
+    boxedShort: Short
+    bigDecimal: BigDecimal
+    bigInteger: BigInteger
+  ): String!
+  primitiveExtendedInput(input: NullablePrimitiveScalarsInput): String!
   primitiveStandardArguments(
     text: String
     primitiveBoolean: Boolean

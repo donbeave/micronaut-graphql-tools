@@ -325,7 +325,14 @@ fun rememberIfPresent(text: ArgumentValue<String>, seen: MutableList<String>) = 
 // end::optional-helpers[]
 
 @GraphQLInput
-data class NullablePrimitiveScalarsInput(val testLong: Long, val testShort: Short)
+data class NullablePrimitiveScalarsInput(
+    val primitiveLong: Long,
+    val boxedLong: Long?,
+    val primitiveShort: Short,
+    val boxedShort: Short?,
+    val bigDecimal: BigDecimal?,
+    val bigInteger: BigInteger?,
+)
 
 @GraphQLInput
 data class NullableStandardScalarsInput(
@@ -345,9 +352,14 @@ data class NullableStandardScalarsInput(
 class NullablePrimitiveScalarsQueries {
     fun ping(): String = "pong"
 
-    fun primitiveExtendedArguments(testLong: Long, testShort: Short): String = "$testLong:$testShort"
+    fun primitiveExtendedArguments(
+        primitiveLong: Long, boxedLong: Long?, primitiveShort: Short, boxedShort: Short?,
+        bigDecimal: BigDecimal?, bigInteger: BigInteger?,
+    ): String = extendedScalars(primitiveLong, boxedLong, primitiveShort, boxedShort, bigDecimal, bigInteger)
 
-    fun primitiveExtendedInput(input: NullablePrimitiveScalarsInput): String = "${input.testLong}:${input.testShort}"
+    fun primitiveExtendedInput(input: NullablePrimitiveScalarsInput): String = extendedScalars(
+        input.primitiveLong, input.boxedLong, input.primitiveShort, input.boxedShort, input.bigDecimal, input.bigInteger,
+    )
 
     fun primitiveStandardArguments(
         text: String?, primitiveBoolean: Boolean, boxedBoolean: Boolean?, primitiveInt: Int,
@@ -365,4 +377,12 @@ class NullablePrimitiveScalarsQueries {
         text: String?, primitiveBoolean: Boolean, boxedBoolean: Boolean?, primitiveInt: Int,
         boxedInt: Int?, primitiveFloat: Float, boxedFloat: Float?, id: String?,
     ): String = "$text:$primitiveBoolean:$boxedBoolean:$primitiveInt:$boxedInt:$primitiveFloat:$boxedFloat:$id"
+
+    private fun extendedScalars(
+        primitiveLong: Long, boxedLong: Long?, primitiveShort: Short, boxedShort: Short?,
+        bigDecimal: BigDecimal?, bigInteger: BigInteger?,
+    ): String {
+        val decimal = bigDecimal?.stripTrailingZeros()?.toPlainString()
+        return "$primitiveLong:$boxedLong:$primitiveShort:$boxedShort:$decimal:$bigInteger"
+    }
 }

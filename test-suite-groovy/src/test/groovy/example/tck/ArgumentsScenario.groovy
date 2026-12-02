@@ -385,8 +385,12 @@ class OperationMutation {
 @CompileStatic
 @GraphQLInput
 class NullablePrimitiveScalarsInput {
-    long testLong
-    short testShort
+    long primitiveLong
+    Long boxedLong
+    short primitiveShort
+    Short boxedShort
+    BigDecimal bigDecimal
+    BigInteger bigInteger
 }
 
 @CompileStatic
@@ -409,9 +413,15 @@ class NullableStandardScalarsInput {
 class NullablePrimitiveScalarsQueries {
     String ping() { 'pong' }
 
-    String primitiveExtendedArguments(long testLong, short testShort) { "$testLong:$testShort" }
+    String primitiveExtendedArguments(long primitiveLong, Long boxedLong, short primitiveShort, Short boxedShort,
+                                      BigDecimal bigDecimal, BigInteger bigInteger) {
+        extendedScalars(primitiveLong, boxedLong, primitiveShort, boxedShort, bigDecimal, bigInteger)
+    }
 
-    String primitiveExtendedInput(NullablePrimitiveScalarsInput input) { "${input.testLong}:${input.testShort}" }
+    String primitiveExtendedInput(NullablePrimitiveScalarsInput input) {
+        extendedScalars(input.primitiveLong, input.boxedLong, input.primitiveShort, input.boxedShort,
+                input.bigDecimal, input.bigInteger)
+    }
 
     String primitiveStandardArguments(String text, boolean primitiveBoolean, Boolean boxedBoolean, int primitiveInt,
                                       Integer boxedInt, float primitiveFloat, Float boxedFloat, String id) {
@@ -426,6 +436,12 @@ class NullablePrimitiveScalarsQueries {
     private static String standardScalars(String text, boolean primitiveBoolean, Boolean boxedBoolean, int primitiveInt,
                                           Integer boxedInt, float primitiveFloat, Float boxedFloat, String id) {
         return "$text:$primitiveBoolean:$boxedBoolean:$primitiveInt:$boxedInt:$primitiveFloat:$boxedFloat:$id".toString()
+    }
+
+    private static String extendedScalars(long primitiveLong, Long boxedLong, short primitiveShort, Short boxedShort,
+                                          BigDecimal bigDecimal, BigInteger bigInteger) {
+        String decimal = bigDecimal == null ? 'null' : bigDecimal.stripTrailingZeros().toPlainString()
+        return "$primitiveLong:$boxedLong:$primitiveShort:$boxedShort:$decimal:$bigInteger".toString()
     }
 }
 

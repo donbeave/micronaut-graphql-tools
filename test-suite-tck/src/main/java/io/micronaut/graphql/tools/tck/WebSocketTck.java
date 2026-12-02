@@ -211,7 +211,20 @@ public final class WebSocketTck {
     // consumes it and sends each event as a separate response payload.
     private static void directSubscriptionApiResult(ApplicationContext context) {
         GraphQL graphQL = context.getBean(GraphQL.class);
-        ExecutionResult result = graphQL.execute("subscription { status(id: \"direct\") }");
+        ExecutionResult query = graphQL.execute("{ number }");
+        expect(List.of(), query.getErrors(), query);
+        Object queryData = query.getData();
+        expect(true, queryData instanceof Map<?, ?>, query);
+        if (queryData instanceof Map<?, ?> fields) {
+            expect(1, fields.get("number"), query);
+        }
+
+        directSubscriptionEvent(graphQL, "subscription { number }", "number", 2);
+        directSubscriptionEvent(graphQL, "subscription { status(id: \"direct\") }", "status", "subscription direct");
+    }
+
+    private static void directSubscriptionEvent(GraphQL graphQL, String operation, String field, Object expectedValue) {
+        ExecutionResult result = graphQL.execute(operation);
         expect(List.of(), result.getErrors(), result);
         Object subscriptionData = result.getData();
         expect(true, subscriptionData instanceof Publisher<?>, result);
@@ -237,7 +250,7 @@ public final class WebSocketTck {
         Object eventData = event.getData();
         expect(true, eventData instanceof Map<?, ?>, event);
         if (eventData instanceof Map<?, ?> fields) {
-            expect("subscription direct", fields.get("status"), event);
+            expect(expectedValue, fields.get(field), event);
         }
     }
 

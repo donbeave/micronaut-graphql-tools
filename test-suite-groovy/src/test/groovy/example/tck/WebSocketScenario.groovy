@@ -151,9 +151,6 @@ class WebSocketQueries {
         this.cancelled = cancelled
     }
 
-    @GraphQLSchemaCoordinate('Query.status')
-    String status(String id) { 'query ' + id }
-
     boolean onEventLoop() {
         TimeUnit.MILLISECONDS.sleep(50)
         return Thread.currentThread() instanceof NonBlocking
@@ -192,6 +189,18 @@ class WebSocketQueries {
 @Singleton
 @GraphQLRootResolver
 @Requires(property = 'tck.scenario', value = 'websocket')
+class ScopedQueries {
+    @GraphQLSchemaCoordinate('Query.status')
+    String status(String id) { 'query ' + id }
+
+    @GraphQLSchemaCoordinate('Query.number')
+    Integer number() { Integer.valueOf(1) }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'websocket')
 class WebSocketMutations {
 
     @GraphQLSchemaCoordinate('Mutation.status')
@@ -209,9 +218,6 @@ class WebSocketSubscriptions {
     WebSocketSubscriptions(CancelledStreams cancelled) {
         this.cancelled = cancelled
     }
-
-    @GraphQLSchemaCoordinate('Subscription.status')
-    Flux<String> status(String id) { Flux.just('subscription ' + id) }
 
     Flux<Tick> failing() {
         return Flux.error(new IllegalStateException('secret internal detail'))
@@ -243,6 +249,18 @@ class WebSocketSubscriptions {
                 .map { Long number -> new Tick(number.intValue(), true) }
                 .doOnCancel { cancelled.count.incrementAndGet() }
     }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'websocket')
+class ScopedSubscriptions {
+    @GraphQLSchemaCoordinate('Subscription.status')
+    Flux<String> status(String id) { Flux.just('subscription ' + id) }
+
+    @GraphQLSchemaCoordinate('Subscription.number')
+    Flux<Integer> number() { Flux.just(Integer.valueOf(2)) }
 }
 
 @CompileStatic

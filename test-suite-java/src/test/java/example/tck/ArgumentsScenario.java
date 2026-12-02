@@ -457,23 +457,59 @@ public final class ArgumentsScenario {
 
     @GraphQLInput
     public static class NullablePrimitiveScalarsInput {
-        private long testLong;
-        private short testShort;
+        private long primitiveLong;
+        private Long boxedLong;
+        private short primitiveShort;
+        private Short boxedShort;
+        private BigDecimal bigDecimal;
+        private BigInteger bigInteger;
 
-        public long getTestLong() {
-            return testLong;
+        public long getPrimitiveLong() {
+            return primitiveLong;
         }
 
-        public void setTestLong(long testLong) {
-            this.testLong = testLong;
+        public void setPrimitiveLong(long primitiveLong) {
+            this.primitiveLong = primitiveLong;
         }
 
-        public short getTestShort() {
-            return testShort;
+        public Long getBoxedLong() {
+            return boxedLong;
         }
 
-        public void setTestShort(short testShort) {
-            this.testShort = testShort;
+        public void setBoxedLong(Long boxedLong) {
+            this.boxedLong = boxedLong;
+        }
+
+        public short getPrimitiveShort() {
+            return primitiveShort;
+        }
+
+        public void setPrimitiveShort(short primitiveShort) {
+            this.primitiveShort = primitiveShort;
+        }
+
+        public Short getBoxedShort() {
+            return boxedShort;
+        }
+
+        public void setBoxedShort(Short boxedShort) {
+            this.boxedShort = boxedShort;
+        }
+
+        public BigDecimal getBigDecimal() {
+            return bigDecimal;
+        }
+
+        public void setBigDecimal(BigDecimal bigDecimal) {
+            this.bigDecimal = bigDecimal;
+        }
+
+        public BigInteger getBigInteger() {
+            return bigInteger;
+        }
+
+        public void setBigInteger(BigInteger bigInteger) {
+            this.bigInteger = bigInteger;
         }
     }
 
@@ -492,12 +528,20 @@ public final class ArgumentsScenario {
             return "pong";
         }
 
-        public String primitiveExtendedArguments(long testLong, short testShort) {
-            return testLong + ":" + testShort;
+        public String primitiveExtendedArguments(long primitiveLong, Long boxedLong, short primitiveShort, Short boxedShort,
+                                                BigDecimal bigDecimal, BigInteger bigInteger) {
+            return extendedScalars(primitiveLong, boxedLong, primitiveShort, boxedShort, bigDecimal, bigInteger);
         }
 
         public String primitiveExtendedInput(NullablePrimitiveScalarsInput input) {
-            return input.getTestLong() + ":" + input.getTestShort();
+            return extendedScalars(input.getPrimitiveLong(), input.getBoxedLong(), input.getPrimitiveShort(),
+                    input.getBoxedShort(), input.getBigDecimal(), input.getBigInteger());
+        }
+
+        private static String extendedScalars(long primitiveLong, Long boxedLong, short primitiveShort, Short boxedShort,
+                                              BigDecimal bigDecimal, BigInteger bigInteger) {
+            String decimal = bigDecimal == null ? "null" : bigDecimal.stripTrailingZeros().toPlainString();
+            return primitiveLong + ":" + boxedLong + ":" + primitiveShort + ":" + boxedShort + ":" + decimal + ":" + bigInteger;
         }
 
         public String primitiveStandardArguments(String text, boolean primitiveBoolean, Boolean boxedBoolean,

@@ -35,6 +35,7 @@ import org.dataloader.BatchLoader
 import org.dataloader.DataLoader
 import reactor.core.publisher.Flux
 import reactor.core.scheduler.NonBlocking
+import java.lang.Integer as BoxedInteger
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
@@ -106,9 +107,6 @@ class Tick(val number: Int, val sourceNonBlocking: Boolean)
 @Requires(property = "tck.scenario", value = "websocket")
 class WebSocketQueries(private val cancelled: CancelledStreams) {
 
-    @GraphQLSchemaCoordinate("Query.status")
-    fun status(id: String): String = "query $id"
-
     fun onEventLoop(): Boolean {
         TimeUnit.MILLISECONDS.sleep(50)
         return Thread.currentThread() is NonBlocking
@@ -134,6 +132,17 @@ class WebSocketQueries(private val cancelled: CancelledStreams) {
 @Singleton
 @GraphQLRootResolver
 @Requires(property = "tck.scenario", value = "websocket")
+class ScopedQueries {
+    @GraphQLSchemaCoordinate("Query.status")
+    fun status(id: String): String = "query $id"
+
+    @GraphQLSchemaCoordinate("Query.number")
+    fun number(): BoxedInteger = BoxedInteger::class.java.cast(1)
+}
+
+@Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "websocket")
 class WebSocketMutations {
 
     @GraphQLSchemaCoordinate("Mutation.status")
@@ -144,9 +153,6 @@ class WebSocketMutations {
 @GraphQLRootResolver
 @Requires(property = "tck.scenario", value = "websocket")
 class WebSocketSubscriptions(private val cancelled: CancelledStreams) {
-
-    @GraphQLSchemaCoordinate("Subscription.status")
-    fun status(id: String): Flux<String> = Flux.just("subscription $id")
 
     fun failing(): Flux<Tick> = Flux.error<Tick>(IllegalStateException("secret internal detail"))
 
@@ -169,6 +175,17 @@ class WebSocketSubscriptions(private val cancelled: CancelledStreams) {
         Flux.interval(Duration.ofMillis(20))
             .map { number -> Tick(number.toInt(), true) }
             .doOnCancel { cancelled.count.incrementAndGet() }
+}
+
+@Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "websocket")
+class ScopedSubscriptions {
+    @GraphQLSchemaCoordinate("Subscription.status")
+    fun status(id: String): Flux<String> = Flux.just("subscription $id")
+
+    @GraphQLSchemaCoordinate("Subscription.number")
+    fun number(): Flux<Int> = Flux.just(2)
 }
 
 @Singleton
