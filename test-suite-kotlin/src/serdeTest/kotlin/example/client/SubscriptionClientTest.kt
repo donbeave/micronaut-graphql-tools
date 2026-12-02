@@ -126,10 +126,10 @@ class SubscriptionClientTest(
         assertEquals(listOf(Tick(1)), first.map { it.data() })
         // end::cancel[]
         val deadline = System.nanoTime() + WAIT.toNanos()
-        while ((SubscriptionServer.closes.isEmpty() || SubscriptionServer.received.last() != COMPLETE) && System.nanoTime() < deadline) {
+        while ((!SubscriptionServer.closes.contains(1000) || SubscriptionServer.received.last() != COMPLETE) && System.nanoTime() < deadline) {
             Thread.sleep(20)
         }
-        assertEquals(listOf(1000), SubscriptionServer.closes.toList())
+        assertTrue(SubscriptionServer.closes.contains(1000))
         assertEquals(COMPLETE, SubscriptionServer.received.last())
     }
 

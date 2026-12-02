@@ -27,7 +27,7 @@ import jakarta.inject.Singleton;
 public class Clients {
 
     @Inject
-    @GraphQLClient("stub")
+    @GraphQLClient(id = "stub", webSocketEndpoint = "/subscriptions")
     public GraphQLWebSocketClient stub;
 
     @Inject
@@ -43,6 +43,6 @@ public class Clients {
     public GraphQLWebSocketClient missing;
 
     @Inject
-    @GraphQLClient(id = "prefixed", webSocketEndpoint = "/graphql")
+    @GraphQLClient(id = "prefixed", webSocketEndpoint = "/subscriptions")
     public GraphQLWebSocketClient prefixed;
 }

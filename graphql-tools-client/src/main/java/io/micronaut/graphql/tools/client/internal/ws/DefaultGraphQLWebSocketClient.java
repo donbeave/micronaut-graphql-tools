@@ -29,7 +29,6 @@ import io.micronaut.json.tree.JsonNode;
 import io.micronaut.scheduling.TaskScheduler;
 import io.micronaut.websocket.WebSocketClient;
 import org.reactivestreams.Publisher;
-import org.reactivestreams.Subscriber;
 import org.reactivestreams.Subscription;
 
 import java.nio.charset.StandardCharsets;

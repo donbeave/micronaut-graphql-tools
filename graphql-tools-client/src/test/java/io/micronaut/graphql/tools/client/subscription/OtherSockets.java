@@ -41,7 +41,7 @@ public final class OtherSockets {
         }
     }
 
-    @ServerWebSocket(value = "/api/graphql", subprotocols = "graphql-transport-ws")
+    @ServerWebSocket(value = "/api/subscriptions", subprotocols = "graphql-transport-ws")
     public static class Prefixed extends StubSocket {
         public Prefixed(io.micronaut.serde.ObjectMapper mapper) {
             super(mapper);

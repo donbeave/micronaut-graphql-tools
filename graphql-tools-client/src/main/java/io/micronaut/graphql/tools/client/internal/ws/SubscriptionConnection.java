@@ -23,7 +23,6 @@ import io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionRejectedExc
 import io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionTimeoutException;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException;
-import io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException;
 import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec;
 import io.micronaut.http.MutableHttpRequest;
 import io.micronaut.json.tree.JsonNode;

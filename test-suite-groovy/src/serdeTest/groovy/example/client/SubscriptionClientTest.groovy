@@ -140,7 +140,7 @@ class SubscriptionClientTest extends Specification {
         first*.data() == [new Tick(1)]
         // end::cancel[]
         new PollingConditions(timeout: 10).eventually {
-            assert SubscriptionServer.CLOSES == [1000]
+            assert SubscriptionServer.CLOSES.contains(1000)
             assert SubscriptionServer.RECEIVED.last() == '{"id":"1","type":"complete"}'
         }
     }

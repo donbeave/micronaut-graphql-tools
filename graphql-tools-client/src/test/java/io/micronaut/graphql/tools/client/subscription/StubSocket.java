@@ -31,7 +31,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * A synthetic server of the graphql-transport-ws protocol. The {@code mode} of the connection_init payload and the {@code end} of the
  * subscribe variables decide how it behaves.
  */
-@ServerWebSocket(value = "/graphql", subprotocols = "graphql-transport-ws")
+@ServerWebSocket(value = "/subscriptions", subprotocols = "graphql-transport-ws")
 public class StubSocket {
 
     public static final List<String> RECEIVED = new CopyOnWriteArrayList<>();
