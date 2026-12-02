@@ -18,6 +18,8 @@ package io.micronaut.graphql.tools.client.internal;
 import io.micronaut.context.annotation.ConfigurationProperties;
 import io.micronaut.core.annotation.Internal;
 
+import java.time.Duration;
+
 /**
  * The configuration of the client, under {@value #PREFIX}.
  */
@@ -27,6 +29,9 @@ public class GraphQLClientConfiguration {
 
     /** The prefix of the keys of the client. */
     public static final String PREFIX = "micronaut.graphql.tools.client";
+
+    /** The prefix of the keys of the subscriptions. */
+    public static final String SUBSCRIPTIONS_PREFIX = PREFIX + "." + Subscriptions.NAME;
 
     private VersionCheck versionCheck = VersionCheck.WARN;
 
@@ -45,6 +50,39 @@ public class GraphQLClientConfiguration {
      */
     public void setVersionCheck(VersionCheck versionCheck) {
         this.versionCheck = versionCheck;
+    }
+
+    /**
+     * The configuration of the subscriptions, under {@value #SUBSCRIPTIONS_PREFIX}.
+     */
+    @Internal
+    @ConfigurationProperties(Subscriptions.NAME)
+    public static class Subscriptions {
+
+        /** The name of this group of keys under {@link GraphQLClientConfiguration#PREFIX}. */
+        public static final String NAME = "subscriptions";
+
+        /** The default of {@link #getConnectionAckTimeout()}. */
+        public static final Duration DEFAULT_CONNECTION_ACK_TIMEOUT = Duration.ofSeconds(10);
+
+        private Duration connectionAckTimeout = DEFAULT_CONNECTION_ACK_TIMEOUT;
+
+        /**
+         * @return how long a subscription waits for {@code connection_ack} after it sent {@code connection_init}
+         */
+        public Duration getConnectionAckTimeout() {
+            return connectionAckTimeout;
+        }
+
+        /**
+         * Sets how long a subscription waits for {@code connection_ack} after it sent {@code connection_init}; when it passes, the
+         * subscription fails with a {@code GraphQLConnectionTimeoutException}. Default: 10 seconds.
+         *
+         * @param connectionAckTimeout the timeout, positive
+         */
+        public void setConnectionAckTimeout(Duration connectionAckTimeout) {
+            this.connectionAckTimeout = connectionAckTimeout;
+        }
     }
 
     /**
