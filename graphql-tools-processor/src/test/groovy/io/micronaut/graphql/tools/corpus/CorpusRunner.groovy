@@ -126,6 +126,9 @@ final class CorpusRunner {
                     }
                 }
                 CorpusCase fresh = CorpusCase.load(corpus.root, corpusCase.dir)
+                if (hasExecutionQuery) {
+                    validateExecutionDestinations(fresh, language)
+                }
                 write(fresh, corpusCase, language, 'runtime.txt', runtime.lines().join('\n') + '\n')
                 if (hasExecutionQuery) {
                     write(fresh, corpusCase, language, CorpusCase.EXECUTION_RESULT, executionJson)
@@ -236,6 +239,38 @@ final class CorpusRunner {
         }
         if (hasExecutionQuery && corpusCase.executionQuery.trim().empty) {
             throw new AssertionError("cannot update expected/${CorpusCase.EXECUTION_RESULT} because ${CorpusCase.EXECUTION_QUERY} is empty".toString())
+        }
+    }
+
+    private static void validateExecutionDestinations(CorpusCase corpusCase, Language language) {
+        String file = CorpusCase.EXECUTION_RESULT
+        List<Path> destinations = [corpusCase.expectedPath(null, file)]
+        corpusCase.languages().each { Language candidate ->
+            Path destination = corpusCase.expectedPath(candidate, file)
+            if (!destinations.contains(destination)) {
+                destinations.add(destination)
+            }
+        }
+        Path expectedRoot = corpusCase.dir.resolve(CorpusCase.EXPECTED)
+        destinations.each { Path destination ->
+            String relative = corpusCase.dir.relativize(destination).toString().replace(File.separatorChar, '/' as char)
+            if (Files.isDirectory(destination)) {
+                throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${file} because destination ${relative} is a directory".toString())
+            }
+            if (Files.exists(destination) && !Files.isRegularFile(destination)) {
+                throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${file} because destination ${relative} is not a regular file".toString())
+            }
+            Path parent = destination.parent
+            while (parent != null && parent.startsWith(expectedRoot)) {
+                if (Files.exists(parent) && !Files.isDirectory(parent)) {
+                    String parentRelative = corpusCase.dir.relativize(parent).toString().replace(File.separatorChar, '/' as char)
+                    throw new AssertionError("${label(corpusCase, language)}: cannot update ${CorpusCase.EXPECTED}/${file} because destination parent ${parentRelative} is not a directory".toString())
+                }
+                if (parent.equals(expectedRoot)) {
+                    break
+                }
+                parent = parent.parent
+            }
         }
     }
 

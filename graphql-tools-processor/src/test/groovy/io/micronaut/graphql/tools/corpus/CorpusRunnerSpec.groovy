@@ -355,6 +355,76 @@ class CorpusRunnerSpec extends Specification {
         new Corpus(root).problems == []
     }
 
+    void "update mode preflights the shared execution destination before writing other goldens"() {
+        given:
+        String previousRuntime = MISSING.line() + '\n'
+        String previousCompile = UNBOUND.line() + '\n'
+        Path root = corpus(['runtime.txt': previousRuntime, 'compile.txt': previousCompile,
+                            'execution.json': '{"data":{"value":"old"}}\n'],
+                'max-entries: 0\n', ['a/execution.graphql': '{ value }\n'])
+        Path destination = dir.resolve('a/expected/execution.json')
+        Files.delete(destination)
+        Files.createDirectory(destination)
+        Path sentinel = destination.resolve('sentinel.txt')
+        Files.writeString(sentinel, 'keep this file\n')
+        Corpus observed = new Corpus(root)
+        CorpusCase c = observed.byName('a')
+        Verdict actual = Verdict.bound(null, null, [data: [value: 'new']])
+        Throwable failure = null
+
+        when:
+        try {
+            runner(observed, Language.JAVA, actual, Verdict.bound(), true).run(c, Language.JAVA)
+        } catch (Throwable error) {
+            failure = error
+        }
+
+        then:
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == previousRuntime
+        Files.readString(dir.resolve('a/expected/compile.txt')) == previousCompile
+        Files.readString(sentinel) == 'keep this file\n'
+        failure instanceof AssertionError
+        failure.message.contains('expected/execution.json')
+        failure.message.contains('directory')
+    }
+
+    void "update mode preflights inherited execution preservation before writing other goldens"() {
+        given:
+        String previousRuntime = MISSING.line() + '\n'
+        String previousCompile = UNBOUND.line() + '\n'
+        String previousExecution = '{"data":{"value":"old"}}\n'
+        Path root = corpus(['runtime.txt': previousRuntime, 'compile.txt': previousCompile,
+                            'execution.json': previousExecution],
+                'max-entries: 0\n', [
+                'a/execution.graphql'     : '{ value }\n',
+                'a/kotlin/example/Resolver.kt': 'package example\nclass Resolver\n',
+        ])
+        Path destination = dir.resolve('a/expected/kotlin/execution.json')
+        Files.createDirectories(destination)
+        Path sentinel = destination.resolve('sentinel.txt')
+        Files.writeString(sentinel, 'keep this file\n')
+        Corpus observed = new Corpus(root)
+        CorpusCase c = observed.byName('a')
+        Verdict actual = Verdict.bound(null, null, [data: [value: 'new']])
+        Throwable failure = null
+
+        when:
+        try {
+            runner(observed, Language.JAVA, actual, Verdict.bound(), true).run(c, Language.JAVA)
+        } catch (Throwable error) {
+            failure = error
+        }
+
+        then:
+        Files.readString(dir.resolve('a/expected/runtime.txt')) == previousRuntime
+        Files.readString(dir.resolve('a/expected/compile.txt')) == previousCompile
+        Files.readString(dir.resolve('a/expected/execution.json')) == previousExecution
+        Files.readString(sentinel) == 'keep this file\n'
+        failure instanceof AssertionError
+        failure.message.contains('expected/kotlin/execution.json')
+        failure.message.contains('directory')
+    }
+
     void "corpus update reports and repairs invalid UTF-8 in the shared execution result"() {
         given:
         Path root = corpus(['runtime.txt': 'ok\n', 'execution.json': '{"data":{"value":"old"},"metadata":"broken"}\n'],
