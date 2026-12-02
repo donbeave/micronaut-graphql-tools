@@ -29,6 +29,37 @@ A response is classified by its status and its body. A body is a GraphQL body wh
 | `GraphQLTransportException` with the status `-1` and the cause.
 |===
 
+=== The matrix by status
+
+The same rules, status by status. "GraphQL body" is a body that is a GraphQL response as defined above, and "other body" is anything else, including an empty body. On a 2xx status, a body that starts with a JSON object but cannot be decoded as a GraphQL response raises `GraphQLClientException` with the code `decode-error`. A transport failure is always a `GraphQLTransportException`, and it carries the status, the headers and the start of the body whatever the status is.
+
+[cols="2,3,3", options="header"]
+|===
+| Status | GraphQL body | Other body
+
+| 2xx
+| `GraphQLResponse` (a body that starts like a GraphQL response and breaks is `decode-error`)
+| `GraphQLTransportException`
+
+| 3xx (300, 302, 304 and the others)
+| `GraphQLTransportException`: a redirect never carries a GraphQL response
+| `GraphQLTransportException`
+
+| 400, 401, 403, 405, 429
+| `GraphQLResponse`
+| `GraphQLTransportException`
+
+| 404
+| `GraphQLTransportException`: the endpoint does not exist
+| `GraphQLTransportException`
+
+| 5xx (500, 502, 503 and the others)
+| `GraphQLResponse`
+| `GraphQLTransportException`
+|===
+
+A `GraphQLResponse` of a failure status still has `httpResponse()`, so an adapter reads the status and the headers (a `Retry-After` of a 429, a `WWW-Authenticate` of a 401) from it. When the exception is thrown instead, `getStatus()`, `getHeaders()` and `getBody()` give the same, and `getBody()` is the raw text that a proxy or a gateway sent.
+
 The media type of the response is not checked; the body is. A proxy or a gateway that answers 502 with a plain text body and the media type `application/json` is a transport failure like any other: the call ends at once with the exception, and the exception carries what the server sent.
 
 snippet::example.client.UndecodableBodyTest[project-base="test-suite", source="serdeTest", tags="plain-body", indent="0"]
