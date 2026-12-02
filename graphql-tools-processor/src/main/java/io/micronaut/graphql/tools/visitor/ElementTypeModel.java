@@ -89,6 +89,7 @@ final class ElementTypeModel implements TypeModel {
     private final ModelCoverage coverage;
     private final Map<String, ClassElement> reachable = new HashMap<>();
     private final Map<String, ElementClass> classes = new HashMap<>();
+    private final Map<TypeRef, ElementClass> parameterized = new HashMap<>();
     private final Map<String, MethodElement> methods = new HashMap<>();
 
     // looks a class up by name, for a class that an annotation names and no type of the visited class reaches (a subtype in
@@ -119,7 +120,7 @@ final class ElementTypeModel implements TypeModel {
      */
     ElementClass of(ClassElement element) {
         reachable.put(element.getName(), element);
-        return classes.computeIfAbsent(element.getName(), it -> new ElementClass(element));
+        return classes.computeIfAbsent(element.getName(), it -> new ElementClass(element, element));
     }
 
     /**
@@ -152,6 +153,12 @@ final class ElementTypeModel implements TypeModel {
             throw new IllegalArgumentException(ref.rawName() + " is not reachable from a class that was resolved here.");
         }
         return of(element);
+    }
+
+    @Override
+    public JClass resolveParameterized(TypeRef ref) {
+        ElementClass specialized = parameterized.get(ref);
+        return specialized == null ? resolve(ref) : specialized;
     }
 
     /**
@@ -200,9 +207,20 @@ final class ElementTypeModel implements TypeModel {
     }
 
     private TypeRef ref(ClassElement type, AnnotationMetadata declaration, boolean stub, Set<String> variables) {
-        boolean array = type.isArray();
-        ClassElement raw = resolved(array ? type.fromArray() : type);
-        reachable.put(raw.getName(), erased(raw));
+        if (type.isArray()) {
+            TypeRef component = argument(type.fromArray(), variables);
+            String name = component.array() ? arrayName(component.rawName(), component.primitive()) : component.rawName();
+            boolean kotlin = isKotlin(type);
+            // KSP exposes component nullability through ClassElement.fromArray(), so the array container stays unknown.
+            Nullability nullability = kotlin ? Nullability.UNKNOWN : declared(declaration);
+            return new TypeRef(name, component.typeArguments(), nullability, component.primitive() && !component.array(), kotlin, component);
+        }
+        ClassElement raw = resolved(type);
+        if (raw.isArray()) {
+            return ref(raw, declaration, stub, variables);
+        }
+        ClassElement erasure = erased(raw);
+        reachable.put(raw.getName(), erasure);
         Set<String> open = raw instanceof GenericPlaceholderElement placeholder
                 ? with(variables, placeholder.getVariableName()) : variables;
         List<TypeRef> arguments = new ArrayList<>();
@@ -214,8 +232,12 @@ final class ElementTypeModel implements TypeModel {
         // type argument, a type variable or an array, and a primitive is never compared, as under KSP
         boolean stubbed = stub && !kotlin && usable(type) && !type.isPrimitive();
         Nullability nullability = kotlin ? type.isNullable() ? Nullability.NULLABLE : Nullability.NON_NULL : declared(declaration);
-        return new TypeRef(raw.getName(), arguments, nullability, raw.isPrimitive(), array,
+        TypeRef ref = new TypeRef(raw.getName(), arguments, nullability, raw.isPrimitive(), false,
                 kotlin || stubbed && nullability != Nullability.UNKNOWN);
+        if (lookup != null && !arguments.isEmpty() && !(raw instanceof GenericPlaceholderElement || raw instanceof WildcardElement)) {
+            parameterized.computeIfAbsent(ref, ignored -> new ElementClass(raw, erasure));
+        }
+        return ref;
     }
 
     // only the KSP elements carry the nullability of a Kotlin type; under kapt a Kotlin class is read as Java stubs
@@ -250,6 +272,9 @@ final class ElementTypeModel implements TypeModel {
     // a wildcard or a type variable is read as its first bound, as the runtime reads the type argument; a variable that is
     // bound by itself (T extends Comparable<T>) is followed once and read as its bound without arguments the second time
     private TypeRef argument(ClassElement argument, Set<String> variables) {
+        if (argument.isArray()) {
+            return ref(argument, AnnotationMetadata.EMPTY_METADATA, false, variables);
+        }
         if (argument instanceof WildcardElement wildcard) {
             List<? extends ClassElement> bounds = wildcard.getUpperBounds();
             return bounds.isEmpty() ? ref(argument, AnnotationMetadata.EMPTY_METADATA, false, variables)
@@ -257,7 +282,11 @@ final class ElementTypeModel implements TypeModel {
         }
         if (argument instanceof GenericPlaceholderElement placeholder) {
             if (placeholder.getResolved().isPresent()) {
-                return argument(placeholder.getResolved().get(), variables);
+                ClassElement resolved = placeholder.getResolved().get();
+                while (resolved.isArray()) {
+                    resolved = resolved.fromArray();
+                }
+                return argument(resolved, variables);
             }
             List<? extends ClassElement> bounds = placeholder.getBounds();
             if (bounds.isEmpty()) {
@@ -312,11 +341,14 @@ final class ElementTypeModel implements TypeModel {
             return type.getName();
         }
         ClassElement component = type.fromArray();
-        String name = typeName(component);
-        if (component.isArray()) {
+        return arrayName(typeName(component), component.isPrimitive());
+    }
+
+    private static String arrayName(String name, boolean primitive) {
+        if (name.startsWith("[")) {
             return "[" + name;
         }
-        if (component.isPrimitive()) {
+        if (primitive) {
             return "[" + switch (name) {
                 case "boolean" -> "Z";
                 case "byte" -> "B";
@@ -370,6 +402,7 @@ final class ElementTypeModel implements TypeModel {
     final class ElementClass implements JClass {
 
         private final ClassElement element;
+        private final ClassElement erasure;
         @Nullable
         private List<JMethod> bindable;
         @Nullable
@@ -377,8 +410,9 @@ final class ElementTypeModel implements TypeModel {
         @Nullable
         private List<PropertyElement> beanProperties;
 
-        ElementClass(ClassElement element) {
+        ElementClass(ClassElement element, ClassElement erasure) {
             this.element = element;
+            this.erasure = erasure;
         }
 
         ClassElement element() {
@@ -510,7 +544,7 @@ final class ElementTypeModel implements TypeModel {
 
         @Override
         public boolean isAssignableTo(String binaryName) {
-            return element.getName().equals(binaryName) || element.isAssignable(binaryName);
+            return element.getName().equals(binaryName) || erasure.isAssignable(binaryName);
         }
 
         @Override

@@ -30,4 +30,8 @@ public interface TypeModel {
      * @return the class it names
      */
     JClass resolve(TypeRef ref);
+
+    default JClass resolveParameterized(TypeRef ref) {
+        return resolve(ref);
+    }
 }
