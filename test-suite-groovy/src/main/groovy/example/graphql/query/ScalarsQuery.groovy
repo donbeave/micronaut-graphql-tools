@@ -16,7 +16,7 @@
 package example.graphql.query
 
 import groovy.transform.CompileStatic
-import io.micronaut.core.annotation.Introspected
+import example.graphql.type.BookFormat
 import io.micronaut.graphql.tools.annotation.GraphQLArgument
 import io.micronaut.graphql.tools.annotation.GraphQLInput
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
@@ -52,11 +52,5 @@ class ScalarsQuery {
     @GraphQLInput
     static class BookFormatInput {
         String format
-    }
-
-    @Introspected
-    enum BookFormat {
-        PRINT,
-        DIGITAL
     }
 }
