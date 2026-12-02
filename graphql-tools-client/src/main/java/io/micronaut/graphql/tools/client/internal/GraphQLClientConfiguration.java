@@ -142,14 +142,15 @@ public class GraphQLClientConfiguration {
         }
 
         /**
-         * @return the maximum number of subscription results buffered while the subscriber has no demand
+         * @return the maximum number of subscription results waiting for delivery
          */
         public int getMaxPendingResults() {
             return maxPendingResults;
         }
 
         /**
-         * Sets the maximum number of subscription results buffered while the subscriber has no demand. Default: 64.
+         * Sets the maximum number of subscription results waiting for delivery. If the queue is already at this limit when a new result
+         * arrives, the subscription fails even when demand is outstanding. Default: 64.
          *
          * @param maxPendingResults the positive result count limit
          */

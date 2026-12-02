@@ -42,9 +42,11 @@ import java.util.function.Consumer;
  * (4400, 4401, 4408, 4409, 4429 and the rest) is a {@link io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException}
  * with the code. A connection error is a {@link io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException}.</p>
  *
- * <p>The results are emitted on an event loop thread of the HTTP client, so a subscriber must not block. The client keeps the
- * results that a subscriber has not requested yet, so a slow subscriber should limit what it requests. It reconnects never, and it
- * does not multiplex: a second subscription opens a second connection.</p>
+ * <p>The results are emitted on an event loop thread of the HTTP client, so a subscriber must not block. The client queues results
+ * awaiting delivery, up to {@code micronaut.graphql.tools.client.subscriptions.max-pending-results} per subscription. If a result
+ * arrives while that queue is already at its limit, the client discards queued results and fails the stream with a
+ * {@link io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException}. A result already reserved for
+ * {@code onNext} may finish first. It reconnects never, and it does not multiplex: a second subscription opens a second connection.</p>
  *
  * <p>The legacy {@code graphql-ws} subprotocol (the {@code subscriptions-transport-ws} protocol) is not supported.</p>
  *

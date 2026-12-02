@@ -16,8 +16,8 @@
 package io.micronaut.graphql.tools.client.exceptions;
 
 /**
- * A subscription received more results than the client can buffer while its subscriber has no demand. The client closes the WebSocket
- * with policy violation code {@value #CLOSE_CODE} and fails the stream.
+ * A subscription received a result when its queue of results awaiting delivery was already at the configured limit. The client closes
+ * the WebSocket with policy violation code {@value #CLOSE_CODE} and fails the stream.
  *
  * @since 1.0.0
  */

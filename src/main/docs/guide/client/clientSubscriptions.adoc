@@ -26,7 +26,7 @@ For each subscription the client opens a connection and does what the protocol s
 * It answers `ping` with `pong`.
 * Cancelling the subscription sends `complete` and closes the connection with the close code 1000.
 
-The `Publisher` that `subscribe` returns is cold: each subscription of it opens a connection. A subscriber receives the results as it requests them, and the client queues results that the subscriber has not requested yet. `micronaut.graphql.tools.client.subscriptions.max-pending-results` bounds that queue for each subscription. If a result arrives while the queue is already at its limit and the subscriber has insufficient demand, the client discards the queued results, fails the stream with `GraphQLSubscriptionOverflowException` (code `subscription-overflow`), and closes the WebSocket with code 1008, the policy-violation close code, and a bounded reason. This failure does not wait for more demand. A result already reserved for `onNext` may finish before the terminal signal. Ordinary completion still delivers queued results when the subscriber requests them. The client emits results on an event loop thread of the HTTP client, so a subscriber must not block. The client has no automatic reconnect and no multiplexing: when a connection ends, the stream ends, and a second subscription is a second connection. The legacy `subscriptions-transport-ws` protocol and server-sent events are not supported.
+The `Publisher` that `subscribe` returns is cold: each subscription of it opens a connection. A subscriber receives the results as it requests them, and the client queues results awaiting delivery. `micronaut.graphql.tools.client.subscriptions.max-pending-results` bounds that queue for each subscription. If a result arrives while the queue is already at its limit, the client discards the queued results, fails the stream with `GraphQLSubscriptionOverflowException` (code `subscription-overflow`), and closes the WebSocket with code 1008, the policy-violation close code, and a bounded reason. The failure does not wait for outstanding demand to drain the queue. A result already reserved for `onNext` may finish before the terminal signal. Ordinary completion still delivers queued results when the subscriber requests them. The client emits results on an event loop thread of the HTTP client, so a subscriber must not block. The client has no automatic reconnect and no multiplexing: when a connection ends, the stream ends, and a second subscription is a second connection. The legacy `subscriptions-transport-ws` protocol and server-sent events are not supported.
 
 == Authentication
 
@@ -54,7 +54,7 @@ snippet::example.client.SubscriptionClientTest[project-base="test-suite", source
 | No `connection_ack` within the timeout
 | `GraphQLConnectionTimeoutException`, code `connection-ack-timeout`
 
-| A result arrives while the subscriber has insufficient demand and the pending-result queue is already at its limit
+| A result arrives while the pending-result queue is already at its limit
 | `GraphQLSubscriptionOverflowException`, code `subscription-overflow`; the client closes the WebSocket with code 1008
 
 | The server closes with 4400, 4401, 4408, 4409, 4429 or any other code that is not a normal end
@@ -91,5 +91,5 @@ An application that calls such an endpoint migrates in one of two ways. The firs
 == Configuration
 
 * `micronaut.graphql.tools.client.subscriptions.connection-ack-timeout` is how long a subscription waits for `connection_ack` after it sent `connection_init`. The default is 10 seconds.
-* `micronaut.graphql.tools.client.subscriptions.max-pending-results` is the maximum number of results queued for a subscriber that has insufficient demand. It must be positive and defaults to 64 per subscription. The client fails the subscription if another result arrives while the queue is already at the limit.
+* `micronaut.graphql.tools.client.subscriptions.max-pending-results` is the maximum number of results waiting in each subscription's delivery queue. It must be positive and defaults to 64 per subscription. The client fails the subscription if a result arrives while the queue is already at the limit, even if the subscriber has requested results that the delivery loop has not yet removed from the queue.
 * The handshake, the connect and read timeouts, TLS and the proxy are the settings of `micronaut.http.services.<id>.*` that apply to the HTTP client of the service.

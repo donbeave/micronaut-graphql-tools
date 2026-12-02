@@ -57,7 +57,7 @@ public final class DefaultGraphQLWebSocketClient implements GraphQLWebSocketClie
      * @param codec      the codec of requests and responses
      * @param scheduler  the scheduler of the acknowledgement timeout
      * @param ackTimeout how long a subscription waits for {@code connection_ack}
-     * @param maxPendingResults the maximum number of subscription results buffered without demand
+     * @param maxPendingResults the maximum number of subscription results waiting for delivery
      * @param path       the path of the WebSocket endpoint
      */
     public DefaultGraphQLWebSocketClient(WebSocketClient transport, GraphQLCodec codec, TaskScheduler scheduler, Duration ackTimeout,
