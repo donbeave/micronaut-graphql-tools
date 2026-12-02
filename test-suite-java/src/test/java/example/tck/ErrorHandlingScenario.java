@@ -25,6 +25,8 @@ import io.micronaut.graphql.tools.customizer.GraphQLErrorsCustomizer;
 import io.micronaut.graphql.tools.error.GraphQLExceptionContext;
 import io.micronaut.graphql.tools.error.GraphQLExceptionMapper;
 import jakarta.inject.Singleton;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -108,6 +110,18 @@ public final class ErrorHandlingScenario {
 
         public String stock() {
             return "in stock";
+        }
+
+        public Mono<String> stockPublisherBoom() {
+            return Mono.error(new IllegalStateException("publisher detail"));
+        }
+
+        public Flux<String> stockFluxPublisherBoom() {
+            return Flux.concat(Flux.just("partial"), Flux.error(new IllegalStateException("Flux publisher detail")));
+        }
+
+        public io.reactivex.rxjava3.core.Single<String> stockRx3PublisherBoom() {
+            return io.reactivex.rxjava3.core.Single.error(new IllegalStateException("RxJava 3 publisher detail"));
         }
 
         public String stockBoom() {
