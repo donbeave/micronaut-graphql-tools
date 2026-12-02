@@ -1,0 +1,9 @@
+{
+  "data": {
+    "media": [
+      { "__typename": "InterfaceResolverVideo", "id": "v1", "label": "Node v1", "title": "Intro", "duration": 90 },
+      { "__typename": "InterfaceResolverPodcast", "id": "p1", "label": "Node p1", "title": "Talk", "host": "Ann" }
+    ],
+    "node": { "__typename": "InterfaceResolverVideo", "id": "v1", "label": "Node v1", "title": "Intro" }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "data": { "interfaceResolverUnknown": null },
+  "errors": [
+    {
+      "message": "@any",
+      "locations": [{ "line": 2, "column": 3 }],
+      "path": ["interfaceResolverUnknown"]
+    }
+  ]
+}

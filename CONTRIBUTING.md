@@ -82,7 +82,7 @@ Two build settings of the suites come from past failures. The suites build their
 | --- | --- | --- | --- |
 | Inputs | `example.tck.GraphQLToolsTckTest` | `arguments`, `input-errors` | Java, Kotlin |
 | Enums | `example.enums.EnumValuesTest` | `enums` | Java, Kotlin |
-| Interfaces and unions | `example.tck.GraphQLToolsTckTest` | `abstract-types` | Java, Kotlin |
+| Interfaces and unions | `example.tck.GraphQLToolsTckTest` | `abstract-types, dictionary-customizers, interface-field-resolver, interface-inheritance` | Java, Kotlin |
 | Scalar mapping | `example.scalars.ScalarsTest` | | Java, Kotlin |
 | Subscription | `example.tck.WebSocketTest` | `websocket` | Java, Kotlin |
 | Inherited resolver contracts | `example.contracts.InheritedContractTest` | | Java, Kotlin |
@@ -112,7 +112,7 @@ Responses keep their null fields (#45): `example.nullfields` sends raw HTTP requ
 
 ### The execution-behaviour TCK
 
-`test-suite-tck` holds the execution behaviour the library promises (argument binding, enums, null handling, return types, errors and `data: null`, error mapping through a `DataFetcherExceptionHandler`, abstract types, DataLoaders, bean scopes, introspection, variables, aliases, fragments) as scenarios that are written once and run in all three suites: `example.tck.GraphQLToolsTckTest` in `test-suite-java` and `test-suite-kotlin` (JUnit 5, also under `nativeTest`) and `example.tck.GraphQLToolsTckSpec` in `test-suite-groovy` (Spock, JVM only). `./gradlew :test-suite-tck:test` checks the scenario files themselves (listed, complete, well-formed JSON) without a suite; the three suites run the scenarios: `./gradlew :test-suite-java:test --tests 'example.tck.*'` (and the same for Kotlin and Groovy). The whole TCK (9 scenarios) takes about 1.5 to 7 seconds in each suite on a laptop, starting one application per scenario; the first scenario of a JVM carries about 4.7 seconds of warm-up, the others 0.1 to 0.4 seconds each.
+`test-suite-tck` holds the execution behaviour the library promises (argument binding, enums, null handling, return types, errors and `data: null`, error mapping through a `DataFetcherExceptionHandler`, abstract types, DataLoaders, bean scopes, introspection, variables, aliases, fragments) as scenarios that are written once and run in all three suites: `example.tck.GraphQLToolsTckTest` in `test-suite-java` and `test-suite-kotlin` (JUnit 5, also under `nativeTest`) and `example.tck.GraphQLToolsTckSpec` in `test-suite-groovy` (Spock, JVM only). `./gradlew :test-suite-tck:test` checks the scenario files themselves (listed, complete, well-formed JSON) without a suite; the three suites run the scenarios: `./gradlew :test-suite-java:test --tests 'example.tck.*'` (and the same for Kotlin and Groovy). The TCK has 37 scenarios, starting one application per scenario; the first scenario of a JVM carries about 4.7 seconds of warm-up, and the later scenarios take about 0.1 to 0.4 seconds each.
 
 A scenario is a directory under `test-suite-tck/src/main/resources/tck/`:
 

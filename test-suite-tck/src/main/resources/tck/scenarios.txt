@@ -5,6 +5,7 @@ return-types
 abstract-types
 interface-inheritance
 dictionary-customizers
+interface-field-resolver
 errors
 data-loader
 data-loader-options

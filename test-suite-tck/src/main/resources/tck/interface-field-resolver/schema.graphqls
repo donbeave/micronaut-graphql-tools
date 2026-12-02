@@ -1,0 +1,119 @@
+# Interface resolver fields bind on their implementing object types, including when the object type is discovered first.
+interface InterfaceResolverBefore {
+  id: ID!
+  title: String!
+  summary: String!
+}
+
+type InterfaceResolverBeforeText implements InterfaceResolverBefore {
+  id: ID!
+  title: String!
+  summary: String!
+  text: String!
+}
+
+type InterfaceResolverBeforeMedia implements InterfaceResolverBefore {
+  id: ID!
+  title: String!
+  summary: String!
+  url: String!
+}
+
+interface InterfaceResolverAfter {
+  id: ID!
+  title: String!
+  summary: String!
+}
+
+type InterfaceResolverAfterText implements InterfaceResolverAfter {
+  id: ID!
+  title: String!
+  summary: String!
+  text: String!
+}
+
+type InterfaceResolverAfterMedia implements InterfaceResolverAfter {
+  id: ID!
+  title: String!
+  summary: String!
+  url: String!
+}
+
+interface InterfaceResolverBaseNode {
+  id: ID!
+  label: String!
+}
+
+interface InterfaceResolverMedia implements InterfaceResolverBaseNode {
+  id: ID!
+  label: String!
+  title: String!
+}
+
+type InterfaceResolverVideo implements InterfaceResolverMedia & InterfaceResolverBaseNode {
+  id: ID!
+  label: String!
+  title: String!
+  duration: Int!
+}
+
+type InterfaceResolverPodcast implements InterfaceResolverMedia & InterfaceResolverBaseNode {
+  id: ID!
+  label: String!
+  title: String!
+  host: String!
+}
+
+interface InterfaceResolverCoordinateSection {
+  title: String!
+  summary: String!
+}
+
+type InterfaceResolverCoordinateText implements InterfaceResolverCoordinateSection {
+  title: String!
+  summary: String!
+  text: String!
+}
+
+type InterfaceResolverShelf {
+  blocks: [InterfaceResolverBlock!]!
+  hasNext: Boolean!
+}
+
+interface InterfaceResolverBlock {
+  id: String!
+  kind: InterfaceResolverBlockKind!
+}
+
+type InterfaceResolverBookListBlock implements InterfaceResolverBlock {
+  id: String!
+  kind: InterfaceResolverBlockKind!
+  title: String!
+  subtitle: String!
+  books: [InterfaceResolverBook!]!
+}
+
+type InterfaceResolverBannerBlock implements InterfaceResolverBlock {
+  id: String!
+  kind: InterfaceResolverBlockKind!
+  imageUrl: String!
+}
+
+type InterfaceResolverBook {
+  id: ID!
+  title: String!
+}
+
+enum InterfaceResolverBlockKind { BOOKS, BANNER }
+
+extend type Query {
+  interfaceResolverSectionsBefore: [InterfaceResolverBefore!]!
+  interfaceResolverTextBefore: InterfaceResolverBeforeText!
+  interfaceResolverTextAfter: InterfaceResolverAfterText!
+  interfaceResolverSectionsAfter: [InterfaceResolverAfter!]!
+  interfaceResolverMedia: [InterfaceResolverMedia!]!
+  interfaceResolverNode(id: ID!): InterfaceResolverBaseNode!
+  interfaceResolverCoordinateSections: [InterfaceResolverCoordinateSection!]!
+  interfaceResolverShelf: InterfaceResolverShelf!
+  interfaceResolverUnknown: InterfaceResolverBefore!
+}
