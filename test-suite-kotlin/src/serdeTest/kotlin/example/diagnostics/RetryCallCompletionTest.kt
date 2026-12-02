@@ -21,11 +21,14 @@ import io.micronaut.context.annotation.Property
 import io.micronaut.context.annotation.Replaces
 import io.micronaut.context.annotation.Requires
 import io.micronaut.core.annotation.AnnotationMetadata
+import io.micronaut.core.type.Argument
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient
 import io.micronaut.graphql.tools.client.annotation.GraphQLOperation
 import io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException
+import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.HttpStatus
+import io.micronaut.http.client.BlockingHttpClient
 import io.micronaut.http.client.HttpClient
 import io.micronaut.http.client.HttpClientConfiguration
 import io.micronaut.http.client.HttpClientRegistry
@@ -46,7 +49,6 @@ import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Test
 import org.reactivestreams.Publisher
 import org.reactivestreams.Subscription
-import java.lang.reflect.Proxy
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -78,22 +80,21 @@ class RetryCompletionHttpClientRegistry : HttpClientRegistry<HttpClient> {
 
     private val attempts = AtomicInteger()
     private val firstFailure = AtomicReference<(() -> Unit)?>(null)
-    private val transport: HttpClient = Proxy.newProxyInstance(
-        HttpClient::class.java.classLoader,
-        arrayOf(HttpClient::class.java)
-    ) { proxy, method, args ->
-        when (method.name) {
-            "exchange" -> responsePublisher()
-            "isRunning" -> true
-            "start", "refresh" -> proxy
-            "close" -> null
-            "toBlocking" -> throw UnsupportedOperationException("blocking calls are not used by this fixture")
-            "toString" -> "RetryCompletionHttpClient"
-            "hashCode" -> System.identityHashCode(proxy)
-            "equals" -> proxy === args?.firstOrNull()
-            else -> throw UnsupportedOperationException("unexpected HttpClient method: ${method.name}")
+    private val transport = object : HttpClient {
+        override fun isRunning(): Boolean = true
+
+        override fun toBlocking(): BlockingHttpClient = error("This fixture expects a non-blocking call")
+
+        override fun <I, O, E> exchange(
+            request: HttpRequest<I>,
+            bodyType: Argument<O>,
+            errorType: Argument<E>
+        ): Publisher<HttpResponse<O>> {
+            check(bodyType.type == ByteArray::class.java && errorType.type == ByteArray::class.java)
+            @Suppress("UNCHECKED_CAST")
+            return responsePublisher() as Publisher<HttpResponse<O>>
         }
-    } as HttpClient
+    }
 
     override fun getClient(annotationMetadata: AnnotationMetadata): HttpClient = transport
 
