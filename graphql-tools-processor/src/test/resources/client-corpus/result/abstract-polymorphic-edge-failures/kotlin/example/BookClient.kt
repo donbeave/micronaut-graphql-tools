@@ -21,6 +21,9 @@ interface BookClient {
     @GraphQLOperation("Node")
     fun node(): NodeHit
 
+    @GraphQLOperation("ScalarTypename")
+    fun scalarTypename(): List<String>
+
     @GraphQLOperation("Wrapper")
     fun wrapper(): List<WrapperHit>
 
