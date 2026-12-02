@@ -52,6 +52,52 @@ jobs:
           GRADLE_ENTERPRISE_CACHE_USERNAME: ${{ secrets.GRADLE_ENTERPRISE_CACHE_USERNAME }}
           GRADLE_ENTERPRISE_CACHE_PASSWORD: ${{ secrets.GRADLE_ENTERPRISE_CACHE_PASSWORD }}
           PREDICTIVE_TEST_SELECTION: 'false'
+      - name: Compare generated Kotlin bindings under KSP2 and kapt
+        if: matrix.java == '25' && matrix.graphql-java == 'default'
+        shell: bash
+        run: |
+          set -o pipefail
+          status=0
+          mkdir -p "$RUNNER_TEMP/kotlin-processor-parity"
+          for processor in ksp kapt; do
+            case "$processor" in
+              ksp) other=kapt ;;
+              kapt) other=ksp ;;
+            esac
+            log="$RUNNER_TEMP/kotlin-processor-parity/$processor.log"
+            if [[ "$processor" == ksp ]]; then
+              manifest=test-suite-codegen-kotlin/build/reports/binding-manifest.txt
+            else
+              manifest=test-suite-codegen-kotlin/build/kapt/reports/binding-manifest.txt
+            fi
+            rm -f "$manifest"
+            if [[ "$processor" == ksp ]]; then
+              rerun_tasks=(:test-suite-codegen-kotlin:kspKotlin --rerun)
+            else
+              rerun_tasks=(:test-suite-codegen-kotlin:kaptGenerateStubsKotlin --rerun :test-suite-codegen-kotlin:kaptKotlin --rerun)
+            fi
+            .github/scripts/retry-on-download-failure.sh ./gradlew "${rerun_tasks[@]}" :test-suite-codegen-kotlin:test --rerun --no-daemon --console=plain --no-build-cache \
+              -PgraphqlJavaLeg=default -Pcodegen.kotlin.processor="$processor" -Pcodegen.kotlin.manifest.capture | tee "$log" || status=1
+            if ! grep -Fxq "> Task :test-suite-codegen-kotlin:${processor}Kotlin" "$log" ||
+              grep -Eq "^> Task :test-suite-codegen-kotlin:$other" "$log"; then
+              echo "::error::Expected the ${processor}Kotlin task and no $other tasks in the generated Kotlin suite"
+              status=1
+            fi
+          done
+          ksp_manifest=test-suite-codegen-kotlin/build/reports/binding-manifest.txt
+          kapt_manifest=test-suite-codegen-kotlin/build/kapt/reports/binding-manifest.txt
+          if [[ ! -s "$ksp_manifest" || ! -s "$kapt_manifest" ]]; then
+            echo "::error::Both processor runs must produce nonempty binding manifests"
+            status=1
+          elif [[ "$ksp_manifest" -ef "$kapt_manifest" ]]; then
+            echo "::error::Processor runs must produce separate binding manifest files"
+            status=1
+          else
+            diff -u "$ksp_manifest" "$kapt_manifest" || status=1
+          fi
+          exit "$status"
+        env:
+          PREDICTIVE_TEST_SELECTION: 'false'
       # The compile time of each example suite with the compile-time checks on (config/compile-time-report.gradle.kts): javac,
       # KSP and the Groovy compiler, one line per compile task that ran.
       - name: Report the compile time of the suites
@@ -73,6 +119,11 @@ jobs:
             **/build/test-results/serdeTest/TEST-*.xml
             **/build/reports/tests/test/
             **/build/reports/tests/serdeTest/
+            test-suite-codegen-kotlin/build/reports/binding-manifest.txt
+            test-suite-codegen-kotlin/build/kapt/reports/binding-manifest.txt
+            test-suite-codegen-kotlin/build/kapt/test-results/test/TEST-*.xml
+            test-suite-codegen-kotlin/build/kapt/reports/tests/test/
+            ${{ runner.temp }}/kotlin-processor-parity/*.log
           if-no-files-found: ignore
           retention-days: 7
 
