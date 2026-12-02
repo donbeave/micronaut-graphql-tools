@@ -5,8 +5,8 @@
     "standardBooleanBoxedNonNull": false,
     "standardIntPrimitive": 2147483647,
     "standardIntBoxedNonNull": -2147483648,
-    "standardFloatPrimitive": 3.4028234663852886e38,
-    "standardFloatBoxedNonNull": 1.401298464324817e-45,
+    "standardFloatPrimitive": 3.4028235e38,
+    "standardFloatBoxedNonNull": 1.4e-45,
     "standardIdNonNull": "id"
   }
 }

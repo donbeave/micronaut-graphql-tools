@@ -3,7 +3,7 @@
     "testStringNullable": ["test1", "test2"],
     "testBooleanNullable": [false, true],
     "testIntNullable": [-2147483648, 2147483647],
-    "testFloatNullable": [1.401298464324817e-45, 3.4028234663852886e38],
+    "testFloatNullable": [1.4e-45, 3.4028235e38],
     "testIdNullable": ["id1", "id2"]
   }
 }

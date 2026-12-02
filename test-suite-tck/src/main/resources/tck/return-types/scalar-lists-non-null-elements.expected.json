@@ -3,7 +3,7 @@
     "testStringNonNullElements": ["test1", "test2"],
     "testBooleanNonNullElements": [false, true],
     "testIntNonNullElements": [-2147483648, 2147483647],
-    "testFloatNonNullElements": [1.401298464324817e-45, 3.4028234663852886e38],
+    "testFloatNonNullElements": [1.4e-45, 3.4028235e38],
     "testIdNonNullElements": ["id1", "id2"]
   }
 }
