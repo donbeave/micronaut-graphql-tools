@@ -22,6 +22,7 @@ dependencies {
     implementation(mn.reactor)
     runtimeOnly(mn.micronaut.jackson.databind)
     annotationProcessor(projects.micronautGraphqlToolsProcessor)
+    testAnnotationProcessor(projects.micronautGraphqlToolsProcessor)
     testImplementation(projects.micronautGraphqlToolsCodegen)
     runtimeOnly(mnLogging.logback.classic)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -92,6 +93,13 @@ abstract class GraphQLSchemaDirs : CommandLineArgumentProvider {
 }
 
 tasks.named<JavaCompile>("compileJava") {
+    options.compilerArgumentProviders.add(objects.newInstance<GraphQLSchemaDirs>().apply {
+        dirs.from(files(sharedSchema))
+        moduleDir.set(layout.projectDirectory)
+    })
+}
+
+tasks.named<JavaCompile>("compileTestJava") {
     options.compilerArgumentProviders.add(objects.newInstance<GraphQLSchemaDirs>().apply {
         dirs.from(files(sharedSchema))
         moduleDir.set(layout.projectDirectory)
