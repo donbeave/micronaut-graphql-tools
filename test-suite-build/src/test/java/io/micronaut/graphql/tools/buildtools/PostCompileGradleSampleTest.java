@@ -194,6 +194,42 @@ class PostCompileGradleSampleTest {
     }
 
     @Test
+    void unavailableJavaLauncherRemovesThePreviousManifest() throws Exception {
+        GradleSample sample = GradleSample.copyOfForPostCompileVerification(
+                "java-gradle", "postcompile-unavailable-launcher").withArguments("--configuration-cache");
+        Path manifest = sample.file(MANIFEST);
+        assertFalse(java.nio.file.Files.exists(manifest));
+        java.nio.file.Files.writeString(sample.file("gradle.properties"),
+                "org.gradle.java.installations.auto-download=false\n", java.nio.file.StandardOpenOption.APPEND);
+
+        BuildResult first = sample.build("verifyGraphQL");
+        assertEquals(TaskOutcome.SUCCESS, GradleSample.outcome(first, ":verifyGraphQL"), first.getOutput());
+        assertTrue(java.nio.file.Files.isRegularFile(manifest), first.getOutput());
+
+        java.nio.file.Files.writeString(sample.file("build.gradle.kts"), """
+
+                tasks.named<io.micronaut.graphql.tools.gradle.VerifyGraphQLTask>("verifyGraphQL") {
+                    javaLauncher.set(javaToolchains.launcherFor {
+                        languageVersion.set(JavaLanguageVersion.of(99))
+                    })
+                }
+                """, java.nio.file.StandardOpenOption.APPEND);
+
+        BuildResult failed = sample.buildAndFail("verifyGraphQL");
+        assertTrue(failed.getOutput().contains("languageVersion=99"), failed.getOutput());
+        assertEquals(TaskOutcome.FAILED, GradleSample.outcome(failed, ":verifyGraphQL"), failed.getOutput());
+        assertFalse(java.nio.file.Files.exists(manifest),
+                "an unavailable verifier launcher must not leave the successful manifest from the previous run");
+
+        BuildResult reused = sample.buildAndFail("verifyGraphQL");
+        assertTrue(reused.getOutput().contains("Configuration cache entry reused."), reused.getOutput());
+        assertTrue(reused.getOutput().contains("languageVersion=99"), reused.getOutput());
+        assertEquals(TaskOutcome.FAILED, GradleSample.outcome(reused, ":verifyGraphQL"), reused.getOutput());
+        assertFalse(java.nio.file.Files.exists(manifest),
+                "an unavailable verifier launcher must keep the previous manifest removed on a configuration-cache hit");
+    }
+
+    @Test
     void lazyGraphQLBuilderCustomizerFailureRemovesTheStagedManifest() throws Exception {
         GradleSample sample = GradleSample.copyOfForPostCompileVerification(
                 "java-gradle", "postcompile-lazy-customizer-failure");
