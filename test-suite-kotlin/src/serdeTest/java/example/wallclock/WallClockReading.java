@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package example.client;
+package example.wallclock;
 
 import example.codegen.WallClockCodec;
 import io.micronaut.serde.annotation.Serdeable;

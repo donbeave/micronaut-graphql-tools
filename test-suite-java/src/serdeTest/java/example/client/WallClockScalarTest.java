@@ -15,6 +15,7 @@
  */
 package example.client;
 
+import example.wallclock.WallClockReading;
 import io.micronaut.serde.ObjectMapper;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
