@@ -19,6 +19,7 @@ import example.generated.model.Book
 import example.generated.model.BookFilter
 import example.generated.model.Citation
 import example.generated.model.Node
+import example.generated.model.Labelled
 import example.generated.model.Note
 import example.generated.model.SearchResult
 import example.generated.model.Shelf
@@ -27,6 +28,7 @@ import example.generated.resolver.BooksQueryResolver
 import example.generated.resolver.CitationsQueryResolver
 import example.generated.resolver.NodeQueryResolver
 import example.generated.resolver.NotesQueryResolver
+import example.generated.resolver.TagsQueryResolver
 import example.generated.resolver.SearchQueryResolver
 import example.generated.resolver.ShelfQueryResolver
 import example.generated.resolver.StartedQueryResolver
@@ -68,6 +70,11 @@ class CitationsQuery(private val library: Library) : CitationsQueryResolver {
 @Singleton
 class NotesQuery : NotesQueryResolver {
     override suspend fun notes(): List<Note> = listOf(NoteEntity("n1", "first"), NoteEntity("n2", "second"))
+}
+
+@Singleton
+class TagsQuery : TagsQueryResolver {
+    override suspend fun tags(): List<Labelled> = listOf(TagEntity("t1", "first"), TagEntity("t2", "second"))
 }
 
 @Singleton
