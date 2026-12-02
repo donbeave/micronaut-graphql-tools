@@ -1,6 +1,6 @@
 # Micronaut GraphQL Tools
 
-[![Build Status](https://github.com/donbeave/micronaut-graphql-tools/actions/workflows/gradle.yml/badge.svg)](https://github.com/donbeave/micronaut-graphql-tools/actions/workflows/gradle.yml)
+[![Build Status](https://github.com/tailrocks/micronaut-graphql-tools/actions/workflows/gradle.yml/badge.svg)](https://github.com/tailrocks/micronaut-graphql-tools/actions/workflows/gradle.yml)
 
 Schema-first approach for building GraphQL applications with Micronaut 4, in Java, Kotlin and Groovy.
 
