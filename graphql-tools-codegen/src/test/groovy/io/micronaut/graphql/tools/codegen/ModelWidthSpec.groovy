@@ -27,65 +27,56 @@ import java.nio.file.Path
 
 /**
  * The width of a model constructor in Kotlin and Groovy (#923): the widest accepted type compiles, and the first one over is the error
- * {@code model-too-wide}. A Kotlin data class takes 254 parameter slots like a Java record; a Groovy class has a tuple constructor in
- * both model styles, so the style does not exempt it, and a Kotlin bean has none.
+ * {@code model-too-wide}. A Kotlin data class is limited by its generated {@code copy$default} method; a Groovy class has a tuple
+ * constructor in both model styles, so the style does not exempt it, and a Kotlin bean has none.
  */
 class ModelWidthSpec extends Specification {
 
     @TempDir Path dir
 
-    def "a Kotlin data class of 254 parameter slots compiles and one more is an error"() {
+    def "a Kotlin data class includes copy masks, receiver and marker in its width"() {
         expect:
-        new KotlinInMemoryCompiler().assertCompiles(generate(Language.KOTLIN, ModelStyle.RECORD, fields(254, 'String')).files())
-        wide(Language.KOTLIN, ModelStyle.RECORD, fields(255, 'String'))
+        new KotlinInMemoryCompiler().assertLoads(
+                generate(Language.KOTLIN, ModelStyle.RECORD, fields(245, 'String')).files(), 'com.example.model.W')
+        def oversized = generate(Language.KOTLIN, ModelStyle.RECORD, fields(246, 'String'))
+        oversized.files().isEmpty()
+        oversized.diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
     }
 
-    def "Kotlin data class synthetic constructor parameters are included in the 255 slot limit"() {
+    def "a Kotlin data class counts primitive slots and keeps nullable and list values as references"() {
         when: "all defaults cross the first mask and marker boundary"
-        def oversized = generate(Language.KOTLIN, ModelStyle.RECORD, fields(246, 'String'))
+        def oversized = generate(Language.KOTLIN, ModelStyle.RECORD, fields(125, 'Float!'))
 
         then:
-        if (!oversized.files().isEmpty()) {
-            try {
-                new KotlinInMemoryCompiler().assertLoads(oversized.files(), 'com.example.model.W')
-                assert false: 'oversized data class should not load'
-            } catch (ClassFormatError expected) {
-                // The pre-fix generator emits a class rejected by the JVM.
-            }
-        }
+        oversized.files().isEmpty()
         oversized.diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
 
         and: "the largest one-slot shape loads"
         new KotlinInMemoryCompiler().assertLoads(
-                generate(Language.KOTLIN, ModelStyle.RECORD, fields(245, 'String')).files(), 'com.example.model.W')
-    }
-
-    def "Kotlin data class primitive width includes masks while references take one slot"() {
-        when:
-        def oversized = generate(Language.KOTLIN, ModelStyle.RECORD, fields(125, 'Float!'))
-
-        then:
-        if (!oversized.files().isEmpty()) {
-            try {
-                new KotlinInMemoryCompiler().assertLoads(oversized.files(), 'com.example.model.W')
-                assert false: 'oversized data class should not load'
-            } catch (ClassFormatError expected) {
-                // The pre-fix generator emits a class rejected by the JVM.
-            }
-        }
-        oversized.diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
-
-        and:
-        new KotlinInMemoryCompiler().assertLoads(
                 generate(Language.KOTLIN, ModelStyle.RECORD, fields(124, 'Float!') + '\n  label: String').files(),
                 'com.example.model.W')
+        !wide(Language.KOTLIN, ModelStyle.RECORD, fields(125, 'Float'))
+    }
+
+    def "mapped Kotlin Long and Double values use two slots unless nullable"() {
+        given:
+        def definitions = 'scalar WideLong\nscalar WideDouble'
+        def mappings = [WideLong: 'java.lang.Long', WideDouble: 'kotlin.Double']
+
+        expect:
+        wide(Language.KOTLIN, ModelStyle.RECORD,
+                fields(123, 'Float!') + '\n  longValue: WideLong!\n  doubleValue: WideDouble!', mappings, definitions)
+        !wide(Language.KOTLIN, ModelStyle.RECORD,
+                fields(123, 'Float!') + '\n  longValue: WideLong\n  doubleValue: WideDouble', mappings, definitions)
     }
 
     def "a non-null Float in a Kotlin data class takes two JVM parameter slots"() {
         expect:
-        new KotlinInMemoryCompiler().assertCompiles(generate(Language.KOTLIN, ModelStyle.RECORD, fields(127, 'Float!')).files())
-        wide(Language.KOTLIN, ModelStyle.RECORD, fields(128, 'Float!'))
-        !wide(Language.KOTLIN, ModelStyle.RECORD, fields(128, 'Float'))
+        new KotlinInMemoryCompiler().assertLoads(
+                generate(Language.KOTLIN, ModelStyle.RECORD, fields(124, 'Float!') + '\n  label: String').files(),
+                'com.example.model.W')
+        wide(Language.KOTLIN, ModelStyle.RECORD, fields(125, 'Float!'))
+        !wide(Language.KOTLIN, ModelStyle.RECORD, fields(125, 'Float'))
     }
 
     def "a Kotlin bean has no constructor parameters, so it is not measured"() {
@@ -115,17 +106,18 @@ class ModelWidthSpec extends Specification {
         diagnostic.message().contains('has 255 model components that take 255 JVM parameter slots')
     }
 
-    private boolean wide(Language language, ModelStyle style, String body) {
-        generate(language, style, body).diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
+    private boolean wide(Language language, ModelStyle style, String body, Map mappings = [:], String definitions = '') {
+        generate(language, style, body, mappings, definitions).diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
     }
 
     private static String fields(int count, String type) {
         (1..count).collect { "  f$it: $type" }.join('\n')
     }
 
-    private GenerationResult generate(Language language, ModelStyle style, String body) {
-        Path schema = Files.writeString(dir.resolve('schema.graphqls'), "type W {\n$body\n}\n")
+    private GenerationResult generate(Language language, ModelStyle style, String body, Map mappings = [:], String definitions = '') {
+        Path schema = Files.writeString(dir.resolve('schema.graphqls'), "$definitions\ntype W {\n$body\n}\n")
         GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('out'))
-                .withOptions(Options.builder().packageName('com.example').language(language).modelStyle(style).build()).build().generate()
+                .withOptions(Options.builder().packageName('com.example').language(language).modelStyle(style).typeMappings(mappings).build())
+                .build().generate()
     }
 }
