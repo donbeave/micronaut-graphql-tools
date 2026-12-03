@@ -1,0 +1,7 @@
+{
+  testStringNonNullListAndElements
+  testBooleanNonNullListAndElements
+  testIntNonNullListAndElements
+  testFloatNonNullListAndElements
+  testIdNonNullListAndElements
+}

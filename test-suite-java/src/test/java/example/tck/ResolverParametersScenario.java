@@ -18,6 +18,7 @@ package example.tck;
 import graphql.GraphQLContext;
 import graphql.schema.DataFetchingEnvironment;
 import graphql.schema.DataFetchingFieldSelectionSet;
+import graphql.schema.GraphQLNamedType;
 import graphql.schema.SelectedField;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.graphql.tools.annotation.GraphQLContextValue;
@@ -142,5 +143,16 @@ public final class ResolverParametersScenario {
         }
     }
     // end::parameters[]
+
+    @Singleton
+    @GraphQLRootResolver
+    @Requires(property = "tck.scenario", value = SCENARIO)
+    public static class EnvironmentQueries {
+
+        public String rootEnvironment(DataFetchingEnvironment environment) {
+            GraphQLNamedType parentType = (GraphQLNamedType) environment.getParentType();
+            return parentType.getName() + "." + environment.getField().getName();
+        }
+    }
 
 }

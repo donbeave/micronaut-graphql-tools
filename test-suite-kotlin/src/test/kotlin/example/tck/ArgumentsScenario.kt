@@ -22,6 +22,16 @@ import io.micronaut.graphql.tools.input.ArgumentValue
 import io.micronaut.graphql.tools.annotation.GraphQLArgument
 import io.micronaut.graphql.tools.annotation.GraphQLInput
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
+import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate
+import java.math.BigDecimal
+import java.math.BigInteger
+import java.lang.Boolean as BoxedBoolean
+import java.lang.Float as BoxedFloat
+import java.lang.Integer as BoxedInteger
+import java.lang.Long as BoxedLong
+import java.lang.Short as BoxedShort
+import java.util.LinkedList
+import java.util.Queue
 import java.util.concurrent.atomic.AtomicInteger
 
 // The fixtures of the TCK scenario `arguments`.
@@ -71,13 +81,170 @@ data class Crate(
 )
 // end::nested-constructor-input[]
 
+@GraphQLInput
+class CollectionsInput {
+    lateinit var testList: List<String>
+    lateinit var testSet: Set<String>
+    lateinit var testQueue: Queue<String>
+    lateinit var testIterable: Iterable<String>
+}
+
+@GraphQLInput
+data class StandardListsNullableInput(
+    val testString: List<String?>?,
+    val testBoolean: List<Boolean?>?,
+    val testInt: List<Int?>?,
+    val testFloat: List<Float?>?,
+    val testId: List<String?>?,
+)
+
+@GraphQLInput
+data class StandardListsNonNullElementsInput(
+    val testString: List<String>?,
+    val testBoolean: List<Boolean>?,
+    val testInt: List<Int>?,
+    val testFloat: List<Float>?,
+    val testId: List<String>?,
+)
+
+@GraphQLInput
+data class StandardListsNonNullListInput(
+    val testString: List<String?>,
+    val testBoolean: List<Boolean?>,
+    val testInt: List<Int?>,
+    val testFloat: List<Float?>,
+    val testId: List<String?>,
+)
+
+@GraphQLInput
+data class StandardListsNonNullListAndElementsInput(
+    val testString: List<String>,
+    val testBoolean: List<Boolean>,
+    val testInt: List<Int>,
+    val testFloat: List<Float>,
+    val testId: List<String>,
+)
+
+@GraphQLInput
+data class ExtendedScalarsNullableInput(
+    val testLong1: Long?,
+    val testLong2: Long?,
+    val testShort1: Short?,
+    val testShort2: Short?,
+    val testBigDecimal: BigDecimal?,
+    val testBigInteger: BigInteger?,
+)
+
+@GraphQLInput
+data class ExtendedScalarsNonNullInput(
+    val testLong1: Long,
+    val testLong2: BoxedLong,
+    val testShort1: Short,
+    val testShort2: BoxedShort,
+    val testBigDecimal: BigDecimal,
+    val testBigInteger: BigInteger,
+)
+
+@GraphQLInput
+data class NullableResolverInput(val firstName: String?, val lastName: String?)
+
+@GraphQLInput
+data class StandardScalarInput(
+    val stringValue: String,
+    val primitiveBoolean: Boolean,
+    val boxedBoolean: BoxedBoolean,
+    val primitiveInt: Int,
+    val boxedInt: BoxedInteger,
+    val primitiveFloat: Float,
+    val boxedFloat: BoxedFloat,
+    val id: String,
+)
+
 @Singleton
 @GraphQLRootResolver
 @Requires(property = "tck.scenario", value = "arguments")
 class ArgumentsQueries {
 
+    fun collections(input: CollectionsInput): String {
+        check(input.testList == listOf("test1", "test2"))
+        check(input.testSet == setOf("test1", "test2"))
+        check(input.testQueue == LinkedList(listOf("test1", "test2")))
+        check(input.testIterable.toList() == listOf("test1", "test2"))
+        return "World"
+    }
+
+    fun scalarListsNullable(input: StandardListsNullableInput): String = assertStandardLists(
+        input.testString, input.testBoolean, input.testInt, input.testFloat, input.testId,
+    )
+
+    fun scalarListsNonNullElements(input: StandardListsNonNullElementsInput): String = assertStandardLists(
+        input.testString, input.testBoolean, input.testInt, input.testFloat, input.testId,
+    )
+
+    fun scalarListsNonNullList(input: StandardListsNonNullListInput): String = assertStandardLists(
+        input.testString, input.testBoolean, input.testInt, input.testFloat, input.testId,
+    )
+
+    fun scalarListsNonNullListAndElements(input: StandardListsNonNullListAndElementsInput): String = assertStandardLists(
+        input.testString, input.testBoolean, input.testInt, input.testFloat, input.testId,
+    )
+
+    private fun assertStandardLists(
+        testString: List<String?>?,
+        testBoolean: List<Boolean?>?,
+        testInt: List<Int?>?,
+        testFloat: List<Float?>?,
+        testId: List<String?>?,
+    ): String {
+        check(testString == listOf("test1", "test2"))
+        check(testBoolean == listOf(false, true))
+        check(testInt == listOf(-123, 123))
+        check(testFloat == listOf(-1.23f, 1.23f))
+        check(testId == listOf("id1", "id2"))
+        return "World"
+    }
+
+    fun extendedArgumentsNullable(
+        testLong1: Long?, testLong2: Long?, testShort1: Short?, testShort2: Short?,
+        testBigDecimal: BigDecimal?, testBigInteger: BigInteger?,
+    ): String = assertExtendedScalars(testLong1, testLong2, testShort1, testShort2, testBigDecimal, testBigInteger)
+
+    fun extendedArgumentsNonNull(
+        testLong1: Long, testLong2: BoxedLong, testShort1: Short, testShort2: BoxedShort,
+        testBigDecimal: BigDecimal, testBigInteger: BigInteger,
+    ): String = assertExtendedScalars(
+        testLong1, testLong2.toLong(), testShort1, testShort2.toShort(), testBigDecimal, testBigInteger,
+    )
+
+    fun extendedInputNullable(input: ExtendedScalarsNullableInput): String = assertExtendedScalars(
+        input.testLong1, input.testLong2, input.testShort1, input.testShort2, input.testBigDecimal, input.testBigInteger,
+    )
+
+    fun extendedInputNonNull(input: ExtendedScalarsNonNullInput): String = assertExtendedScalars(
+        input.testLong1, input.testLong2.toLong(), input.testShort1, input.testShort2.toShort(),
+        input.testBigDecimal, input.testBigInteger,
+    )
+
+    private fun assertExtendedScalars(
+        testLong1: Long?, testLong2: Long?, testShort1: Short?, testShort2: Short?,
+        testBigDecimal: BigDecimal?, testBigInteger: BigInteger?,
+    ): String {
+        check(testLong1 == 123L)
+        check(testLong2 == -123L)
+        check(testShort1 == 1.toShort())
+        check(testShort2 == (-1).toShort())
+        check(testBigDecimal?.compareTo(BigDecimal.TEN) == 0)
+        check(testBigInteger == BigInteger.TEN)
+        return "World"
+    }
+
     fun scalars(text: String, number: Int, ratio: Double, flag: Boolean, id: String): String =
         "text=$text number=$number ratio=$ratio flag=$flag id=$id"
+
+    fun standardScalarArguments(
+        text: String, primitiveBoolean: Boolean, boxedBoolean: BoxedBoolean, primitiveInt: Int,
+        boxedInt: BoxedInteger, primitiveFloat: Float, boxedFloat: BoxedFloat, id: String,
+    ): String = "$text:$primitiveBoolean:$boxedBoolean:$primitiveInt:$boxedInt:$primitiveFloat:$boxedFloat:$id"
 
     fun defaults(text: String?, count: Int?, color: Color?): String = "text=$text count=$count color=$color"
 
@@ -106,6 +273,23 @@ class ArgumentsQueries {
 
     fun shape(shape: Shape): String =
         "name=${shape.name} color=${shape.color} points=${shape.points.joinToString(";") { "${it.x},${it.y}" }} note=${shape.note}"
+
+    fun nullableArguments(
+        input: NullableResolverInput?,
+        inputs: List<NullableResolverInput?>?,
+        text: String?,
+        texts: List<String?>?,
+    ): String? {
+        if (input == null && inputs == null && text == null && texts == null) return null
+        val inputValue = input?.let { "${it.firstName} ${it.lastName}" }
+        val inputListValue = inputs?.map { value -> value?.let { "${it.firstName} ${it.lastName}" } }
+        return "input=$inputValue inputs=$inputListValue text=$text texts=$texts"
+    }
+
+    fun requiredScalarInput(input: StandardScalarInput): String =
+        "string=${input.stringValue} primitiveBoolean=${input.primitiveBoolean} boxedBoolean=${input.boxedBoolean} " +
+            "primitiveInt=${input.primitiveInt} boxedInt=${input.boxedInt} primitiveFloat=${input.primitiveFloat} " +
+            "boxedFloat=${input.boxedFloat} id=${input.id}"
 }
 
 @Singleton
@@ -118,8 +302,87 @@ class ArgumentsMutations {
     fun add(amount: Int): Int = total.addAndGet(amount)
 }
 
+@Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "arguments")
+class OperationQuery {
+    @GraphQLSchemaCoordinate("Query.operationStatus")
+    fun operationStatus(id: String): String = "query $id"
+}
+
+@Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "arguments")
+class OperationMutation {
+    @GraphQLSchemaCoordinate("Mutation.operationStatus")
+    fun operationStatus(id: String): String = "mutation $id"
+}
+
 // tag::optional-helpers[]
 fun describePresence(text: ArgumentValue<String>): String = text.asOptional().map { "present:$it" }.orElse("absent")
 
 fun rememberIfPresent(text: ArgumentValue<String>, seen: MutableList<String>) = text.ifPresent { seen.add(it) }
 // end::optional-helpers[]
+
+@GraphQLInput
+data class NullablePrimitiveScalarsInput(
+    val primitiveLong: Long,
+    val boxedLong: Long?,
+    val primitiveShort: Short,
+    val boxedShort: Short?,
+    val bigDecimal: BigDecimal?,
+    val bigInteger: BigInteger?,
+)
+
+@GraphQLInput
+data class NullableStandardScalarsInput(
+    val text: String?,
+    val primitiveBoolean: Boolean,
+    val boxedBoolean: Boolean?,
+    val primitiveInt: Int,
+    val boxedInt: Int?,
+    val primitiveFloat: Float,
+    val boxedFloat: Float?,
+    val id: String?,
+)
+
+@Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "extended-scalar-primitives-permissive")
+class NullablePrimitiveScalarsQueries {
+    fun ping(): String = "pong"
+
+    fun primitiveExtendedArguments(
+        primitiveLong: Long, boxedLong: Long?, primitiveShort: Short, boxedShort: Short?,
+        bigDecimal: BigDecimal?, bigInteger: BigInteger?,
+    ): String = extendedScalars(primitiveLong, boxedLong, primitiveShort, boxedShort, bigDecimal, bigInteger)
+
+    fun primitiveExtendedInput(input: NullablePrimitiveScalarsInput): String = extendedScalars(
+        input.primitiveLong, input.boxedLong, input.primitiveShort, input.boxedShort, input.bigDecimal, input.bigInteger,
+    )
+
+    fun primitiveStandardArguments(
+        text: String?, primitiveBoolean: Boolean, boxedBoolean: Boolean?, primitiveInt: Int,
+        boxedInt: Int?, primitiveFloat: Float, boxedFloat: Float?, id: String?,
+    ): String = standardScalars(
+        text, primitiveBoolean, boxedBoolean, primitiveInt, boxedInt, primitiveFloat, boxedFloat, id,
+    )
+
+    fun primitiveStandardInput(input: NullableStandardScalarsInput): String = standardScalars(
+        input.text, input.primitiveBoolean, input.boxedBoolean, input.primitiveInt, input.boxedInt,
+        input.primitiveFloat, input.boxedFloat, input.id,
+    )
+
+    private fun standardScalars(
+        text: String?, primitiveBoolean: Boolean, boxedBoolean: Boolean?, primitiveInt: Int,
+        boxedInt: Int?, primitiveFloat: Float, boxedFloat: Float?, id: String?,
+    ): String = "$text:$primitiveBoolean:$boxedBoolean:$primitiveInt:$boxedInt:$primitiveFloat:$boxedFloat:$id"
+
+    private fun extendedScalars(
+        primitiveLong: Long, boxedLong: Long?, primitiveShort: Short, boxedShort: Short?,
+        bigDecimal: BigDecimal?, bigInteger: BigInteger?,
+    ): String {
+        val decimal = bigDecimal?.stripTrailingZeros()?.toPlainString()
+        return "$primitiveLong:$boxedLong:$primitiveShort:$boxedShort:$decimal:$bigInteger"
+    }
+}
