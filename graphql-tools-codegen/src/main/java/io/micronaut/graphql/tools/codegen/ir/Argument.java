@@ -31,7 +31,7 @@ import java.util.Objects;
  * @param type         the type of the argument
  * @param defaultValue the default value in GraphQL syntax, or {@code null} when there is none
  * @param docs         the description and the deprecation
- * @param directives   the applied directives, without {@code @deprecated}
+ * @param directives   the applied directives of the argument
  * @param origin       where the argument is defined
  */
 public record Argument(String sdlName, String name, TypeRef type, String defaultValue, Docs docs,

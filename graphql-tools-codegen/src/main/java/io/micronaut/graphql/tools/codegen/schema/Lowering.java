@@ -141,7 +141,7 @@ final class Lowering {
         this.inherited = inherited;
         this.schema = schema;
         this.diagnostics = diagnostics;
-        this.text = new NodeText(options.commentsAsDescriptions());
+        this.text = new NodeText(options.commentsAsDescriptions(), options.directiveAnnotations().containsKey(NodeText.DEPRECATED));
         this.selectedObjects = selectedObjects(options, schema);
     }
 
