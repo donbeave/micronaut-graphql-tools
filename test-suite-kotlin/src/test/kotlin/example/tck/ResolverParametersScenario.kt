@@ -103,3 +103,13 @@ class ParameterQueries {
     fun paramPlain(name: String): String = "plain:$name"
 }
 // end::parameters[]
+
+@Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "resolver-parameters")
+class RootEnvironmentQueries {
+    fun rootEnvironment(environment: DataFetchingEnvironment): String {
+        val parentType = environment.parentType as GraphQLNamedType
+        return "${parentType.name}.${environment.field.name}"
+    }
+}

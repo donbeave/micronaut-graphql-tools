@@ -1,4 +1,4 @@
-Two optional modules record what the library executes, each named after its technology: `micronaut-graphql-tools-micrometer` records request metrics with Micrometer, and `micronaut-graphql-tools-opentelemetry` records request and field spans with OpenTelemetry. They follow the way the Micronaut Micrometer and Micronaut Tracing modules work. This page describes what they record, the conventions they follow, how to select the fields that get a span, how to time and trace your own resolvers, and what they cost. Both modules are available from 1.0.0-M4.
+Two optional modules record what the library executes, each named after its technology: `micronaut-graphql-tools-micrometer` records request metrics with Micrometer, and `micronaut-graphql-tools-opentelemetry` records request and field spans with OpenTelemetry. When `graphql-tools-client` is present, they also record GraphQL client calls and add operation attributes to the outbound HTTP client span. They follow the way the Micronaut Micrometer and Micronaut Tracing modules work. This page describes what they record, the conventions they follow, how to select the fields that get a span, how to time and trace your own resolvers, and what they cost. Both modules are available from 1.0.0-M4.
 
 == The modules
 
@@ -35,7 +35,7 @@ The library adds exactly one `Instrumentation` bean for observers, whichever mod
 The module is `graphql-tools-micrometer`.
 
 
-The request timer is `graphql.request`, from the start of the execution to its result. Its tags:
+The server request timer is `graphql.request`, from the start of the execution to its result. Its tags:
 
 [cols="2,5", options="header"]
 |===
@@ -43,6 +43,10 @@ The request timer is `graphql.request`, from the start of the execution to its r
 | `operation` | The operation name, from the operation of the document or from the request. A request without a name is `anonymous`. A client chooses the name, so the module keeps at most `micronaut.metrics.binders.graphql.max-operations` distinct names (default 100); every name beyond the cap is `other`. The cap is exact under concurrent requests.
 | `outcome` | `success`, or `error` when the execution failed or its result has an error.
 |===
+
+When `graphql-tools-client` is on the classpath, each dispatched HTTP query or mutation also records `graphql.client.requests`, from dispatch through response classification. It uses the same `operation` and `outcome` tags, plus `type` (`query` or `mutation`). A transport failure, a response decode failure, cancellation or a GraphQL response with errors has outcome `error`. Both timers cap operation names separately at `micronaut.metrics.binders.graphql.max-operations` distinct values and use `anonymous` and `other` as described above.
+
+snippet::example.client.ClientObservabilityTest[project-base="test-suite", source="serdeTest", tags="client-metrics", indent="0"]
 
 snippet::example.observability.ObservabilityTest[project-base="test-suite", source="test", tags="metrics", indent="0"]
 
@@ -68,7 +72,7 @@ snippet::example.observability.ObservabilityTest[project-base="test-suite", sour
 The module is `graphql-tools-opentelemetry`.
 
 
-Each request is one span, started with an OpenTelemetry `Instrumenter` in the instrumentation scope `io.micronaut.graphql.tools`, with the kind `INTERNAL`. It is a child of the span that is current when the execution begins: the span of the HTTP request when the application has the HTTP server integration of Micronaut Tracing (`micronaut-tracing-opentelemetry-http`).
+Each server request is one span, started with an OpenTelemetry `Instrumenter` in the instrumentation scope `io.micronaut.graphql.tools`, with the kind `INTERNAL`. It is a child of the span that is current when the execution begins: the span of the HTTP request when the application has the HTTP server integration of Micronaut Tracing (`micronaut-tracing-opentelemetry-http`).
 
 The span and its attributes follow the OpenTelemetry semantic conventions for GraphQL:
 
@@ -82,6 +86,10 @@ The span and its attributes follow the OpenTelemetry semantic conventions for Gr
 |===
 
 The module does not record the query text (`graphql.document`): it can hold values that must not reach a trace backend.
+
+When `graphql-tools-client` and Micronaut Tracing's OpenTelemetry HTTP client integration are present, the HTTP client instrumenter adds GraphQL operation attributes to the outbound HTTP client span. It reads `graphql.operation.name` and `graphql.operation.type` from the GraphQL request attributes in api:io.micronaut.graphql.tools.client.GraphQLClientAttributes[].
+
+The instrumenter adds these attributes only when it starts a client span. An excluded or suppressed request does not add them to the caller span. An anonymous operation has no name attribute. The GraphQL extractor records no query text or other request attributes.
 
 === The request span is current
 
@@ -135,7 +143,7 @@ OpenTelemetry publishes `opentelemetry-graphql-java` (`GraphQLTelemetry`), an al
 [[cost]]
 == Cost
 
-With the modules on and no field selected, a request adds a constant cost (a timer, a span and a small state object), and no cost per field: the instrumentation implements no field hook, and no data fetcher is replaced. The allocation gate of the benchmarks (`observedInvocationSlope`) keeps this: the bytes per field of a request with both modules on equal those of the same request with an `Instrumentation` bean that implements no hook, on every graphql-java leg. One thing is graphql-java's, not the module's: graphql-java 21 chains any `Instrumentation` with its own, and that chain allocates for each field (about 550 bytes) whatever the instrumentation does. graphql-java 22 and later do not. If a request of many fields matters more to you than the metrics, stay on graphql-java 22 or later.
+With the modules on and no field selected, a server request adds a constant cost (a timer, a span and a small state object), and no cost per field: the instrumentation implements no field hook, and no data fetcher is replaced. Client-call timers and span attributes run once per client call. Without a client observer there is no client observation state or per-call observation allocation. The allocation gate of the benchmarks (`observedInvocationSlope`) keeps this: the bytes per field of a request with both modules on equal those of the same request with an `Instrumentation` bean that implements no hook, on every graphql-java leg. One thing is graphql-java's, not the module's: graphql-java 21 chains any `Instrumentation` with its own, and that chain allocates for each field (about 550 bytes) whatever the instrumentation does. graphql-java 22 and later do not. If a request of many fields matters more to you than the metrics, stay on graphql-java 22 or later.
 
 A selected field pays for its span (a cost of the OpenTelemetry module only; the field-wrapping code is in no other module): one `Instrumenter` call, a propagated-context scope and a few allocations for each call. The `test-suite-benchmarks` module measures it next to the cost of a decorator that does nothing.
 

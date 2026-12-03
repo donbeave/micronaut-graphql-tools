@@ -31,10 +31,14 @@ interface Media {
 interface Lookup
 
 @GraphQLType
-class Song(override val title: String, override val seconds: Int, val artist: String) : Media, Lookup
+class Song(override val title: String, override val seconds: Int, val artist: String) : Media, Lookup {
+    val code: String get() = "song-$title"
+}
 
 @GraphQLType
-class Podcast(override val title: String, override val seconds: Int, val host: String) : Media, Lookup
+class Podcast(override val title: String, override val seconds: Int, val host: String) : Media, Lookup {
+    val code: Int get() = seconds
+}
 
 @GraphQLType
 class Missing(val reason: String) : Lookup

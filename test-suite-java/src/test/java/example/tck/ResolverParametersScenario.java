@@ -150,4 +150,15 @@ public final class ResolverParametersScenario {
     }
     // end::parameters[]
 
+    @Singleton
+    @GraphQLRootResolver
+    @Requires(property = "tck.scenario", value = SCENARIO)
+    public static class EnvironmentQueries {
+
+        public String rootEnvironment(DataFetchingEnvironment environment) {
+            GraphQLNamedType parentType = (GraphQLNamedType) environment.getParentType();
+            return parentType.getName() + "." + environment.getField().getName();
+        }
+    }
+
 }

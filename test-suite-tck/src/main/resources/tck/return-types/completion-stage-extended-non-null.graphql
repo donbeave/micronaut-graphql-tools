@@ -1,0 +1,6 @@
+{
+  futureLongNonNull
+  futureShortNonNull
+  futureBigDecimalNonNull
+  futureBigIntegerNonNull
+}

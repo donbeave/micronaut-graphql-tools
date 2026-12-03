@@ -15,7 +15,7 @@
  */
 /**
  * The implementation of the OpenTelemetry module: the request span observer, the selection of the fields that get a span and the
- * wrapper that traces them, the propagated context element, and the tracing configuration.
+ * wrapper that traces them, the client span attribute filter, the propagated context element, and the tracing configuration.
  *
  * <p><b>Audience.</b> Internal. Not API.</p>
  */

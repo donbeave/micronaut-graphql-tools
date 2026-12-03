@@ -46,6 +46,42 @@ public record GraphQLError(String message, List<Location> locations, List<Object
     }
 
     /**
+     * Returns {@link #message()} as a JavaBean property.
+     *
+     * @return the message, empty when the response has none
+     */
+    public String getMessage() {
+        return message();
+    }
+
+    /**
+     * Returns {@link #locations()} as a JavaBean property.
+     *
+     * @return the locations, empty when the response has none
+     */
+    public List<Location> getLocations() {
+        return locations();
+    }
+
+    /**
+     * Returns {@link #path()} as a JavaBean property.
+     *
+     * @return the response path, empty when the response has none
+     */
+    public List<Object> getPath() {
+        return path();
+    }
+
+    /**
+     * Returns {@link #extensions()} as a JavaBean property.
+     *
+     * @return the extensions, empty when the response has none
+     */
+    public Map<String, Object> getExtensions() {
+        return extensions();
+    }
+
+    /**
      * Creates an error that has a message only.
      *
      * @param message the message
@@ -63,5 +99,23 @@ public record GraphQLError(String message, List<Location> locations, List<Object
      * @since 1.0.0
      */
     public record Location(int line, int column) {
+
+        /**
+         * Returns {@link #line()} as a JavaBean property.
+         *
+         * @return the line, starting at 1
+         */
+        public int getLine() {
+            return line();
+        }
+
+        /**
+         * Returns {@link #column()} as a JavaBean property.
+         *
+         * @return the column, starting at 1
+         */
+        public int getColumn() {
+            return column();
+        }
     }
 }

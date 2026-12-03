@@ -133,3 +133,15 @@ class ParameterQueries {
     }
 }
 // end::parameters[]
+
+@CompileStatic
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'resolver-parameters')
+class RootEnvironmentQueries {
+
+    String rootEnvironment(DataFetchingEnvironment environment) {
+        GraphQLNamedType parentType = (GraphQLNamedType) environment.parentType
+        return parentType.name + '.' + environment.field.name
+    }
+}

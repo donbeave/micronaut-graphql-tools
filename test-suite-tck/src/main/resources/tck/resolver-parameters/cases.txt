@@ -2,6 +2,7 @@ context
 context-value
 missing-value
 environment
+root-environment
 selection-set
 locale
 request

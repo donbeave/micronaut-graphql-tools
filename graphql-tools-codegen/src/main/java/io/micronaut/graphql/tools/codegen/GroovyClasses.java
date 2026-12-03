@@ -95,7 +95,9 @@ final class GroovyClasses {
             property.addJavadoc(CodeBlock.of("$L\n", docs.description()));
         }
         if (docs.deprecation() != null) {
-            property.addAnnotation(JavaEmitter.DEPRECATED);
+            if (!DeprecatedAnnotationMapping.mapsTo(directives, options, DeprecatedAnnotationMapping.JAVA_ANNOTATION)) {
+                property.addAnnotation(JavaEmitter.DEPRECATED);
+            }
             if (docs.description() != null) {
                 property.addJavadoc(CodeBlock.of("\n"));
             }

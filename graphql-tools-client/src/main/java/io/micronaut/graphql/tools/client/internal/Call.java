@@ -21,6 +21,7 @@ import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException;
 import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec;
+import io.micronaut.graphql.tools.client.internal.observer.ClientRequestOutcome;
 import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.client.exceptions.HttpClientResponseException;
@@ -37,7 +38,7 @@ import java.util.function.Consumer;
  * @param <R> the type of the result
  */
 @Internal
-final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpResponse<byte[]>> {
+class Call<R> extends CompletableFuture<R> implements Subscriber<HttpResponse<byte[]>> {
 
     private final GraphQLCodec codec;
     private final Argument<?> responseType;
@@ -55,16 +56,6 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
     }
 
     @Override
-    public boolean cancel(boolean mayInterruptIfRunning) {
-        boolean cancelled = super.cancel(mayInterruptIfRunning);
-        Subscription current = subscription;
-        if (cancelled && current != null) {
-            current.cancel();
-        }
-        return cancelled;
-    }
-
-    @Override
     public void onSubscribe(Subscription s) {
         subscription = s;
         if (isDone()) {
@@ -78,9 +69,12 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
     public void onNext(HttpResponse<byte[]> response) {
         try {
             observe(response);
+            if (isDone()) {
+                return;
+            }
             finish(ResponseClassifier.classify(codec, responseType, unwrap, response, response.body()));
         } catch (Throwable e) {
-            completeExceptionally(e);
+            fail(e);
         }
     }
 
@@ -90,19 +84,41 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
             if (failure instanceof HttpClientResponseException e && e.getResponse() != null) {
                 HttpResponse<?> response = e.getResponse();
                 observe(response);
+                if (isDone()) {
+                    return;
+                }
                 byte[] body = response.getBody(byte[].class).orElse(null);
                 finish(ResponseClassifier.classify(codec, responseType, unwrap, response, body));
             } else {
-                completeExceptionally(ResponseClassifier.transportFailure(failure));
+                if (isDone()) {
+                    return;
+                }
+                fail(ResponseClassifier.transportFailure(failure));
             }
         } catch (Throwable e) {
-            completeExceptionally(e);
+            fail(e);
         }
     }
 
     private void observe(HttpResponse<?> response) {
         if (observer != null) {
             observer.accept(response.getHeaders());
+        }
+    }
+
+    void failSynchronously(Throwable failure) {
+        if (!fail(failure)) {
+            return;
+        }
+        Subscription current = subscription;
+        if (current != null) {
+            try {
+                current.cancel();
+            } catch (Throwable cancelFailure) {
+                if (cancelFailure != failure) {
+                    failure.addSuppressed(cancelFailure);
+                }
+            }
         }
     }
 
@@ -116,13 +132,42 @@ final class Call<R> extends CompletableFuture<R> implements Subscriber<HttpRespo
                 yield null;
             }
         };
-        complete((R) result);
+        completeResponse((R) result, response.errors().isEmpty() ? ClientRequestOutcome.SUCCESS : ClientRequestOutcome.ERROR);
     }
 
     @Override
     public void onComplete() {
-        if (!isDone()) {
-            completeExceptionally(new GraphQLTransportException("The server sent no response", GraphQLTransportException.NO_STATUS, null, false, null));
+        if (isDone()) {
+            return;
+        }
+        fail(new GraphQLTransportException("The server sent no response", GraphQLTransportException.NO_STATUS, null, false, null));
+    }
+
+    CompletableFuture<R> resultFuture() {
+        return this;
+    }
+
+    private boolean fail(Throwable failure) {
+        return completeExceptionally(failure);
+    }
+
+    boolean completeResponse(R result, ClientRequestOutcome requestOutcome) {
+        return super.complete(result);
+    }
+
+    @Override
+    public boolean cancel(boolean mayInterruptIfRunning) {
+        boolean cancelled = super.cancel(mayInterruptIfRunning);
+        if (cancelled) {
+            cancelSubscription();
+        }
+        return cancelled;
+    }
+
+    final void cancelSubscription() {
+        Subscription current = subscription;
+        if (current != null) {
+            current.cancel();
         }
     }
 }
