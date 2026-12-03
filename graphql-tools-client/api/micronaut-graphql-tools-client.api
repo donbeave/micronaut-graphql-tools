@@ -115,6 +115,15 @@ public static final class io.micronaut.graphql.tools.client.GraphQLSession$Cooki
   public static io.micronaut.graphql.tools.client.GraphQLSession$Cookie of(java.lang.String, java.lang.String, java.lang.String);
 }
 
+public interface io.micronaut.graphql.tools.client.GraphQLWebSocketClient {
+  public abstract <D> org.reactivestreams.Publisher<io.micronaut.graphql.tools.client.GraphQLResponse<D>> subscribe(io.micronaut.graphql.tools.client.GraphQLRequest<D>);
+  public abstract <D> org.reactivestreams.Publisher<io.micronaut.graphql.tools.client.GraphQLResponse<D>> subscribe(io.micronaut.graphql.tools.client.GraphQLRequest<D>, java.lang.Object);
+  public abstract <D> org.reactivestreams.Publisher<io.micronaut.graphql.tools.client.GraphQLResponse<D>> subscribe(io.micronaut.graphql.tools.client.GraphQLRequest<D>, java.lang.Object, java.util.function.Consumer<io.micronaut.http.MutableHttpRequest<?>>);
+  public abstract <V, R> org.reactivestreams.Publisher<io.micronaut.graphql.tools.client.GraphQLResponse<R>> subscribe(io.micronaut.graphql.tools.client.OperationDescriptor<V, R>);
+  public abstract <V, R> org.reactivestreams.Publisher<io.micronaut.graphql.tools.client.GraphQLResponse<R>> subscribe(io.micronaut.graphql.tools.client.OperationDescriptor<V, R>, java.lang.Object);
+  public abstract <V, R> org.reactivestreams.Publisher<io.micronaut.graphql.tools.client.GraphQLResponse<R>> subscribe(io.micronaut.graphql.tools.client.OperationDescriptor<V, R>, java.lang.Object, java.util.function.Consumer<io.micronaut.http.MutableHttpRequest<?>>);
+}
+
 public final class io.micronaut.graphql.tools.client.InputValue<T> {
   public T getRequired();
   public T getValue();
@@ -210,11 +219,45 @@ public class io.micronaut.graphql.tools.client.exceptions.GraphQLClientException
   public static final java.lang.String UNSUPPORTED_SIGNATURE = "unsupported-signature";
 }
 
+public class io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionRejectedException extends io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException {
+  public io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionRejectedException(java.lang.String);
+  public static final int CLOSE_CODE = 4403;
+  public static final java.lang.String CODE = "connection-rejected";
+}
+
+public class io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionTimeoutException extends io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException {
+  public io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionTimeoutException(java.time.Duration);
+  public java.time.Duration getTimeout();
+  public static final java.lang.String CODE = "connection-ack-timeout";
+}
+
 public class io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException extends io.micronaut.graphql.tools.client.exceptions.GraphQLClientException {
   public io.micronaut.graphql.tools.client.GraphQLResponse<?> getResponse();
   public io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException(java.util.List<io.micronaut.graphql.tools.client.GraphQLError>, io.micronaut.graphql.tools.client.GraphQLResponse<?>);
   public java.util.List<io.micronaut.graphql.tools.client.GraphQLError> getErrors();
   public static final java.lang.String CODE = "graphql-errors";
+}
+
+public class io.micronaut.graphql.tools.client.exceptions.GraphQLSubprotocolException extends io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException {
+  public io.micronaut.graphql.tools.client.exceptions.GraphQLSubprotocolException(java.lang.String, java.lang.String, java.lang.Throwable);
+  public java.lang.String getNegotiated();
+  public java.lang.String getOffered();
+  public static final java.lang.String CODE = "subprotocol-mismatch";
+}
+
+public class io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException extends io.micronaut.graphql.tools.client.exceptions.GraphQLClientException {
+  protected io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException(java.lang.String, java.lang.String, int, java.lang.String, java.lang.Throwable);
+  public int getCloseCode();
+  public io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException(java.lang.String, int, java.lang.String);
+  public java.lang.String getCloseReason();
+  public static final int NO_CLOSE_CODE = -1;
+  public static final java.lang.String CODE = "subscription-closed";
+}
+
+public final class io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException extends io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException {
+  public io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException(int);
+  public static final int CLOSE_CODE = 1008;
+  public static final java.lang.String CODE = "subscription-overflow";
 }
 
 public class io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException extends io.micronaut.graphql.tools.client.exceptions.GraphQLClientException {

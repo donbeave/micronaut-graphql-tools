@@ -33,8 +33,9 @@ class DocsPageSpec extends Specification {
         page.contains("`${name}`")
 
         where:
-        name << [GraphQLMetrics.REQUEST_TIMER, GraphQLMetrics.DATA_LOADER_BATCHES, GraphQLMetrics.DATA_LOADER_BATCH_KEYS,
+        name << [GraphQLMetrics.REQUEST_TIMER, GraphQLMetrics.CLIENT_REQUEST_TIMER, GraphQLMetrics.DATA_LOADER_BATCHES, GraphQLMetrics.DATA_LOADER_BATCH_KEYS,
                  GraphQLMetrics.OPERATION_TAG, GraphQLMetrics.OUTCOME_TAG,
+                 GraphQLMetrics.OPERATION_TYPE_TAG,
                  GraphQLMetrics.LOADER_TAG, GraphQLMetrics.ANONYMOUS_OPERATION,
                  GraphQLMetrics.OTHER_OPERATION]
     }

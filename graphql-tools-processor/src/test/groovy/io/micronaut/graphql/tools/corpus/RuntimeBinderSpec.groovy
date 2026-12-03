@@ -1,0 +1,51 @@
+/*
+ * Copyright 2021-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.micronaut.graphql.tools.corpus
+
+import spock.lang.Specification
+import spock.lang.TempDir
+
+import java.nio.file.Files
+import java.nio.file.Path
+
+class RuntimeBinderSpec extends Specification {
+
+    @TempDir
+    Path dir
+
+    void "introspection and case execution are reported separately"() {
+        given:
+        CorpusCase corpusCase = new Corpus(CorpusFixtures.root()).byName('rename/accessor-prefixes-aliases')
+        JavaCaseCompiler compiler = new JavaCaseCompiler()
+        Path work = Files.createDirectories(dir.resolve('runtime'))
+        CompiledCase compiled = compiler.compile(corpusCase, work.resolve('unchecked'))
+        assert compiled.success: compiled.errors.join('\n')
+        BindRequest request = new BindRequest(corpusCase, Language.JAVA, compiler, compiled, work)
+
+        when:
+        Verdict introspectionOnly = new RuntimeBinder(true).bind(request)
+        Verdict both = new RuntimeBinder(true, true).bind(request)
+
+        then:
+        introspectionOnly.bound
+        introspectionOnly.responses != null
+        introspectionOnly.executionResult == null
+        both.bound
+        both.responses == introspectionOnly.responses
+        both.executionResult == [data: [foo: 'foo', getFoo: 'foo']]
+    }
+
+}

@@ -48,10 +48,12 @@ import example.codegen.older.model.SignInSignInErrorOther
 import example.codegen.older.model.SignUpSignUp as OlderSignUpPayload
 import example.codegen.older.model.SignUpSignUpErrorValidationError as OlderValidationError
 import example.codegen.older.model.ValidationErrorCode as OlderValidationErrorCode
-import io.micronaut.graphql.tools.client.InputValue
 import groovy.transform.CompileStatic
 import groovy.transform.Canonical
+import io.micrometer.core.instrument.MeterRegistry
+import io.micrometer.core.instrument.Timer
 import io.micronaut.graphql.tools.client.GraphQLError
+import io.micronaut.graphql.tools.client.InputValue
 import io.micronaut.graphql.tools.client.GraphQLHttpClient
 import io.micronaut.graphql.tools.client.GraphQLRequest
 import io.micronaut.graphql.tools.client.GraphQLResponse
@@ -61,10 +63,16 @@ import io.micronaut.context.ApplicationContext
 import io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException
 import io.micronaut.graphql.tools.client.internal.GeneratorVersionGuard
 import io.micronaut.http.MutableHttpRequest
+import io.micronaut.graphql.tools.micrometer.GraphQLMetrics
 import io.micronaut.serde.annotation.Serdeable
+import io.opentelemetry.api.common.AttributeKey
+import io.opentelemetry.api.trace.SpanKind
+import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
+import io.opentelemetry.sdk.trace.data.SpanData
 import jakarta.inject.Singleton
 
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
 
 /**
@@ -95,18 +103,22 @@ class SmokeScenarios {
     private final GraphQLHttpClient cookieClient
     private final GeneratorVersionGuard guard
     private final LocaleWire generatedCodec
+    private final MeterRegistry meterRegistry
+    private final InMemorySpanExporter spanExporter
     private int scenarios
 
     SmokeScenarios(ExampleClient client, ServiceClient service, GeneratedClient generated,
                    @GraphQLClient('example') GraphQLHttpClient lowLevel, @GraphQLClient('cookie-limits') GraphQLHttpClient cookieClient,
-                   GeneratorVersionGuard guard,
-                   LocaleWire generatedCodec) {
+                   GeneratorVersionGuard guard, LocaleWire generatedCodec, MeterRegistry meterRegistry,
+                   InMemorySpanExporter spanExporter) {
         this.guard = guard
         this.generatedCodec = generatedCodec
         this.generated = generated
         this.client = client
         this.service = service
         this.lowLevel = lowLevel
+        this.meterRegistry = meterRegistry
+        this.spanExporter = spanExporter
         this.cookieClient = cookieClient
     }
 
@@ -267,8 +279,16 @@ class SmokeScenarios {
                 .operationName('Find')
                 .variable('contains', 'bob')
                 .build()
+        spanExporter.reset()
         GraphQLResponse<Search> response = lowLevel.executeBlocking(request)
         expect('a typed query', response.dataOrThrow().searchProfile, [new Found('bob', 'Bob Di')])
+        Timer timer = awaitClientTimer('Find')
+        expect('the Find query has a client request timer', timer != null, true)
+        expect('the Find query is counted once', timer.count(), 1L)
+        SpanData span = awaitClientSpan('Find')
+        expect('the Find query has an outbound HTTP client span', span.kind, SpanKind.CLIENT)
+        expect('the Find span has its operation name', span.attributes.get(AttributeKey.stringKey('graphql.operation.name')), 'Find')
+        expect('the Find span has its operation type', span.attributes.get(AttributeKey.stringKey('graphql.operation.type')), 'query')
     }
 
     private void dynamicLowLevelQuery() {
@@ -292,6 +312,44 @@ class SmokeScenarios {
     private void scenario(String name) {
         scenarios++
         System.out.println("scenario " + scenarios + ": " + name)
+    }
+
+    private Timer awaitClientTimer(String operationName) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline) {
+            Timer timer = meterRegistry.find(GraphQLMetrics.CLIENT_REQUEST_TIMER)
+                    .tags(GraphQLMetrics.OPERATION_TAG, operationName, GraphQLMetrics.OPERATION_TYPE_TAG, 'query',
+                            GraphQLMetrics.OUTCOME_TAG, GraphQLMetrics.SUCCESS)
+                    .timer()
+            if (timer != null && timer.count() > 0) {
+                return timer
+            }
+            pauseBeforeRetry()
+        }
+        throw new IllegalStateException("Timed out waiting for the client request timer for ${operationName}")
+    }
+
+    private SpanData awaitClientSpan(String operationName) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline) {
+            for (SpanData span : spanExporter.finishedSpanItems) {
+                if (span.kind == SpanKind.CLIENT &&
+                        span.attributes.get(AttributeKey.stringKey('graphql.operation.name')) == operationName) {
+                    return span
+                }
+            }
+            pauseBeforeRetry()
+        }
+        throw new IllegalStateException("Timed out waiting for the outbound client span for ${operationName}")
+    }
+
+    private void pauseBeforeRetry() {
+        try {
+            Thread.sleep(10L)
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt()
+            throw new IllegalStateException('Interrupted while waiting for client observability', failure)
+        }
     }
 
     private void expect(String scenario, Object actual, Object expected) {

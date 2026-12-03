@@ -93,6 +93,9 @@ registerGeneration("legacy", layout.projectDirectory.dir("src/main/resources"), 
 // generated models does not list it.
 registerGeneration("layout", layout.projectDirectory.dir("src/main/resources"), clientModelsDir.dir("operations/layout"),
     listOf("packageName=example.layout", "modelPackage=example.layout", "clientStyle=APOLLO_LEGACY", "clientPackageLayout=SPLIT", "operationPackages=SOURCE"))
+// A branching graph of fragments (#1010): outside example.codegen, so the shared manifest of the generated models does not list it
+registerGeneration("branching", layout.projectDirectory.dir("src/main/resources"), clientModelsDir.dir("operations/branching"),
+    listOf("packageName=example.branching", "clientStyle=APOLLO_LEGACY"))
 registerGeneration("legacyOlder", clientModelsDir.dir("schema-older"), clientModelsDir.dir("operations/older"),
     listOf("packageName=example.codegen.legacyolder", "clientStyle=APOLLO_LEGACY"))
 
