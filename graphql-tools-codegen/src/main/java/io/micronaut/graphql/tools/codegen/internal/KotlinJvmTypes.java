@@ -40,12 +40,22 @@ public final class KotlinJvmTypes {
     private KotlinJvmTypes() {
     }
 
-    /** Translates a Java language type to its Kotlin name when Kotlin has a corresponding built-in type. */
+    /**
+     * Translates a Java language type to its Kotlin name when Kotlin has a corresponding built-in type.
+     *
+     * @param qualifiedName the qualified name of the class
+     * @return the Kotlin name, or the name itself when there is no built-in type
+     */
     public static String kotlinName(String qualifiedName) {
         return JAVA_LANG.getOrDefault(qualifiedName, qualifiedName);
     }
 
-    /** The JVM parameter width of a Kotlin position whose outer nullability is preserved by the emitter. */
+    /**
+     * The JVM parameter width of a Kotlin position whose outer nullability is preserved by the emitter.
+     *
+     * @param type the type of the position
+     * @return the number of JVM parameter slots, one or two
+     */
     public static int positionSlots(TypeRef type) {
         if (type.isNullable()) {
             return 1;
