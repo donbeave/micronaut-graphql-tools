@@ -29,7 +29,7 @@ import java.util.Objects;
  * @param names      the SDL name and the generated name
  * @param docs       the description and the deprecation
  * @param values     the values in schema order, the values of an extension after those of the base definition
- * @param directives the applied directives, without {@code @deprecated}
+ * @param directives the applied directives of the enum type
  * @param origin     where the type is defined
  */
 public record EnumType(Names names, Docs docs, List<EnumValue> values, List<AppliedDirective> directives, Origin origin) {
