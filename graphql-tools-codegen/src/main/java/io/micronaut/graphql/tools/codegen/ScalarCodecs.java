@@ -66,7 +66,7 @@ final class ScalarCodecs {
                 scalar.names().sdlName(), scalar.codec());
         JavaEmitter.generated(spec, options);
         spec.addAnnotation(SINGLETON);
-        spec.superclass(ClassName.bestGuess(scalar.codec()));
+        spec.superclass(JavaTypes.className(scalar.codec()));
         return spec;
     }
 
@@ -74,7 +74,7 @@ final class ScalarCodecs {
         if (scalar.codec() != null) {
             return userCodec(scalar, options);
         }
-        ClassName type = ClassName.bestGuess(scalar.className());
+        ClassName type = JavaTypes.className(scalar.className());
         ScalarWireForm form = scalar.wire();
         TypeSpec.Builder spec = TypeSpec.classBuilder(scalar.codecName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
         spec.addJavadoc("Reads and writes the scalar {@code $L} as $L: the class {@code $L} in the form {@code $L}.\n",
@@ -212,7 +212,7 @@ final class ScalarCodecs {
 
     private static CodeBlock read(String className, ScalarWireForm form) {
         CodeBlock.Builder code = CodeBlock.builder();
-        ClassName type = ClassName.bestGuess(className);
+        ClassName type = JavaTypes.className(className);
         switch (form) {
             case STRING, NUMBER, NUMBER_OR_STRING -> {
                 switch (className) {

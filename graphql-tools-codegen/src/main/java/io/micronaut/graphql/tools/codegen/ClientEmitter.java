@@ -779,7 +779,7 @@ final class ClientEmitter implements Emitter {
             MethodSpec.Builder method = MethodSpec.methodBuilder("getRootField").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
                     .addJavadoc("The response key of the one root field that the operation selects, or null when it selects more than one.\n");
             if (!nullable.isEmpty()) {
-                string = string.annotated(AnnotationSpec.builder(ClassName.bestGuess(nullable)).build());
+                string = string.annotated(AnnotationSpec.builder(JavaTypes.className(nullable)).build());
             }
             return method.returns(string).addStatement(present ? "return FIELD" : "return null").build();
         }
