@@ -12,5 +12,5 @@ failure/type-resolver-source-parameter java invalid-source-parameter Book.author
 # Whether a resolver for another type binds the field is a whole-program fact that the compile-time check of one class cannot see.
 coordinate/type-mapped-elsewhere all unknown-schema-coordinate Book.summary
 
-# The Groovy compile reports the first invalid coordinate of a class only (see corpus-language-differences.txt).
+# The Groovy compile stops at the first visitor error of the compilation unit, so it reports only the first invalid coordinate (see corpus-language-differences.txt).
 coordinate/multiple-invalid-coordinates groovy unknown-schema-coordinate Genre.summary
