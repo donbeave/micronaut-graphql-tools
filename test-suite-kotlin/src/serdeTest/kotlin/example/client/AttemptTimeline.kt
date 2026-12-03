@@ -52,7 +52,7 @@ class AttemptTimeline {
      * the body never fires; this watchdog thread takes the report when the deadline passes and interrupts the calling thread.
      */
     inline fun <T> diagnose(test: String, body: () -> T): T {
-        begin()
+        begin(test)
         val caller = Thread.currentThread()
         val stuck = AtomicReference<String?>()
         val watchdog = Thread {
@@ -76,13 +76,17 @@ class AttemptTimeline {
         }
     }
 
-    fun begin() {
-        events.clear()
+    fun begin(test: String) {
+        events.add("${stamp()} ===== $test starts, later events of an earlier test stay in this report =====")
         started = System.nanoTime()
     }
 
     fun failed(test: String, failure: Throwable, atDeadline: String? = null): AssertionFailedError =
         AssertionFailedError("$test failed after ${elapsed()} ms on ${Thread.currentThread().name}: $failure\n${atDeadline ?: report()}", failure)
+
+    fun client(event: String) {
+        events.add("${stamp()} client $event")
+    }
 
     fun report(): String = "server timeline:\n${events.joinToString("\n")}\nthreads:\n${threads()}"
 
@@ -91,12 +95,13 @@ class AttemptTimeline {
     private fun elapsed() = (System.nanoTime() - started) / 1_000_000
 
     private fun threads() = Thread.getAllStackTraces().entries
-        .filter { it.key.name.matches(Regex(".*(EventLoop|executor|Test worker|scheduled|Dispatcher|pool).*")) }
+        .filter { THREADS.containsMatchIn(it.key.name) }
         .map { e -> "${e.key.name} ${e.key.state} " + e.value.take(14).joinToString(" < ") }
         .sorted()
         .joinToString("\n")
 
     companion object {
         const val DEADLINE_MILLIS = 60_000L
+        private val THREADS = Regex("eventloop|executor|test worker|scheduled|dispatcher|pool", RegexOption.IGNORE_CASE)
     }
 }

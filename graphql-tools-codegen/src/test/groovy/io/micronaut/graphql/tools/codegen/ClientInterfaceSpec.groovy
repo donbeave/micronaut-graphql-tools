@@ -19,6 +19,7 @@ import io.micronaut.graphql.tools.codegen.golden.GoldenFiles
 import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.TempDir
+import spock.lang.Unroll
 
 import java.nio.file.Files
 import java.nio.file.Path
@@ -85,6 +86,58 @@ class ClientInterfaceSpec extends Specification {
         Options.builder().packageName('p').mode(Mode.CLIENT).generateInterface(true).build().validate().empty
     }
 
+    def "a generated interface rejects an operation whose method name is a Java keyword"() {
+        when:
+        def result = generateOperations('query Switch { value }')
+
+        then:
+        result.diagnostics()*.code() == [Diagnostic.RESERVED_NAME]
+        result.diagnostics()[0].message().contains('Switch')
+        result.diagnostics()[0].message().contains('switch')
+        result.files().empty
+    }
+
+    @Unroll
+    def "a generated interface rejects no-argument Object method #method from operation #operation"() {
+        when:
+        def result = generateOperations("query $operation { value }")
+
+        then:
+        result.diagnostics()*.code() == [Diagnostic.OBJECT_METHOD_NAME]
+        result.diagnostics()[0].message().contains(operation)
+        result.diagnostics()[0].message().contains(method)
+        result.files().empty
+
+        where:
+        operation  | method
+        'GetClass' | 'getClass'
+        'ToString' | 'toString'
+    }
+
+    def "a generated interface can overload getClass with a variable"() {
+        when:
+        def result = generateOperations('query GetClass($id: ID!) { value(id: $id) }')
+        def compiled = ClientCompilation.checked(dir.resolve('get-class-overload'), result.files(), [:], dir.resolve('schema'))
+
+        then:
+        result.diagnostics().empty
+        compiled.success
+        compiled.loader().loadClass('com.example.Client').getDeclaredMethod('getClass', String).returnType == String
+    }
+
+    def "a generated interface rejects operations with the same derived method name"() {
+        when:
+        def result = generateOperations('query Foo { value } mutation foo { update }',
+                options().toBuilder().clientStyle(ClientStyle.APOLLO_LEGACY).build())
+
+        then:
+        result.diagnostics()*.code() == [Diagnostic.CLIENT_NAME_COLLISION]
+        result.diagnostics()[0].message().contains('Foo')
+        result.diagnostics()[0].message().contains('foo')
+        result.diagnostics()[0].message().contains("generate the client method 'foo'")
+        result.files().empty
+    }
+
     def "the options of the interface survive the string form"() {
         given:
         def o = options().toBuilder().clientInterface('BookClient').clientId('books').build()
@@ -107,6 +160,18 @@ class ClientInterfaceSpec extends Specification {
                 .withSchemaDirectory(FIXTURE).build().generate()
         assert result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.isEmpty()
         result.files()
+    }
+
+    private GenerationResult generateOperations(String operations, Options generatorOptions = options()) {
+        def schemaDirectory = dir.resolve('schema')
+        Files.createDirectories(schemaDirectory)
+        def schema = schemaDirectory.resolve('schema.graphqls')
+        def documents = dir.resolve('operations.graphql')
+        Files.writeString(schema, 'type Query { value(id: ID): String } type Mutation { update: String }')
+        Files.writeString(documents, operations)
+        def fixtureOptions = generatorOptions.toBuilder().typeMappings([:]).build()
+        GraphQLCodeGenerator.builder().withOutputDirectory(dir.resolve('out')).withSchemaFiles(schema)
+                .withOperationFiles(documents).withOptions(fixtureOptions).build().generate()
     }
 
     private static Options options() {

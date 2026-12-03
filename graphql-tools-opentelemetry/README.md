@@ -6,9 +6,11 @@ Gradle project `:micronaut-graphql-tools-opentelemetry`, folder `graphql-tools-o
 ## Purpose
 
 Request and field spans with OpenTelemetry for the GraphQL executions of the library, built on the conventions of Micronaut
-Tracing. Add the module and an `OpenTelemetry` bean (Micronaut Tracing provides it) and the spans appear. OpenTelemetry is not a
-dependency of the module: it compiles against `micronaut-tracing-opentelemetry` from its version catalog, `compileOnly`. The
-metrics are in the sibling module `graphql-tools-micrometer`.
+Tracing. Add the module and an `OpenTelemetry` bean (Micronaut Tracing provides it) and the spans appear. When the application has
+`graphql-tools-client` and Micronaut Tracing's OpenTelemetry HTTP client integration, the HTTP client instrumenter adds GraphQL
+operation attributes to outbound HTTP spans.
+OpenTelemetry is not a dependency of the module: it compiles against `micronaut-tracing-opentelemetry` from its version catalog,
+`compileOnly`. The metrics are in the sibling module `graphql-tools-micrometer`.
 
 ## Responsibility
 
@@ -16,6 +18,8 @@ metrics are in the sibling module `graphql-tools-micrometer`.
   `Instrumentation` bean for all observers, so the module adds nothing to the chain by itself and nothing per field.
 - One span for each request, made with the OpenTelemetry `Instrumenter` API: named after the operation type, with the
   OpenTelemetry GraphQL attributes, and current in the propagated context so that the spans of resolvers are its children.
+- A qualified `AttributesExtractor` adds GraphQL operation attributes when Micronaut Tracing's HTTP client instrumenter starts an
+  outbound client span.
 - The field-wrapping classes, which live only in this module: spans for the fields that `micronaut.graphql.tools.tracing.fields`
   selects, decided once at startup by a `GraphQLFieldFetcherDecorator`. A property read and a subscription field never get a span.
 - The configuration under `micronaut.graphql.tools.tracing`: `enabled`, `fields` and `add-operation-name-to-span-name`.
@@ -45,8 +49,9 @@ Applications that use `micronaut-graphql-tools` and want request and field spans
 
 ## Relation to other modules
 
-- Depends on `graphql-tools` (`api`). Micronaut Tracing (which brings OpenTelemetry) is `compileOnly`. It does not depend on
-  `graphql-tools-micrometer`, which is a test dependency only, to test both modules together.
+- Depends on `graphql-tools` (`api`), and optionally `graphql-tools-client` (`compileOnly`). Micronaut Tracing (which brings
+  OpenTelemetry) is `compileOnly`. It does not depend on `graphql-tools-micrometer`, which is a test dependency only, to test both
+  modules together.
 - The test suites (`test-suite-java`, `-kotlin`, `-groovy`) depend on it and test the spans from the schema to the span
   exporter, on the JVM and, for Java and Kotlin, as a native binary.
 - `graphql-tools-bom` manages its version. `test-suite-benchmarks` measures the per-field cost of a request with the module on.
@@ -60,7 +65,8 @@ Run from the repository root:
 ./gradlew :micronaut-graphql-tools-opentelemetry:check
 ```
 
-The module compiles with `--release 17`, so the check also runs on JDK 17. The tests are Spock specs in `src/test/groovy`: the
-spans of requests and selected fields, `@NewSpan` resolvers, the span of the HTTP server as the parent, the beans the library
-creates with each module alone and with both (exactly one `Instrumentation`) and the architecture rules. `DocsPageSpec` reads
+The module compiles with `--release 17`, so the check also runs on JDK 17. The Spock specs in `src/test/groovy` cover request and
+selected-field spans, GraphQL attributes on named and anonymous real HTTP client spans, and caller-span safety when the HTTP path is
+excluded. Other tests cover `@NewSpan` resolvers and the HTTP server span as the parent. They also test the beans created with each
+module alone and with both modules (exactly one `Instrumentation`) and check the architecture rules. `DocsPageSpec` reads
 `src/main/docs/guide/observability.adoc` and fails when the page and the keys disagree.

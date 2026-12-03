@@ -19,6 +19,7 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.graphql.tools.client.GraphQLSession.Cookie;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Instant;
@@ -49,11 +50,44 @@ final class CookieJar {
 
     private static final Pattern DELTA = Pattern.compile("-?(0|[1-9][0-9]*)");
 
+    private static final Pattern NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
+    private static final Pattern VALUE = Pattern.compile("[\\x21\\x23-\\x2B\\x2D-\\x3A\\x3C-\\x5B\\x5D-\\x7E]*");
+
     private final Clock clock;
+    private final Limits limits;
     private final Map<String, Cookie> cookies = new LinkedHashMap<>();
 
-    CookieJar(Clock clock) {
+    CookieJar(Clock clock, Limits limits) {
         this.clock = clock;
+        this.limits = limits;
+    }
+
+    synchronized void seed(List<Cookie> initial) {
+        Instant now = clock.instant();
+        discardExpired(now);
+        for (Cookie cookie : initial) {
+            Cookie checked = validated(cookie);
+            admit(checked, now);
+        }
+    }
+
+    private static Cookie validated(Cookie cookie) {
+        if (cookie == null) {
+            throw new IllegalArgumentException("A seeded cookie must not be null");
+        }
+        String name = cookie.name();
+        String value = cookie.value();
+        if (name == null || !NAME.matcher(name).matches()) {
+            throw new IllegalArgumentException("A seeded cookie needs a name of token characters, not " + name);
+        }
+        if (value == null || !VALUE.matcher(value).matches()) {
+            throw new IllegalArgumentException("The value of the seeded cookie " + name + " has a character that a Cookie header cannot carry");
+        }
+        String path = cookie.path() == null || cookie.path().isEmpty() ? "/" : cookie.path();
+        if (!path.startsWith("/")) {
+            throw new IllegalArgumentException("The path of the seeded cookie " + name + " must start with /");
+        }
+        return new Cookie(name, value, path, cookie.expires());
     }
 
     synchronized void clear() {
@@ -88,15 +122,19 @@ final class CookieJar {
 
     synchronized void store(List<String> setCookies, String requestPath) {
         Instant now = clock.instant();
+        discardExpired(now);
         for (String line : setCookies) {
             parse(line, requestPath, now);
         }
     }
 
     private List<Cookie> live() {
-        Instant now = clock.instant();
-        cookies.values().removeIf(cookie -> cookie.expires() != null && !cookie.expires().isAfter(now));
+        discardExpired(clock.instant());
         return new ArrayList<>(cookies.values());
+    }
+
+    private void discardExpired(Instant now) {
+        cookies.values().removeIf(cookie -> expired(cookie, now));
     }
 
     private void parse(String line, String requestPath, Instant now) {
@@ -143,12 +181,38 @@ final class CookieJar {
                 }
             }
         }
-        String key = name + '\u0000' + path;
-        if (expires != null && !expires.isAfter(now)) {
-            cookies.remove(key);
-        } else {
-            cookies.put(key, new Cookie(name, value, path, expires));
+        admit(new Cookie(name, value, path, expires), now);
+    }
+
+    private void admit(Cookie cookie, Instant now) {
+        boolean expired = expired(cookie, now);
+        if (!expired && oversized(cookie)) {
+            return;
         }
+        String key = cookie.name() + '\u0000' + cookie.path();
+        if (expired) {
+            cookies.remove(key);
+            return;
+        }
+        if (cookies.size() == limits.count() && !cookies.containsKey(key)) {
+            var oldest = cookies.keySet().iterator();
+            oldest.next();
+            oldest.remove();
+        }
+        cookies.put(key, cookie);
+    }
+
+    private boolean oversized(Cookie cookie) {
+        String name = cookie.name();
+        String value = cookie.value();
+        String path = cookie.path();
+        return (long) name.length() + value.length() + path.length() > limits.bytes()
+                || (long) name.getBytes(StandardCharsets.UTF_8).length + value.getBytes(StandardCharsets.UTF_8).length
+                + path.getBytes(StandardCharsets.UTF_8).length > limits.bytes();
+    }
+
+    private static boolean expired(Cookie cookie, Instant now) {
+        return cookie.expires() != null && !cookie.expires().isAfter(now);
     }
 
     @Nullable
@@ -195,5 +259,9 @@ final class CookieJar {
             return true;
         }
         return path.startsWith(cookiePath) && (cookiePath.endsWith("/") || path.charAt(cookiePath.length()) == '/');
+    }
+
+    record Limits(int count, int bytes) {
+        static final Limits DEFAULT = new Limits(50, 4096);
     }
 }

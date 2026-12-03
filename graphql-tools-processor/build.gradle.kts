@@ -10,6 +10,8 @@ dependencies {
     compileOnly(mn.micronaut.core.processor)
     // the javac elements, for the one question that only they answer (JavacElements); loaded only under javac
     compileOnly(mn.micronaut.inject.java)
+    compileOnly(mn.micronaut.inject.kotlin)
+    compileOnly("com.google.devtools.ksp:symbol-processing-api:${pluginPin("com.google.devtools.ksp")}")
 
     testImplementation(projects.micronautGraphqlTools)
     // the annotations of the client that the client visitor reads by name, and the metadata annotation it writes

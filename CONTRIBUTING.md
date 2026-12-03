@@ -1,12 +1,12 @@
 # Contributing Code or Documentation to Micronaut GraphQL Tools
 
-This is not an official Micronaut module yet. It lives in `donbeave/micronaut-graphql-tools` and is intended for later contribution to the Micronaut Foundation.
+This is not an official Micronaut module yet. It lives in `tailrocks/micronaut-graphql-tools` and is intended for later contribution to the Micronaut Foundation.
 
 Contributions are accepted under the [Developer Certificate of Origin (DCO)](https://developercertificate.org/). Sign off each commit with `git commit -s`, which adds a `Signed-off-by` line to the commit message. Commits without a `Signed-off-by` line cannot be accepted.
 
 ## Finding Issues to Work on
 
-Open issues are listed at [donbeave/micronaut-graphql-tools/issues](https://github.com/donbeave/micronaut-graphql-tools/issues). Look for issues labelled [help wanted](https://github.com/donbeave/micronaut-graphql-tools/issues?q=is%3Aopen+is%3Aissue+label%3A%22help+wanted%22) or [good first issue](https://github.com/donbeave/micronaut-graphql-tools/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22).
+Open issues are listed at [tailrocks/micronaut-graphql-tools/issues](https://github.com/tailrocks/micronaut-graphql-tools/issues). Look for issues labelled [help wanted](https://github.com/tailrocks/micronaut-graphql-tools/issues?q=is%3Aopen+is%3Aissue+label%3A%22help+wanted%22) or [good first issue](https://github.com/tailrocks/micronaut-graphql-tools/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22).
 
 ## JDK Setup
 
@@ -282,6 +282,7 @@ This is the layout of the code now. `graphql-tools` is the library, `graphql-too
 | `io.micronaut.graphql.tools.internal.wiring` | graphql-tools | Internal | The runtime wiring generator, the wiring factory that picks the data fetcher and the type resolver of each field and type, the binders of root fields, object fields and returned types, and the directive wirings |
 | `io.micronaut.graphql.tools.internal.wiring.interfaces` | graphql-tools | Internal | The binding of interface and union types: type resolvers of abstract types, the interfaces that declare each field and the interface field binder |
 | `io.micronaut.graphql.tools.binding` | graphql-tools-binding | Public API | `BindingCode`, the registry of the error codes |
+| `io.micronaut.graphql.tools.gradle.internal` | graphql-tools-gradle-plugin | Internal | The Gradle plugin's path validation tasks and shared filesystem path checks |
 | `io.micronaut.graphql.tools.internal.error` | graphql-tools | Internal | The default `DataFetcherExceptionHandler` that hides messages and runs the exception mappers, and the mapper of `ConstraintViolationException` |
 | `io.micronaut.graphql.tools.internal.execution` | graphql-tools | Internal | The library's GraphQL invocation: the executor hop, the per-execution state, the lazy DataLoader registry, the wrapper of a subscription stream and the step-aside rules |
 | `io.micronaut.graphql.tools.internal.execution.disconnect` | graphql-tools | Internal | The watcher that tells an execution its client disconnected, and its Netty implementation, active only when the Netty server classes are on the classpath |
@@ -324,6 +325,7 @@ This is the layout of the code now. `graphql-tools` is the library, `graphql-too
 | `io.micronaut.graphql.tools.client.internal` | graphql-tools-client | Internal | The call path, the wiring of the client beans and the metadata annotation of an operation method |
 | `io.micronaut.graphql.tools.client.internal.serde` | graphql-tools-client | Internal | The Serde codec: the request serializer, the response envelope and the unwrapping deserializer |
 | `io.micronaut.graphql.tools.client.internal.ws` | graphql-tools-client | Internal | The WebSocket transport of the client |
+| `io.micronaut.graphql.tools.client.internal.observer` | graphql-tools-client | Internal | The observer SPI of the client calls (`ClientRequestObserver` and `ClientRequestOutcome`), which the optional modules implement |
 | `io.micronaut.graphql.tools.codegen` | graphql-tools-codegen | Public API | `GraphQLCodeGenerator`, `Options` and its enums, `GenerationResult`, `GeneratedFile`, `Diagnostic` and `Origin`: the entry point and the options model of the code generator |
 | `io.micronaut.graphql.tools.codegen.schema` | graphql-tools-codegen | Public API | `IrBuilder`, `IrResult`, `SchemaSource`, `OperationInput` and `SchemaFileSelector`: the loader that merges the schema files and the rules that lower them, and the operation documents of client mode, into the IR; the rest of the package is package-private |
 | `io.micronaut.graphql.tools.codegen.ir` | graphql-tools-codegen | Public API | The IR nodes (`Ir`, `ModelType`, `InputType`, `EnumType`, `AbstractType`, `ScalarType`, `ResolverContract` and what they hold) and `IrSnapshot`, which prints an IR as text |

@@ -18,7 +18,11 @@ package example.codegen
 import example.codegen.legacy.LegacyClient
 import example.codegen.legacy.model.BookBasics
 import example.codegen.legacy.model.BookCard
+import example.codegen.legacy.model.BookFormat
+import example.codegen.legacy.model.BookFormatInput
 import example.codegen.legacy.model.BookWithSellers
+import example.codegen.legacy.model.EchoFormatQuery
+import example.codegen.legacy.model.FormatFields
 import example.codegen.legacy.model.FragmentBooksQuery
 import example.codegen.legacy.model.FragmentClassBooksQuery
 import example.codegen.legacy.model.FragmentClassCardsQuery
@@ -50,6 +54,16 @@ class LegacyGeneratedModelsTest(
     private val client: LegacyClient,
     @GraphQLClient("/") private val http: GraphQLHttpClient
 ) {
+
+    @Test
+    fun lowercaseSchemaNamesWorkWithCapitalizedModelTypes() {
+        val input = BookFormatInput.builder().format("DIGITAL").build()
+        val data = http.executeBlocking(EchoFormatQuery.builder().input(input).build()).dataOrThrow()
+
+        val fragment: FormatFields = data.fragments.formatFields
+        assertEquals(BookFormat.DIGITAL, data.echoBookFormat)
+        assertEquals(BookFormat.DIGITAL, fragment.echoBookFormat)
+    }
 
     @Test
     fun aUnionMemberIsTestedWithIsAndItsEnumHasTheRawValue() {
