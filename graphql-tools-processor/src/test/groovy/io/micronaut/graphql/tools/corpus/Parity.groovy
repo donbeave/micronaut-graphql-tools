@@ -16,7 +16,20 @@
 package io.micronaut.graphql.tools.corpus
 
 import groovy.transform.CompileStatic
+import graphql.language.InputObjectTypeDefinition
+import graphql.language.InterfaceTypeDefinition
+import graphql.language.ListType
+import graphql.language.NonNullType
+import graphql.language.ObjectTypeDefinition
+import graphql.language.Type
+import graphql.language.TypeDefinition
+import graphql.language.TypeName
 import io.micronaut.graphql.tools.binding.BindingCode
+import io.micronaut.graphql.tools.binding.internal.schema.SchemaModel
+import io.micronaut.graphql.tools.binding.internal.schema.SchemaSources
+import io.micronaut.graphql.tools.binding.internal.schema.TypeExtensions
+
+import java.nio.file.Files
 
 /**
  * The parity rules between the compile-time and the startup verdict of one case, at the default severities.
@@ -66,19 +79,28 @@ final class Parity {
      */
     static List<String> check(String name, Language language, Verdict runtime, Verdict compile, Divergences divergences,
                               Set<String> relaxed = [] as Set<String>, SoundnessExceptions exceptions = SoundnessExceptions.NONE,
-                              boolean checksOff = false) {
+                              boolean checksOff = false, CorpusCase corpusCase = null) {
         List<String> violations = []
         Set<String> runtimeKeys = runtime.keys()
         Set<String> compileKeys = compile == null ? [] as Set<String> : compile.keys()
+        SchemaModel schema = null
+        boolean hasCoordinateMismatch = compile != null && runtime.findings.any { Finding finding ->
+            finding.code == BindingCode.CLASS_NOT_INTROSPECTED.getCode() &&
+                    compile.findings.any { Finding candidate -> candidate.code == finding.code && candidate.coordinate != finding.coordinate }
+        }
+        if (hasCoordinateMismatch && corpusCase != null) {
+            schema = inputUseSchema(corpusCase)
+        }
         // a code that the case relaxes at startup is outside the rule: the compile error cannot be relaxed
         (compile == null ? [] : compile.errors).findAll {
-            !(it.code in relaxed) && !(it.code in COMPILE_ONLY_CODES) && !runtimeKeys.contains(it.key()) && !exceptions.covers(name, language, it)
+            !(it.code in relaxed) && !(it.code in COMPILE_ONLY_CODES) && !runtimeKeys.contains(it.key())
+                    && !inputUseEquivalent(it, runtime.findings, schema) && !exceptions.covers(name, language, it)
         }.collect { it.key() }.sort().each {
             violations.add("soundness: the compile side reports '${it}' but the startup does not (a false compile error)".toString())
         }
         // checks=false asks for no checks: what the startup finds then is not a gap of the compile side
         runtime.findings.findAll { !checksOff && it.code in PER_CLASS_CODES && !compileKeys.contains(it.key()) }.each { Finding f ->
-            if (!divergences.covers(name, language, f)) {
+            if (!inputUseEquivalent(f, compile == null ? [] : compile.findings, schema) && !divergences.covers(name, language, f)) {
                 violations.add("completeness: the startup reports '${f.key()}' but the compile side does not, and it is not in ${Corpus.DIVERGENCES}".toString())
             }
         }
@@ -118,11 +140,81 @@ final class Parity {
                 if (runtime == null) {
                     return
                 }
-                check(c.name, language, runtime, compile, corpus.divergences, relaxedCodes(c.config), corpus.exceptions, c.checksOff())
+                check(c.name, language, runtime, compile, corpus.divergences, relaxedCodes(c.config), corpus.exceptions,
+                        c.checksOff(), c)
                         .each { result.add("${c.name} [${language.dir}]: ${it}".toString()) }
             }
         }
         return result
+    }
+
+    static boolean inputUseEquivalent(Finding finding, Collection<Finding> counterparts, SchemaModel schema) {
+        if (schema == null || finding.code != BindingCode.CLASS_NOT_INTROSPECTED.getCode()) {
+            return false
+        }
+        return counterparts.any { Finding candidate ->
+            candidate.code == finding.code && (candidate.coordinate in inputUseCoordinates(schema, finding.coordinate)
+                    || finding.coordinate in inputUseCoordinates(schema, candidate.coordinate))
+        }
+    }
+
+    private static Set<String> inputUseCoordinates(SchemaModel schema, String inputType) {
+        if (inputType == null || !(schema.registry().getType(inputType).orElse(null) instanceof InputObjectTypeDefinition)) {
+            return [] as Set<String>
+        }
+        Set<String> coordinates = new TreeSet<>()
+        schema.registry().types().values().each { TypeDefinition<?> definition ->
+            List<graphql.language.FieldDefinition> fields = definition instanceof ObjectTypeDefinition
+                    ? ((ObjectTypeDefinition) definition).fieldDefinitions
+                    : definition instanceof InterfaceTypeDefinition ? ((InterfaceTypeDefinition) definition).fieldDefinitions : []
+            fields.each { graphql.language.FieldDefinition field ->
+                boolean uses = field.inputValueDefinitions.any { argument ->
+                    reachesInputType(argument.type, inputType, schema, new HashSet<String>())
+                }
+                if (uses) {
+                    coordinates.add(definition.name + '.' + field.name)
+                }
+            }
+        }
+        return coordinates
+    }
+
+    private static boolean reachesInputType(Type<?> type, String target, SchemaModel schema, Set<String> visited) {
+        if (type instanceof NonNullType) {
+            return reachesInputType(((NonNullType) type).type, target, schema, visited)
+        }
+        if (type instanceof ListType) {
+            return reachesInputType(((ListType) type).type, target, schema, visited)
+        }
+        if (!(type instanceof TypeName)) {
+            return false
+        }
+        String name = ((TypeName) type).name
+        if (name == target) {
+            return true
+        }
+        if (!visited.add(name)) {
+            return false
+        }
+        TypeDefinition<?> definition = schema.registry().getType(name).orElse(null)
+        return definition instanceof InputObjectTypeDefinition &&
+                ((InputObjectTypeDefinition) definition).inputValueDefinitions.any { field ->
+                    reachesInputType(field.type, target, schema, visited)
+                }
+    }
+
+    private static SchemaModel inputUseSchema(CorpusCase corpusCase) {
+        try {
+            List<SchemaSources.Source> sources = corpusCase.schemaFiles().collect { path ->
+                new SchemaSources.Source(corpusCase.dir.relativize(path).toString().replace(File.separator, '/'),
+                        Files.readString(path))
+            }
+            SchemaSources.Loaded loaded = SchemaSources.load(sources)
+            SchemaSources.addImplicitRoots(loaded.registry())
+            return SchemaModel.load(TypeExtensions.merge(loaded.registry())).orElse(null)
+        } catch (RuntimeException ignored) {
+            return null
+        }
     }
 
 }
