@@ -39,6 +39,7 @@ class PackageDocumentationSpec extends Specification {
     static final Map<String, String> OVER_THE_LIMIT = [
             'io.micronaut.graphql.tools.codegen': 'holds the generator entry point, the options, the diagnostics and the package-private Java emitter seam; the emitters move to their own package when the shared emitter interface is extracted (#191)',
             'io.micronaut.graphql.tools.codegen.schema': 'holds the loader and the rules of the server and of client mode, which share the package-private merged schema; the client rules (documents, assembly, result models) move to their own package once the merged schema has a public seam',
+            'io.micronaut.graphql.tools.gradle': 'holds the code generator tasks and the post-compile verification and schema export wiring of the plugin, which share package-private helpers; the build-time tasks (verification, export) move to their own package once they stop sharing them (#214, #136)',
             'io.micronaut.graphql.tools.client.internal': 'holds the client internals: request execution, retry, session and the observer SPI, which the call path shares, so the package stays whole until the call path has a seam of its own',
     ]
 
@@ -109,14 +110,15 @@ class PackageDocumentationSpec extends Specification {
         given:
         def mismatched = apiMap().findAll { name, audience ->
             def info = packages[name]?.packageInfo
-            def internal = info != null && (Files.readString(info) =~ /(?m)^@Internal\s*$/).find()
+            def internal = info != null && ((Files.readString(info) =~ /(?m)^@Internal\s*$/).find() ||
+                    (name.startsWith('io.micronaut.graphql.tools.codegen.') && (Files.readString(info) =~ /<b>Audience\.<\/b> Internal\./).find()))
             def hasInternalTypes = packages[name]?.types?.any { (Files.readString(it) =~ /(?m)^@Internal\b/).find() }
             audience.startsWith('Internal') != internal || (!internal && audience.startsWith('Mixed') != hasInternalTypes)
         }.keySet()
 
         expect:
         assert mismatched.empty: "Audience and @Internal disagree for: ${mismatched.toSorted()}. " +
-                "A package whose audience is Internal carries @Internal in package-info.java, and no other package does. " +
+                "A package whose audience is Internal carries @Internal in package-info.java (the code generator packages, which have no Micronaut core on their classpath, say \"Audience. Internal.\" in the Javadoc instead), and no other package does. " +
                 "A package of another audience is Mixed exactly when one of its top-level types is annotated @Internal."
     }
 

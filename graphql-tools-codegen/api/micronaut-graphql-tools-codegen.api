@@ -79,6 +79,7 @@ public final class io.micronaut.graphql.tools.codegen.Diagnostic extends java.la
   public static final java.lang.String INVALID_UNION_MEMBER = "invalid-union-member";
   public static final java.lang.String MAPPED_MEMBER = "mapped-member";
   public static final java.lang.String MISSING_OPTION = "missing-option";
+  public static final java.lang.String MODEL_TOO_WIDE = "model-too-wide";
   public static final java.lang.String NAME_COLLISION = "name-collision";
   public static final java.lang.String NARROWED_LIST_FIELD = "narrowed-list-field";
   public static final java.lang.String NO_OPERATION_DOCUMENTS = "no-operation-documents";
