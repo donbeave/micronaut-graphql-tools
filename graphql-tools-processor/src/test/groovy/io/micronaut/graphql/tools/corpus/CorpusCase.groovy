@@ -17,8 +17,11 @@ package io.micronaut.graphql.tools.corpus
 
 import groovy.transform.CompileStatic
 
+import java.io.IOException
+import java.nio.charset.CharacterCodingException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.util.stream.Collectors
 import java.util.stream.Stream
@@ -29,15 +32,17 @@ import java.util.stream.Stream
  *
  * <pre>
  * &lt;case&gt;/
- *   case.properties            description, tags, environments, runtime.without, config.&lt;key&gt; (the runtime configuration)
+ *   case.properties            description, tags, environments, runtime.without, message-contains, config.&lt;key&gt; (the runtime configuration)
  *   schema.graphqls            one or more *.graphqls files
+ *   execution.graphql          optional query to run after a successful startup
  *   java/ groovy/ kotlin/      the sources of each language the case covers, as packages, or as module-&lt;name&gt;/ directories that
  *                              are compiled one after the other (Java and Groovy)
  *   expected/
  *     runtime.txt              required: {@code ok}, or the sorted findings of the startup
  *     compile.txt              optional: {@code ok}, or the sorted findings of the compile-time checks
  *     manifest.txt             optional: the binding manifest of a bound startup
- *     &lt;lang&gt;/...                overrides of the three files for one language
+ *     execution.json           optional expected result of {@code execution.graphql}
+ *     &lt;lang&gt;/...                overrides of the expected files for one language
  * </pre>
  */
 @CompileStatic
@@ -45,10 +50,13 @@ final class CorpusCase {
 
     static final String PROPERTIES = 'case.properties'
     static final String EXPECTED = 'expected'
+    static final String EXECUTION_QUERY = 'execution.graphql'
+    static final String EXECUTION_RESULT = 'execution.json'
+    static final String MESSAGE_CONTAINS = 'message-contains'
     static final String JAR = 'jar'
     static final String MODULE_PREFIX = 'module-'
-    static final List<String> EXPECTED_FILES = ['runtime.txt', 'compile.txt', 'compile.kapt.txt', 'manifest.txt']
-    static final Set<String> PROPERTY_KEYS = ['description', 'tags', 'environments', 'runtime.without'] as Set<String>
+    static final List<String> EXPECTED_FILES = ['runtime.txt', 'compile.txt', 'compile.kapt.txt', 'manifest.txt', EXECUTION_RESULT]
+    static final Set<String> PROPERTY_KEYS = ['description', 'tags', 'environments', 'runtime.without', MESSAGE_CONTAINS] as Set<String>
     static final String CONFIG_PREFIX = 'config.'
     static final String COMPILE_PREFIX = 'compile.'
     /** {@code compile.processor=absent}: the case is compiled without the processor on the compiler path, as a build that does not register it */
@@ -62,6 +70,14 @@ final class CorpusCase {
     final List<String> environments
     /** {@code runtime.without}: file name prefixes of the class path entries that the startup of the case does not see, as an application that lacks that library */
     final List<String> runtimeWithout
+    /** the operation to run after startup, independent of whether its expected result parses */
+    final String executionQuery
+    /** whether {@code execution.graphql} is present, including when its text cannot be decoded */
+    final boolean executionQueryPresent
+    /** a path-specific read problem for {@code execution.graphql}, or {@code null} when it was read successfully */
+    final String executionQueryProblem
+    /** nonempty fragments that the startup failure message must contain */
+    final List<String> messageContains
     final Map<String, String> config
     /** the options of the checked compilation, see {@link CompileOptions}, keys without the {@code compile.} prefix */
     final Map<String, String> compile
@@ -69,6 +85,7 @@ final class CorpusCase {
 
     private final Map<Language, Map<String, String>> expectedFiles = [:]
     private final Map<String, String> baseExpected = [:]
+    private final Map<Language, ExecutionExpectation> executions = new EnumMap<Language, ExecutionExpectation>(Language.class)
 
     private CorpusCase(String name, Path dir, Properties properties) {
         this.name = name
@@ -77,6 +94,23 @@ final class CorpusCase {
         this.tags = split(properties.getProperty('tags', ''))
         this.environments = split(properties.getProperty('environments', ''))
         this.runtimeWithout = split(properties.getProperty('runtime.without', ''))
+        Path queryFile = dir.resolve(EXECUTION_QUERY)
+        this.executionQueryPresent = Files.isRegularFile(queryFile)
+        String query = null
+        String queryProblem = null
+        if (executionQueryPresent) {
+            try {
+                query = Files.readString(queryFile, StandardCharsets.UTF_8)
+            } catch (CharacterCodingException e) {
+                queryProblem = "${EXECUTION_QUERY}: is not valid UTF-8".toString()
+            } catch (IOException e) {
+                queryProblem = "${EXECUTION_QUERY}: could not be read".toString()
+            }
+        }
+        this.executionQuery = query
+        this.executionQueryProblem = queryProblem
+        String message = properties.getProperty(MESSAGE_CONTAINS)
+        this.messageContains = message == null ? null : message.readLines().findAll { !it.isBlank() }
         Map<String, String> config = new TreeMap<>()
         Map<String, String> compile = new TreeMap<>()
         properties.stringPropertyNames().sort().each { String key ->
@@ -161,8 +195,19 @@ final class CorpusCase {
      * else the file under {@code expected/}, else {@code null}
      */
     String expected(Language language, String file) {
-        String own = expectedFiles.get(language)?.get(file)
-        return own != null ? own : baseExpected.get(file)
+        Map<String, String> own = expectedFiles.get(language)
+        if (own != null && own.containsKey(file)) {
+            return own.get(file)
+        }
+        return baseExpected.get(file)
+    }
+
+    String baseExpectedText(String file) {
+        return baseExpected.get(file)
+    }
+
+    String ownExpectedText(Language language, String file) {
+        return expectedFiles.get(language)?.get(file)
     }
 
     boolean hasOwnExpected(Language language, String file) {
@@ -259,6 +304,7 @@ final class CorpusCase {
             problems.add('tag lang:all needs a java, a groovy and a kotlin directory')
         }
         readExpected(languages)
+        validateRuntimeAssertions(languages)
         List<String> distinct = problems.unique(false)
         problems.clear()
         problems.addAll(distinct)
@@ -274,7 +320,7 @@ final class CorpusCase {
             String file = entry.fileName.toString()
             if (Files.isRegularFile(entry)) {
                 if (EXPECTED_FILES.contains(file)) {
-                    baseExpected.put(file, Files.readString(entry, StandardCharsets.UTF_8))
+                    baseExpected.put(file, readExpected(entry, "${EXPECTED}/${file}".toString()))
                 } else {
                     problems.add("orphan expected file ${EXPECTED}/${file}".toString())
                 }
@@ -284,12 +330,16 @@ final class CorpusCase {
                     problems.add("orphan expected directory ${EXPECTED}/${file}/: the case has no such language".toString())
                     return
                 }
+                if (!Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) {
+                    problems.add("orphan expected entry ${EXPECTED}/${file}: language overrides need a directory".toString())
+                    return
+                }
                 Map<String, String> own = new LinkedHashMap<>()
                 expectedFiles.put(language, own)
                 list(entry).each { Path overridden ->
                     String name = overridden.fileName.toString()
                     if (Files.isRegularFile(overridden) && EXPECTED_FILES.contains(name)) {
-                        own.put(name, Files.readString(overridden, StandardCharsets.UTF_8))
+                        own.put(name, readExpected(overridden, "${EXPECTED}/${file}/${name}".toString()))
                     } else {
                         problems.add("orphan expected file ${EXPECTED}/${file}/${name}".toString())
                     }
@@ -303,7 +353,9 @@ final class CorpusCase {
         }
         expectedFiles.each { Language language, Map<String, String> own ->
             own.each { String file, String text ->
-                if (baseExpected.get(file) == text) {
+                String base = baseExpected.get(file)
+                boolean same = file == EXECUTION_RESULT ? base != null && ExecutionExpectation.sameJsonObject(base, text) : base == text
+                if (same) {
                     problems.add("stale override ${EXPECTED}/${language.dir}/${file}: it equals ${EXPECTED}/${file}".toString())
                 }
             }
@@ -322,7 +374,7 @@ final class CorpusCase {
         }
         Set<String> recorded = new LinkedHashSet<>(baseExpected.keySet())
         expectedFiles.values().each { recorded.addAll(it.keySet()) }
-        recorded.findAll { it != 'manifest.txt' }.each { String file ->
+        recorded.findAll { it != 'manifest.txt' && it != EXECUTION_RESULT }.each { String file ->
             languages.each { Language language ->
                 String text = expected(language, file)
                 if (text == null) {
@@ -338,6 +390,68 @@ final class CorpusCase {
                     problems.add("${EXPECTED}/${file} (${language.dir}): ${e.message}".toString())
                 }
             }
+        }
+    }
+
+    private void validateRuntimeAssertions(List<Language> languages) {
+        if (messageContains != null && messageContains.empty) {
+            problems.add("${PROPERTIES}: ${MESSAGE_CONTAINS} must contain at least one nonempty line".toString())
+        }
+
+        boolean hasQuery = executionQueryPresent
+        boolean hasExpected = baseExpected.containsKey(EXECUTION_RESULT) || expectedFiles.values().any { it.containsKey(EXECUTION_RESULT) }
+        if (hasQuery && !hasExpected) {
+            problems.add("${EXECUTION_QUERY} requires ${EXPECTED}/${EXECUTION_RESULT}".toString())
+        } else if (!hasQuery && hasExpected) {
+            problems.add("${EXPECTED}/${EXECUTION_RESULT} requires ${EXECUTION_QUERY}".toString())
+        }
+        if (!hasQuery || !hasExpected || executionQueryProblem != null) {
+            return
+        }
+        String query = executionQuery
+        if (query.trim().empty) {
+            problems.add("${EXECUTION_QUERY} is empty".toString())
+            return
+        }
+        if (baseExpected.containsKey(EXECUTION_RESULT) && languages.every { Language language -> hasOwnExpected(language, EXECUTION_RESULT) }) {
+            try {
+                String base = baseExpected.get(EXECUTION_RESULT)
+                if (base != null) {
+                    ExecutionExpectation.parse(query, base)
+                }
+            } catch (IllegalArgumentException e) {
+                problems.add("${EXPECTED}/${EXECUTION_RESULT} (base): ${e.message}".toString())
+            }
+        }
+        languages.each { Language language ->
+            String json = expected(language, EXECUTION_RESULT)
+            if (json == null) {
+                if (!hasOwnExpected(language, EXECUTION_RESULT) && !hasBaseExpected(EXECUTION_RESULT)) {
+                    problems.add("no expected execution result for ${language.dir} (${EXPECTED}/${EXECUTION_RESULT})".toString())
+                }
+                return
+            }
+            try {
+                executions.put(language, ExecutionExpectation.parse(query, json))
+            } catch (IllegalArgumentException e) {
+                problems.add("${EXPECTED}/${EXECUTION_RESULT} (${language.dir}): ${e.message}".toString())
+            }
+        }
+    }
+
+    ExecutionExpectation execution(Language language) {
+        return executions.get(language)
+    }
+
+    private String readExpected(Path file, String relativeName) {
+        try {
+            return Files.readString(file, StandardCharsets.UTF_8)
+        } catch (CharacterCodingException e) {
+            if (file.fileName.toString() != EXECUTION_RESULT) {
+                throw e
+            }
+            problems.add("${relativeName}: is not valid UTF-8".toString())
+            return null
         }
     }
 

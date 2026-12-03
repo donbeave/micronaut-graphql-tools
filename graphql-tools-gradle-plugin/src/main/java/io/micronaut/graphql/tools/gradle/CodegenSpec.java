@@ -146,10 +146,9 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<Boolean> getEnabled();
 
     /**
-     * Whether the type mappings file of this spec is added to the resources of the main source set, so that it is in the jar and
-     * the modules that depend on this one read it. The default is {@code true}. A module has one mappings file, so when several
-     * enabled specs publish it, the build fails with the names of the specs: set {@code false} on all but one, for example on the
-     * clients of a module that generates one client for each schema.
+     * Whether the type mappings and codegen version files of this spec contribute to the resources of the main source set, so that
+     * they are in the jar and the modules that depend on this one read them. The default is {@code true}. The plugin merges the
+     * resources of all enabled specs that publish them and fails with both spec names when they map one type to different classes.
      *
      * @return the property
      */
@@ -172,9 +171,10 @@ public abstract class CodegenSpec implements Named {
     public abstract DirectoryProperty getOutputDirectory();
 
     /**
-     * The directory that the task writes the generated resources to, and that is added to the resources of the main source set:
-     * the type mappings file {@code META-INF/micronaut-graphql-tools/type-mappings.properties} of the module. The task recreates it
-     * before every run. The default is {@code build/generated/resources/graphqlTools/<name>}.
+     * The directory that the task writes the generated resources of this spec to, including its type mappings file
+     * {@code META-INF/micronaut-graphql-tools/type-mappings.properties} when it maps types and the codegen version stamp. The plugin
+     * merges the resources of publishing specs into the main source set. The task recreates this directory before every run. The
+     * default is {@code build/generated/resources/graphqlTools/<name>}.
      *
      * @return the directory
      */

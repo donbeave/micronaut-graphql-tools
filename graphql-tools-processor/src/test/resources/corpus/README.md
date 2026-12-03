@@ -9,8 +9,9 @@ Issue #142.
 
 ```
 <category>/<case>/
-  case.properties            description=...  tags=lang:all,area:...  environments=  runtime.without=<jar name prefixes>  config.<key>=<value>  compile.processor=absent
+  case.properties            description=...  tags=lang:all,area:...  environments=  runtime.without=<jar name prefixes>  message-contains=<text>  config.<key>=<value>  compile.processor=absent
   schema.graphqls            one or more *.graphqls files (merged into one TypeDefinitionRegistry)
+  execution.graphql          optional query to run after a successful startup
   java/example/*.java        sources per language; a language directory is a language the case covers
   groovy/example/*.groovy
   kotlin/example/*.kt
@@ -18,7 +19,8 @@ Issue #142.
     runtime.txt              required. `ok`, or the sorted findings of the startup
     compile.txt              optional. `ok`, or the sorted findings of the compile-time checks
     manifest.txt             optional. The binding manifest of a bound startup, without its `#` header lines
-    <lang>/<file>            overrides one of the three files for one language
+    execution.json           optional result expected from `execution.graphql`
+    <lang>/<file>            overrides an expected file for one language
 ```
 
 A finding line is `<code> <coordinate> <schema-file>:<line>:<col>` (`-` where there is no location). The code is a code of the
@@ -46,6 +48,12 @@ a Kotlin directory. `config.<key>` is runtime configuration (`config.micronaut.g
 
 A case that says `compile.processor=absent` is compiled without the processor on the compiler path, as a build that never registered it: Java and Groovy compile in a class loader whose class path has no output of the processor module, and the Kotlin batch leaves the visitor out of the unchecked subproject and builds no checked one. Such a case has no compile-time verdict (`expected/compile.txt` is a layout problem), and its `runtime.txt` is what the startup says about classes that the build did not record (`marker/no-processor-type-resolver`, `marker/no-processor-root-markers`).
 
+`execution.graphql` contains one operation. The runner sends it to the started GraphQL instance. `expected/execution.json` contains the JSON object returned by `ExecutionResult.toSpecification()`. The runner compares parsed JSON values. Object key order does not matter. Array order does. The parser accepts at most 128 nested object or array levels and reports deeper documents with a nesting-depth error. A query and its expected result must appear together. Use `expected/<lang>/execution.json` when one language returns a different result.
+
+`message-contains` checks a startup failure message. Each nonblank line in its value must appear literally in that message; leading and trailing spaces are significant. Use the Java properties escape `\ ` to include a leading or trailing space, and `\n` to require multiple fragments. Blank or whitespace-only lines are ignored. Cases without the property skip this check.
+
+`corpusUpdate` writes the result of `execution.graphql` to `expected/execution.json`, so it can create a missing result or replace invalid JSON or invalid UTF-8. It validates the serialized result before writing any golden. The query must be present and startup must bind. `message-contains` is an input assertion and must match during an update; it is never regenerated.
+
 ## What the runner asserts
 
 Per case and language, Java and Groovy are compiled in process (javax.tools; the Groovy compiler with Micronaut's AST
@@ -65,10 +73,12 @@ file without parameter names, is `ParameterNamesSpec` (a class file cannot be a 
 1. The checks-off compilation succeeds.
 2. The startup verdict equals `expected/runtime.txt`.
 3. The binding manifest of a bound startup equals `expected/manifest.txt`, where there is one.
-4. Where the compile-time backend exists (Java, Groovy and Kotlin under KSP2): the findings of the checks-on compilation equal `expected/compile.txt`.
-5. Soundness: every compile **error** is a startup finding with the same code and coordinate. A false compile error is a
+4. When `execution.graphql` is present, the GraphQL result equals `expected/execution.json`.
+5. When `message-contains` is present, every configured fragment occurs in the startup failure message.
+6. Where the compile-time backend exists (Java, Groovy and Kotlin under KSP2): the findings of the checks-on compilation equal `expected/compile.txt`.
+7. Soundness: every compile **error** is a startup finding with the same code and coordinate. A false compile error is a
    bug. Only the documented exceptions below excuse one.
-6. Completeness: a startup finding of a per-class code (the five parity codes and the per-class failures, see `Parity`)
+8. Completeness: a startup finding of a per-class code (the five parity codes and the per-class failures, see `Parity`)
    that the compile side does not report is a gap, and must be listed in `corpus-divergences.txt`. A whole-program finding
    (field not bound, reachability, ambiguity, the dictionary, customizers) is not a gap: the compile side cannot see it, and
    the case records `compile.txt` as `ok`.

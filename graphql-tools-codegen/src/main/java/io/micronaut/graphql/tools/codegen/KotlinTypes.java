@@ -111,7 +111,26 @@ final class KotlinTypes {
     }
 
     static ClassName of(String qualifiedName) {
-        return ClassName.bestGuess(KotlinJvmTypes.kotlinName(qualifiedName));
+        return className(KotlinJvmTypes.kotlinName(qualifiedName));
+    }
+
+    /**
+     * The class of a configured qualified name. KotlinPoet infers nested types from uppercase name segments; when that inference fails
+     * for a lowercase simple name, the final segment is the class name and the preceding segments are its package.
+     *
+     * @param qualifiedName the qualified name of the class
+     * @return the class
+     */
+    static ClassName className(String qualifiedName) {
+        try {
+            return ClassName.bestGuess(qualifiedName);
+        } catch (IllegalArgumentException exception) {
+            int separator = qualifiedName.lastIndexOf('.');
+            if (separator <= 0 || separator == qualifiedName.length() - 1) {
+                throw exception;
+            }
+            return new ClassName(qualifiedName.substring(0, separator), qualifiedName.substring(separator + 1));
+        }
     }
 
     private static ClassName erased(TypeRef type) {
