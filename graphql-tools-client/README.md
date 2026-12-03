@@ -18,7 +18,8 @@ any other method to the Micronaut HTTP client.
   `...client.exceptions`. The root holds `GraphQLHttpClient`, `GraphQLWebSocketClient`, `GraphQLRequest`, `GraphQLResponse`, `GraphQLSession`, `GraphQLError`, `OperationDescriptor`, `OperationType`, `GraphQLMediaTypes` and
   `GraphQLClientAttributes`; the annotation package holds the three annotations; the exceptions package holds `GraphQLClientException`,
   `GraphQLErrorsException`, `GraphQLTransportException` and the subscription exceptions (`GraphQLSubscriptionException`, `GraphQLConnectionRejectedException`, `GraphQLConnectionTimeoutException`, `GraphQLSubprotocolException`).
-- The internal packages: `...client.internal` (the call path), `...client.internal.serde` (the Micronaut Serialization codec: it
+- The internal packages: `...client.internal` (the call path and its observer wiring), `...client.internal.observer` (the SPI for
+  optional per-call observers), `...client.internal.serde` (the Micronaut Serialization codec: it
   encodes a request, decodes the response envelope with the presence of `data` and unwraps the single root field of `data`) and `...client.internal.ws` (the WebSocket transport).
 - The `checkNoGraphQLJava` task, part of `check`: it fails when graphql-java or the graphql-tools runtime is on a main
   classpath of this module.
@@ -37,6 +38,7 @@ Each package has a `package-info.java`. See the [API map](../CONTRIBUTING.md#api
 | `...client.annotation` | Public API | `GraphQLClient`, `GraphQLOperation` and `GraphQLVariable` |
 | `...client.exceptions` | Public API | The exceptions of a client call |
 | `...client.internal` | Internal | The call path (the implementation of `GraphQLHttpClient`, the response classifier and the factory of the injection points), the introduction advice of the declarative client with its per-method `OperationPlan`, the startup check for Micronaut Serialization and `GraphQLOperationMetadata`, the annotation that the compile-time visitor writes on an operation method |
+| `...client.internal.observer` | Internal | The per-call observer SPI used by optional modules |
 | `...client.internal.serde` | Internal | The Serde codec of the request, with the array-backed request of a declarative call, and of the response envelope |
 | `...client.internal.ws` | Internal | The WebSocket transport, present with the Micronaut WebSocket client |
 

@@ -23,9 +23,12 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.graphql.tools.client.GraphQLHttpClient;
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient;
+import io.micronaut.graphql.tools.client.internal.observer.ClientRequestObserver;
 import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec;
 import io.micronaut.http.client.HttpClientRegistry;
 import io.micronaut.inject.InjectionPoint;
+
+import java.util.List;
 
 /**
  * Creates the {@link GraphQLHttpClient} of an injection point. The transport is the HTTP client that the registry returns for the
@@ -39,14 +42,14 @@ final class GraphQLHttpClientFactory {
 
     @Prototype
     GraphQLHttpClient graphQLHttpClient(@Nullable InjectionPoint<?> injectionPoint, HttpClientRegistry<?> registry, GraphQLCodec codec,
-                                       GraphQLClientConfiguration configuration) {
+                                        GraphQLClientConfiguration configuration, List<ClientRequestObserver> observers) {
         AnnotationMetadata metadata = injectionPoint == null ? AnnotationMetadata.EMPTY_METADATA : injectionPoint.getAnnotationMetadata();
         if (!metadata.hasAnnotation(GraphQLClient.class)) {
             throw new ConfigurationException("A GraphQLHttpClient is injected with @GraphQLClient(\"<service id>\"), for example "
                     + "@Inject @GraphQLClient(\"books\") GraphQLHttpClient client");
         }
         return new DefaultGraphQLHttpClient(registry.getClient(metadata), codec, endpoint(metadata), path(metadata),
-                configuration.sessionCookieLimits());
+                configuration.sessionCookieLimits(), DefaultGraphQLHttpClient.snapshotObservers(observers));
     }
 
     /**

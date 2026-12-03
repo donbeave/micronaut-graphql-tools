@@ -114,11 +114,15 @@ final class ClientEmitter implements Emitter {
 
     @Override
     public List<GeneratedFile> emit(Ir ir, Options options) {
-        Emission emission = new Emission(ir, options);
+        return emit(ir, options, null);
+    }
+
+    List<GeneratedFile> emit(Ir ir, Options options, JavaLangCollisions collisions) {
+        Emission emission = new Emission(ir, options, collisions);
         return emission.run();
     }
 
-    private record Declared(Names names, TypeSpec.Builder spec) {
+    private record Declared(Names names, TypeSpec.Builder spec, boolean explicitJavaLangImports) {
 
         boolean nested() {
             return names.simpleName().indexOf('.') >= 0;
@@ -129,6 +133,7 @@ final class ClientEmitter implements Emitter {
 
         private final Ir ir;
         private final Options options;
+        private final JavaLangCollisions collisions;
         private final JavaTypes types;
         private final Map<String, Declared> specs = new LinkedHashMap<>();
         private final List<GeneratedFile> files = new ArrayList<>();
@@ -145,9 +150,10 @@ final class ClientEmitter implements Emitter {
         private final Set<String> readers = new HashSet<>();
         private final Set<String> abstractTypes = new HashSet<>();
 
-        Emission(Ir ir, Options options) {
+        Emission(Ir ir, Options options, JavaLangCollisions collisions) {
             this.ir = ir;
             this.options = options;
+            this.collisions = collisions;
             this.types = new JavaTypes(options.nullableAnnotation());
         }
 
@@ -187,7 +193,8 @@ final class ClientEmitter implements Emitter {
             for (ScalarType scalar : ir.scalars()) {
                 codecs.put(scalar.names().sdlName(), scalar);
                 if (scalar.hasCodec()) {
-                    add(new Names(scalar.names().sdlName(), scalar.names().packageName(), scalar.codecName()), ScalarCodecs.codec(scalar, options));
+                    add(new Names(scalar.names().sdlName(), scalar.names().packageName(), scalar.codecName()), ScalarCodecs.codec(scalar, options),
+                            ScalarCodecs.needsExplicitJavaLangImports(scalar));
                 }
             }
             ir.enums().forEach(this::enumeration);
@@ -209,7 +216,11 @@ final class ClientEmitter implements Emitter {
         // a type is written after the nested types are attached: the name of a nested type is the names of its enclosing types and its own,
         // separated by dots
         private void add(Names names, TypeSpec.Builder spec) {
-            specs.put(names.qualifiedName(), new Declared(names, spec));
+            add(names, spec, false);
+        }
+
+        private void add(Names names, TypeSpec.Builder spec, boolean explicitJavaLangImports) {
+            specs.put(names.qualifiedName(), new Declared(names, spec, explicitJavaLangImports));
         }
 
         private void write() {
@@ -228,7 +239,7 @@ final class ClientEmitter implements Emitter {
                 if (!declared.nested()) {
                     Names names = declared.names();
                     files.add(new GeneratedFile(JavaEmitter.path(names.packageName(), names.simpleName()),
-                            JavaEmitter.write(names.packageName(), declared.spec())));
+                            JavaEmitter.write(names.packageName(), declared.spec(), declared.explicitJavaLangImports(), collisions)));
                     packages.add(names.packageName());
                 }
             }
@@ -774,7 +785,7 @@ final class ClientEmitter implements Emitter {
             MethodSpec.Builder method = MethodSpec.methodBuilder("getRootField").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
                     .addJavadoc("The response key of the one root field that the operation selects, or null when it selects more than one.\n");
             if (!nullable.isEmpty()) {
-                string = string.annotated(AnnotationSpec.builder(ClassName.bestGuess(nullable)).build());
+                string = string.annotated(AnnotationSpec.builder(JavaTypes.className(nullable)).build());
             }
             return method.returns(string).addStatement(present ? "return FIELD" : "return null").build();
         }
