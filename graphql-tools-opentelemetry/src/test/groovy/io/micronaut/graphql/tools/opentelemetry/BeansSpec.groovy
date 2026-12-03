@@ -33,6 +33,7 @@ class BeansSpec extends AbstractOpenTelemetrySpec {
 
         expect:
         !context.containsBean(Instrumentation)
+        !hasBean('ClientSpanAttributesExtractor')
         run('{ hello }').errors.isEmpty()
     }
 
@@ -55,6 +56,7 @@ class BeansSpec extends AbstractOpenTelemetrySpec {
         then:
         context.getBeansOfType(Instrumentation).size() == 1
         !hasBean('RequestSpanObserver')
+        !hasBean('ClientSpanAttributesExtractor')
         meters.find(GraphQLMetrics.REQUEST_TIMER).timer().count() == 1
         finished().isEmpty()
     }
@@ -68,8 +70,18 @@ class BeansSpec extends AbstractOpenTelemetrySpec {
 
         then:
         context.getBeansOfType(Instrumentation).size() == 1
+        hasBean('ClientSpanAttributesExtractor')
         !context.containsBean(Class.forName('io.micronaut.graphql.tools.micrometer.internal.MicrometerObserver'))
         finished().size() == 1
+    }
+
+    void "disabling GraphQL tracing omits the client attribute extractor"() {
+        given:
+        start('OpenTelemetryTracingDisabled', ['micronaut.graphql.tools.tracing.enabled': false], false, true)
+
+        expect:
+        !hasBean('RequestSpanObserver')
+        !hasBean('ClientSpanAttributesExtractor')
     }
 
     void "the module's instrumentation and the application's observe one execution, in order"() {

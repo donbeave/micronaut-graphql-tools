@@ -36,7 +36,7 @@ import java.util.Objects;
  *                   cannot override a boxed one. {@code false} for every other field.
  * @param arguments  the arguments of the field in schema order
  * @param docs       the description and the deprecation
- * @param directives the applied directives, without {@code @deprecated}
+ * @param directives the applied directives of the field
  * @param origin     where the field is defined: the file of the {@code extend} block for a field that an extension adds
  */
 public record Field(String sdlName, String name, TypeRef type, boolean boxed, List<Argument> arguments, Docs docs,

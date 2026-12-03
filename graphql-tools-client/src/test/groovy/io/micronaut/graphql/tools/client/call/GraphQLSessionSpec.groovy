@@ -19,6 +19,7 @@ import io.micronaut.context.ApplicationContext
 import io.micronaut.core.io.socket.SocketUtils
 import io.micronaut.graphql.tools.client.GraphQLRequest
 import io.micronaut.graphql.tools.client.GraphQLSession
+import io.micronaut.graphql.tools.client.GraphQLSession.Cookie
 import io.micronaut.runtime.server.EmbeddedServer
 import reactor.core.publisher.Mono
 import spock.lang.AutoCleanup
@@ -196,5 +197,101 @@ class GraphQLSessionSpec extends Specification {
 
         then:
         session.getCookies().empty
+    }
+
+    void "seeded cookies are sent on the first call, by path"() {
+        given:
+        def session = clients.stub.newSession([Cookie.of('sid', 'abc'), Cookie.of('scoped', '1', '/graphql'), Cookie.of('other', '2', '/other')])
+
+        expect:
+        session.getCookies()*.name() == ['sid', 'scoped', 'other']
+        cookieSent(session) == 'scoped=1; sid=abc'
+    }
+
+    void "a response cookie overrides a seeded one of the same name and path"() {
+        given:
+        def session = clients.stub.newSession([Cookie.of('sid', 'seeded')])
+
+        when:
+        session.executeBlocking(query(), setCookies('sid=fresh; Path=/'))
+
+        then:
+        cookieSent(session) == 'sid=fresh'
+        session.getCookies()*.value() == ['fresh']
+    }
+
+    void "a response can expire a seeded cookie"() {
+        given:
+        def session = clients.stub.newSession([Cookie.of('sid', 'seeded'), Cookie.of('keep', '1')])
+
+        when:
+        session.executeBlocking(query(), setCookies('sid=; Max-Age=0'))
+
+        then:
+        cookieSent(session) == 'keep=1'
+    }
+
+    void "sessions seeded differently do not see each other's cookies"() {
+        given:
+        def first = clients.stub.newSession([Cookie.of('sid', 'one')])
+        def second = clients.stub.newSession([Cookie.of('sid', 'two')])
+        def bare = clients.stub.newSession()
+
+        when:
+        first.executeBlocking(query(), setCookies('extra=1'))
+
+        then:
+        cookieSent(first) == 'sid=one; extra=1'
+        cookieSent(second) == 'sid=two'
+        cookieSent(bare) == null
+        cookieSent(clients.stub.newSession()) == null
+    }
+
+    void "a seeded cookie is copied, kept after clearCookies only until cleared, and not passed to a new session"() {
+        given:
+        def seed = [Cookie.of('sid', 'abc')]
+        def session = clients.stub.newSession(seed)
+
+        expect:
+        cookieSent(session.newSession()) == null
+        cookieSent(session) == 'sid=abc'
+
+        when:
+        session.clearCookies()
+
+        then:
+        cookieSent(session) == null
+    }
+
+    void "a seeded cookie with an expiry in the past is not sent"() {
+        given:
+        def session = clients.stub.newSession([Cookie.of('gone', '1').expiringAt(java.time.Instant.parse('2000-01-01T00:00:00Z')), Cookie.of('here', '1')])
+
+        expect:
+        cookieSent(session) == 'here=1'
+    }
+
+    void "fixed headers and seeded cookies can start a session together"() {
+        given:
+        def session = clients.stub.newSession(['X-Tenant': 'one'], [Cookie.of('sid', 'abc')])
+
+        when:
+        def sent = cookieSent(session)
+
+        then:
+        sent == 'sid=abc'
+        server.last().headers().get('x-tenant') == ['one']
+    }
+
+    void "an invalid seeded cookie is rejected"() {
+        when:
+        clients.stub.newSession([cookie])
+
+        then:
+        thrown(IllegalArgumentException)
+
+        where:
+        cookie << [Cookie.of('', 'v'), Cookie.of('a b', 'v'), Cookie.of('a=b', 'v'), Cookie.of('a', 'x;y'), Cookie.of('a', 'x\r\ny'),
+                   Cookie.of('a', 'v', 'relative'), null]
     }
 }

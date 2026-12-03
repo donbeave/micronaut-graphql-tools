@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.client.internal;
 
+import io.micronaut.context.BeanContext;
 import io.micronaut.context.annotation.Context;
 import io.micronaut.context.exceptions.ConfigurationException;
 import io.micronaut.core.annotation.Internal;
@@ -57,28 +58,40 @@ public final class GeneratorVersionGuard {
     private final List<Finding> findings = new ArrayList<>();
 
     @Inject
-    GeneratorVersionGuard(GraphQLClientConfiguration configuration) {
-        this(configuration.getVersionCheck(), GeneratorVersionGuard.class.getClassLoader());
+    GeneratorVersionGuard(GraphQLClientConfiguration configuration, BeanContext beanContext) {
+        this(configuration.getVersionCheck(), GeneratorVersionGuard.class.getClassLoader(), beanContext.getClassLoader());
     }
 
     /**
-     * Runs the check.
+     * Runs the check using one class loader for both resources.
      *
      * @param mode   what to do with a difference
      * @param loader the class loader that holds the stamps and the version of the client
      * @throws ConfigurationException in mode {@code FAIL} when a stamp is of another line than the client
      */
     GeneratorVersionGuard(VersionCheck mode, ClassLoader loader) {
+        this(mode, loader, loader);
+    }
+
+    /**
+     * Runs the check.
+     *
+     * @param mode         what to do with a difference
+     * @param runtimeLoader the class loader that holds the version of the client
+     * @param stampLoader   the application class loader that holds generator stamps
+     * @throws ConfigurationException in mode {@code FAIL} when a stamp is of another line than the client
+     */
+    GeneratorVersionGuard(VersionCheck mode, ClassLoader runtimeLoader, ClassLoader stampLoader) {
         if (mode == VersionCheck.OFF) {
             return;
         }
-        String runtime = read(loader.getResource(RUNTIME));
+        String runtime = read(runtimeLoader.getResource(RUNTIME));
         if (runtime == null) {
             LOG.debug("The client has no {}, so the version of the generated code is not checked", RUNTIME);
             return;
         }
         try {
-            Enumeration<URL> stamps = loader.getResources(STAMP);
+            Enumeration<URL> stamps = stampLoader.getResources(STAMP);
             while (stamps.hasMoreElements()) {
                 URL stamp = stamps.nextElement();
                 String generator = read(stamp);

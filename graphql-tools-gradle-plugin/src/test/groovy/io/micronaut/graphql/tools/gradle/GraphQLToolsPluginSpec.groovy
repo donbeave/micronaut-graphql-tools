@@ -77,6 +77,7 @@ class GraphQLToolsPluginSpec extends Specification {
 
         expect:
         extension.codegenSpecs.isEmpty()
+        project.tasks.findByName('mergeGraphQLResources') == null
         project.tasks.findByName('generateGraphQL') == null
         project.configurations.implementation.dependencies.isEmpty()
 
@@ -86,6 +87,7 @@ class GraphQLToolsPluginSpec extends Specification {
         then:
         extension.codegenSpecs.names == ['main'] as SortedSet
         project.tasks.findByName('generateGraphQL') instanceof GenerateGraphQLTask
+        project.tasks.findByName('mergeGraphQLResources') != null
     }
 
     def "the language is Java, also when the Groovy plugin is applied"() {
@@ -153,7 +155,7 @@ class GraphQLToolsPluginSpec extends Specification {
                 [operations, project.file('../shared-operations')] as Set
     }
 
-    def "a disabled spec adds no source directory, no resource and no dependency, and skips its task"() {
+    def "a disabled spec adds no source directory or dependency and skips its task"() {
         given:
         def project = ProjectBuilder.builder().build()
         project.pluginManager.apply('java')
@@ -169,13 +171,13 @@ class GraphQLToolsPluginSpec extends Specification {
         then:
         !java.java.srcDirs.contains(project.file('build/generated/sources/graphqlTools/main'))
         java.java.srcDirs.contains(project.file('build/generated/sources/graphqlTools/client'))
-        !java.resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/main'))
+        java.resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools-module'))
         project.configurations.implementation.dependencies*.name == ['micronaut-graphql-tools-client']
         !project.tasks.getByName('generateGraphQL').onlyIf.isSatisfiedBy(project.tasks.getByName('generateGraphQL'))
         project.tasks.getByName('generateClientGraphQL').onlyIf.isSatisfiedBy(project.tasks.getByName('generateClientGraphQL'))
     }
 
-    def "two enabled specs that publish the type mappings fail with their names, and publishTypeMappings off resolves it"() {
+    def "enabled specs contribute to one merged resource root, with publishTypeMappings selecting each spec"() {
         given:
         def project = ProjectBuilder.builder().build()
         project.pluginManager.apply('java')
@@ -184,28 +186,23 @@ class GraphQLToolsPluginSpec extends Specification {
         extension.codegen { it.packageName.set('example') }
         extension.codegen('second') { it.packageName.set('example.second') }
         def resources = project.extensions.getByType(JavaPluginExtension).sourceSets.getByName('main').resources
+        project.evaluate()
 
         when:
         resources.srcDirs
 
         then:
-        def e = thrown(Exception)
-        messagesOf(e).any { it.contains("[second] and 'main' all publish a type mappings file") || it.contains("[main] and 'second' all publish") }
+        resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools-module'))
+        !resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/main'))
+        !resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/second'))
+        project.tasks.getByName('mergeGraphQLResources').specs.get().values()*.publishes*.get() == [true, true]
 
         when:
         extension.codegen('second') { it.publishTypeMappings.set(false) }
 
         then:
-        resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/main'))
-        !resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/second'))
-    }
-
-    private static List<String> messagesOf(Throwable throwable) {
-        def messages = []
-        for (Throwable t = throwable; t != null; t = t.cause) {
-            messages << String.valueOf(t.message)
-        }
-        messages
+        resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools-module'))
+        project.tasks.getByName('mergeGraphQLResources').specs.get().values()*.publishes*.get() == [true, false]
     }
 
     def "the Java source set has the output directory, and the compile and sources tasks depend on the generation without mustRunAfter"() {

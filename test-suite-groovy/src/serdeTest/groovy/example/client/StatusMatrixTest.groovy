@@ -16,6 +16,7 @@
 package example.client
 
 import com.sun.net.httpserver.HttpServer
+import io.micronaut.graphql.tools.client.GraphQLError
 import io.micronaut.graphql.tools.client.GraphQLHttpClient
 import io.micronaut.graphql.tools.client.GraphQLRequest
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient
@@ -113,6 +114,35 @@ class StatusMatrixTest extends Specification implements TestPropertyProvider {
     def 'a body that is not GraphQL is a transport failure on every status'() {
         expect:
         STATUSES.each { s -> NOT_GRAPHQL.each { raw -> assertTransportFailure(s, raw) } }
+    }
+
+    def 'error entries expose JavaBean getters'() {
+        given:
+        def json = '''{"errors":[{"message":"Unavailable","locations":[{"line":2,"column":3}],"path":["a",1],
+                "extensions":{"code":"UNAVAILABLE"}},{}]}'''
+
+        when:
+        def response = send(200, json)
+        def (error, empty) = response.getErrors()
+
+        then:
+        error.getMessage() == 'Unavailable'
+        error.getLocations() == [new GraphQLError.Location(2, 3)]
+        error.getLocations()[0].getLine() == 2
+        error.getLocations()[0].getColumn() == 3
+        error.getPath() == ['a', 1]
+        error.getExtensions() == [code: 'UNAVAILABLE']
+        error.message == error.getMessage()
+        error.locations == error.getLocations()
+        error.path == error.getPath()
+        error.extensions == error.getExtensions()
+        error.locations[0].line == 2
+        error.locations[0].column == 3
+
+        empty.getMessage() == ''
+        empty.getLocations() == []
+        empty.getPath() == []
+        empty.getExtensions() == [:]
     }
 
     def 'a long body is cut to the bound on every status'() {

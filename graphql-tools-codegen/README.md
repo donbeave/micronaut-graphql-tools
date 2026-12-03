@@ -159,6 +159,12 @@ Reading accepts the other JSON token of the form (a string for a number, a numbe
 | `java.time.Instant`, `java.time.Duration` | `STRING`, `EPOCH_MILLIS`, `EPOCH_SECONDS` | none |
 | `java.time.OffsetDateTime`, `ZonedDateTime`, `LocalDateTime`, `LocalDate`, `LocalTime`, `OffsetTime` | `STRING` (ISO-8601) | none |
 
+Generated codecs for `BigDecimal` and `BigInteger` reject decoded value text with more than 512 decimal digits before constructing the mapped value.
+The text count includes fractional and exponent digits of a `BigDecimal`; signs, the decimal point and the exponent marker do not count. A parsed
+`BigDecimal` and its default `STRING` output must also expand to at most 512 plain decimal digits, including a leading zero. The output check runs
+before `toPlainString()` expands the value, so a compact exponent can pass the text limit but fail the expanded-value limit. The limit check throws a
+Serde exception that names the mapped class; the generated request encoder wraps an encoding failure in `GraphQLClientException`.
+
 A class without a preset keeps the form of Micronaut Serialization until `scalarWireForms` names one. The presets are the form
 that `ScalarWireForm.presetOf(className)` returns, and an entry of `scalarWireForms` replaces the preset of its scalar. An entry that
 names a form that the class of the scalar does not support is the error `client-scalar-conflict`, which names the option; an entry for
@@ -216,8 +222,8 @@ module of the library, so a change to those rules is made in both places.
 
 **Nodes.** `ModelType`, `InputType`, `EnumType`, `AbstractType` (an interface, a union, or an object type that `interfaceTypes`
 selects), `ScalarType`, `ResolverContract` (`ContractMethod`, `Argument`, `Wrapper`) and the name classes (`NameClass`, with its `NameConstant`s). Each carries the SDL name and the generated
-name side by side (`Names`), `Docs` (description and deprecation), the applied directives as a name and string arguments (without
-`@deprecated`, which is in `Docs`) and an `Origin` (relative path, line, column) that is never written into generated code. Every type
+name side by side (`Names`), `Docs` (description and deprecation), the applied directives as a name and string arguments (including
+`@deprecated` when `directiveAnnotations.deprecated` is configured) and an `Origin` (relative path, line, column) that is never written into generated code. Every type
 reference (`TypeRef`) keeps its nullability exactly; primitive or boxed is a rule of the emitter, except that a `Field` has a `boxed` flag (below). A reference is a `Builtin`, a `Mapped` external class
 (`typeMappings`, by SDL name or by `Type.field`, which replaces the named type of that field inside any list), a `Reference` to a generated
 type, or a `ListOf`. An interface that implements an interface keeps it in `implemented`. A sealed interface lists its `members`
@@ -256,8 +262,9 @@ type definition (an object, interface, union, enum or input type), and the recor
 where it is escaped for the literal. A string argument is its content, any other value is written in GraphQL syntax (`3`, `RED`, `[1, 2]`). A
 placeholder that names no argument at a use of the directive, including an optional argument that the use leaves out, is the error
 `unknown-annotation-placeholder` with the schema location, and a directive that no annotated element applies is the warning
-`unused-directive-annotation`. `contractAnnotations` and `modelAnnotations` take texts without placeholders. The three options need mode
-`SERVER`. No template can change the shape of the generated code.
+`unused-directive-annotation`. For the built-in `deprecated` directive, the mapping also annotates enum values and emitted resolver
+parameters; `{{reason}}` uses the explicit non-null reason or `No longer supported` when omitted or null. `contractAnnotations` and `modelAnnotations`
+take texts without placeholders. The three options need mode `SERVER`. No template can change the shape of the generated code.
 
 **Type contracts.** A field that is not a record component because it has arguments (`parameterizedFieldResolvers`), or because `resolverFields`
 selects it, is a method of a type contract: a `ResolverContract` with no operation, extending `TypeResolver<T>` where `T` is the generated class of

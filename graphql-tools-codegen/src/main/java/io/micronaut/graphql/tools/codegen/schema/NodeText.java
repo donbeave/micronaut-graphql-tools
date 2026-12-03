@@ -48,9 +48,11 @@ final class NodeText {
     static final String DEFAULT_DEPRECATION_REASON = "No longer supported";
 
     private final boolean commentsAsDescriptions;
+    private final boolean mapDeprecated;
 
-    NodeText(boolean commentsAsDescriptions) {
+    NodeText(boolean commentsAsDescriptions, boolean mapDeprecated) {
         this.commentsAsDescriptions = commentsAsDescriptions;
+        this.mapDeprecated = mapDeprecated;
     }
 
     Docs docs(Node<?> node, Description description, List<Directive> directives) {
@@ -69,6 +71,9 @@ final class NodeText {
         List<AppliedDirective> applied = new ArrayList<>(directives.size());
         for (Directive directive : directives) {
             if (directive.getName().equals(DEPRECATED)) {
+                if (mapDeprecated) {
+                    applied.add(new AppliedDirective(DEPRECATED, Map.of("reason", reason(directive))));
+                }
                 continue;
             }
             Map<String, String> arguments = new LinkedHashMap<>();

@@ -19,14 +19,17 @@ import io.micronaut.context.BeanProvider;
 import io.micronaut.context.exceptions.ConfigurationException;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
+import io.micronaut.graphql.tools.client.GraphQLError;
 import io.micronaut.graphql.tools.client.GraphQLRequest;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLClientException;
+import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.ObjectMapper;
 import jakarta.inject.Singleton;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -38,6 +41,7 @@ import java.util.Map;
 public final class GraphQLCodec {
 
     private static final Argument<Map<String, Object>> MAP = Argument.mapOf(String.class, Object.class);
+    private static final Argument<JsonNode> TREE = Argument.of(JsonNode.class);
     private static final Argument<OperationRequest> OPERATION = Argument.of(OperationRequest.class);
     private static final Argument<OperationVariables> VARIABLES = Argument.of(OperationVariables.class);
 
@@ -169,6 +173,89 @@ public final class GraphQLCodec {
             return unwrap ? ((UnwrappedResponse<?>) decoded).response() : (GraphQLResponse<?>) decoded;
         } catch (IOException e) {
             throw decodeFailure(e);
+        }
+    }
+
+    /**
+     * Reads a JSON text as a tree.
+     *
+     * @param text the JSON text
+     * @return the tree
+     */
+    public JsonNode readTree(String text) {
+        try {
+            return mapper.readValue(text, TREE);
+        } catch (IOException e) {
+            throw decodeFailure(e);
+        }
+    }
+
+    /**
+     * Writes a JSON tree as text.
+     *
+     * @param node the tree
+     * @return the JSON text
+     */
+    public String writeTree(JsonNode node) {
+        try {
+            return mapper.writeValueAsString(TREE, node);
+        } catch (IOException e) {
+            throw new GraphQLClientException(GraphQLClientException.DECODE_ERROR, "The message cannot be encoded: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Decodes a response that a streaming transport delivered as a tree, as a type that {@link #responseType(Argument, boolean)} made.
+     *
+     * @param payload      the JSON tree of the response
+     * @param responseType the type of the response
+     * @param unwrap       the {@code unwrap} that made the type
+     * @return the response
+     */
+    public GraphQLResponse<?> decode(JsonNode payload, Argument<?> responseType, boolean unwrap) {
+        try {
+            Object decoded = mapper.readValueFromTree(payload, responseType);
+            return unwrap ? ((UnwrappedResponse<?>) decoded).response() : (GraphQLResponse<?>) decoded;
+        } catch (IOException e) {
+            throw decodeFailure(e);
+        }
+    }
+
+    /**
+     * Decodes a payload that a streaming transport delivered, for an operation that a descriptor describes.
+     *
+     * @param operation the operation
+     * @param payload   the JSON tree of the payload
+     * @param <R>       the type of the result
+     * @return the response
+     */
+    public <R> GraphQLResponse<R> decodePayload(OperationDescriptor<?, R> operation, JsonNode payload) {
+        return operation.decodePayload(mapper, writeTree(payload));
+    }
+
+    /**
+     * Reads the payload of an {@code error} message of a streaming transport: a list of GraphQL errors.
+     *
+     * @param payload the JSON tree of the payload
+     * @return the errors, empty when the payload holds none
+     */
+    public List<GraphQLError> decodeErrors(JsonNode payload) {
+        JsonNode wrapper = JsonNode.createObjectNode(Map.of("errors", payload));
+        return decode(wrapper, Argument.of(GraphQLResponse.class, Argument.OBJECT_ARGUMENT), false).errors();
+    }
+
+    /**
+     * Encodes the payload of a {@code connection_init} message.
+     *
+     * @param payload a bean that Micronaut Serialization can write, or a map
+     * @return the JSON text
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public String encodeConnectionPayload(Object payload) {
+        try {
+            return mapper.writeValueAsString(payload instanceof Map ? (Argument) MAP : (Argument) Argument.of(payload.getClass()), payload);
+        } catch (IOException | RuntimeException e) {
+            throw new GraphQLClientException(GraphQLClientException.DECODE_ERROR, "The connection payload cannot be encoded: " + e, e);
         }
     }
 

@@ -1,0 +1,7 @@
+query GetBook($id: ID!) {
+  book(id: $id) { ...Genre }
+}
+
+fragment Genre on Book {
+  genre
+}

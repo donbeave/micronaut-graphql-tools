@@ -132,8 +132,13 @@ configurations {
 }
 dependencies {
     "serdeTestImplementation"(projects.micronautGraphqlToolsClient)
+    "serdeTestImplementation"(projects.micronautGraphqlToolsMicrometer)
+    "serdeTestImplementation"(mnMicrometer.micronaut.micrometer.core)
     "serdeTestImplementation"(mnSerde.micronaut.serde.jackson)
     "serdeTestImplementation"(mn.micronaut.http.client)
+    // the subscriptions of the client: the WebSocket client and the server of the synthetic subscription endpoint, and Reactor to consume a stream in a test
+    "serdeTestImplementation"(mn.micronaut.websocket)
+    "serdeTestImplementation"(mn.reactor)
     "serdeTestImplementation"(mn.micronaut.retry)
     "serdeTestImplementation"(mnTest.micronaut.test.spock)
     "serdeTestCompileOnly"(mnSerde.micronaut.serde.processor)
@@ -261,6 +266,12 @@ configurations {
 }
 dependencies {
     "clientSmokeImplementation"(projects.micronautGraphqlToolsClient)
+    "clientSmokeImplementation"(projects.micronautGraphqlToolsMicrometer)
+    "clientSmokeImplementation"(projects.micronautGraphqlToolsOpentelemetry)
+    "clientSmokeImplementation"(mnMicrometer.micronaut.micrometer.core)
+    "clientSmokeImplementation"(mnTracing.micronaut.tracing.opentelemetry)
+    "clientSmokeImplementation"(mnTracing.micronaut.tracing.opentelemetry.http)
+    "clientSmokeImplementation"("io.opentelemetry:opentelemetry-sdk-testing")
     "clientSmokeImplementation"(mnSerde.micronaut.serde.jackson)
     "clientSmokeImplementation"(mn.micronaut.http.client)
     "clientSmokeImplementation"(mn.micronaut.retry)
