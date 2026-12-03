@@ -39,6 +39,20 @@ class GraphQLModelSpec extends Specification {
         GraphQLError.of('m') == new GraphQLError('m', [], [], [:])
     }
 
+    void "an error and its location keep the record string form and the JavaBean getters return the accessor values"() {
+        given:
+        def error = new GraphQLError('m', [new GraphQLError.Location(2, 3)], ['a', 1], [code: 'X'])
+
+        expect:
+        error.toString() == 'GraphQLError[message=m, locations=[Location[line=2, column=3]], path=[a, 1], extensions={code=X}]'
+        error.getMessage() == error.message()
+        error.getLocations() == error.locations()
+        error.getPath() == error.path()
+        error.getExtensions() == error.extensions()
+        error.locations[0].getLine() == 2
+        error.locations[0].getColumn() == 3
+    }
+
     void "a response replaces absent parts with empty ones and attaches an http response"() {
         given:
         def response = new GraphQLResponse<String>('x', true, null, null, null)
