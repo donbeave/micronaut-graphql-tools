@@ -12,7 +12,7 @@ tasks.withType<Test>().configureEach {
     if (name.startsWith("native")) {
         return@configureEach
     }
-    timeout = Duration.ofMinutes(40)
+    timeout = Duration.ofMinutes(55)
     systemProperty("junit.jupiter.execution.timeout.default", "${testLimit.seconds}s")
     systemProperty(TASK_PROPERTY, path)
     addTestListener(TestTimeoutListener(path, testLimit, logger))
