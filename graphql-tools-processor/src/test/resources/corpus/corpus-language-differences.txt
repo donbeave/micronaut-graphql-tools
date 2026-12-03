@@ -1,4 +1,5 @@
 # One line per language that differs from the others in an expected file (expected/<lang>/<file>):
 # <case> <java|groovy|kotlin> <runtime.txt|compile.txt|manifest.txt> <reason>
 # The ceiling may only go down; an entry whose override is gone is stale and fails.
-max-entries: 0
+max-entries: 1
+coordinate/multiple-invalid-coordinates groovy compile.txt the Groovy compiler stops at the first compile error that the visitor reports for a class

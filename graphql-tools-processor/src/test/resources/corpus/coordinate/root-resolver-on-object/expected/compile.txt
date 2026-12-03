@@ -1,1 +1,1 @@
-unknown-schema-coordinate Book.title -
+unknown-schema-coordinate Book.title schema.graphqls:11:3
