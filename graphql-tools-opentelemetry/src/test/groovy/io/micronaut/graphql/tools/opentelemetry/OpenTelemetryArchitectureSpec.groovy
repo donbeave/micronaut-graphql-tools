@@ -38,6 +38,7 @@ class OpenTelemetryArchitectureSpec extends Specification {
         expect:
         classes.contain('io.micronaut.graphql.tools.opentelemetry.internal.RequestSpanObserver')
         classes.contain('io.micronaut.graphql.tools.opentelemetry.internal.FieldSpanDecorator')
+        classes.contain('io.micronaut.graphql.tools.opentelemetry.internal.ClientSpanAttributesExtractor')
     }
 
     void "no class depends on Jackson"() {
