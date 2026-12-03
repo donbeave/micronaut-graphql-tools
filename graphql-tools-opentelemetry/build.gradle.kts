@@ -8,8 +8,12 @@ plugins {
 dependencies {
     api(projects.micronautGraphqlTools)
     compileOnly(mnTracing.micronaut.tracing.opentelemetry)
+    compileOnly(mnTracing.micronaut.tracing.opentelemetry.http)
+    compileOnly(mn.micronaut.http.client)
+    compileOnly(projects.micronautGraphqlToolsClient)
 
     testImplementation(projects.micronautGraphqlToolsMicrometer)
+    testImplementation(projects.micronautGraphqlToolsClient)
     testImplementation(mnTest.micronaut.test.spock)
     testImplementation(mn.micronaut.inject.groovy)
     testImplementation(mn.micronaut.inject.java)
@@ -26,6 +30,7 @@ dependencies {
     testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
     testAnnotationProcessor(mn.micronaut.inject.java)
     testAnnotationProcessor(mnTracing.micronaut.tracing.opentelemetry.annotation)
+    testRuntimeOnly(mnSerde.micronaut.serde.jackson)
     testRuntimeOnly(mn.micronaut.jackson.databind)
     testRuntimeOnly(mnLogging.logback.classic)
 }
