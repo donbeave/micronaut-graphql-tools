@@ -568,6 +568,10 @@ final class JavaEmitter implements Emitter {
                 .build();
         String source = file.toString();
         if (collisions != null) {
+            // an explicit java.lang import wins over a same-package type, so the emitted reference is not shadowed
+            collisions.noteGenerated(packageName, type.name);
+        }
+        if (collisions != null && !explicitJavaLangImports) {
             collisions.inspect(packageName, type.name, file, source);
         }
         return source;

@@ -61,8 +61,11 @@ final class JavaLangCollisions {
         }
     }
 
-    void inspect(String packageName, String topLevelType, JavaFile file, String source) {
+    void noteGenerated(String packageName, String topLevelType) {
         addGenerated(packageName, topLevelType);
+    }
+
+    void inspect(String packageName, String topLevelType, JavaFile file, String source) {
         Set<String> generatedTypes = generatedTypesByPackage.get(packageName);
         if (generatedTypes == null || generatedTypes.size() < 2) {
             return;

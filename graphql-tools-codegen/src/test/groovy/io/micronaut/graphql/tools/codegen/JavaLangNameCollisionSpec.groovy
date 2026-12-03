@@ -115,6 +115,24 @@ input Long { value: Int! }
         collisionMessage(result, 'com.example.model.Long', 'java.lang.Long')
     }
 
+    def "a generated Character input beside a BigDecimal scalar codec does not warn"() {
+        given:
+        Path schema = Files.writeString(dir.resolve('client-schema.graphqls'), '''scalar Money
+type Query { price(request: Character!): Money! }
+input Character { value: Int! }
+''')
+        Path operation = Files.writeString(dir.resolve('client-operation.graphql'), 'query ReadPrice($request: Character!) { price(request: $request) }')
+        def options = Options.builder().mode(Mode.CLIENT).packageName('com.example').typeMappings([Money: 'java.math.BigDecimal']).build()
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOperationFiles(operation).withOutputDirectory(dir.resolve('client-out'))
+                .withOptions(options).build().generate()
+
+        expect:
+        !result.hasErrors()
+        result.files().any { it.path() == 'com/example/model/Character.java' }
+        result.files().any { it.content().contains('Character.digit(') }
+        result.diagnostics().findAll { it.code() == Diagnostic.NAME_COLLISION }.empty
+    }
+
     def "a java.lang subpackage mapping does not warn about a generated type"() {
         given:
         def result = generate('''scalar Handle
