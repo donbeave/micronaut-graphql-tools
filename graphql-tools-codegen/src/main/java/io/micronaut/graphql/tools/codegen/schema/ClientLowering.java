@@ -65,6 +65,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -488,9 +489,10 @@ final class ClientLowering {
             candidates.add(fragmentInterface(fragment));
         }
         Map<String, Entry> fixed = new LinkedHashMap<>();
+        Map<String, TypeRef> concreteTypes = new LinkedHashMap<>();
         List<Names> implemented = new ArrayList<>();
         for (Interface candidate : candidates) {
-            String problem = conflict(candidate, flat, fixed);
+            String problem = conflict(candidate, scopeType, flat, fixed, concreteTypes, candidate != sealed && !nesting);
             if (problem == null) {
                 candidate.keys().forEach(fixed::putIfAbsent);
                 if (candidate != sealed && !nesting) {
@@ -526,7 +528,14 @@ final class ClientLowering {
                         derive(below);
                     }
                 }
-                type = fieldType(scopeType, group, definition, child);
+                if (child == null) {
+                    type = concreteTypes.get(group.key);
+                    if (type == null) {
+                        type = fieldType(scopeType, group, definition, null);
+                    }
+                } else {
+                    type = fieldType(scopeType, group, definition, child);
+                }
             }
             fields.add(field(group, definition, type, at));
         }
@@ -587,22 +596,48 @@ final class ClientLowering {
     }
 
     // why a record cannot implement an interface, or null when it can
-    private static String conflict(Interface candidate, Flat flat, Map<String, Entry> fixed) {
+    private String conflict(Interface candidate, String scopeType, Flat flat, Map<String, Entry> fixed, Map<String, TypeRef> concreteTypes,
+                            boolean compareConcreteType) {
         for (Map.Entry<String, Entry> key : candidate.keys().entrySet()) {
             Group group = flat.groups.get(key.getKey());
             if (group == null) {
                 return "it does not select the field " + key.getKey() + ".";
             }
             Entry known = fixed.get(key.getKey());
-            if (known != null && !known.type().equals(key.getValue().type())) {
+            Entry fragmentField = key.getValue();
+            if (known != null && !known.type().equals(fragmentField.type())) {
                 return "the field " + key.getKey() + " has another type in an interface that it implements.";
             }
-            if (key.getValue().child() != null && !key.getValue().nodes().equals(group.nodes)) {
+            if (fragmentField.child() != null && !fragmentField.nodes().equals(group.nodes)) {
                 return "the field " + key.getKey() + " also selects fields that the fragment does not, and a list of one selection is"
                         + " not a list of another.";
             }
+            if (compareConcreteType && known == null) {
+                FieldDefinition definition = definition(scopeType, group.fieldName);
+                TypeRef concreteType = fragmentField.child() == null
+                        ? concreteTypes.computeIfAbsent(group.key, ignored -> fieldType(scopeType, group, definition, null))
+                        : fieldType(scopeType, group, definition, fragmentField.child());
+                if (!sameTypeIgnoringNullability(fragmentField.type(), concreteType)) {
+                    return "the field " + key.getKey() + " has a different type in the result model.";
+                }
+            }
         }
         return null;
+    }
+
+    private static boolean sameTypeIgnoringNullability(TypeRef left, TypeRef right) {
+        if (left instanceof TypeRef.Builtin leftBuiltin && right instanceof TypeRef.Builtin rightBuiltin) {
+            return leftBuiltin.scalar() == rightBuiltin.scalar();
+        } else if (left instanceof TypeRef.Mapped leftMapped && right instanceof TypeRef.Mapped rightMapped) {
+            return leftMapped.className().equals(rightMapped.className())
+                    && Objects.equals(leftMapped.scalar(), rightMapped.scalar())
+                    && Objects.equals(leftMapped.wire(), rightMapped.wire());
+        } else if (left instanceof TypeRef.Reference leftReference && right instanceof TypeRef.Reference rightReference) {
+            return leftReference.target().equals(rightReference.target());
+        } else if (left instanceof TypeRef.ListOf leftList && right instanceof TypeRef.ListOf rightList) {
+            return sameTypeIgnoringNullability(leftList.element(), rightList.element());
+        }
+        return false;
     }
 
     private io.micronaut.graphql.tools.codegen.ir.Field field(Group group, FieldDefinition definition, TypeRef type, Origin origin) {
