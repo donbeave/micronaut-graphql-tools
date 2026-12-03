@@ -1,5 +1,5 @@
 query Lookups($song: String!, $podcast: String!, $nothing: String!) {
-  song: find(title: $song) { __typename ... on Song { title artist } }
-  podcast: find(title: $podcast) { __typename ... on Podcast { title host } ... on Song { title } }
+  song: find(title: $song) { __typename ... on Song { title artist songCode: code } ... on Podcast { podcastCode: code } }
+  podcast: find(title: $podcast) { __typename ... on Podcast { title host podcastCode: code } ... on Song { title songCode: code } }
   nothing: find(title: $nothing) { __typename ... on Missing { reason } }
 }
