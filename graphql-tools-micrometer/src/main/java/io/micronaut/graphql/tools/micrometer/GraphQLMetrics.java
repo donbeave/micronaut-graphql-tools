@@ -21,29 +21,35 @@ package io.micronaut.graphql.tools.micrometer;
  */
 public final class GraphQLMetrics {
 
-    /** The timer of one request, from the start of the execution to its result. */
+    /** The timer of one server request, from the start of execution to its result. */
     public static final String REQUEST_TIMER = "graphql.request";
 
+    /** The timer of one GraphQL client call, from dispatch through response classification. */
+    public static final String CLIENT_REQUEST_TIMER = "graphql.client.requests";
+
     /**
-     * The tag of {@link #REQUEST_TIMER} that holds the operation name. A client chooses the name, so the module keeps at most
-     * {@code micronaut.metrics.binders.graphql.max-operations} distinct names; the rest are recorded as {@link #OTHER_OPERATION}. A request with no
-     * operation name is recorded as {@link #ANONYMOUS_OPERATION}.
+     * The tag of {@link #REQUEST_TIMER} and {@link #CLIENT_REQUEST_TIMER} that holds the operation name. The module keeps at most
+     * {@code micronaut.metrics.binders.graphql.max-operations} distinct names per timer; the rest are recorded as
+     * {@link #OTHER_OPERATION}. An operation with no name is recorded as {@link #ANONYMOUS_OPERATION}.
      */
     public static final String OPERATION_TAG = "operation";
 
-    /** The tag of {@link #REQUEST_TIMER} that holds {@link #SUCCESS} or {@link #ERROR}. */
+    /** The tag of {@link #CLIENT_REQUEST_TIMER} that holds {@code query} or {@code mutation}. */
+    public static final String OPERATION_TYPE_TAG = "type";
+
+    /** The tag of {@link #REQUEST_TIMER} and {@link #CLIENT_REQUEST_TIMER} that holds {@link #SUCCESS} or {@link #ERROR}. */
     public static final String OUTCOME_TAG = "outcome";
 
-    /** The value of {@link #OUTCOME_TAG} of a request whose result has no error. */
+    /** The value of {@link #OUTCOME_TAG} for a request or client call that succeeds without GraphQL errors. */
     public static final String SUCCESS = "success";
 
-    /** The value of {@link #OUTCOME_TAG} of a request that failed or whose result has an error. */
+    /** The value of {@link #OUTCOME_TAG} for a request or client call that fails or returns GraphQL errors. */
     public static final String ERROR = "error";
 
-    /** The value of {@link #OPERATION_TAG} of a request that has no operation name. */
+    /** The value of {@link #OPERATION_TAG} for an operation that has no name. */
     public static final String ANONYMOUS_OPERATION = "anonymous";
 
-    /** The value of {@link #OPERATION_TAG} of an operation name beyond the cap. */
+    /** The value of {@link #OPERATION_TAG} for an operation name beyond the cap. */
     public static final String OTHER_OPERATION = "other";
 
     /**
