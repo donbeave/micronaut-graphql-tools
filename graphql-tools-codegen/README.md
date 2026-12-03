@@ -334,7 +334,8 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `unknown-annotation-placeholder` | error | A `directiveAnnotations` placeholder names no argument of the directive where the schema applies it |
 | `unused-directive-annotation` | warning | A `directiveAnnotations` entry names a directive that no annotated element of the schema applies |
 | `unused-omission-field` | warning | An `omissionFields` entry selects no nullable field of an input type |
-| `input-too-wide` | error | An input type has more fields than a constructor takes: 254 parameter slots, where a primitive `double` (a non-null `Float`, except in client mode when it has a default value) takes two |
+| `input-too-wide` | error | An input type exceeds the JVM width for its generated form. Java records and Groovy classes allow 254 constructor slots; Kotlin server input data classes allow 255 `copy$default` slots, including one mask per 32 fields plus receiver and marker. Non-null `Float` and mapped `Long` or `Double` take two slots in Kotlin; nullable values, lists and omission wrappers take one |
+| `model-too-wide` | error | An object type exceeds the JVM width for its generated form. Java records and Groovy classes allow 254 constructor slots; Kotlin data classes (`modelStyle` `RECORD`) allow 255 `copy$default` slots, including one mask per 32 model components plus receiver and marker. Non-null Kotlin `Float` and mapped `Long` or `Double` take two slots; nullable values and lists take one. A Java or Kotlin bean is not measured |
 
 The option diagnostics (`unknown-option`, `invalid-option-value`, `missing-option`, `invalid-option-combination`) are described under the
 options above. In server mode a keyword or `Object` method name is an error until a renaming rule exists; there is no renaming option yet. In client mode the
@@ -376,7 +377,7 @@ case. The record has `@Generated` (no date) and `@Introspected`, which is all th
 | `inputOmission` `ARGUMENT_VALUE` | A nullable field that `omissionFields` selects is `ArgumentValue<T>` of its reference type, which tells a left-out field from an explicit `null`; a list keeps the nullability of its elements (`ArgumentValue<List<@Nullable String>>`). A non-null field is never an `ArgumentValue`. Server mode only |
 | `omissionFields` | `Type.field` selects one field, `Type.*` every field of a type, `*.field` a field of that name in every input type, and `*.*` everything; empty selects every nullable field. An entry that selects no nullable field is the warning `unused-omission-field` |
 | Equality | A record has value equality (`equals`, `hashCode`, `toString`), and so does `ArgumentValue`, so an input is usable as a key of a data loader |
-| Width | A constructor takes at most 254 parameter slots, so an input type of more fields is the error `input-too-wide`; split it, or map it to a hand-written class with `typeMappings` |
+| Width | Java and Groovy input constructors allow 254 parameter slots; a Kotlin server input data class allows 255 slots in its `copy$default` method, including default masks, receiver and marker. An input over its language's limit is `input-too-wide`; split it, or map it to a hand-written class with `typeMappings` |
 
 The runtime needs no option for omission: an `ArgumentValue` component is detected on its own (the option `micronaut.graphql.tools.input.detect-omission` is removed, see the
 guide), and a record without one pays nothing for it.

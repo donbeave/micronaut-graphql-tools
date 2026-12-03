@@ -123,6 +123,9 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of an input type with more fields than the constructor of a record, a Kotlin data class or a Groovy class can take. An error. */
     public static final String INPUT_TOO_WIDE = "input-too-wide";
 
+    /** The code of an object type whose generated model constructor exceeds the JVM parameter-slot limit. An error. */
+    public static final String MODEL_TOO_WIDE = "model-too-wide";
+
     /** The code of a {@code typeMappings} entry {@code Type.field} for a field whose type is not a scalar. An error. */
     public static final String FIELD_MAPPING_NOT_SCALAR = "field-mapping-not-scalar";
 
