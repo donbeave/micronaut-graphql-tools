@@ -51,6 +51,24 @@ final class GradleSample {
         return at(name, scenarioDir.resolve("project"), scenarioDir.resolve("cache"));
     }
 
+    /** A sample copy with the Gradle plugin supplying the post-compile test's processor inputs. */
+    static GradleSample copyOfForPostCompileVerification(String name, String scenario) {
+        GradleSample sample = copyOf(name, scenario);
+        Path settings = sample.file("settings.gradle.kts");
+        Files.replace(settings, "pluginManagement {\n    repositories {\n",
+                "pluginManagement {\n    repositories {\n"
+                        + "        maven(url = providers.gradleProperty(\"graphqlToolsRepository\").get())\n");
+        Files.replace(settings, "    plugins {\n",
+                "    plugins {\n"
+                        + "        id(\"io.micronaut.graphql.tools\") version providers.gradleProperty("
+                        + "\"graphqlToolsVersion\").get()\n");
+
+        Path build = sample.file("build.gradle.kts");
+        Files.replace(build, "plugins {\n", "plugins {\n    id(\"io.micronaut.graphql.tools\")\n");
+        Files.removeTagged(build, "schema-dirs");
+        return sample;
+    }
+
     /** The same sample, at another path, with the build cache of this one. */
     GradleSample relocated(String name, String to) {
         return at(name, dir.getParent().resolve(to), cache);
@@ -65,6 +83,7 @@ final class GradleSample {
                 "micronautPlatformVersion=" + Environment.MICRONAUT_PLATFORM,
                 "micronautGradlePluginVersion=" + Environment.MICRONAUT_GRADLE_PLUGIN,
                 "kotlinVersion=" + Environment.KOTLIN,
+                "apolloKotlinVersion=" + Environment.APOLLO_KOTLIN,
                 "kspVersion=" + Environment.KSP,
                 "groovyVersion=" + Environment.GROOVY,
                 "sampleBuildCache=" + cache.toAbsolutePath().toString().replace('\\', '/'),

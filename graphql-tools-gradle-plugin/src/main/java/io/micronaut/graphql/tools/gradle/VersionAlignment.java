@@ -46,8 +46,18 @@ final class VersionAlignment {
      * @return the resolved components
      */
     static List<String> resolved(Project project) {
+        return resolved(project, CONFIGURATIONS);
+    }
+
+    static List<String> runtime(Project project) {
+        List<String> configurations = new java.util.ArrayList<>(CONFIGURATIONS);
+        configurations.add("runtimeClasspath");
+        return resolved(project, configurations);
+    }
+
+    private static List<String> resolved(Project project, List<String> configurations) {
         Set<String> components = new TreeSet<>();
-        for (String configurationName : CONFIGURATIONS) {
+        for (String configurationName : configurations) {
             Configuration configuration = project.getConfigurations().findByName(configurationName);
             addResolved(configurationName, configuration, components);
         }

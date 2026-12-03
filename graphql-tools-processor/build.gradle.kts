@@ -117,6 +117,7 @@ tasks.named<Test>("test") {
     exclude("**/KotlinCorpusSpec*")
     exclude("**/KotlinErrorReferenceSpec*")
     exclude("**/KotlinClientCorpusSpec*")
+    exclude("**/PostCompileCorpusSpec*")
     if (!corpusOnThisLeg && !project.hasProperty("client.corpus.update")) {
         // the positions of a syntax error come from the parser of graphql-java, which differs between releases
         exclude("**/ClientCorpusSpec*")
@@ -129,6 +130,23 @@ tasks.named<Test>("test") {
             logger.lifecycle("BindingCorpusSpec skipped: the binding corpus runs on the default graphql-java leg only (-PgraphqlJavaLeg=default).")
         }
     }
+}
+// The post-compile parity run recompiles every corpus unit (about 460 Java and Groovy units, a fresh compiler and class loader each, about
+// 2 s per unit), which is longer than the rest of `test` together. It is its own task, part of `check`, and runs in its own CI job on
+// JDK 21 only (the verdicts do not depend on the JDK or the graphql-java leg); the jobs that run `check` or `build` pass
+// `-x :micronaut-graphql-tools-processor:postCompileCorpusTest`.
+tasks.register<Test>("postCompileCorpusTest") {
+    description = "Recompiles every Java and Groovy corpus unit and compares the post-compile verification with the startup result."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    filter.includeTestsMatching("*PostCompileCorpusSpec")
+    if (!corpusOnThisLeg) {
+        enabled = false
+    }
+}
+tasks.named("check") {
+    dependsOn("postCompileCorpusTest")
 }
 // The Kotlin corpus (#143): one batched Gradle TestKit build with the production toolchain, run on the checked and the unchecked
 // variant of every case. Not part of `check` or `build`: it needs the network and builds real projects, so the CI job `build tools`

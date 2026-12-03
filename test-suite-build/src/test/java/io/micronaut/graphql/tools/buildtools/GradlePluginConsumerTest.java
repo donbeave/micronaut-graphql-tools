@@ -290,7 +290,7 @@ class GradlePluginConsumerTest {
             }
             """;
 
-    private static void publishEmptyArtifact(Path repository, String artifact, String version) {
+    static void publishEmptyArtifact(Path repository, String artifact, String version) {
         Path directory = repository.resolve(GROUP_PATH).resolve(artifact).resolve(version);
         try {
             java.nio.file.Files.createDirectories(directory);
