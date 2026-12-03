@@ -3,6 +3,8 @@
   b: singletonCount
   c: requestScopedCount
   d: requestScopedCount
+  resolverA: requestResolverId
+  resolverB: requestResolverId
   injected: injectedPrototypeId
   fresh1: freshPrototypeId
   fresh2: freshPrototypeId

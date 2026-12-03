@@ -21,6 +21,7 @@ import graphql.schema.DataFetchingFieldSelectionSet
 import graphql.schema.GraphQLNamedType
 import groovy.transform.CompileStatic
 import io.micronaut.context.annotation.Requires
+import io.micronaut.core.annotation.Nullable
 import io.micronaut.graphql.tools.annotation.GraphQLContextValue
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
@@ -89,12 +90,12 @@ class ParameterQueries {
         tenant
     }
 
-    String paramMissingValue(@GraphQLContextValue('tck.absent') String absent) {
+    String paramMissingValue(@GraphQLContextValue String absent) {
         absent
     }
 
     String paramEnvironment(DataFetchingEnvironment environment) {
-        'Query.' + environment.fieldDefinition.name
+        ((GraphQLNamedType) environment.parentType).name + '.' + environment.fieldDefinition.name
     }
 
     ParamBook paramSelection(DataFetchingFieldSelectionSet selection) {
@@ -102,28 +103,33 @@ class ParameterQueries {
     }
 
     boolean paramLocale(Locale locale) {
-        locale != null
+        Locale.default == locale
     }
 
-    String paramRequest(HttpRequest<?> request) {
-        request.path
+    String paramRequest(@Nullable HttpRequest<?> request) {
+        request?.path
     }
 
     boolean paramResponse(MutableHttpResponse<?> response) {
-        response != null
+        response.header('X-Resolver', 'set')
+        true
     }
 
     boolean paramOptionalResponse(Optional<MutableHttpResponse<?>> response) {
         response.isPresent()
     }
 
-    String paramPrincipal(Principal principal) {
-        principal.name
+    String paramPrincipal(@Nullable Principal principal) {
+        principal?.name
     }
 
     String paramMixed(Locale locale, String name, @GraphQLContextValue('tck.tenant') String tenant,
                       DataFetchingEnvironment environment, int count) {
-        name + ':' + count + ':' + tenant + ':Query.' + environment.fieldDefinition.name
+        name + ':' + count + ':' + tenant + ':' + paramLocale(locale) + ':' + paramEnvironment(environment)
+    }
+
+    String paramPlain(String name) {
+        'plain:' + name
     }
 }
 // end::parameters[]
