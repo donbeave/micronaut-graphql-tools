@@ -16,7 +16,9 @@
 package io.micronaut.graphql.tools.gradle;
 
 import groovy.lang.Closure;
+import org.gradle.api.Action;
 import org.gradle.api.Project;
+import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.FileCollection;
 import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.compile.GroovyCompile;
@@ -26,6 +28,7 @@ import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Collection;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -45,8 +48,16 @@ final class CompileTimeWiring {
     }
 
     static void wire(Project project, GraphQLToolsExtension extension) {
-        project.afterEvaluate(evaluated -> {
-            FileCollection dirs = GraphQLToolsPlugin.effectiveSchemaDirs(evaluated, extension, extension.getCodegenSpecs().findByName(CodegenSpec.MAIN));
+        boolean alreadyEvaluated = project.getState().getExecuted();
+        ConfigurableFileCollection mainSchemaDirs = project.getObjects().fileCollection();
+        mainSchemaDirs.from(GraphQLToolsPlugin.effectiveSchemaDirs(project, extension, null));
+        extension.getCodegenSpecs().all(spec -> {
+            if (CodegenSpec.MAIN.equals(spec.getName())) {
+                mainSchemaDirs.setFrom(GraphQLToolsPlugin.effectiveSchemaDirs(project, extension, spec));
+            }
+        });
+        Action<Project> configure = evaluated -> {
+            FileCollection dirs = mainSchemaDirs;
             if (declares(evaluated, "annotationProcessor")) {
                 evaluated.getTasks().matching(task -> task.getName().equals("compileJava")).configureEach(task -> {
                     SchemaDirsArguments arguments = evaluated.getObjects().newInstance(SchemaDirsArguments.class);
@@ -65,7 +76,12 @@ final class CompileTimeWiring {
             if (declares(evaluated, "ksp")) {
                 Object ksp = evaluated.getExtensions().findByName("ksp");
                 if (ksp != null) {
-                    invoke(ksp, "arg", SCHEMA_DIRS, joined(dirs.getFiles()));
+                    if (alreadyEvaluated) {
+                        invoke(ksp, "arg", SCHEMA_DIRS, dirs.getElements().map(elements ->
+                                joined(elements.stream().map(element -> element.getAsFile()).toList())));
+                    } else {
+                        invoke(ksp, "arg", SCHEMA_DIRS, joined(dirs.getFiles()));
+                    }
                     invoke(ksp, "arg", MODULE_DIR, evaluated.getProjectDir().getAbsolutePath());
                     evaluated.getTasks().matching(task -> task.getName().startsWith("ksp") && task.getName().endsWith("Kotlin"))
                             .configureEach(task -> track(task, dirs));
@@ -74,13 +90,22 @@ final class CompileTimeWiring {
             if (declares(evaluated, "kapt")) {
                 Object kapt = evaluated.getExtensions().findByName("kapt");
                 if (kapt != null) {
-                    arguments(kapt, SCHEMA_DIRS, joined(dirs.getFiles()));
+                    if (alreadyEvaluated) {
+                        arguments(kapt, SCHEMA_DIRS, () -> joined(dirs.getFiles()));
+                    } else {
+                        arguments(kapt, SCHEMA_DIRS, joined(dirs.getFiles()));
+                    }
                     arguments(kapt, MODULE_DIR, evaluated.getProjectDir().getAbsolutePath());
                     evaluated.getTasks().matching(task -> task.getName().equals("kaptKotlin") || task.getName().equals("kaptGenerateStubsKotlin"))
                             .configureEach(task -> track(task, dirs));
                 }
             }
-        });
+        };
+        if (alreadyEvaluated) {
+            configure.execute(project);
+        } else {
+            project.afterEvaluate(configure);
+        }
     }
 
     static String joined(Collection<File> files) {
@@ -97,10 +122,14 @@ final class CompileTimeWiring {
     }
 
     private static void arguments(Object kapt, String key, String value) {
+        arguments(kapt, key, () -> value);
+    }
+
+    private static void arguments(Object kapt, String key, Supplier<String> value) {
         invoke(kapt, "arguments", new Closure<Object>(kapt) {
             @SuppressWarnings("unused")
             public Object doCall(Object... ignored) {
-                invoke(getDelegate(), "arg", key, new Object[] {value});
+                invoke(getDelegate(), "arg", key, new Object[] {value.get()});
                 return null;
             }
         });

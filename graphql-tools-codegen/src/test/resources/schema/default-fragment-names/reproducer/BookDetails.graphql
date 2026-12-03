@@ -1,0 +1,8 @@
+fragment BookDetails on BookDetails {
+  title
+}
+
+# These result names are already available and must keep their original spelling.
+query BookDetails1($id: ID!) {
+  book(id: $id) { id }
+}

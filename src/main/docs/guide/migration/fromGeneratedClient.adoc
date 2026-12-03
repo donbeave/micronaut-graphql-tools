@@ -212,6 +212,10 @@ The generated `published()` accessor has static type `Object` and contains a `St
 
 A response has `data` and `errors`, and a response with errors can have partial data. In Kotlin and Groovy `response.data` and `response.errors` read the JavaBean getters: `getErrors()` is `null` when the response has no errors, while `errors()` returns a list that is never `null`. Groovy reads the components of a record for the property syntax, so there `response.errors` is the list of `errors()`, empty without errors, and `response.getErrors()` is the getter that returns `null`.
 
+Each `GraphQLError` entry has JavaBean getters `getMessage()`, `getLocations()`, `getPath()` and `getExtensions()` alongside its record accessors.
+Both forms return the same values, including an empty string, list or map when the corresponding entry is absent.
+Locations have `getLine()` and `getColumn()` alongside `line()` and `column()`.
+
 snippet::example.client.LegacyEnvelopeTest[project-base="test-suite", source="serdeTest", tags="envelope", indent="0"]
 
 The library keeps no cookies and no state of an application in its client, because one client is shared by every caller. What an application adds on top, such as the headers of a tenant, the cookies of a login and the mapping of GraphQL errors to its own exceptions, is a wrapper that the application owns. It holds a `GraphQLSession`, which sends its fixed headers on every call and stores the cookies that the responses set, and it decides what an error becomes:

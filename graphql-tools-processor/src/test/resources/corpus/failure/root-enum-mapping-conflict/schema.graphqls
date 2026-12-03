@@ -1,0 +1,14 @@
+schema {
+  query: Query
+}
+
+type Query {
+  currentMonth: Month
+  nextMonth: Month
+}
+
+enum Month {
+  JANUARY
+  FEBRUARY
+  MARCH
+}

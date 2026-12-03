@@ -133,6 +133,7 @@ final class Lowering {
     private final Map<String, List<Field>> contracted = new HashMap<>();
 
     private final OperationDocuments.Parsed operations;
+    private Map<ClientLowering.FragmentModel, String> fragmentModelRenames = Map.of();
 
     private Lowering(Options options, MergedSchema schema, Map<String, String> inherited, OperationDocuments.Parsed operations,
                      List<Diagnostic> diagnostics) {
@@ -141,7 +142,7 @@ final class Lowering {
         this.inherited = inherited;
         this.schema = schema;
         this.diagnostics = diagnostics;
-        this.text = new NodeText(options.commentsAsDescriptions());
+        this.text = new NodeText(options.commentsAsDescriptions(), options.directiveAnnotations().containsKey(NodeText.DEPRECATED));
         this.selectedObjects = selectedObjects(options, schema);
     }
 
@@ -165,7 +166,17 @@ final class Lowering {
 
     static Ir lower(Options options, MergedSchema schema, Map<String, String> inherited, OperationDocuments.Parsed operations,
                     List<Diagnostic> diagnostics) {
-        return new Lowering(options, schema, inherited, operations, diagnostics).lower();
+        int firstDiagnostic = diagnostics.size();
+        Lowering first = new Lowering(options, schema, inherited, operations, diagnostics);
+        Ir ir = first.lower();
+        if (first.fragmentModelRenames.isEmpty()) {
+            return ir;
+        }
+        // Lower again with the final names so references and emitted types agree. Only the diagnostics from this pass are final.
+        diagnostics.subList(firstDiagnostic, diagnostics.size()).clear();
+        Lowering renamed = new Lowering(options, schema, inherited, operations, diagnostics);
+        renamed.fragmentModelRenames = first.fragmentModelRenames;
+        return renamed.lower();
     }
 
     private Ir lower() {
@@ -202,7 +213,8 @@ final class Lowering {
 
     // client mode: the operations, the result models that they select, and the enums, inputs and scalars that they reach
     private Ir client() {
-        ClientLowering.Result result = new ClientLowering(this, schema, diagnostics).lower(operations);
+        ClientLowering client = new ClientLowering(this, schema, diagnostics, fragmentModelRenames);
+        ClientLowering.Result result = client.lower(operations);
         List<ScalarType> scalars = new ArrayList<>();
         List<EnumType> enums = new ArrayList<>();
         List<InputType> inputs = new ArrayList<>();
@@ -218,6 +230,10 @@ final class Lowering {
                 }
             }
         }
+        if (options.generateInterface()) {
+            units.add(new Unit(options.packageName(), options.clientInterface(), "client interface", null));
+        }
+        fragmentModelRenames = client.fragmentModelRenames(units.stream().map(Unit::folded));
         collisions();
         checkOptionEntries();
         return new Ir(enums, inputs, result.models(), result.abstractTypes(), scalars, List.of(), List.of(), result.operations(),

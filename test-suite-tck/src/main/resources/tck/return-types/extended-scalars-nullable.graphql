@@ -1,0 +1,8 @@
+{
+  testLong1Nullable
+  testLong2Nullable
+  testShort1Nullable
+  testShort2Nullable
+  testBigDecimalNullable
+  testBigIntegerNullable
+}

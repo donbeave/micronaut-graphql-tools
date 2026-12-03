@@ -20,8 +20,10 @@ import io.micronaut.graphql.tools.codegen.Diagnostic;
 import io.micronaut.graphql.tools.codegen.Options;
 import io.micronaut.graphql.tools.codegen.Origin;
 import io.micronaut.graphql.tools.codegen.ir.AbstractType;
+import io.micronaut.graphql.tools.codegen.ir.Argument;
 import io.micronaut.graphql.tools.codegen.ir.ContractMethod;
 import io.micronaut.graphql.tools.codegen.ir.EnumType;
+import io.micronaut.graphql.tools.codegen.ir.EnumValue;
 import io.micronaut.graphql.tools.codegen.ir.Field;
 import io.micronaut.graphql.tools.codegen.ir.InputField;
 import io.micronaut.graphql.tools.codegen.ir.InputType;
@@ -41,6 +43,7 @@ import java.util.Set;
  */
 final class DirectiveAnnotationCheck {
 
+    private static final String DEPRECATED = "deprecated";
     private final Options options;
     private final List<Diagnostic> diagnostics;
     private final Set<String> used = new HashSet<>();
@@ -57,8 +60,14 @@ final class DirectiveAnnotationCheck {
             return;
         }
         DirectiveAnnotationCheck check = new DirectiveAnnotationCheck(options, diagnostics);
+        boolean checkDeprecated = options.directiveAnnotations().containsKey(DEPRECATED);
         for (EnumType type : enums) {
             check.site(type.directives(), "the enum " + type.names().sdlName(), type.origin());
+            if (checkDeprecated) {
+                for (EnumValue value : type.values()) {
+                    check.deprecated(value.directives(), "the enum value " + type.names().sdlName() + "." + value.sdlName(), value.origin());
+                }
+            }
         }
         for (InputType type : inputs) {
             check.site(type.directives(), "the input type " + type.names().sdlName(), type.origin());
@@ -77,6 +86,12 @@ final class DirectiveAnnotationCheck {
         for (ResolverContract contract : contracts) {
             for (ContractMethod method : contract.methods()) {
                 check.site(method.directives(), "the field " + method.coordinate(), method.origin());
+                if (checkDeprecated) {
+                    for (Argument argument : method.arguments()) {
+                        check.deprecated(argument.directives(),
+                                "the argument " + method.coordinate() + "(" + argument.sdlName() + ")", argument.origin());
+                    }
+                }
             }
         }
         for (String directive : options.directiveAnnotations().keySet()) {
@@ -115,6 +130,14 @@ final class DirectiveAnnotationCheck {
                                 "directiveAnnotations." + directive.name(), origin));
                     }
                 }
+            }
+        }
+    }
+
+    private void deprecated(List<AppliedDirective> directives, String where, Origin origin) {
+        for (AppliedDirective directive : directives) {
+            if (directive.name().equals(DEPRECATED)) {
+                site(List.of(directive), where, origin);
             }
         }
     }

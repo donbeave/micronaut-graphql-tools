@@ -23,6 +23,7 @@ import spock.lang.Specification
 import spock.lang.TempDir
 import spock.lang.Unroll
 
+import java.net.URL
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -115,6 +116,38 @@ class GeneratorVersionGuardSpec extends Specification {
         ApplicationContext.run().withCloseable {
             it.getBean(GeneratorVersionGuard).findings.empty
         }
+    }
+
+    def "the application context class loader supplies generator stamps"() {
+        given:
+        Path stampRoot = dir.resolve(UUID.randomUUID().toString())
+        Path stamp = stampRoot.resolve(GeneratorVersionGuard.STAMP)
+        Path runtime = stampRoot.resolve(GeneratorVersionGuard.RUNTIME)
+        write(stamp, 'context-only')
+        write(runtime, 'context-only')
+        URL stampUrl = stamp.toUri().toURL()
+        URL runtimeUrl = runtime.toUri().toURL()
+        def loader = new ClassLoader(GeneratorVersionGuard.class.classLoader) {
+            @Override
+            URL getResource(String name) {
+                name == GeneratorVersionGuard.RUNTIME ? runtimeUrl : super.getResource(name)
+            }
+
+            @Override
+            Enumeration<URL> getResources(String name) {
+                name == GeneratorVersionGuard.STAMP ? Collections.enumeration([stampUrl]) : super.getResources(name)
+            }
+        }
+
+        when:
+        ApplicationContext.builder()
+                .classLoader(loader)
+                .properties(['micronaut.graphql.tools.client.version-check': 'FAIL'])
+                .start()
+
+        then:
+        def e = thrown(Exception)
+        e.message.contains('context-only')
     }
 
     private ClassLoader loader(String runtime, List<String> stamps) {
