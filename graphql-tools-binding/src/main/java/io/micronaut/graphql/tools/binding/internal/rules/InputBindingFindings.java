@@ -681,6 +681,7 @@ public final class InputBindingFindings {
      * @param member     the Java member
      * @param coordinate the coordinate
      * @param location   where the schema defines it
+     * @param resolverField the resolver field coordinate
      */
     private record Site(String member, String coordinate, @Nullable SourceLocation location, String resolverField) {
 
