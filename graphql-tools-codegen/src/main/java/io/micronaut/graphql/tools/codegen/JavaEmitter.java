@@ -64,10 +64,10 @@ import java.util.TreeSet;
  */
 final class JavaEmitter implements Emitter {
 
-    private static final String DEPRECATED_DIRECTIVE = "deprecated";
     static final ClassName DEPRECATED = ClassName.get(Deprecated.class);
     static final ClassName INTROSPECTED = ClassName.get("io.micronaut.core.annotation", "Introspected");
     static final ClassName GRAPHQL_TYPE = ClassName.get("io.micronaut.graphql.tools.annotation", "GraphQLType");
+    private static final String DEPRECATED_DIRECTIVE = "deprecated";
     private static final String GENERATOR = "io.micronaut.graphql.tools.codegen";
     private static final ClassName STRING = ClassName.get(String.class);
     private static final ClassName ACCESSORS_STYLE = ClassName.get("io.micronaut.core.annotation", "AccessorsStyle");
