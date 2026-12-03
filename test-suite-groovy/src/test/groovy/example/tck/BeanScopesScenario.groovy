@@ -47,7 +47,6 @@ class IdSequence {
 class ResolverIds {
     private final AtomicInteger prototypeResolvers = new AtomicInteger()
     private final AtomicInteger modelResolvers = new AtomicInteger()
-    private final AtomicInteger requestResolvers = new AtomicInteger()
 
     int nextPrototypeResolver() {
         return prototypeResolvers.incrementAndGet()
@@ -55,10 +54,6 @@ class ResolverIds {
 
     int nextModelResolver() {
         return modelResolvers.incrementAndGet()
-    }
-
-    int nextRequestResolver() {
-        return requestResolvers.incrementAndGet()
     }
 }
 
@@ -145,14 +140,10 @@ class PrototypeResolver {
 @GraphQLRootResolver
 @Requires(property = 'tck.scenario', value = 'bean-scopes')
 class RequestResolver {
-    private final int id
-
-    RequestResolver(ResolverIds ids) {
-        this.id = ids.nextRequestResolver()
-    }
+    private int calls
 
     int requestResolverId() {
-        return id
+        return ++calls
     }
 }
 

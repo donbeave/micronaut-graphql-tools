@@ -19,6 +19,8 @@ import io.micronaut.context.BeanProvider
 import io.micronaut.context.annotation.Prototype
 import io.micronaut.context.annotation.Requires
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
+import io.micronaut.graphql.tools.annotation.GraphQLType
+import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
 import io.micronaut.runtime.http.scope.RequestScope
 import jakarta.inject.Singleton
 import java.util.concurrent.atomic.AtomicInteger
@@ -39,13 +41,10 @@ open class IdSequence {
 class ResolverIds {
     private val prototypeResolvers = AtomicInteger()
     private val modelResolvers = AtomicInteger()
-    private val requestResolvers = AtomicInteger()
 
     fun nextPrototypeResolver(): Int = prototypeResolvers.incrementAndGet()
 
     fun nextModelResolver(): Int = modelResolvers.incrementAndGet()
-
-    fun nextRequestResolver(): Int = requestResolvers.incrementAndGet()
 }
 
 // tag::scopes[]
@@ -98,10 +97,10 @@ class PrototypeResolver(ids: ResolverIds) {
 @RequestScope
 @GraphQLRootResolver
 @Requires(property = "tck.scenario", value = "bean-scopes")
-open class RequestResolver(ids: ResolverIds) {
-    private val id = ids.nextRequestResolver()
+open class RequestResolver {
+    private var calls = 0
 
-    open fun requestResolverId(): Int = id
+    open fun requestResolverId(): Int = ++calls
 }
 
 @GraphQLType
