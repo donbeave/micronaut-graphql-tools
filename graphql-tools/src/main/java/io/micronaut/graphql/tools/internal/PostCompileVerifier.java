@@ -156,7 +156,12 @@ public final class PostCompileVerifier {
     public sealed interface VerificationResult permits Verified, Skipped, Failed {
     }
 
-    /** A successful binding and its complete manifest. */
+    /**
+     * A successful binding and its complete manifest.
+     *
+     * @param manifest the complete manifest
+     * @param diagnostics the binding diagnostics
+     */
     public record Verified(String manifest, List<String> diagnostics) implements VerificationResult {
         public Verified {
             Objects.requireNonNull(manifest, "manifest");
@@ -164,14 +169,22 @@ public final class PostCompileVerifier {
         }
     }
 
-    /** The application binds a custom schema, so the library has no schema to verify or manifest to write. */
+    /**
+     * The application binds a custom schema, so the library has no schema to verify or manifest to write.
+     *
+     * @param message why verification was skipped
+     */
     public record Skipped(String message) implements VerificationResult {
         public Skipped {
             Objects.requireNonNull(message, "message");
         }
     }
 
-    /** A startup failure with the original binding message. */
+    /**
+     * A startup failure with the original binding message.
+     *
+     * @param message the original binding message
+     */
     public record Failed(String message) implements VerificationResult {
         public Failed {
             Objects.requireNonNull(message, "message");

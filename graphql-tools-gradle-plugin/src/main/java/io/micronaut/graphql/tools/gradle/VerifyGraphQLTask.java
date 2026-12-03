@@ -91,6 +91,7 @@ public abstract class VerifyGraphQLTask extends DefaultTask {
     @Inject
     protected abstract JavaToolchainService getJavaToolchainService();
 
+    /** Starts the compiled application in a child JVM and verifies that the schema binds. */
     @TaskAction
     public void verify() {
         Path manifest = getManifestFile().get().getAsFile().toPath().toAbsolutePath().normalize();

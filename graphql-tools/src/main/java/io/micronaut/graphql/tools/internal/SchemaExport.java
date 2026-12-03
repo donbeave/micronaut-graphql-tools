@@ -105,7 +105,12 @@ final class SchemaExport {
         }
     }
 
-    /** Removes only files owned by the exporter, leaving other output-directory content alone. */
+    /**
+     * Removes only files owned by the exporter, leaving other output-directory content alone.
+     *
+     * @param outputDirectory the directory to clear
+     * @throws IOException if a file cannot be removed
+     */
     static void clearOutputFiles(Path outputDirectory) throws IOException {
         IOException failure = null;
         for (String name : OUTPUT_FILES) {

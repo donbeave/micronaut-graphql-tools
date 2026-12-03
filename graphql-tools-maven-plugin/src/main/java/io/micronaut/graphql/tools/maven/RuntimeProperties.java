@@ -23,16 +23,21 @@ import java.util.Properties;
 /** Adds the Micronaut Maven user properties to an application runtime command. */
 final class RuntimeProperties {
 
+    private static final String PREFIX = "micronaut.";
+
     private RuntimeProperties() {
     }
-
-    private static final String PREFIX = "micronaut.";
 
     static void add(MavenSession session, List<String> command) {
         command.addAll(arguments(session == null ? null : session.getUserProperties()));
     }
 
-    /** Only Micronaut application properties are forwarded, so credentials and other build settings never reach application code. */
+    /**
+     * Only Micronaut application properties are forwarded, so credentials and other build settings never reach application code.
+     *
+     * @param properties the Maven user properties, may be {@code null}
+     * @return the sorted {@code -D} arguments of the {@code micronaut.} properties
+     */
     static List<String> arguments(Properties properties) {
         if (properties == null) {
             return List.of();
