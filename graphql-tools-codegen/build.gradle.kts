@@ -16,8 +16,6 @@ dependencies {
         isTransitive = false
     }
     implementation(libs.kotlinpoet.jvm)
-    // The @Internal marker of the internal package; compile-time only.
-    compileOnly(mn.micronaut.core)
     // KotlinPoet needs the Kotlin 2.0 library, and the Micronaut BOM, which the published POM imports, pins 1.9: a Maven consumer would get
     // the pin, so the library is declared here and the published POM carries the resolved version.
     implementation("org.jetbrains.kotlin:kotlin-stdlib")

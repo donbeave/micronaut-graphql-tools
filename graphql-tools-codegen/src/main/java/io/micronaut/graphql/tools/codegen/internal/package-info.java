@@ -19,7 +19,4 @@
  *
  * <p><b>Audience.</b> Internal. Not part of the API.</p>
  */
-@Internal
 package io.micronaut.graphql.tools.codegen.internal;
-
-import io.micronaut.core.annotation.Internal;
