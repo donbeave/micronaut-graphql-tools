@@ -1,1 +1,2 @@
-warning class-not-introspected Filter schema.graphqls:10:1
+warning class-not-introspected Query.count schema.graphqls:7:3
+warning class-not-introspected Query.describe schema.graphqls:6:3

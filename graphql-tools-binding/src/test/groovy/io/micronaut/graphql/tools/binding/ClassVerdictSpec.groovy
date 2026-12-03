@@ -18,6 +18,8 @@ package io.micronaut.graphql.tools.binding
 import graphql.schema.idl.SchemaParser
 import io.micronaut.graphql.tools.binding.internal.model.AnnotationNames
 import io.micronaut.graphql.tools.binding.internal.model.JClass
+import io.micronaut.graphql.tools.binding.internal.model.TypeModel
+import io.micronaut.graphql.tools.binding.internal.model.TypeRef
 import io.micronaut.graphql.tools.binding.internal.rules.ArgumentVerdict
 import io.micronaut.graphql.tools.binding.internal.rules.ResolverClassRules
 import io.micronaut.graphql.tools.binding.internal.schema.SchemaModel
@@ -116,6 +118,49 @@ type Book {
         verdict.methods()[0].coordinates() == ['Book.title']
         verdict.methods()[0].fields()[0].arguments().failure() == null
         verdict.methods()[0].fields()[0].arguments().slots()*.parameter() == [0, 1]
+    }
+
+    void "a type resolver checks its conventional object type without a declared coordinate"() {
+        given:
+        def schema = SchemaModel.load(new SchemaParser().parse('''\
+schema { query: Query }
+type Query { book: Book }
+type Book { author: String! }
+''')).get()
+        def book = [name: { 'a.Book' }, annotations: { view([:]) }] as JClass
+        TypeModel base = model()
+        TypeModel types = [resolve: { TypeRef type -> type.rawName() == 'a.Book' ? book : base.resolve(type) }] as TypeModel
+        def method = method('author', [:], [FakeModel.parameter('book', 'a.Book')], ref(OPTIONAL, STRING),
+                'a.BookResolver#author(a.Book)')
+
+        when:
+        def verdict = ResolverClassRules.check(schema, types,
+                resolver('a.BookResolver', [method], AnnotationNames.TYPE_RESOLVER), 'a.Book', false)
+
+        then:
+        verdict.methods()[0].coordinates() == ['Book.author']
+        verdict.methods()[0].fields()[0].returns().firstFailure() == WrapperRules.optionalAtNonNull('String!', true)
+    }
+
+    void "a type resolver uses the source class's declared GraphQL type name"() {
+        given:
+        def mappedSchema = SchemaModel.load(new SchemaParser().parse('''\
+schema { query: Query }
+type Query { article: Article }
+type Article { author: String! }
+''')).get()
+        def article = [name: { 'a.Book' }, annotations: { view([(AnnotationNames.TYPE): [name: 'Article']]) }] as JClass
+        TypeModel base = model()
+        TypeModel types = [resolve: { TypeRef type -> type.rawName() == 'a.Book' ? article : base.resolve(type) }] as TypeModel
+        def method = method('author', [:], [FakeModel.parameter('book', 'a.Book')], ref(OPTIONAL, STRING),
+                'a.BookResolver#author(a.Book)')
+
+        when:
+        def verdict = ResolverClassRules.check(mappedSchema, types,
+                resolver('a.BookResolver', [method], AnnotationNames.TYPE_RESOLVER), 'a.Book', false)
+
+        then:
+        verdict.methods()[0].coordinates() == ['Article.author']
     }
 
     void "an ignored method is no candidate, and a coordinate that names no field produces no field verdict"() {

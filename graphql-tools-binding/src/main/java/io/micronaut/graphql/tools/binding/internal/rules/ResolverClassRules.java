@@ -554,9 +554,9 @@ public final class ResolverClassRules {
     /**
      * The per-class rules for one resolver class: which methods can bind a field, which coordinates they bind, and for
      * each the argument plan and the return adaptation. A root resolver binds the root fields that carry the name of a
-     * method; a method that declares a coordinate binds that coordinate. The fields of the other types cannot be told
-     * from one class (the mapping of a type resolver is a whole-program fact), so only a declared coordinate binds
-     * them.
+     * method; a method that declares a coordinate binds that coordinate. A type resolver with one source contract also
+     * binds fields of the source class's GraphQL type name; where that name cannot identify a schema type, only a declared
+     * coordinate binds it.
      *
      * @param schema     the schema
      * @param model      the type model
@@ -578,6 +578,7 @@ public final class ResolverClassRules {
                 continue;
             }
             List<String> coordinates = new ArrayList<>();
+            boolean inferredCoordinates = false;
             if (declared != null) {
                 String coordinate = declared.get(method.signature());
                 if (coordinate.indexOf('.') > 0 && !contradictsOperation(schema, resolver, method, coordinate)) {
@@ -590,6 +591,16 @@ public final class ResolverClassRules {
                         coordinates.add(type + "." + name);
                     }
                 }));
+            } else if (!root && sourceType != null) {
+                String typeName = sourceTypeName(model, method, sourceType);
+                if (typeName != null && !rootTypes.contains(typeName)) {
+                    for (String name : FieldNames.ofResolverMethod(method.name(), accessorPrefixes)) {
+                        if (field(schema, typeName, name) != null) {
+                            coordinates.add(typeName + "." + name);
+                            inferredCoordinates = true;
+                        }
+                    }
+                }
             }
 
             List<FieldVerdict> fields = new ArrayList<>();
@@ -613,9 +624,28 @@ public final class ResolverClassRules {
                         fieldReturn(model, schema.registry(), method.genericReturnType(), field.getType(), true, subscription,
                                 method.annotations().has(AnnotationNames.SINGLE_RESULT), method.suspend())));
             }
-            methods.add(new MethodVerdict(method.signature(), coordinates, fields));
+            methods.add(new MethodVerdict(method.signature(), coordinates, fields, inferredCoordinates));
         }
         return new ClassVerdict(resolver.name(), methods);
+    }
+
+    @Nullable
+    private static String sourceTypeName(TypeModel model, JMethod method, String sourceType) {
+        List<JParameter> parameters = method.parameters();
+        if (parameters.isEmpty() || !sourceType.equals(parameters.get(0).type().rawName())) {
+            return null;
+        }
+        JClass source = model.resolve(TypeRef.of(sourceType));
+        String declared = source.annotations().stringValue(AnnotationNames.TYPE, "name")
+                .map(String::strip)
+                .filter(it -> !it.isEmpty())
+                .orElse(null);
+        if (declared != null) {
+            return declared;
+        }
+        String name = source.name();
+        int separator = Math.max(name.lastIndexOf('.'), name.lastIndexOf('$'));
+        return name.substring(separator + 1);
     }
 
     /**

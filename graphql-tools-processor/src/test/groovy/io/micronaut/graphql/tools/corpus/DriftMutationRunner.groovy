@@ -203,7 +203,8 @@ final class DriftMutationRunner {
                 gap(problems, language, mutant, 'compile-extra', "the compile-time check reports '${it.key()}', which neither the startup reports nor names the mutated element".toString())
             }
             if (!runtime.bound) {
-                Parity.check(mutated.name, language, runtime, compile, corpus.divergences, [] as Set<String>, corpus.exceptions)
+                Parity.check(mutated.name, language, runtime, compile, corpus.divergences, [] as Set<String>, corpus.exceptions,
+                        false, mutated)
                         .findAll { it.startsWith('completeness') }.each { gap(problems, language, mutant, 'compile-missed', it) }
             }
         } else {
