@@ -16,6 +16,7 @@
 package example.client;
 
 import com.sun.net.httpserver.HttpServer;
+import io.micronaut.graphql.tools.client.GraphQLError;
 import io.micronaut.graphql.tools.client.GraphQLHttpClient;
 import io.micronaut.graphql.tools.client.GraphQLRequest;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
@@ -34,6 +35,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -120,6 +122,33 @@ class StatusMatrixTest implements TestPropertyProvider {
             GraphQLTransportException e = assertTransportFailure(s, raw);
             assertEquals(GraphQLTransportException.MAX_BODY_LENGTH, e.getBody().length(), "status " + s);
         }
+    }
+
+    @Test
+    void errorEntriesExposeJavaBeanGetters() {
+        String json = """
+                {"errors":[{"message":"Unavailable","locations":[{"line":2,"column":3}],"path":["a",1],
+                "extensions":{"code":"UNAVAILABLE"}},{}]}
+                """;
+        GraphQLResponse<Map<String, Object>> response = call(200, json);
+        GraphQLError error = response.getErrors().get(0);
+
+        assertEquals("Unavailable", error.getMessage());
+        assertEquals(List.of(new GraphQLError.Location(2, 3)), error.getLocations());
+        assertEquals(2, error.getLocations().get(0).getLine());
+        assertEquals(3, error.getLocations().get(0).getColumn());
+        assertEquals(List.of("a", 1), error.getPath());
+        assertEquals(Map.of("code", "UNAVAILABLE"), error.getExtensions());
+
+        GraphQLError empty = response.getErrors().get(1);
+        assertEquals("", empty.getMessage());
+        assertEquals(List.of(), empty.getLocations());
+        assertEquals(List.of(), empty.getPath());
+        assertEquals(Map.of(), empty.getExtensions());
+
+        assertArrayEquals(json.getBytes(StandardCharsets.UTF_8), response.httpResponse().getBody(byte[].class).orElseThrow());
+        assertEquals("GraphQLError[message=Unavailable, locations=[Location[line=2, column=3]], path=[a, 1], extensions={code=UNAVAILABLE}]",
+                error.toString());
     }
 
     private GraphQLTransportException assertTransportFailure(int s, String raw) {
