@@ -504,7 +504,7 @@ final class KotlinEmitter implements Emitter {
 
     private static void generated(TypeSpec.Builder spec, Options options) {
         if (!options.generatedAnnotation().isEmpty()) {
-            spec.addAnnotation(AnnotationSpec.builder(ClassName.bestGuess(options.generatedAnnotation()))
+            spec.addAnnotation(AnnotationSpec.builder(KotlinTypes.className(options.generatedAnnotation()))
                     .addMember("%S", GENERATOR).build());
         }
     }
