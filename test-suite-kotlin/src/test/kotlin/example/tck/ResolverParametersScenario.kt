@@ -18,6 +18,7 @@ package example.tck
 import graphql.GraphQLContext
 import graphql.schema.DataFetchingEnvironment
 import graphql.schema.DataFetchingFieldSelectionSet
+import graphql.schema.GraphQLNamedType
 import io.micronaut.context.annotation.Requires
 import io.micronaut.graphql.tools.annotation.GraphQLContextValue
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
@@ -96,3 +97,13 @@ class ParameterQueries {
     ): String = "$name:$count:$tenant:Query." + environment.fieldDefinition.name
 }
 // end::parameters[]
+
+@Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "resolver-parameters")
+class RootEnvironmentQueries {
+    fun rootEnvironment(environment: DataFetchingEnvironment): String {
+        val parentType = environment.parentType as GraphQLNamedType
+        return "${parentType.name}.${environment.field.name}"
+    }
+}

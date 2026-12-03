@@ -1,6 +1,83 @@
 # Extends the Query (and Mutation) of the example schema that every suite serves; the types below must not clash with its names.
+scalar Short
+scalar BigDecimal
+scalar BigInteger
+
 extend type Query {
+  futureStandardStringNullable: String
+  futureStandardBooleanNullable: Boolean
+  futureStandardIntNullable: Int
+  futureStandardFloatNullable: Float
+  futureStandardIdNullable: ID
+  futureStandardStringNonNull: String!
+  futureStandardBooleanNonNull: Boolean!
+  futureStandardIntNonNull: Int!
+  futureStandardFloatNonNull: Float!
+  futureStandardIdNonNull: ID!
+  futureLongNullable: Long
+  futureShortNullable: Short
+  futureBigDecimalNullable: BigDecimal
+  futureBigIntegerNullable: BigInteger
+  futureLongNonNull: Long!
+  futureShortNonNull: Short!
+  futureBigDecimalNonNull: BigDecimal!
+  futureBigIntegerNonNull: BigInteger!
+  introspectedPayload: IntrospectedPayload
   plain: Greeting!
+  plainAgain: Greeting
+  standardString: String
+  standardStringNonNull: String!
+  standardBooleanPrimitive: Boolean!
+  standardBooleanBoxed: Boolean
+  standardBooleanPrimitiveNullable: Boolean
+  standardBooleanBoxedNonNull: Boolean!
+  standardIntPrimitive: Int!
+  standardIntBoxed: Int
+  standardIntPrimitiveNullable: Int
+  standardIntBoxedNonNull: Int!
+  standardFloatPrimitive: Float!
+  standardFloatBoxed: Float
+  standardFloatPrimitiveNullable: Float
+  standardFloatBoxedNonNull: Float!
+  standardId: ID
+  standardIdNonNull: ID!
+  testLong1Nullable: Long
+  testLong2Nullable: Long
+  testShort1Nullable: Short
+  testShort2Nullable: Short
+  testBigDecimalNullable: BigDecimal
+  testBigIntegerNullable: BigInteger
+  testLong1NonNull: Long!
+  testLong2NonNull: Long!
+  testShort1NonNull: Short!
+  testShort2NonNull: Short!
+  testBigDecimalNonNull: BigDecimal!
+  testBigIntegerNonNull: BigInteger!
+  testStringNullable: [String]
+  testBooleanNullable: [Boolean]
+  testIntNullable: [Int]
+  testFloatNullable: [Float]
+  testIdNullable: [ID]
+  testStringNonNullElements: [String!]
+  testBooleanNonNullElements: [Boolean!]
+  testIntNonNullElements: [Int!]
+  testFloatNonNullElements: [Float!]
+  testIdNonNullElements: [ID!]
+  testStringNonNullList: [String]!
+  testBooleanNonNullList: [Boolean]!
+  testIntNonNullList: [Int]!
+  testFloatNonNullList: [Float]!
+  testIdNonNullList: [ID]!
+  testStringNonNullListAndElements: [String!]!
+  testBooleanNonNullListAndElements: [Boolean!]!
+  testIntNonNullListAndElements: [Int!]!
+  testFloatNonNullListAndElements: [Float!]!
+  testIdNonNullListAndElements: [ID!]!
+  testList: [String]
+  testSet: [String]
+  testQueue: [String]
+  testIterable: [String]
+  testIterator: [String]
 
   present: Greeting
   absent: Greeting
@@ -27,6 +104,10 @@ extend type Query {
   reactiveNone: [Greeting!]!
   reactiveFailing: Greeting
   reactiveManyFailing: [Greeting]
+}
+
+type IntrospectedPayload {
+  username: String
 }
 
 type Greeting {

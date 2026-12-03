@@ -1,0 +1,12 @@
+schema {
+  query: Query
+}
+
+type Query {
+  price(input: PriceInput): Float
+}
+
+input PriceInput {
+  from: String!
+  to: String!
+}

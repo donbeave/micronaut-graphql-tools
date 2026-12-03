@@ -45,6 +45,10 @@ class Song implements Media, Lookup {
         this.seconds = seconds
         this.artist = artist
     }
+
+    String getCode() {
+        "song-$title".toString()
+    }
 }
 
 @CompileStatic
@@ -58,6 +62,10 @@ class Podcast implements Media, Lookup {
         this.title = title
         this.seconds = seconds
         this.host = host
+    }
+
+    int getCode() {
+        seconds
     }
 }
 

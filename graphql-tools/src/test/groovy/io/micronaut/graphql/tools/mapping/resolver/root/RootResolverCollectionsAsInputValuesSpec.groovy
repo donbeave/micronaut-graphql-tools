@@ -26,6 +26,7 @@ class RootResolverCollectionsAsInputValuesSpec extends AbstractSpec {
 
     static final String SPEC_NAME = "RootResolverCollectionsAsInputValuesSpec"
 
+    // The execution TCK runs on JDK 21+, so keep root collection binding covered by the library's JDK 17 suite.
     void "different Iterable implementations supported as field arguments"() {
         given:
         @Language("GraphQL")

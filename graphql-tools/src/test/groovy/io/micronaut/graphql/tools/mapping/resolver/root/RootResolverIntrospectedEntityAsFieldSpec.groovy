@@ -26,6 +26,7 @@ class RootResolverIntrospectedEntityAsFieldSpec extends AbstractSpec {
 
     static final String SPEC_NAME = "RootResolverIntrospectedEntityAsFieldSpec"
 
+    // Keep root-return introspection covered by the library suite, which also runs on JDK 17.
     void "field returns an introspected class"() {
         given:
         @Language("GraphQL")

@@ -1,0 +1,1 @@
+{"data":{"testLong1NonNull":9223372036854775807,"testLong2NonNull":-9223372036854775808,"testShort1NonNull":32767,"testShort2NonNull":-32768,"testBigDecimalNonNull":0,"testBigIntegerNonNull":1}}

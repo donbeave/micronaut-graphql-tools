@@ -22,15 +22,23 @@ import graphql.schema.DataFetchingEnvironment;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
 import io.micronaut.graphql.tools.annotation.GraphQLType;
+import io.micronaut.core.annotation.Introspected;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Arrays;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
+import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
@@ -78,13 +86,240 @@ public final class ReturnTypesScenario {
         }
     }
 
+    @Introspected
+    public static class IntrospectedPayload {
+        private final String username;
+
+        public IntrospectedPayload(String username) {
+            this.username = username;
+        }
+
+        public String getUsername() { return username; }
+    }
+
     @Singleton
     @GraphQLRootResolver
     @Requires(property = "tck.scenario", value = "return-types")
     public static class Queries {
 
+        public String standardString() {
+            return "test";
+        }
+
+        public String standardStringNonNull() {
+            return "test";
+        }
+
+        public boolean standardBooleanPrimitive() {
+            return true;
+        }
+
+        public Boolean standardBooleanBoxed() {
+            return false;
+        }
+
+        public boolean standardBooleanPrimitiveNullable() {
+            return true;
+        }
+
+        public Boolean standardBooleanBoxedNonNull() {
+            return false;
+        }
+
+        public int standardIntPrimitive() {
+            return Integer.MAX_VALUE;
+        }
+
+        public Integer standardIntBoxed() {
+            return Integer.MIN_VALUE;
+        }
+
+        public int standardIntPrimitiveNullable() {
+            return Integer.MAX_VALUE;
+        }
+
+        public Integer standardIntBoxedNonNull() {
+            return Integer.MIN_VALUE;
+        }
+
+        public float standardFloatPrimitive() {
+            return Float.MAX_VALUE;
+        }
+
+        public Float standardFloatBoxed() {
+            return Float.MIN_VALUE;
+        }
+
+        public float standardFloatPrimitiveNullable() {
+            return Float.MAX_VALUE;
+        }
+
+        public Float standardFloatBoxedNonNull() {
+            return Float.MIN_VALUE;
+        }
+
+        public String standardId() {
+            return "id";
+        }
+
+        public String standardIdNonNull() {
+            return "id";
+        }
+
+        public long testLong1Nullable() {
+            return Long.MAX_VALUE;
+        }
+
+        public Long testLong2Nullable() {
+            return Long.MIN_VALUE;
+        }
+
+        public short testShort1Nullable() {
+            return Short.MAX_VALUE;
+        }
+
+        public Short testShort2Nullable() {
+            return Short.MIN_VALUE;
+        }
+
+        public BigDecimal testBigDecimalNullable() {
+            return BigDecimal.ZERO;
+        }
+
+        public BigInteger testBigIntegerNullable() {
+            return BigInteger.ONE;
+        }
+
+        public long testLong1NonNull() {
+            return Long.MAX_VALUE;
+        }
+
+        public Long testLong2NonNull() {
+            return Long.MIN_VALUE;
+        }
+
+        public short testShort1NonNull() {
+            return Short.MAX_VALUE;
+        }
+
+        public Short testShort2NonNull() {
+            return Short.MIN_VALUE;
+        }
+
+        public BigDecimal testBigDecimalNonNull() {
+            return BigDecimal.ZERO;
+        }
+
+        public BigInteger testBigIntegerNonNull() {
+            return BigInteger.ONE;
+        }
+
+        public List<String> testStringNullable() {
+            return List.of("test1", "test2");
+        }
+
+        public List<Boolean> testBooleanNullable() {
+            return List.of(false, true);
+        }
+
+        public List<Integer> testIntNullable() {
+            return List.of(Integer.MIN_VALUE, Integer.MAX_VALUE);
+        }
+
+        public List<Float> testFloatNullable() {
+            return List.of(Float.MIN_VALUE, Float.MAX_VALUE);
+        }
+
+        public List<String> testIdNullable() {
+            return List.of("id1", "id2");
+        }
+
+        public List<String> testStringNonNullElements() {
+            return List.of("test1", "test2");
+        }
+
+        public List<Boolean> testBooleanNonNullElements() {
+            return List.of(false, true);
+        }
+
+        public List<Integer> testIntNonNullElements() {
+            return List.of(Integer.MIN_VALUE, Integer.MAX_VALUE);
+        }
+
+        public List<Float> testFloatNonNullElements() {
+            return List.of(Float.MIN_VALUE, Float.MAX_VALUE);
+        }
+
+        public List<String> testIdNonNullElements() {
+            return List.of("id1", "id2");
+        }
+
+        public List<String> testStringNonNullList() {
+            return List.of("test1", "test2");
+        }
+
+        public List<Boolean> testBooleanNonNullList() {
+            return List.of(false, true);
+        }
+
+        public List<Integer> testIntNonNullList() {
+            return List.of(Integer.MIN_VALUE, Integer.MAX_VALUE);
+        }
+
+        public List<Float> testFloatNonNullList() {
+            return List.of(Float.MIN_VALUE, Float.MAX_VALUE);
+        }
+
+        public List<String> testIdNonNullList() {
+            return List.of("id1", "id2");
+        }
+
+        public List<String> testStringNonNullListAndElements() {
+            return List.of("test1", "test2");
+        }
+
+        public List<Boolean> testBooleanNonNullListAndElements() {
+            return List.of(false, true);
+        }
+
+        public List<Integer> testIntNonNullListAndElements() {
+            return List.of(Integer.MIN_VALUE, Integer.MAX_VALUE);
+        }
+
+        public List<Float> testFloatNonNullListAndElements() {
+            return List.of(Float.MIN_VALUE, Float.MAX_VALUE);
+        }
+
+        public List<String> testIdNonNullListAndElements() {
+            return List.of("id1", "id2");
+        }
+
+        public List<String> testList() {
+            return List.of("test1", "test2");
+        }
+
+        public Set<String> testSet() {
+            return new LinkedHashSet<>(List.of("test1", "test2"));
+        }
+
+        public Queue<String> testQueue() {
+            return new LinkedList<>(List.of("test1", "test2"));
+        }
+
+        public Iterable<String> testIterable() {
+            return List.of("test1", "test2");
+        }
+
+        public Iterator<String> testIterator() {
+            return List.of("test1", "test2").iterator();
+        }
+
         public Greeting plain() {
             return new Greeting("hello");
+        }
+
+        public Greeting plainAgain() {
+            return new Greeting("goodbye");
         }
 
         public Optional<Greeting> present() {
@@ -105,6 +340,29 @@ public final class ReturnTypesScenario {
 
         public CompletionStage<Optional<Greeting>> futureAbsent() {
             return CompletableFuture.completedFuture(Optional.empty());
+        }
+
+        public CompletionStage<String> futureStandardStringNullable() { return CompletableFuture.completedFuture("test"); }
+        public CompletionStage<String> futureStandardStringNonNull() { return CompletableFuture.completedFuture("test"); }
+        public CompletionStage<Boolean> futureStandardBooleanNullable() { return CompletableFuture.completedFuture(false); }
+        public CompletionStage<Boolean> futureStandardBooleanNonNull() { return CompletableFuture.completedFuture(false); }
+        public CompletionStage<Integer> futureStandardIntNullable() { return CompletableFuture.completedFuture(Integer.MIN_VALUE); }
+        public CompletionStage<Integer> futureStandardIntNonNull() { return CompletableFuture.completedFuture(Integer.MIN_VALUE); }
+        public CompletionStage<Float> futureStandardFloatNullable() { return CompletableFuture.completedFuture(Float.MIN_VALUE); }
+        public CompletionStage<Float> futureStandardFloatNonNull() { return CompletableFuture.completedFuture(Float.MIN_VALUE); }
+        public CompletionStage<String> futureStandardIdNullable() { return CompletableFuture.completedFuture("id"); }
+        public CompletionStage<String> futureStandardIdNonNull() { return CompletableFuture.completedFuture("id"); }
+        public CompletionStage<Long> futureLongNullable() { return CompletableFuture.completedFuture(Long.MIN_VALUE); }
+        public CompletionStage<Long> futureLongNonNull() { return CompletableFuture.completedFuture(Long.MIN_VALUE); }
+        public CompletionStage<Short> futureShortNullable() { return CompletableFuture.completedFuture(Short.MIN_VALUE); }
+        public CompletionStage<Short> futureShortNonNull() { return CompletableFuture.completedFuture(Short.MIN_VALUE); }
+        public CompletionStage<BigDecimal> futureBigDecimalNullable() { return CompletableFuture.completedFuture(BigDecimal.ZERO); }
+        public CompletionStage<BigDecimal> futureBigDecimalNonNull() { return CompletableFuture.completedFuture(BigDecimal.ZERO); }
+        public CompletionStage<BigInteger> futureBigIntegerNullable() { return CompletableFuture.completedFuture(BigInteger.ONE); }
+        public CompletionStage<BigInteger> futureBigIntegerNonNull() { return CompletableFuture.completedFuture(BigInteger.ONE); }
+
+        public IntrospectedPayload introspectedPayload() {
+            return new IntrospectedPayload("test");
         }
 
         public DataFetcherResult<Greeting> result() {

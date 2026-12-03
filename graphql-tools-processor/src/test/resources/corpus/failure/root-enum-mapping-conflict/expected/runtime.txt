@@ -1,0 +1,1 @@
+mapping-conflict Query.nextMonth schema.graphqls:7:3
