@@ -2,7 +2,7 @@
 :samples: {sourcedir}/test-suite-build/samples
 :tests: {repo}/test-suite-build/src/test/java/io/micronaut/graphql/tools/buildtools
 
-The Maven plugin `micronaut-graphql-tools-maven-plugin` has one goal, `graphql-tools:generate`. It reads the schema files of a directory, runs the code generator and writes the sources under `target/generated-sources/graphql-tools/<language>`, with `<language>` one of `java`, `kotlin` and `groovy`. It adds that directory to the compile source roots of the project, so the compiler of the language compiles it with the application. Each snippet below is a tagged part of a sample under `test-suite-build/samples`, and the sample is built by a test with the real `mvn` ({tests}/MavenPluginSampleContract.java[MavenPluginSampleContract]), so a documented snippet is one that has run.
+The Maven plugin `micronaut-graphql-tools-maven-plugin` provides `graphql-tools:generate` for source generation and `graphql-tools:verify` for post-compile schema binding (see <<compileTimePostCompile,post-compile verification>>). The generate goal reads the schema files of a directory, runs the code generator and writes the sources under `target/generated-sources/graphql-tools/<language>`, with `<language>` one of `java`, `kotlin` and `groovy`. It adds that directory to the compile source roots of the project, so the compiler of the language compiles it with the application. Each snippet below is a tagged part of a sample under `test-suite-build/samples`, and the sample is built by a test with the real `mvn` ({tests}/MavenPluginSampleContract.java[MavenPluginSampleContract]), so a documented snippet is one that has run.
 
 [[codegenMavenPluginSetup]]
 == Declare the execution
