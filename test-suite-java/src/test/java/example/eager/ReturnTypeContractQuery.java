@@ -27,6 +27,7 @@ import java.util.concurrent.CompletionStage;
 @Singleton
 @GraphQLRootResolver
 @Requires(env = ReturnTypeContractFactory.ENVIRONMENT)
+@Requires(property = ReturnTypeContractFactory.CASE_PROPERTY, notEquals = "iterable-domain")
 public class ReturnTypeContractQuery {
 
     public CompletionStage<List<Error>> listMismatch() {

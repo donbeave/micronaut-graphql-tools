@@ -41,13 +41,18 @@ public class ReturnTypeContractFactory {
     TypeDefinitionRegistry typeDefinitionRegistry(ResourceResolver resourceResolver, Environment environment) {
         String testCase = environment.getProperty(CASE_PROPERTY, String.class).orElseThrow();
         if (!testCase.equals("list-mismatch") && !testCase.equals("scalar-mismatch")
-                && !testCase.equals("scalar-match")) {
+                && !testCase.equals("scalar-match") && !testCase.equals("iterable-domain")) {
             throw new IllegalArgumentException("Unknown return type contract test case.");
         }
-        String listType = testCase.equals("list-mismatch") ? "Error!" : "[Error!]!";
-        String scalarType = testCase.equals("scalar-mismatch") ? "String!" : "Int!";
-        String extension = "extend type Query { listMismatch: " + listType + " scalarMismatch: " + scalarType
-                + " scalarMatch: Int! }";
+        String extension;
+        if (testCase.equals("iterable-domain")) {
+            extension = "type IterableBag { size: Int! } extend type Query { iterableDomain: IterableBag! }";
+        } else {
+            String listType = testCase.equals("list-mismatch") ? "Error!" : "[Error!]!";
+            String scalarType = testCase.equals("scalar-mismatch") ? "String!" : "Int!";
+            extension = "extend type Query { listMismatch: " + listType + " scalarMismatch: " + scalarType
+                    + " scalarMatch: Int! }";
+        }
 
         SchemaParser parser = new SchemaParser();
         TypeDefinitionRegistry registry = new TypeDefinitionRegistry();

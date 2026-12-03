@@ -109,7 +109,7 @@ final class TypeBinder {
         Class<?> returnClass = argument.getType();
 
         if (graphQlType instanceof ListType listType) {
-            if (!isIterableOrIterator(returnClass)) {
+            if (!(Iterable.class.isAssignableFrom(returnClass) || Iterator.class.isAssignableFrom(returnClass))) {
                 throw IncorrectClassMappingException.forField(
                         IncorrectClassMappingException.MappingType.DETECT_TYPE,
                         IncorrectClassMappingException.MappingType.ITERABLE,
@@ -138,7 +138,8 @@ final class TypeBinder {
         } else {
             TypeDefinition<?> typeDefinition = s.typeDefinitionRegistry.getType(typeName.getName()).get();
 
-            if (requiresSingleValue(typeDefinition) && isIterableOrIterator(returnClass)) {
+            // a JDK collection is never a domain object: a list returned by a single-valued field is a wrapping mismatch
+            if (!(typeDefinition instanceof ScalarTypeDefinition) && isJdkIterable(returnClass)) {
                 throw IncorrectClassMappingException.forField(mappingContext, returnClass, null);
             }
 
@@ -168,15 +169,9 @@ final class TypeBinder {
         return verdict;
     }
 
-    private static boolean requiresSingleValue(TypeDefinition<?> typeDefinition) {
-        return typeDefinition instanceof EnumTypeDefinition
-                || typeDefinition instanceof ObjectTypeDefinition
-                || typeDefinition instanceof InterfaceTypeDefinition
-                || typeDefinition instanceof UnionTypeDefinition;
-    }
-
-    private static boolean isIterableOrIterator(Class<?> type) {
-        return Iterable.class.isAssignableFrom(type) || Iterator.class.isAssignableFrom(type);
+    private static boolean isJdkIterable(Class<?> type) {
+        return (Iterable.class.isAssignableFrom(type) || Iterator.class.isAssignableFrom(type))
+                && type.getName().startsWith("java.");
     }
 
     void processEnumTypeDefinition(EnumTypeDefinition enumTypeDefinition, Class<?> targetClass, boolean input,

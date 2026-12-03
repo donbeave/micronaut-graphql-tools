@@ -88,6 +88,15 @@ class EagerBindingTest {
     }
 
     @Test
+    void aDomainObjectThatIsIterableStillBindsToASingleValuedField() {
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class,
+                contractPort("iterable-domain"), ReturnTypeContractFactory.ENVIRONMENT)) {
+            assertNotNull(server.getApplicationContext().getBean(GraphQLSchema.class).getQueryType()
+                    .getFieldDefinition("iterableDomain"));
+        }
+    }
+
+    @Test
     void withEagerInitOffTheBrokenServerStartsAndTheBindingFailsOnFirstUse() {
         Map<String, Object> lazy = Map.of("micronaut.server.port", -1, "micronaut.graphql.tools.eager-init", false);
         try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, lazy,
