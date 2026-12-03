@@ -77,13 +77,19 @@ final class JavaEmitter implements Emitter {
     private static final String JSPECIFY = "org.jspecify.annotations";
 
     private final boolean groovy;
+    private final JavaLangCollisions collisions;
 
     JavaEmitter() {
-        this(false);
+        this(false, null);
     }
 
     JavaEmitter(boolean groovy) {
+        this(groovy, null);
+    }
+
+    JavaEmitter(boolean groovy, JavaLangCollisions collisions) {
         this.groovy = groovy;
+        this.collisions = collisions;
     }
 
     @Override
@@ -94,7 +100,7 @@ final class JavaEmitter implements Emitter {
     @Override
     public List<GeneratedFile> emit(Ir ir, Options options) {
         if (options.mode() == Mode.CLIENT) {
-            return new ClientEmitter().emit(ir, options);
+            return new ClientEmitter().emit(ir, options, collisions);
         }
         List<GeneratedFile> files = new ArrayList<>();
         TreeSet<String> packages = new TreeSet<>();
@@ -167,7 +173,7 @@ final class JavaEmitter implements Emitter {
         if (groovy) {
             spec.addAnnotation(COMPILE_STATIC);
         }
-        return write(packageName, spec);
+        return write(packageName, spec, false, collisions);
     }
 
     private String enumFile(EnumType type, Options options) {
@@ -547,15 +553,28 @@ final class JavaEmitter implements Emitter {
     }
 
     static String write(String packageName, TypeSpec.Builder spec) {
-        return write(packageName, spec, false);
+        return write(packageName, spec, false, null);
     }
 
     static String write(String packageName, TypeSpec.Builder spec, boolean explicitJavaLangImports) {
-        return JavaFile.builder(packageName, spec.build())
+        return write(packageName, spec, explicitJavaLangImports, null);
+    }
+
+    static String write(String packageName, TypeSpec.Builder spec, boolean explicitJavaLangImports, JavaLangCollisions collisions) {
+        TypeSpec type = spec.build();
+        JavaFile file = JavaFile.builder(packageName, type)
                 .indent("    ")
                 .skipJavaLangImports(!explicitJavaLangImports)
-                .build()
-                .toString();
+                .build();
+        String source = file.toString();
+        if (collisions != null) {
+            // an explicit java.lang import wins over a same-package type, so the emitted reference is not shadowed
+            collisions.noteGenerated(packageName, type.name);
+        }
+        if (collisions != null && !explicitJavaLangImports) {
+            collisions.inspect(packageName, type.name, file, source);
+        }
+        return source;
     }
 
     static void generated(TypeSpec.Builder spec, Options options) {

@@ -83,7 +83,7 @@ public record Diagnostic(Severity severity, String code, String message, String 
      */
     public static final String OBJECT_METHOD_NAME = "object-method-name";
 
-    /** The code of two schema elements, or an element and a generated helper class, that generate the same class name. */
+    /** The code of two schema elements, or an element and a generated helper or Java platform class, that generate the same class name. */
     public static final String NAME_COLLISION = "name-collision";
 
     /**
