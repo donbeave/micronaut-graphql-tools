@@ -39,6 +39,24 @@ public final class FragmentReads {
     }
 
     /**
+     * Gives a read of a record its scope: the one that a spread of the same object started, or a new one for the object.
+     *
+     * @param node the JSON object that is read
+     * @param body the read, which gets the scope of the object
+     * @param <T>  the record
+     * @return the record
+     * @throws IOException if the object cannot be read
+     */
+    public static <T> T once(Object node, Body<T> body) throws IOException {
+        Scope scope = SPREAD.get();
+        SPREAD.remove();
+        if (scope == null || !(scope.node == node || scope.node.equals(node))) {
+            scope = new Scope(node);
+        }
+        return body.read(scope);
+    }
+
+    /**
      * One read of a record from an object.
      *
      * @param <T> the record
@@ -122,23 +140,5 @@ public final class FragmentReads {
          * @throws IOException if the object cannot be read
          */
         T read(Scope scope) throws IOException;
-    }
-
-    /**
-     * Gives a read of a record its scope: the one that a spread of the same object started, or a new one for the object.
-     *
-     * @param node the JSON object that is read
-     * @param body the read, which gets the scope of the object
-     * @param <T>  the record
-     * @return the record
-     * @throws IOException if the object cannot be read
-     */
-    public static <T> T once(Object node, Body<T> body) throws IOException {
-        Scope scope = SPREAD.get();
-        SPREAD.remove();
-        if (scope == null || !(scope.node == node || scope.node.equals(node))) {
-            scope = new Scope(node);
-        }
-        return body.read(scope);
     }
 }

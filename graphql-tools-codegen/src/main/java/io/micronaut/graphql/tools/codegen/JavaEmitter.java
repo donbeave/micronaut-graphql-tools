@@ -172,7 +172,7 @@ final class JavaEmitter implements Emitter {
         if (groovy) {
             spec.addAnnotation(COMPILE_STATIC);
         }
-        return write(packageName, spec, collisions);
+        return write(packageName, spec, false, collisions);
     }
 
     private String enumFile(EnumType type, Options options) {
@@ -388,9 +388,9 @@ final class JavaEmitter implements Emitter {
                 : (contract.source() == null ? "the root type " : "the type ") + names.sdlName());
         generated(spec, options);
         options.contractAnnotations().forEach(text -> spec.addAnnotation(annotation(AnnotationTemplate.parse(text), options)));
-        TypeName source = contract.source() == null ? null : ClassName.bestGuess(contract.source());
-        spec.addSuperinterface(source == null ? ClassName.bestGuess(contract.marker())
-                : ParameterizedTypeName.get(ClassName.bestGuess(contract.marker()), source));
+        TypeName source = contract.source() == null ? null : JavaTypes.className(contract.source());
+        spec.addSuperinterface(source == null ? JavaTypes.className(contract.marker())
+                : ParameterizedTypeName.get(JavaTypes.className(contract.marker()), source));
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
         for (ContractMethod method : contract.methods()) {
             boolean generic = method.wrapper().shape() == Wrapper.Shape.GENERIC;
@@ -398,7 +398,7 @@ final class JavaEmitter implements Emitter {
             boolean wrapped = generic || method.result() != ResultShape.NONE || method.optional();
             TypeName returned;
             if (generic) {
-                returned = ParameterizedTypeName.get(ClassName.bestGuess(method.wrapper().className()),
+                returned = ParameterizedTypeName.get(JavaTypes.className(method.wrapper().className()),
                         subscription ? types.wrapped(method.returns()) : types.returned(method));
             } else {
                 returned = wrapped ? types.returned(method) : types.component(method.returns(), false);
@@ -444,7 +444,7 @@ final class JavaEmitter implements Emitter {
 
     private static AnnotationSpec annotation(AnnotationTemplate template, Options options) {
         boolean groovy = options.language() == Language.GROOVY;
-        AnnotationSpec.Builder builder = AnnotationSpec.builder(ClassName.bestGuess(template.getClassName()));
+        AnnotationSpec.Builder builder = AnnotationSpec.builder(JavaTypes.className(template.getClassName()));
         template.getMembers().forEach(member -> builder.addMember(member.name(), "$L",
                 groovy ? GroovyAnnotationValue.of(member.value()) : member.value()));
         return builder.build();
@@ -512,14 +512,18 @@ final class JavaEmitter implements Emitter {
     }
 
     static String write(String packageName, TypeSpec.Builder spec) {
-        return write(packageName, spec, null);
+        return write(packageName, spec, false, null);
     }
 
-    static String write(String packageName, TypeSpec.Builder spec, JavaLangCollisions collisions) {
+    static String write(String packageName, TypeSpec.Builder spec, boolean explicitJavaLangImports) {
+        return write(packageName, spec, explicitJavaLangImports, null);
+    }
+
+    static String write(String packageName, TypeSpec.Builder spec, boolean explicitJavaLangImports, JavaLangCollisions collisions) {
         TypeSpec type = spec.build();
         JavaFile file = JavaFile.builder(packageName, type)
                 .indent("    ")
-                .skipJavaLangImports(true)
+                .skipJavaLangImports(!explicitJavaLangImports)
                 .build();
         String source = file.toString();
         if (collisions != null) {
@@ -530,7 +534,7 @@ final class JavaEmitter implements Emitter {
 
     static void generated(TypeSpec.Builder spec, Options options) {
         if (!options.generatedAnnotation().isEmpty()) {
-            spec.addAnnotation(AnnotationSpec.builder(ClassName.bestGuess(options.generatedAnnotation()))
+            spec.addAnnotation(AnnotationSpec.builder(JavaTypes.className(options.generatedAnnotation()))
                     .addMember("value", "$S", GENERATOR).build());
         }
     }
