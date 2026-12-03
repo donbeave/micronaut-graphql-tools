@@ -5,9 +5,11 @@ Gradle project `:micronaut-graphql-tools-gradle-plugin`, folder `graphql-tools-g
 
 ## Purpose
 
-The Gradle plugin of the code generator: a thin adapter that maps the `graphqlTools { codegen { } }` extension onto the
-options of `micronaut-graphql-tools-codegen`, runs the generator in an isolated worker, and passes the schema directories to
-the compile-time processor. It has no compile dependency on the Micronaut Gradle plugin, so it works in a project that does not apply it.
+The Gradle plugin for GraphQL code generation and bound-schema export. It maps the `graphqlTools { codegen { } }` extension onto
+the options of `micronaut-graphql-tools-codegen`, runs the generator in an isolated worker, and passes the schema directories to
+the compile-time processor. The `exportGraphQLSchema` task starts the application on its runtime class path and
+writes the bound schema as SDL and introspection JSON. It has no compile dependency on the Micronaut Gradle plugin, so it works
+in a project that does not apply it.
 
 ```kotlin
 plugins {
@@ -28,6 +30,14 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
 ## Responsibility
 
 - `GraphQLToolsPlugin`: adds the extension, the configurations, one task per spec and the source set wiring.
+  Generated source roots are attached after ordinary `afterEvaluate` actions so that the path guard can capture user roots first.
+  Configuration that needs the destination can read the spec's or generation task's `outputDirectory`. A further callback registered
+  inside an `afterEvaluate` action can run after that capture.
+- `validateGraphQLPaths` and `validate<Spec>GraphQLPaths`: no-output prerequisites that reject overlap in either direction with user
+  roots from any source set, schema and operation directories, and other outputs before Gradle handles generation outputs.
+- `SchemaExportWiring`: registers `exportGraphQLSchema` when the Java plugin is applied. It runs after the main classes are built
+  with the project Java toolchain and the application's runtime class path. It clears previous export files before starting and writes
+  `build/graphql-schema/schema.graphqls` and `build/graphql-schema/introspection.json` only after the bound schema is rendered.
 - `GraphQLToolsExtension`: `graphqlTools { }` with `addRuntimeDependency`, `schemaDirs` and the named specs.
   `codegen { }` creates and configures the spec `main`, which does not exist until a build calls it; `codegen("client") { }` creates or configures another spec, which has its own task
   `generateClientGraphQL` and its own output directory. The task of `main` is `generateGraphQL`.
@@ -44,9 +54,8 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
   `schemaDirs` (default `graphqlTools.schemaDirs`, which defaults to `src/main/resources/graphql`; a directory that is set with `from`, `setFrom` or assignment replaces the default, and the extension and the spec have no convention on the collection), `client { operations { dirs } }` (client mode: the
   directories of the operation documents, which may be outside the project; empty means `schemaDirs`; the property is no option), `outputDirectory`
   (default `build/generated/sources/graphqlTools/<name>`), `resourcesDirectory`, `enabled` (default `true`; a disabled spec skips its task and
-  adds no source directory, resource and dependency, for switching a spec off, not for an unused `main`, which is not there) and
-  `publishTypeMappings` (default `true`; `false` keeps the mappings file out of the resources; when two enabled specs publish it the build fails
-  with their names).
+  adds no source directory or dependency, for switching a spec off, not for an unused `main`, which is not there) and
+  `publishTypeMappings` (default `true`; `false` keeps this spec's type mappings file and codegen version stamp out of the module resources).
 - Client mode: the task has `operationDirectories` as a second input (relative path sensitivity, empty directories ignored; empty in server mode,
   so a server spec has the inputs it had) and the worker gives them to the generator with `withOperationDirectories`, labelled by the path relative to the
   project directory (a diagnostic of two operations of one name shows `src/main/graphql/Books.graphql` and `../shared-operations/Books.graphql`).
@@ -71,11 +80,12 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
   `META-INF/micronaut-graphql-tools/type-mappings.properties` from each of them below `typeMappings`, so a type that a dependency
   maps needs no `typeMappings` entry. With `typeMappingsFromDependencies = false` the classpath is empty, so the dependencies are
   neither read nor an input of the task.
-- The version stamp `META-INF/micronaut-graphql-tools/codegen.properties` is written with it (the generator returns both as resources), and follows `publishTypeMappings`.
-- The mappings file of the module is written to `resourcesDirectory` (default `build/generated/resources/graphqlTools/<name>`, a
-  second `@OutputDirectory`, recreated on every run), which the plugin adds to the resources of the main source set, so
-  `processResources` puts it in the jar. It exists only when the module generates or maps a type. Two specs of one project write
-  the same path, so the plugin fails the build with their names when two enabled specs publish it, and `publishTypeMappings = false` on all but one fixes it.
+- The generator also returns the version stamp `META-INF/micronaut-graphql-tools/codegen.properties` as a resource, and it follows `publishTypeMappings`.
+- Each spec writes its generated resources to `resourcesDirectory` (default `build/generated/resources/graphqlTools/<name>`, a
+  second `@OutputDirectory`, recreated on every run). `mergeGraphQLResources` combines the resources of all enabled specs whose
+  `publishTypeMappings` is `true` into one module resource directory, so `processResources` puts one type mappings file and one codegen
+  version stamp in the jar. The mappings file exists only when at least one spec generates or maps a type. Identical mappings for one
+  type are coalesced; different mappings fail with both spec names.
 - Micronaut's processors run on the generated Java through the processor of the project's language: `annotationProcessor("io.micronaut:micronaut-inject-java")`
   (Java), `ksp("io.micronaut:micronaut-inject-kotlin")` or `kapt("io.micronaut:micronaut-inject-java")` (Kotlin; both read the generated
   Java, so `annotationProcessor` next to them writes each introspection twice), and `compileOnly("io.micronaut:micronaut-inject-groovy")`
@@ -105,6 +115,8 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
 
 - `src/test`: Spock unit tests (`./gradlew :micronaut-graphql-tools-gradle-plugin:test`, part of `check`): option parity with the
   `Options` record, the string form, the default version, the configurations and the language inference.
+- `test-suite-build/samples/schema-export-gradle`: a Java application that runs `exportGraphQLSchema` and verifies that both files
+  include the schema customizer's change (`GradleSchemaExportSampleTest` in `test-suite-build`).
 - `src/functionalTest`: Gradle TestKit scenarios on the lowest supported Gradle (8.14) and the current one
   (`./gradlew :micronaut-graphql-tools-gradle-plugin:functionalTest`; it publishes the generator to `build/repo` and needs the
   network; the CI job `build tools` runs it, `check` does not). They cover the Kotlin and Groovy DSL, the generator being absent

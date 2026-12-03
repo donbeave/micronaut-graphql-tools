@@ -18,7 +18,6 @@ graphqlTools {
         mode = Mode.CLIENT
         packageName = "example.inventory"
         schemaDirs.from("src/main/graphql/client/inventory")   // the operations are in the schema directory
-        publishTypeMappings = false
     }
     codegen("reports") {
         mode = Mode.CLIENT
@@ -29,7 +28,7 @@ graphqlTools {
                 dirs.from("src/main/graphql/client/reports")
             }
         }
-        publishTypeMappings = false
+        publishTypeMappings = false // the shared schema generates different classes in example.reports
     }
 }
 // end::units[]

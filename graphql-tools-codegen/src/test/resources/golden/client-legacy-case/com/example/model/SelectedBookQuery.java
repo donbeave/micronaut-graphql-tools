@@ -9,6 +9,7 @@ import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.OperationType;
+import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -235,8 +236,12 @@ public final class SelectedBookQuery implements OperationDescriptor<SelectedBook
             @Override
             public Book deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Book> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, scope -> read(node, scope));
+            }
+
+            private Book read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                BookDetails fragment0 = mapper.readValueFromTree(node, Argument.of(BookDetails.class));
+                BookDetails fragment0 = scope.spread(BookDetails.class, () -> mapper.readValueFromTree(node, Argument.of(BookDetails.class)));
                 return new Book(wire.__typename(), wire.title(), wire.genre(), new Fragments(fragment0));
             }
         }

@@ -446,6 +446,17 @@ type Book {
         applicationContext.getBean(BindingManifest).lines.size() == 36
     }
 
+    void "with a blank manifest path the manifest is recorded and nothing is written"() {
+        when:
+        startContext(SCHEMA, SPEC_NAME, CONFIG + [
+                'micronaut.graphql.tools.manifest.enabled': true,
+                'micronaut.graphql.tools.manifest.path'   : ''
+        ])
+
+        then:
+        applicationContext.getBean(BindingManifest).lines.size() == 36
+    }
+
     void "without manifest.enabled the manifest is not recorded, whatever the path"() {
         when:
         startContext(SCHEMA, SPEC_NAME, CONFIG + ['micronaut.graphql.tools.manifest.enabled': false,

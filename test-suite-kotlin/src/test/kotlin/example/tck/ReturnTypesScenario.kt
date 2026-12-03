@@ -26,6 +26,7 @@ import io.micronaut.context.annotation.Requires
 import io.micronaut.core.async.annotation.SingleResult
 import io.micronaut.core.async.publisher.CompletableFuturePublisher
 import io.micronaut.core.async.publisher.Publishers
+import io.micronaut.core.annotation.Introspected
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
@@ -38,12 +39,22 @@ import io.reactivex.rxjava3.core.Single as Rx3Single
 import org.reactivestreams.Publisher
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
+import java.util.LinkedHashSet
+import java.util.LinkedList
 import java.util.Optional
 import java.util.OptionalDouble
 import java.util.OptionalInt
 import java.util.OptionalLong
+import java.util.Queue
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
+import java.math.BigDecimal
+import java.math.BigInteger
+import java.lang.Boolean as BoxedBoolean
+import java.lang.Float as BoxedFloat
+import java.lang.Integer as BoxedInteger
+import java.lang.Long as BoxedLong
+import java.lang.Short as BoxedShort
 
 // The fixtures of the TCK scenario `return-types`.
 
@@ -71,12 +82,82 @@ class Scalars {
     val big: Double? get() = null
 }
 
+@Introspected
+class IntrospectedPayload(val username: String?)
+
 @Singleton
 @GraphQLRootResolver
 @Requires(property = "tck.scenario", value = "return-types")
 class ReturnTypesQueries {
 
+    fun standardString(): String = "test"
+    fun standardStringNonNull(): String = "test"
+    fun standardBooleanPrimitive(): Boolean = true
+    fun standardBooleanBoxed(): Boolean? = false
+    fun standardBooleanPrimitiveNullable(): Boolean = true
+    fun standardBooleanBoxedNonNull(): BoxedBoolean = BoxedBoolean::class.java.cast(false)
+    fun standardIntPrimitive(): Int = Int.MAX_VALUE
+    fun standardIntBoxed(): Int? = Int.MIN_VALUE
+    fun standardIntPrimitiveNullable(): Int = Int.MAX_VALUE
+    fun standardIntBoxedNonNull(): BoxedInteger = BoxedInteger::class.java.cast(Int.MIN_VALUE)
+    fun standardFloatPrimitive(): Float = Float.MAX_VALUE
+    fun standardFloatBoxed(): Float? = Float.MIN_VALUE
+    fun standardFloatPrimitiveNullable(): Float = Float.MAX_VALUE
+    fun standardFloatBoxedNonNull(): BoxedFloat = BoxedFloat::class.java.cast(Float.MIN_VALUE)
+    fun standardId(): String? = "id"
+    fun standardIdNonNull(): String = "id"
+
+    fun testLong1Nullable(): Long = Long.MAX_VALUE
+    fun testLong2Nullable(): Long? = Long.MIN_VALUE
+    fun testShort1Nullable(): Short = Short.MAX_VALUE
+    fun testShort2Nullable(): Short? = Short.MIN_VALUE
+    fun testBigDecimalNullable(): BigDecimal = BigDecimal.ZERO
+    fun testBigIntegerNullable(): BigInteger = BigInteger.ONE
+
+    fun testLong1NonNull(): Long = Long.MAX_VALUE
+    fun testLong2NonNull(): BoxedLong = BoxedLong::class.java.cast(Long.MIN_VALUE)
+    fun testShort1NonNull(): Short = Short.MAX_VALUE
+    fun testShort2NonNull(): BoxedShort = BoxedShort::class.java.cast(Short.MIN_VALUE)
+    fun testBigDecimalNonNull(): BigDecimal = BigDecimal.ZERO
+    fun testBigIntegerNonNull(): BigInteger = BigInteger.ONE
+
+    fun testStringNullable(): List<String> = listOf("test1", "test2")
+    fun testBooleanNullable(): List<Boolean> = listOf(false, true)
+    fun testIntNullable(): List<Int> = listOf(Int.MIN_VALUE, Int.MAX_VALUE)
+    fun testFloatNullable(): List<Float> = listOf(Float.MIN_VALUE, Float.MAX_VALUE)
+    fun testIdNullable(): List<String> = listOf("id1", "id2")
+
+    fun testStringNonNullElements(): List<String> = listOf("test1", "test2")
+    fun testBooleanNonNullElements(): List<Boolean> = listOf(false, true)
+    fun testIntNonNullElements(): List<Int> = listOf(Int.MIN_VALUE, Int.MAX_VALUE)
+    fun testFloatNonNullElements(): List<Float> = listOf(Float.MIN_VALUE, Float.MAX_VALUE)
+    fun testIdNonNullElements(): List<String> = listOf("id1", "id2")
+
+    fun testStringNonNullList(): List<String> = listOf("test1", "test2")
+    fun testBooleanNonNullList(): List<Boolean> = listOf(false, true)
+    fun testIntNonNullList(): List<Int> = listOf(Int.MIN_VALUE, Int.MAX_VALUE)
+    fun testFloatNonNullList(): List<Float> = listOf(Float.MIN_VALUE, Float.MAX_VALUE)
+    fun testIdNonNullList(): List<String> = listOf("id1", "id2")
+
+    fun testStringNonNullListAndElements(): List<String> = listOf("test1", "test2")
+    fun testBooleanNonNullListAndElements(): List<Boolean> = listOf(false, true)
+    fun testIntNonNullListAndElements(): List<Int> = listOf(Int.MIN_VALUE, Int.MAX_VALUE)
+    fun testFloatNonNullListAndElements(): List<Float> = listOf(Float.MIN_VALUE, Float.MAX_VALUE)
+    fun testIdNonNullListAndElements(): List<String> = listOf("id1", "id2")
+
+    fun testList(): List<String> = listOf("test1", "test2")
+
+    fun testSet(): Set<String> = LinkedHashSet(listOf("test1", "test2"))
+
+    fun testQueue(): Queue<String> = LinkedList(listOf("test1", "test2"))
+
+    fun testIterable(): Iterable<String> = listOf("test1", "test2")
+
+    fun testIterator(): Iterator<String> = listOf("test1", "test2").iterator()
+
     fun plain(): Greeting = Greeting("hello")
+
+    fun plainAgain(): Greeting = Greeting("goodbye")
 
     fun present(): Optional<Greeting> = Optional.of(Greeting("present"))
 
@@ -189,6 +270,26 @@ class ReturnTypesQueries {
 
     @SingleResult
     fun singleResultFailing(): Flux<String> = Flux.error(IllegalStateException("single publisher failed"))
+
+    fun futureStandardStringNullable(): CompletionStage<String?> = CompletableFuture.completedFuture("test")
+    fun futureStandardStringNonNull(): CompletionStage<String> = CompletableFuture.completedFuture("test")
+    fun futureStandardBooleanNullable(): CompletionStage<Boolean?> = CompletableFuture.completedFuture(false)
+    fun futureStandardBooleanNonNull(): CompletionStage<Boolean> = CompletableFuture.completedFuture(false)
+    fun futureStandardIntNullable(): CompletionStage<Int?> = CompletableFuture.completedFuture(Int.MIN_VALUE)
+    fun futureStandardIntNonNull(): CompletionStage<Int> = CompletableFuture.completedFuture(Int.MIN_VALUE)
+    fun futureStandardFloatNullable(): CompletionStage<Float?> = CompletableFuture.completedFuture(Float.MIN_VALUE)
+    fun futureStandardFloatNonNull(): CompletionStage<Float> = CompletableFuture.completedFuture(Float.MIN_VALUE)
+    fun futureStandardIdNullable(): CompletionStage<String?> = CompletableFuture.completedFuture("id")
+    fun futureStandardIdNonNull(): CompletionStage<String> = CompletableFuture.completedFuture("id")
+    fun futureLongNullable(): CompletionStage<Long?> = CompletableFuture.completedFuture(Long.MIN_VALUE)
+    fun futureLongNonNull(): CompletionStage<Long> = CompletableFuture.completedFuture(Long.MIN_VALUE)
+    fun futureShortNullable(): CompletionStage<Short?> = CompletableFuture.completedFuture(Short.MIN_VALUE)
+    fun futureShortNonNull(): CompletionStage<Short> = CompletableFuture.completedFuture(Short.MIN_VALUE)
+    fun futureBigDecimalNullable(): CompletionStage<BigDecimal?> = CompletableFuture.completedFuture(BigDecimal.ZERO)
+    fun futureBigDecimalNonNull(): CompletionStage<BigDecimal> = CompletableFuture.completedFuture(BigDecimal.ZERO)
+    fun futureBigIntegerNullable(): CompletionStage<BigInteger?> = CompletableFuture.completedFuture(BigInteger.ONE)
+    fun futureBigIntegerNonNull(): CompletionStage<BigInteger> = CompletableFuture.completedFuture(BigInteger.ONE)
+    fun introspectedPayload(): IntrospectedPayload? = IntrospectedPayload("test")
 }
 
 @Singleton

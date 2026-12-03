@@ -109,9 +109,27 @@ include::{samples}/groovy-maven/pom.xml[tags=processor;!client-dirs;!client-chec
 include::{samples}/groovy-maven/pom.xml[tags=schema-dirs;!client-dirs;!client-checks]
 ----
 
+[[compileTimePostCompile]]
+== Verify the whole application after compilation
+
+The visitor sees one resolver class at a time. To run the startup binder over the complete application before packaging, apply the Gradle plugin `io.micronaut.graphql.tools` and invoke `./gradlew verifyGraphQL`, or bind `graphql-tools:verify` in the Maven plugin execution. The Gradle task depends on `classes`; Maven runs the goal at `process-classes`. Both use the main runtime class path and the application's normal runtime configuration in a child JVM. Java, Kotlin and Groovy output is present before verification starts.
+
+The verifier runs the same schema loading, bean selection, customizers, directives and severity checks as startup. It writes the binding manifest after a successful bind, including warning lines, and a fail-severity finding fails the build with the startup code and message. The default files are `build/reports/graphql-tools/binding.manifest` for Gradle and `target/reports/graphql-tools/binding.manifest` for Maven. The check enables manifest recording for its own run; it does not change the settings of the packaged application. On Maven, `micronaut.graphql.tools.verify.manifest-file` sets another output path, `micronaut.graphql.tools.verify.java-executable` selects the verifier JVM directly (a relative path is resolved from the project base directory; for example, use this when the compiler plugin has its own `<jdkToolchain>`), and `micronaut.graphql.tools.verify.skip=true` skips the goal. Without an executable override, Maven uses the active build-context JDK toolchain or falls back to its own JVM.
+
+If the application provides its own unqualified or primary `GraphQLSchema`, the library does not bind that schema. The task starts the application with its normal GraphQL bean and reports that verification was skipped; it does not write a binding manifest.
+
+Use this check for findings that depend on the complete bean set, schema extensions, runtime customizers or application configuration. Keep the compile-time visitor for faster per-class feedback. The goal is opt-in: Gradle does not attach `verifyGraphQL` to `check`, and Maven executes `verify` when it is listed in an execution.
+
+The Maven sample uses the goal with generated resolver contracts; the snippet is built in the build-tools tests:
+
+[source,xml]
+----
+include::{samples}/codegen-application-maven/pom.xml[tags=plugin]
+----
+
 === Switch the checks off
 
-`micronaut.graphql.tools.processor.checks=false` compiles without the checks and prints one note. The startup still runs every check, so the switch only moves a finding from the build to the first start. Each sample passes it from a build property (`-PgraphqlChecks=false` for Gradle, `-Dgraphql.checks=false` for Maven), for example for Gradle with Java:
+`micronaut.graphql.tools.processor.checks=false` compiles without the checks and prints one note. Startup and the optional post-compile verifier still run every runtime check, so the switch only moves a finding from the compiler to one of those runs. Each sample passes it from a build property (`-PgraphqlChecks=false` for Gradle, `-Dgraphql.checks=false` for Maven), for example for Gradle with Java:
 
 [source,kotlin]
 ----

@@ -94,8 +94,14 @@ final class CorpusStartup {
     /**
      * @param introspect also run the introspection query and report it, normalized (every list of named elements sorted by name), as
      *                   {@code responses}: what the drift mutation runner compares between a schema and its equivalent
+     * @param executionQuery run this query after startup and report its specification result, or {@code null}
      */
     static Map<String, Object> start(Map<String, String> config, List<String> environments, List<String> schemaLocations, boolean introspect) {
+        return start(config, environments, schemaLocations, introspect, null)
+    }
+
+    static Map<String, Object> start(Map<String, String> config, List<String> environments, List<String> schemaLocations,
+                                     boolean introspect, String executionQuery) {
         Map<String, Object> properties = properties(config, schemaLocations)
         Map<String, Object> result = new LinkedHashMap<>()
         List<List<String>> findings = []
@@ -107,6 +113,9 @@ final class CorpusStartup {
             GraphQL graphQl = context.getBean(GraphQL)
             if (introspect) {
                 result.put('responses', normalize(graphQl.execute(INTROSPECTION).toSpecification()).toString())
+            }
+            if (executionQuery != null) {
+                result.put('execution', graphQl.execute(executionQuery).toSpecification())
             }
             // the manifest bean cannot be read when the case turns recording off: a bound startup then has no manifest
             if (String.valueOf(properties.get('micronaut.graphql.tools.manifest.enabled')) == 'true') {

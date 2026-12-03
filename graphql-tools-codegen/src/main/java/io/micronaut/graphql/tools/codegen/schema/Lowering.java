@@ -34,7 +34,9 @@ import io.micronaut.graphql.tools.codegen.Diagnostic;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType.Kind;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType;
 import io.micronaut.graphql.tools.codegen.InputOmission;
+import io.micronaut.graphql.tools.codegen.Language;
 import io.micronaut.graphql.tools.codegen.Mode;
+import io.micronaut.graphql.tools.codegen.ModelStyle;
 import io.micronaut.graphql.tools.codegen.NameConstants;
 import io.micronaut.graphql.tools.codegen.Options;
 import io.micronaut.graphql.tools.codegen.Origin;
@@ -43,6 +45,7 @@ import io.micronaut.graphql.tools.codegen.TypeContracts;
 import io.micronaut.graphql.tools.codegen.ScalarWireForm;
 import io.micronaut.graphql.tools.codegen.UnmappedScalars;
 import io.micronaut.graphql.tools.codegen.SealedAbstractTypes;
+import io.micronaut.graphql.tools.codegen.internal.KotlinJvmTypes;
 import io.micronaut.graphql.tools.codegen.ir.AbstractType;
 import io.micronaut.graphql.tools.codegen.ir.Argument;
 import io.micronaut.graphql.tools.codegen.ir.ContractMethod;
@@ -89,7 +92,8 @@ final class Lowering {
     static final String NAMES_SUFFIX = "Names";
     static final String TYPE_CONSTANT = "TYPE";
 
-    private static final int MAX_INPUT_SLOTS = 254;
+    private static final int MAX_CONSTRUCTOR_SLOTS = 254;
+    private static final int MAX_KOTLIN_DEFAULT_METHOD_SLOTS = 255;
     private static final String OBJECT = "java.lang.Object";
 
     private static final Map<String, BuiltinScalar> BUILTIN = Map.of(
@@ -133,6 +137,7 @@ final class Lowering {
     private final Map<String, List<Field>> contracted = new HashMap<>();
 
     private final OperationDocuments.Parsed operations;
+    private Map<ClientLowering.FragmentModel, String> fragmentModelRenames = Map.of();
 
     private Lowering(Options options, MergedSchema schema, Map<String, String> inherited, OperationDocuments.Parsed operations,
                      List<Diagnostic> diagnostics) {
@@ -141,7 +146,7 @@ final class Lowering {
         this.inherited = inherited;
         this.schema = schema;
         this.diagnostics = diagnostics;
-        this.text = new NodeText(options.commentsAsDescriptions());
+        this.text = new NodeText(options.commentsAsDescriptions(), options.directiveAnnotations().containsKey(NodeText.DEPRECATED));
         this.selectedObjects = selectedObjects(options, schema);
     }
 
@@ -165,7 +170,17 @@ final class Lowering {
 
     static Ir lower(Options options, MergedSchema schema, Map<String, String> inherited, OperationDocuments.Parsed operations,
                     List<Diagnostic> diagnostics) {
-        return new Lowering(options, schema, inherited, operations, diagnostics).lower();
+        int firstDiagnostic = diagnostics.size();
+        Lowering first = new Lowering(options, schema, inherited, operations, diagnostics);
+        Ir ir = first.lower();
+        if (first.fragmentModelRenames.isEmpty()) {
+            return ir;
+        }
+        // Lower again with the final names so references and emitted types agree. Only the diagnostics from this pass are final.
+        diagnostics.subList(firstDiagnostic, diagnostics.size()).clear();
+        Lowering renamed = new Lowering(options, schema, inherited, operations, diagnostics);
+        renamed.fragmentModelRenames = first.fragmentModelRenames;
+        return renamed.lower();
     }
 
     private Ir lower() {
@@ -202,7 +217,8 @@ final class Lowering {
 
     // client mode: the operations, the result models that they select, and the enums, inputs and scalars that they reach
     private Ir client() {
-        ClientLowering.Result result = new ClientLowering(this, schema, diagnostics).lower(operations);
+        ClientLowering client = new ClientLowering(this, schema, diagnostics, fragmentModelRenames);
+        ClientLowering.Result result = client.lower(operations);
         List<ScalarType> scalars = new ArrayList<>();
         List<EnumType> enums = new ArrayList<>();
         List<InputType> inputs = new ArrayList<>();
@@ -218,6 +234,10 @@ final class Lowering {
                 }
             }
         }
+        if (options.generateInterface()) {
+            units.add(new Unit(options.packageName(), options.clientInterface(), "client interface", null));
+        }
+        fragmentModelRenames = client.fragmentModelRenames(units.stream().map(Unit::folded));
         collisions();
         checkOptionEntries();
         return new Ir(enums, inputs, result.models(), result.abstractTypes(), scalars, List.of(), List.of(), result.operations(),
@@ -644,17 +664,70 @@ final class Lowering {
     }
 
     private void checkWidth(MergedType type, List<InputField> fields) {
+        boolean kotlinDataClass = options.mode() == Mode.SERVER && options.language() == Language.KOTLIN && !fields.isEmpty();
         int slots = 0;
         for (InputField field : fields) {
-            boolean primitive = options.mode() == Mode.SERVER || field.presence() == Presence.REQUIRED;
-            slots += primitive && field.type() instanceof TypeRef.Builtin builtin && !builtin.nullable()
-                    && builtin.scalar() == BuiltinScalar.FLOAT ? 2 : 1;
+            if (kotlinDataClass) {
+                slots += field.omission() ? 1 : KotlinJvmTypes.positionSlots(field.type());
+            } else {
+                boolean primitive = options.mode() == Mode.SERVER || field.presence() == Presence.REQUIRED;
+                slots += primitive && field.type() instanceof TypeRef.Builtin builtin && !builtin.nullable()
+                        && builtin.scalar() == BuiltinScalar.FLOAT ? 2 : 1;
+            }
         }
-        if (slots > MAX_INPUT_SLOTS) {
-            error(Diagnostic.INPUT_TOO_WIDE, "The input type '" + type.name + "' (" + type.origin + ") has " + fields.size() + " fields that take "
-                    + slots + " parameter slots, and a constructor takes at most " + MAX_INPUT_SLOTS + " (a non-null Float takes two). Split the input type"
-                    + " into smaller ones, or map it to a hand-written class with the option typeMappings." + type.name + ".", type.origin);
+        int methodSlots = kotlinDataClass ? slots + defaultMaskCount(fields.size()) + 2 : slots;
+        int maximum = kotlinDataClass ? MAX_KOTLIN_DEFAULT_METHOD_SLOTS : MAX_CONSTRUCTOR_SLOTS;
+        if (methodSlots > maximum) {
+            String message = kotlinDataClass
+                    ? "The Kotlin input type '" + type.name + "' (" + type.origin + ") has " + fields.size()
+                            + " data-class fields and its generated copy$default method takes " + methodSlots
+                            + " JVM parameter slots, exceeding the limit of " + maximum
+                            + " (including default masks, receiver and marker parameters). Split the input type"
+                    : "The input type '" + type.name + "' (" + type.origin + ") has " + fields.size() + " fields that take "
+                            + slots + " parameter slots, and a constructor takes at most " + maximum
+                            + " (a non-null Float takes two). Split the input type";
+            error(Diagnostic.INPUT_TOO_WIDE, message + ", or map it to a hand-written class with the option typeMappings." + type.name + ".",
+                    type.origin);
         }
+    }
+
+    private void checkModelWidth(MergedType type, List<Field> fields) {
+        boolean groovy = options.language() == Language.GROOVY;
+        if (options.modelStyle() != ModelStyle.RECORD && !groovy) {
+            return;
+        }
+        boolean kotlin = options.language() == Language.KOTLIN;
+        int slots = 0;
+        int components = 0;
+        for (Field field : fields) {
+            if (field.arguments().isEmpty()) {
+                components++;
+                if (kotlin) {
+                    slots += KotlinJvmTypes.positionSlots(field.type());
+                } else {
+                    boolean primitive = primitive(field);
+                    slots += primitive && ((TypeRef.Builtin) field.type()).scalar() == BuiltinScalar.FLOAT ? 2 : 1;
+                }
+            }
+        }
+        int methodSlots = kotlin && components > 0 ? slots + defaultMaskCount(components) + 2 : slots;
+        int maximum = kotlin ? MAX_KOTLIN_DEFAULT_METHOD_SLOTS : MAX_CONSTRUCTOR_SLOTS;
+        if (methodSlots > maximum) {
+            String message = kotlin
+                    ? "The Kotlin object type '" + type.name + "' (" + type.origin + ") has " + components
+                            + " model components and its generated copy$default method takes " + methodSlots
+                            + " JVM parameter slots, exceeding the limit of " + maximum
+                            + " (including default masks, receiver and marker parameters)"
+                    : "The object type '" + type.name + "' (" + type.origin + ") has " + components
+                            + " model components that take " + slots + " JVM parameter slots, and its generated model constructor takes at most "
+                            + maximum + " (a primitive double takes two)";
+            error(Diagnostic.MODEL_TOO_WIDE, message + ". Split the type into smaller ones, or map it to a hand-written class"
+                    + " with the option typeMappings." + type.name + ".", type.origin);
+        }
+    }
+
+    private static int defaultMaskCount(int components) {
+        return (components + 31) / 32;
     }
 
     private void objectType(MergedType type, List<ModelType> models, List<AbstractType> abstractTypes) {
@@ -672,6 +745,7 @@ final class Lowering {
                     directives, type.origin));
         } else {
             register(type, "object type");
+            checkModelWidth(type, fields);
             models.add(new ModelType(generated, docs, fields, generatedNames(unionsOf.getOrDefault(type.name, List.of())), implemented,
                     directives, type.origin));
         }

@@ -77,15 +77,19 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of a resolver contract name, from {@code contractNameTemplate}, that is a root type name. */
     public static final String RESERVED_CONTRACT_NAME = "reserved-contract-name";
 
-    /** The code of a field name that a record component or a bean property cannot have because {@code java.lang.Object} has it. */
+    /**
+     * The code of a generated client method whose signature conflicts with {@code java.lang.Object}, or a field name that a record
+     * component or a bean property cannot have because {@code java.lang.Object} has it.
+     */
     public static final String OBJECT_METHOD_NAME = "object-method-name";
 
-    /** The code of two schema elements, or an element and a generated helper class, that generate the same class name. */
+    /** The code of two schema elements, or an element and a generated helper or Java platform class, that generate the same class name. */
     public static final String NAME_COLLISION = "name-collision";
 
     /**
-     * The code of two names of a client input type, variables type or result model that generate the same Java name, and, in the style
-     * {@code APOLLO_LEGACY}, of a request class that has the name of another generated type or of a schema type. An error.
+     * The code of two names of a client input type, variables type or result model that generate the same Java name, two operations that
+     * generate the same client-interface method name, and, in the style {@code APOLLO_LEGACY}, of a request class that has the name of
+     * another generated type or of a schema type. An error.
      */
     public static final String CLIENT_NAME_COLLISION = "client-name-collision";
 
@@ -118,6 +122,9 @@ public record Diagnostic(Severity severity, String code, String message, String 
 
     /** The code of an input type with more fields than the constructor of a record, a Kotlin data class or a Groovy class can take. An error. */
     public static final String INPUT_TOO_WIDE = "input-too-wide";
+
+    /** The code of an object type whose generated model constructor exceeds the JVM parameter-slot limit. An error. */
+    public static final String MODEL_TOO_WIDE = "model-too-wide";
 
     /** The code of a {@code typeMappings} entry {@code Type.field} for a field whose type is not a scalar. An error. */
     public static final String FIELD_MAPPING_NOT_SCALAR = "field-mapping-not-scalar";

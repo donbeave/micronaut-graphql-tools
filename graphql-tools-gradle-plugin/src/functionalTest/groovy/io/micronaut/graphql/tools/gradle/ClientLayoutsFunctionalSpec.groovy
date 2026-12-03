@@ -155,7 +155,7 @@ enum Unit {
     @Unroll
     def "separate generation units: one package, one task and one output directory for each client on Gradle #gradle"() {
         given:
-        separateUnits()
+        separateUnits('', 'publishTypeMappings = false')
 
         when:
         def result = build(gradle, 'generateCatalogGraphQL', 'generateInventoryGraphQL', 'generateReportsGraphQL')
@@ -200,29 +200,28 @@ enum Unit {
     }
 
     @Unroll
-    def "one unit publishes the type mappings file of the module, and a second one that publishes fails the build with the names on Gradle #gradle"() {
+    def "several units publish one merged type mappings file of the module on Gradle #gradle"() {
         given:
         separateUnits('', 'publishTypeMappings = false')
 
         when:
-        def clash = buildAndFail(gradle, 'processResources')
-
-        then:
-        clash.output.contains("The specs [catalog] and 'inventory' all publish a type mappings file")
-                || clash.output.contains("The specs [inventory] and 'catalog' all publish a type mappings file")
-        clash.output.contains('publishTypeMappings = false')
-
-        when:
-        separateUnits()
         def result = build(gradle, 'processResources', CONFIGURATION_CACHE)
-        def reused = build(gradle, 'processResources', CONFIGURATION_CACHE)
 
         then:
         outcome(result, ':processResources') == TaskOutcome.SUCCESS
         outcome(result, ':generateCatalogGraphQL') == TaskOutcome.SUCCESS
+        outcome(result, ':generateInventoryGraphQL') == TaskOutcome.SUCCESS
+        outcome(result, ':mergeGraphQLResources') == TaskOutcome.SUCCESS
         exists('build/resources/main/META-INF/micronaut-graphql-tools/type-mappings.properties')
-        project.resolve('build/resources/main/META-INF/micronaut-graphql-tools/type-mappings.properties').text.contains('Genre')
+        ['Genre=', 'Unit='].every {
+            project.resolve('build/resources/main/META-INF/micronaut-graphql-tools/type-mappings.properties').text.contains(it)
+        }
         !cacheProblems(result)
+
+        when:
+        def reused = build(gradle, 'processResources', CONFIGURATION_CACHE)
+
+        then:
         reused.output.contains('Reusing configuration cache')
         !cacheProblems(reused)
 

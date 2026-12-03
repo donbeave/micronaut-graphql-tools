@@ -24,6 +24,7 @@ import io.micronaut.context.annotation.Requires
 import io.micronaut.core.async.annotation.SingleResult
 import io.micronaut.core.async.publisher.CompletableFuturePublisher
 import io.micronaut.core.async.publisher.Publishers
+import io.micronaut.core.annotation.Introspected
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
@@ -41,6 +42,8 @@ import reactor.core.publisher.Mono
 import java.util.OptionalDouble
 import java.util.OptionalInt
 import java.util.OptionalLong
+import java.math.BigDecimal
+import java.math.BigInteger
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 
@@ -100,13 +103,98 @@ class Scalars {
 }
 
 @CompileStatic
+@Introspected
+class IntrospectedPayload {
+    String username
+}
+
+@CompileStatic
 @Singleton
 @GraphQLRootResolver
 @Requires(property = 'tck.scenario', value = 'return-types')
 class ReturnTypesQueries {
 
+    String standardString() { 'test' }
+    String standardStringNonNull() { 'test' }
+    boolean standardBooleanPrimitive() { true }
+    Boolean standardBooleanBoxed() { false }
+    boolean standardBooleanPrimitiveNullable() { true }
+    Boolean standardBooleanBoxedNonNull() { false }
+    int standardIntPrimitive() { Integer.MAX_VALUE }
+    Integer standardIntBoxed() { Integer.MIN_VALUE }
+    int standardIntPrimitiveNullable() { Integer.MAX_VALUE }
+    Integer standardIntBoxedNonNull() { Integer.MIN_VALUE }
+    float standardFloatPrimitive() { Float.MAX_VALUE }
+    Float standardFloatBoxed() { Float.MIN_VALUE }
+    float standardFloatPrimitiveNullable() { Float.MAX_VALUE }
+    Float standardFloatBoxedNonNull() { Float.MIN_VALUE }
+    String standardId() { 'id' }
+    String standardIdNonNull() { 'id' }
+
+    long testLong1Nullable() { Long.MAX_VALUE }
+    Long testLong2Nullable() { Long.MIN_VALUE }
+    short testShort1Nullable() { Short.MAX_VALUE }
+    Short testShort2Nullable() { Short.MIN_VALUE }
+    BigDecimal testBigDecimalNullable() { BigDecimal.ZERO }
+    BigInteger testBigIntegerNullable() { BigInteger.ONE }
+
+    long testLong1NonNull() { Long.MAX_VALUE }
+    Long testLong2NonNull() { Long.MIN_VALUE }
+    short testShort1NonNull() { Short.MAX_VALUE }
+    Short testShort2NonNull() { Short.MIN_VALUE }
+    BigDecimal testBigDecimalNonNull() { BigDecimal.ZERO }
+    BigInteger testBigIntegerNonNull() { BigInteger.ONE }
+
+    List<String> testStringNullable() { ['test1', 'test2'] }
+    List<Boolean> testBooleanNullable() { [false, true] }
+    List<Integer> testIntNullable() { [Integer.MIN_VALUE, Integer.MAX_VALUE] }
+    List<Float> testFloatNullable() { [Float.MIN_VALUE, Float.MAX_VALUE] }
+    List<String> testIdNullable() { ['id1', 'id2'] }
+
+    List<String> testStringNonNullElements() { ['test1', 'test2'] }
+    List<Boolean> testBooleanNonNullElements() { [false, true] }
+    List<Integer> testIntNonNullElements() { [Integer.MIN_VALUE, Integer.MAX_VALUE] }
+    List<Float> testFloatNonNullElements() { [Float.MIN_VALUE, Float.MAX_VALUE] }
+    List<String> testIdNonNullElements() { ['id1', 'id2'] }
+
+    List<String> testStringNonNullList() { ['test1', 'test2'] }
+    List<Boolean> testBooleanNonNullList() { [false, true] }
+    List<Integer> testIntNonNullList() { [Integer.MIN_VALUE, Integer.MAX_VALUE] }
+    List<Float> testFloatNonNullList() { [Float.MIN_VALUE, Float.MAX_VALUE] }
+    List<String> testIdNonNullList() { ['id1', 'id2'] }
+
+    List<String> testStringNonNullListAndElements() { ['test1', 'test2'] }
+    List<Boolean> testBooleanNonNullListAndElements() { [false, true] }
+    List<Integer> testIntNonNullListAndElements() { [Integer.MIN_VALUE, Integer.MAX_VALUE] }
+    List<Float> testFloatNonNullListAndElements() { [Float.MIN_VALUE, Float.MAX_VALUE] }
+    List<String> testIdNonNullListAndElements() { ['id1', 'id2'] }
+
+    List<String> testList() {
+        return ['test1', 'test2']
+    }
+
+    Set<String> testSet() {
+        return ['test1', 'test2'].toSet()
+    }
+
+    Queue<String> testQueue() {
+        return new LinkedList<>(['test1', 'test2'])
+    }
+
+    Iterable<String> testIterable() {
+        return ['test1', 'test2']
+    }
+
+    Iterator<String> testIterator() {
+        return ['test1', 'test2'].iterator()
+    }
+
     Greeting plain() {
         return new Greeting('hello')
+    }
+
+    Greeting plainAgain() {
+        return new Greeting('goodbye')
     }
 
     Optional<Greeting> present() {
@@ -299,6 +387,29 @@ class ReturnTypesQueries {
     @SingleResult
     Flux<String> singleResultFailing() {
         return Flux.error(new IllegalStateException('single publisher failed'))
+    }
+
+    CompletionStage<String> futureStandardStringNullable() { CompletableFuture.completedFuture('test') }
+    CompletionStage<String> futureStandardStringNonNull() { CompletableFuture.completedFuture('test') }
+    CompletionStage<Boolean> futureStandardBooleanNullable() { CompletableFuture.completedFuture(false) }
+    CompletionStage<Boolean> futureStandardBooleanNonNull() { CompletableFuture.completedFuture(false) }
+    CompletionStage<Integer> futureStandardIntNullable() { CompletableFuture.completedFuture(Integer.MIN_VALUE) }
+    CompletionStage<Integer> futureStandardIntNonNull() { CompletableFuture.completedFuture(Integer.MIN_VALUE) }
+    CompletionStage<Float> futureStandardFloatNullable() { CompletableFuture.completedFuture(Float.MIN_VALUE) }
+    CompletionStage<Float> futureStandardFloatNonNull() { CompletableFuture.completedFuture(Float.MIN_VALUE) }
+    CompletionStage<String> futureStandardIdNullable() { CompletableFuture.completedFuture('id') }
+    CompletionStage<String> futureStandardIdNonNull() { CompletableFuture.completedFuture('id') }
+    CompletionStage<Long> futureLongNullable() { CompletableFuture.completedFuture(Long.MIN_VALUE) }
+    CompletionStage<Long> futureLongNonNull() { CompletableFuture.completedFuture(Long.MIN_VALUE) }
+    CompletionStage<Short> futureShortNullable() { CompletableFuture.completedFuture(Short.MIN_VALUE) }
+    CompletionStage<Short> futureShortNonNull() { CompletableFuture.completedFuture(Short.MIN_VALUE) }
+    CompletionStage<BigDecimal> futureBigDecimalNullable() { CompletableFuture.completedFuture(BigDecimal.ZERO) }
+    CompletionStage<BigDecimal> futureBigDecimalNonNull() { CompletableFuture.completedFuture(BigDecimal.ZERO) }
+    CompletionStage<BigInteger> futureBigIntegerNullable() { CompletableFuture.completedFuture(BigInteger.ONE) }
+    CompletionStage<BigInteger> futureBigIntegerNonNull() { CompletableFuture.completedFuture(BigInteger.ONE) }
+
+    IntrospectedPayload introspectedPayload() {
+        new IntrospectedPayload(username: 'test')
     }
 }
 

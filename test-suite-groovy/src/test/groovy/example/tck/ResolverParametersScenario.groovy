@@ -18,6 +18,7 @@ package example.tck
 import graphql.GraphQLContext
 import graphql.schema.DataFetchingEnvironment
 import graphql.schema.DataFetchingFieldSelectionSet
+import graphql.schema.GraphQLNamedType
 import groovy.transform.CompileStatic
 import io.micronaut.context.annotation.Requires
 import io.micronaut.graphql.tools.annotation.GraphQLContextValue
@@ -126,3 +127,15 @@ class ParameterQueries {
     }
 }
 // end::parameters[]
+
+@CompileStatic
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'resolver-parameters')
+class RootEnvironmentQueries {
+
+    String rootEnvironment(DataFetchingEnvironment environment) {
+        GraphQLNamedType parentType = (GraphQLNamedType) environment.parentType
+        return parentType.name + '.' + environment.field.name
+    }
+}

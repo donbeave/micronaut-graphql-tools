@@ -37,7 +37,7 @@ import java.util.Objects;
  *                     {@code null}: only a nullable field of a server mode input that the options {@code inputOmission} and
  *                     {@code omissionFields} select
  * @param docs         the description and the deprecation
- * @param directives   the applied directives, without {@code @deprecated}
+ * @param directives   the applied directives of the input field
  * @param origin       where the field is defined
  */
 public record InputField(String sdlName, String name, TypeRef type, String defaultValue, Presence presence,

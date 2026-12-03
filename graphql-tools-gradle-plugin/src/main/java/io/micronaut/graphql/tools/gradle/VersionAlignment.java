@@ -32,6 +32,7 @@ import java.util.stream.Collectors;
 final class VersionAlignment {
 
     private static final String GROUP = "io.micronaut.graphql.tools";
+    private static final String KAPT_CLASSPATH_PREFIX = "kaptClasspath_";
     private static final List<String> CONFIGURATIONS = List.of(GraphQLToolsPlugin.CODEGEN_CLASSPATH_CONFIGURATION, "compileClasspath",
             "annotationProcessor", "kspKotlinProcessorClasspath", "kaptClasspath");
 
@@ -45,19 +46,39 @@ final class VersionAlignment {
      * @return the resolved components
      */
     static List<String> resolved(Project project) {
+        return resolved(project, CONFIGURATIONS);
+    }
+
+    static List<String> runtime(Project project) {
+        List<String> configurations = new java.util.ArrayList<>(CONFIGURATIONS);
+        configurations.add("runtimeClasspath");
+        return resolved(project, configurations);
+    }
+
+    private static List<String> resolved(Project project, List<String> configurations) {
         Set<String> components = new TreeSet<>();
-        for (String configurationName : CONFIGURATIONS) {
+        for (String configurationName : configurations) {
             Configuration configuration = project.getConfigurations().findByName(configurationName);
-            if (configuration == null || !configuration.isCanBeResolved()) {
-                continue;
-            }
-            for (ResolvedComponentResult component : configuration.getIncoming().getResolutionResult().getAllComponents()) {
-                if (component.getModuleVersion() != null && GROUP.equals(component.getModuleVersion().getGroup())) {
-                    components.add(configurationName + ":" + component.getModuleVersion().getName() + ":" + component.getModuleVersion().getVersion());
-                }
+            addResolved(configurationName, configuration, components);
+        }
+        // Kotlin creates one kapt processor classpath per task, for example `kaptClasspath_kaptKotlin`.
+        for (String configurationName : project.getConfigurations().getNames()) {
+            if (configurationName.startsWith(KAPT_CLASSPATH_PREFIX)) {
+                addResolved(configurationName, project.getConfigurations().findByName(configurationName), components);
             }
         }
         return List.copyOf(components);
+    }
+
+    private static void addResolved(String configurationName, Configuration configuration, Set<String> components) {
+        if (configuration == null || !configuration.isCanBeResolved()) {
+            return;
+        }
+        for (ResolvedComponentResult component : configuration.getIncoming().getResolutionResult().getAllComponents()) {
+            if (component.getModuleVersion() != null && GROUP.equals(component.getModuleVersion().getGroup())) {
+                components.add(configurationName + ":" + component.getModuleVersion().getName() + ":" + component.getModuleVersion().getVersion());
+            }
+        }
     }
 
     static void verify(String pluginVersion, List<String> resolved) {

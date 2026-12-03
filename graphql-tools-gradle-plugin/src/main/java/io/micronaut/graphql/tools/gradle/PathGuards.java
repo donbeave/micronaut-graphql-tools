@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.gradle;
 
+import io.micronaut.graphql.tools.gradle.internal.PathValidation;
 import io.micronaut.graphql.tools.gradle.options.Language;
 import org.gradle.api.GradleException;
 import org.gradle.api.Project;
@@ -25,7 +26,6 @@ import org.gradle.api.tasks.SourceSet;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -44,50 +44,32 @@ final class PathGuards {
         }
     }
 
-    static String property(String specName, String property) {
-        return "graphqlTools." + (CodegenSpec.MAIN.equals(specName) ? "codegen" : "codegen(\"" + specName + "\")") + "." + property;
-    }
-
-    // Description to absolute path of what the directories of the spec must not equal or contain.
-    static Map<String, String> protectedDirectories(Project project, GraphQLToolsExtension extension, CodegenSpec spec) {
+    // Snapshot user roots before the plugin wires any generated roots to a SourceDirectorySet.
+    static Map<String, String> sourceRoots(Project project) {
         Map<String, String> result = new LinkedHashMap<>();
-        result.put("the project directory", path(project.getProjectDir()));
-        for (File dir : GraphQLToolsPlugin.effectiveSchemaDirs(project, extension, spec).getFiles()) {
-            result.put("the schema directory " + relative(project, dir), path(dir));
-        }
-        for (File dir : spec.getClient().getOperations().getDirs().getFiles()) {
-            result.put("the operation directory " + relative(project, dir), path(dir));
-        }
-        for (CodegenSpec other : extension.getCodegenSpecs()) {
-            if (other != spec) {
-                result.put("the output directory of the spec '" + other.getName() + "'", path(other.getOutputDirectory().get().getAsFile()));
-                result.put("the resources directory of the spec '" + other.getName() + "'",
-                        path(other.getResourcesDirectory().get().getAsFile()));
-            }
-        }
-        Set<String> generated = new LinkedHashSet<>();
-        for (CodegenSpec any : extension.getCodegenSpecs()) {
-            generated.add(path(any.getOutputDirectory().get().getAsFile()));
-            generated.add(path(any.getResourcesDirectory().get().getAsFile()));
-        }
         for (String conventional : new String[] {"java", "groovy", "kotlin", "resources"}) {
             File dir = new File(project.getProjectDir(), "src/main/" + conventional);
             result.put("the source root " + relative(project, dir), path(dir));
         }
-        if (project.getExtensions().findByType(JavaPluginExtension.class) != null) {
-            SourceSet main = project.getExtensions().getByType(JavaPluginExtension.class).getSourceSets().getByName(SourceSet.MAIN_SOURCE_SET_NAME);
-            addRoots(project, result, generated, main.getAllSource());
-            addRoots(project, result, generated, main.getResources());
-            for (Language language : Language.values()) {
-                if (main.getExtensions().findByName(language.name().toLowerCase(java.util.Locale.ROOT)) instanceof SourceDirectorySet set) {
-                    addRoots(project, result, generated, set);
+
+        JavaPluginExtension java = project.getExtensions().findByType(JavaPluginExtension.class);
+        if (java != null) {
+            for (SourceSet sourceSet : java.getSourceSets()) {
+                String scope = SourceSet.MAIN_SOURCE_SET_NAME.equals(sourceSet.getName())
+                        ? "" : " of source set '" + sourceSet.getName() + "'";
+                addRoots(project, result, scope, sourceSet.getAllSource());
+                addRoots(project, result, scope, sourceSet.getResources());
+                for (String language : new String[] {"java", "groovy", "kotlin"}) {
+                    if (sourceSet.getExtensions().findByName(language) instanceof SourceDirectorySet set) {
+                        addRoots(project, result, scope, set);
+                    }
                 }
             }
         }
         return result;
     }
 
-    private static void addRoots(Project project, Map<String, String> result, Set<String> generated, SourceDirectorySet set) {
+    private static void addRoots(Project project, Map<String, String> result, String scope, SourceDirectorySet set) {
         Set<File> dirs;
         try {
             dirs = set.getSrcDirs();
@@ -96,35 +78,7 @@ final class PathGuards {
             return;
         }
         for (File dir : dirs) {
-            String path = path(dir);
-            if (!generated.contains(path)) {
-                result.put("the source root " + relative(project, dir), path);
-            }
-        }
-    }
-
-    // Fails when the directory equals or contains a protected one.
-    static void verifyDirectories(String specName, String projectDir, Map<String, String> protectedDirectories,
-                                  String outputKind, String property, File directory) {
-        Path dir = Path.of(path(directory));
-        for (Map.Entry<String, String> entry : protectedDirectories.entrySet()) {
-            Path other = Path.of(entry.getValue());
-            if (other.startsWith(dir)) {
-                String shown = shown(projectDir, dir);
-                throw new GradleException("The " + outputKind + " of the spec '" + specName + "' (" + shown + ") "
-                        + (other.equals(dir) ? "is " : "holds ") + entry.getKey() + ". Set " + property(specName, property)
-                        + " to a directory that only the task writes to, for example build/generated/"
-                        + ("outputDirectory".equals(property) ? "sources" : "resources") + "/graphqlTools/" + specName + ".");
-            }
-        }
-    }
-
-    static void verifyOwnDirectories(String specName, String projectDir, File output, File resources) {
-        Path out = Path.of(path(output));
-        Path res = Path.of(path(resources));
-        if (out.startsWith(res) || res.startsWith(out)) {
-            throw new GradleException("The output directory of the spec '" + specName + "' (" + shown(projectDir, out) + ") and its resources directory ("
-                    + shown(projectDir, res) + ") overlap. Set " + property(specName, "resourcesDirectory") + " to a separate directory.");
+            result.put("the source root" + scope + " " + relative(project, dir), path(dir));
         }
     }
 
@@ -137,16 +91,11 @@ final class PathGuards {
         return id == null || project.getPluginManager().hasPlugin(id) ? null : id;
     }
 
-    private static String shown(String projectDir, Path dir) {
-        Path base = Path.of(projectDir);
-        return dir.startsWith(base) && !dir.equals(base) ? base.relativize(dir).toString().replace('\\', '/') : dir.toString();
-    }
-
     private static String relative(Project project, File dir) {
-        return shown(path(project.getProjectDir()), Path.of(path(dir)));
+        return PathValidation.shown(path(project.getProjectDir()), Path.of(path(dir)));
     }
 
-    private static String path(File file) {
-        return file.toPath().toAbsolutePath().normalize().toString();
+    static String path(File file) {
+        return PathValidation.path(file);
     }
 }

@@ -17,6 +17,7 @@ package io.micronaut.graphql.tools.corpus
 
 import spock.lang.Shared
 import spock.lang.Specification
+import spock.lang.IgnoreIf
 import spock.lang.Timeout
 import spock.lang.Unroll
 
@@ -42,14 +43,21 @@ class KotlinCorpusSpec extends Specification {
     @Shared
     KotlinBatchCompiler.Processor processor = KotlinBatchCompiler.Processor.fromProperty()
     @Shared
+    List<List<Object>> kotlinUnits = corpus.units().findAll {
+        it[1] == Language.KOTLIN && KotlinBatchCompiler.covers(processor, (CorpusCase) it[0]) &&
+                (CorpusFixtures.only() == null || ((CorpusCase) it[0]).name ==~ CorpusFixtures.only())
+    }
+    @Shared
     KotlinBatchCompiler kotlin = new KotlinBatchCompiler(corpus, Path.of(System.getProperty('corpus.kotlin.dir', 'build/corpus-kotlin')).toAbsolutePath(), processor)
     @Shared
     CorpusRunner runner = new CorpusRunner(corpus, [kotlin], new RuntimeBinder(), new VisitorCompileTimeBinder(), CorpusFixtures.update())
+    @Shared
+    CorpusRunner postCompileRunner = new CorpusRunner(corpus, [kotlin], new PostCompileParityBinder(), NoCompileTimeBinder.INSTANCE)
 
     // the one Gradle build of all the cases is a fixture of the spec, not of the first case: the time limit of a test (5 minutes, from the
     // test timeout of the build) is for a hung test, and the build is bounded by the budget below
     void setupSpec() {
-        if (!runner.units().empty) {
+        if (!kotlinUnits.empty) {
             kotlin.prepare()
         }
     }
@@ -60,10 +68,17 @@ class KotlinCorpusSpec extends Specification {
         runner.run(corpusCase, Language.KOTLIN)
 
         where:
-        [corpusCase, language] << new Corpus(CorpusFixtures.root()).units().findAll {
-            it[1] == Language.KOTLIN && KotlinBatchCompiler.covers(KotlinBatchCompiler.Processor.fromProperty(), (CorpusCase) it[0]) &&
-                    (CorpusFixtures.only() == null || ((CorpusCase) it[0]).name ==~ CorpusFixtures.only())
-        }
+        [corpusCase, language] << kotlinUnits
+    }
+
+    @IgnoreIf({ CorpusFixtures.update() })
+    @Unroll
+    void "#corpusCase.name [post-compile kotlin]"() {
+        expect:
+        postCompileRunner.run(corpusCase, Language.KOTLIN)
+
+        where:
+        [corpusCase, language] << kotlinUnits
     }
 
     @Unroll
@@ -100,7 +115,8 @@ class KotlinCorpusSpec extends Specification {
     void cleanupSpec() {
         Path report = CorpusFixtures.reportFile().resolveSibling('kotlin-timings.txt')
         Files.createDirectories(report.parent)
-        Files.writeString(report, "gradle build of ${runner.units().size()} kotlin cases: ${kotlin.buildMillis} ms\n" + runner.report())
+        Files.writeString(report, "gradle build of ${kotlinUnits.size()} kotlin cases: ${kotlin.buildMillis} ms\n" + runner.report()
+                + "\npost-compile parity on ${kotlinUnits.size()} Kotlin cases:\n" + postCompileRunner.report())
     }
 
 }

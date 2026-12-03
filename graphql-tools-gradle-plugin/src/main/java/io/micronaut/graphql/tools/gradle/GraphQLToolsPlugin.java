@@ -15,9 +15,12 @@
  */
 package io.micronaut.graphql.tools.gradle;
 
+import io.micronaut.graphql.tools.gradle.internal.MergeTypeMappingsTask;
+import io.micronaut.graphql.tools.gradle.internal.PathValidation;
+import io.micronaut.graphql.tools.gradle.internal.ValidateGraphQLPathsTask;
+import io.micronaut.graphql.tools.gradle.internal.ValidateMergedGraphQLResourcesTask;
 import io.micronaut.graphql.tools.gradle.options.Language;
 import io.micronaut.graphql.tools.gradle.options.Mode;
-import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.Configuration;
@@ -25,29 +28,39 @@ import org.gradle.api.attributes.Attribute;
 import org.gradle.api.attributes.Category;
 import org.gradle.api.attributes.LibraryElements;
 import org.gradle.api.attributes.Usage;
+import org.gradle.api.file.ConfigurableFileCollection;
+import org.gradle.api.file.Directory;
 import org.gradle.api.file.FileCollection;
 import org.gradle.api.file.SourceDirectorySet;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.plugins.JavaPluginExtension;
+import org.gradle.api.provider.MapProperty;
 import org.gradle.api.provider.Provider;
+import org.gradle.api.provider.ProviderFactory;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.TaskProvider;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The plugin {@code io.micronaut.graphql.tools}. It adds the {@code graphqlTools} extension, the configurations that resolve the
  * generator (the bucket {@value #CODEGEN_CONFIGURATION} and the resolvable {@value #CODEGEN_CLASSPATH_CONFIGURATION}), one
- * {@link GenerateGraphQLTask} per {@link CodegenSpec}, and the wiring of each task's output into the main source set of the
- * language the spec generates.
+ * {@link GenerateGraphQLTask} per {@link CodegenSpec}, wires its sources to the source set of its language, and wires the merged
+ * resources to the main resource source set. When the Java plugin is applied, it registers {@code verifyGraphQL} to verify the compiled
+ * application and {@code exportGraphQLSchema} to write the bound runtime schema.
  */
 public class GraphQLToolsPlugin implements Plugin<Project> {
 
@@ -92,27 +105,190 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         project.getDependencies().add(CODEGEN_CONFIGURATION, coordinate(CODEGEN_ARTIFACT, version));
 
         extension.getCodegenSpecs().all(spec -> configure(project, extension, spec));
+        PostCompileVerificationWiring.wire(project, version);
+        SchemaExportWiring.wire(project);
         CompileTimeWiring.wire(project, extension);
 
         project.getPluginManager().withPlugin("java", plugin -> {
             configureDependencyClasspath(project);
             extension.getCodegenSpecs().all(spec -> addRuntimeDependency(project, extension, spec, version));
-            extension.getCodegenSpecs().all(spec -> wireResources(project, extension, spec));
+            configureResourceMerge(project, extension);
+        });
+
+        if (project.getState().getExecuted()) {
+            configureAfterEvaluation(project, extension);
+        } else {
+            project.afterEvaluate(evaluated -> evaluated.afterEvaluate(later -> configureAfterEvaluation(later, extension)));
+        }
+    }
+
+    private static void configureAfterEvaluation(Project project, GraphQLToolsExtension extension) {
+        Map<String, String> sourceRoots = PathGuards.sourceRoots(project);
+        boolean javaPresent = project.getPluginManager().hasPlugin("java");
+        Provider<String> mergedResourcesPath = mergedResourcesDirectory(project)
+                .map(directory -> PathGuards.path(directory.getAsFile()));
+        extension.getCodegenSpecs().all(spec -> {
+            String projectDirectory = PathGuards.path(project.getProjectDir());
+            TaskProvider<GenerateGraphQLTask> generationTask = project.getTasks().named(
+                    taskName(spec.getName()), GenerateGraphQLTask.class);
+            Provider<String> generatedSourcesPath = generatedSourcesPath(generationTask);
+            Provider<String> generatedResourcesPath = generatedResourcesPath(generationTask);
+            TaskProvider<ValidateGraphQLPathsTask> validationTask = project.getTasks().named(
+                    pathValidationTaskName(spec.getName()), ValidateGraphQLPathsTask.class);
+            validationTask.configure(task -> {
+                task.getSpecEnabled().set(spec.getEnabled());
+                task.getSpecName().set(spec.getName());
+                task.getProjectDirectory().set(projectDirectory);
+                task.getOutputDirectory().set(generatedSourcesPath);
+                task.getResourcesDirectory().set(generatedResourcesPath);
+                task.getProtectedDirectories().set(sourceRoots);
+                registerInputRoots(project, extension, spec, task.getProtectedDirectories(), projectDirectory);
+                extension.getCodegenSpecs().all(input -> {
+                    if (input != spec) {
+                        task.getProtectedDirectories().put("the output directory of the spec '" + input.getName() + "'",
+                                input.getOutputDirectory().map(directory -> PathGuards.path(directory.getAsFile())));
+                        task.getProtectedDirectories().put("the resources directory of the spec '" + input.getName() + "'",
+                                input.getResourcesDirectory().map(directory -> PathGuards.path(directory.getAsFile())));
+                        TaskProvider<GenerateGraphQLTask> otherGenerationTask = project.getTasks().named(
+                                taskName(input.getName()), GenerateGraphQLTask.class);
+                        task.getOtherOutputDirectories().put(
+                                "the actual source output directory of the spec '" + input.getName() + "'",
+                                generatedSourcesPath(otherGenerationTask));
+                        task.getOtherOutputDirectories().put(
+                                "the actual resource output directory of the spec '" + input.getName() + "'",
+                                generatedResourcesPath(otherGenerationTask));
+                    }
+                });
+            });
+        });
+
+        project.getPluginManager().withPlugin("java", plugin -> {
+            Map<String, String> additionalRoots = javaPresent ? null : PathGuards.sourceRoots(project);
+            AtomicBoolean mergeRootsAttached = new AtomicBoolean();
+            extension.getCodegenSpecs().all(spec -> {
+                if (mergeRootsAttached.compareAndSet(false, true)) {
+                    project.getTasks().named("validateMergedGraphQLResources", ValidateMergedGraphQLResourcesTask.class).configure(task -> {
+                        task.getProtectedDirectories().putAll(sourceRoots);
+                        if (additionalRoots != null) {
+                            task.getProtectedDirectories().putAll(additionalRoots);
+                        }
+                        registerInputRoots(project, extension, null, task.getProtectedDirectories(), PathGuards.path(project.getProjectDir()));
+                    });
+                }
+            });
+            extension.getCodegenSpecs().all(spec -> {
+                TaskProvider<ValidateGraphQLPathsTask> validation = project.getTasks().named(
+                        pathValidationTaskName(spec.getName()), ValidateGraphQLPathsTask.class);
+                validation.configure(task -> {
+                    if (additionalRoots != null) {
+                        task.getProtectedDirectories().putAll(additionalRoots);
+                    }
+                    task.getOtherOutputDirectories().put("the merged GraphQL resources directory", mergedResourcesPath);
+                });
+            });
+            AtomicBoolean resourcesAttached = new AtomicBoolean();
+            extension.getCodegenSpecs().all(spec -> {
+                if (resourcesAttached.compareAndSet(false, true)) {
+                    TaskProvider<MergeTypeMappingsTask> task = project.getTasks().named("mergeGraphQLResources", MergeTypeMappingsTask.class);
+                    mainSourceSet(project).getResources().srcDir(project.files(task.flatMap(MergeTypeMappingsTask::getOutputDirectory)).builtBy(task));
+                }
+            });
             wire(project, extension, Language.JAVA, mainSourceSet(project).getJava());
         });
-        project.getPluginManager().withPlugin("groovy", plugin -> wire(project, extension, Language.GROOVY, extensionOf(project, "groovy")));
-        project.getPluginManager().withPlugin("org.jetbrains.kotlin.jvm", plugin -> wire(project, extension, Language.KOTLIN, extensionOf(project, "kotlin")));
+        project.getPluginManager().withPlugin("groovy", plugin -> {
+            wire(project, extension, Language.GROOVY, extensionOf(project, "groovy"));
+        });
+        project.getPluginManager().withPlugin("org.jetbrains.kotlin.jvm", plugin -> {
+            wire(project, extension, Language.KOTLIN, extensionOf(project, "kotlin"));
+        });
+    }
+
+    private static void configureResourceMerge(Project project, GraphQLToolsExtension extension) {
+        AtomicReference<TaskProvider<ValidateMergedGraphQLResourcesTask>> validationTask = new AtomicReference<>();
+        AtomicReference<TaskProvider<MergeTypeMappingsTask>> mergeTask = new AtomicReference<>();
+        extension.getCodegenSpecs().all(spec -> {
+            TaskProvider<GenerateGraphQLTask> generationTask = project.getTasks().named(
+                    taskName(spec.getName()), GenerateGraphQLTask.class);
+            if (validationTask.get() == null) {
+                validationTask.set(registerMergedResourcePathValidationTask(project));
+                mergeTask.set(registerResourceMergeTask(project, validationTask.get()));
+            }
+            wireMergedResourcePaths(validationTask.get(), spec, generationTask);
+            wireResources(project, spec, mergeTask.get());
+        });
+    }
+
+    private static void registerInputRoots(Project project, GraphQLToolsExtension extension, CodegenSpec owner,
+                                           MapProperty<String, String> protectedDirectories, String projectDirectory) {
+        extension.getCodegenSpecs().all(input -> {
+            String scope = input == owner ? "" : " of the spec '" + input.getName() + "'";
+            protectedDirectories.putAll(directoryPaths(project.getProviders(), effectiveSchemaDirs(project, extension, input),
+                    "the schema directory" + scope, projectDirectory));
+            protectedDirectories.putAll(directoryPaths(project.getProviders(), input.getClient().getOperations().getDirs(),
+                    "the operation directory" + scope, projectDirectory));
+        });
+    }
+
+    private static Provider<Map<String, String>> directoryPaths(ProviderFactory providers, FileCollection directories,
+                                                                 String label, String projectDirectory) {
+        return providers.provider(() -> {
+            Map<String, String> result = new LinkedHashMap<>();
+            for (File directory : directories.getFiles()) {
+                String path = PathGuards.path(directory);
+                result.put(label + " " + PathValidation.shown(projectDirectory, Path.of(path)), path);
+            }
+            return result;
+        });
+    }
+
+    private static TaskProvider<ValidateMergedGraphQLResourcesTask> registerMergedResourcePathValidationTask(Project project) {
+        return project.getTasks().register("validateMergedGraphQLResources", ValidateMergedGraphQLResourcesTask.class, task -> {
+            task.setDescription("Checks codegen output paths before merged GraphQL resources are produced.");
+            task.setGroup("verification");
+            task.getProjectDirectory().set(PathGuards.path(project.getProjectDir()));
+            task.getMergedResourcesDirectory().set(mergedResourcesDirectory(project)
+                    .map(directory -> PathGuards.path(directory.getAsFile())));
+        });
+    }
+
+    private static void wireMergedResourcePaths(TaskProvider<ValidateMergedGraphQLResourcesTask> validationTask,
+                                                CodegenSpec spec, TaskProvider<GenerateGraphQLTask> generationTask) {
+        Provider<String> generatedSourcesPath = generatedSourcesPath(generationTask);
+        Provider<String> generatedResourcesPath = generatedResourcesPath(generationTask);
+        validationTask.configure(task -> {
+            task.getSpecOutputDirectories().put(spec.getName(),
+                    spec.getOutputDirectory().map(directory -> PathGuards.path(directory.getAsFile())));
+            task.getSpecResourcesDirectories().put(spec.getName(),
+                    spec.getResourcesDirectory().map(directory -> PathGuards.path(directory.getAsFile())));
+            task.getGeneratorOutputDirectories().put(spec.getName(), generatedSourcesPath);
+            task.getGeneratorResourcesDirectories().put(spec.getName(), generatedResourcesPath);
+        });
+    }
+
+    /** Reads the generator's actual output without making a validation task depend on that generator. */
+    private static Provider<String> generatedSourcesPath(TaskProvider<GenerateGraphQLTask> generationTask) {
+        return generationTask.flatMap(task -> task.getOutputDirectory().getLocationOnly())
+                .map(directory -> PathGuards.path(directory.getAsFile()));
+    }
+
+    /** Reads the generator's actual resources output without making a validation task depend on that generator. */
+    private static Provider<String> generatedResourcesPath(TaskProvider<GenerateGraphQLTask> generationTask) {
+        return generationTask.flatMap(task -> task.getResourcesDirectory().getLocationOnly())
+                .map(directory -> PathGuards.path(directory.getAsFile()));
     }
 
     static FileCollection effectiveSchemaDirs(Project project, GraphQLToolsExtension extension, CodegenSpec spec) {
-        return project.files((Callable<FileCollection>) () -> {
-            if (spec != null && !spec.getSchemaDirs().getFrom().isEmpty()) {
-                return spec.getSchemaDirs();
+        ConfigurableFileCollection specDirs = spec == null ? null : spec.getSchemaDirs();
+        ConfigurableFileCollection extensionDirs = extension.getSchemaDirs();
+        Directory conventionalDir = project.getLayout().getProjectDirectory().dir("src/main/resources/graphql");
+        return project.files((Callable<Object>) () -> {
+            if (specDirs != null && !specDirs.getFrom().isEmpty()) {
+                return specDirs;
             }
-            if (!extension.getSchemaDirs().getFrom().isEmpty()) {
-                return extension.getSchemaDirs();
+            if (!extensionDirs.getFrom().isEmpty()) {
+                return extensionDirs;
             }
-            return project.files(project.getLayout().getProjectDirectory().dir("src/main/resources/graphql"));
+            return conventionalDir;
         });
     }
 
@@ -143,11 +319,23 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
             task.getOutputDirectory().set(spec.getOutputDirectory());
             task.getResourcesDirectory().set(spec.getResourcesDirectory());
             task.getSpecName().set(spec.getName());
-            task.getProtectedDirectories().set(project.provider(() -> PathGuards.protectedDirectories(project, extension, spec)));
             task.getMissingLanguagePlugin().set(spec.getLanguage().map(language -> {
                 String id = PathGuards.missingPlugin(project, language);
                 return id == null ? "" : id;
             }));
+        });
+        TaskProvider<GenerateGraphQLTask> generationTask = project.getTasks().named(taskName(spec.getName()), GenerateGraphQLTask.class);
+        TaskProvider<ValidateGraphQLPathsTask> validationTask =
+                project.getTasks().register(pathValidationTaskName(spec.getName()), ValidateGraphQLPathsTask.class, task -> {
+                    task.setDescription("Checks the output paths of the spec '" + spec.getName() + "'.");
+                    task.setGroup("verification");
+                    task.getOtherOutputDirectories().convention(Map.of());
+                    task.onlyIf("the spec '" + spec.getName() + "' is enabled",
+                            candidate -> ((ValidateGraphQLPathsTask) candidate).getSpecEnabled().get());
+                });
+        generationTask.configure(task -> {
+            task.dependsOn(validationTask);
+            task.getProtectedDirectories().set(validationTask.flatMap(ValidateGraphQLPathsTask::getProtectedDirectories));
         });
     }
 
@@ -170,25 +358,59 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         });
     }
 
-    private static void wireResources(Project project, GraphQLToolsExtension extension, CodegenSpec spec) {
-        TaskProvider<?> task = project.getTasks().named(taskName(spec.getName()));
-        Provider<Object> selected = publishes(spec).map(publish -> {
-            if (!publish) {
-                return List.of();
-            }
-            List<String> clashing = extension.getCodegenSpecs().stream().filter(other -> other != spec && publishes(other).get())
-                    .map(CodegenSpec::getName).sorted().toList();
-            if (!clashing.isEmpty()) {
-                throw new GradleException("The specs " + clashing + " and '" + spec.getName() + "' all publish a type mappings file, and a module"
-                        + " has one: set publishTypeMappings = false on all but one of them.");
-            }
-            return spec.getResourcesDirectory().get().getAsFile();
+    private static TaskProvider<MergeTypeMappingsTask> registerResourceMergeTask(
+            Project project, TaskProvider<ValidateMergedGraphQLResourcesTask> pathValidationTask) {
+        return project.getTasks().register("mergeGraphQLResources", MergeTypeMappingsTask.class, task -> {
+            task.setDescription("Merges the type mappings and version stamps of enabled GraphQL codegen specs.");
+            task.setGroup("build");
+            task.getSpecs().convention(Map.of());
+            task.getOutputDirectory().set(mergedResourcesDirectory(project));
+            // Keep the actual destination aligned with the path the pre-cleanup validators check.
+            task.getOutputDirectory().disallowChanges();
+            task.dependsOn(pathValidationTask);
         });
-        mainSourceSet(project).getResources().srcDir(project.files(selected).builtBy(task));
+    }
+
+    static Provider<Directory> mergedResourcesDirectory(Project project) {
+        return project.getLayout().getBuildDirectory().dir("generated/resources/graphqlTools-module");
+    }
+
+    private static void wireResources(Project project, CodegenSpec spec, TaskProvider<MergeTypeMappingsTask> mergeTask) {
+        TaskProvider<GenerateGraphQLTask> generationTask = project.getTasks().named(
+                taskName(spec.getName()), GenerateGraphQLTask.class);
+        Provider<Boolean> publishing = publishes(spec);
+        Provider<String> mergedResourcesPath = mergedResourcesDirectory(project)
+                .map(directory -> PathGuards.path(directory.getAsFile()));
+        Provider<String> specOutputPath = spec.getOutputDirectory().map(directory -> PathGuards.path(directory.getAsFile()));
+        Provider<String> specResourcesPath = spec.getResourcesDirectory().map(directory -> PathGuards.path(directory.getAsFile()));
+        Provider<String> generatedSourcesPath = generatedSourcesPath(generationTask);
+        Provider<String> generatedResourcesPath = generatedResourcesPath(generationTask);
+        MergeTypeMappingsTask.SpecResources resources = project.getObjects().newInstance(MergeTypeMappingsTask.SpecResources.class);
+        resources.getName().set(spec.getName());
+        resources.getPublishes().set(publishing);
+        resources.getResourcesDirectory().set(spec.getResourcesDirectory());
+        resources.getOutputDirectory().set(spec.getOutputDirectory());
+        resources.getGeneratedResourcesDirectory().set(
+                generationTask.flatMap(task -> task.getResourcesDirectory().getLocationOnly()));
+        resources.getOutputDirectoryOverlaps().set(project.provider(() ->
+                overlaps(new File(mergedResourcesPath.get()), new File(specOutputPath.get()))
+                        || overlaps(new File(mergedResourcesPath.get()), new File(generatedSourcesPath.get()))));
+        resources.getResourcesDirectoryOverlaps().set(project.provider(() ->
+                overlaps(new File(mergedResourcesPath.get()), new File(specResourcesPath.get()))
+                        || overlaps(new File(mergedResourcesPath.get()), new File(generatedResourcesPath.get()))));
+        mergeTask.configure(task -> {
+            task.getSpecs().put(spec.getName(), resources);
+            Callable<Object> dependency = () -> publishing.get() ? generationTask : List.of();
+            task.dependsOn(dependency);
+        });
     }
 
     private static Provider<Boolean> publishes(CodegenSpec spec) {
         return spec.getEnabled().zip(spec.getPublishTypeMappings(), (enabled, publish) -> enabled && publish);
+    }
+
+    private static boolean overlaps(File first, File second) {
+        return PathValidation.overlaps(first.toPath(), second.toPath());
     }
 
     static String taskName(String specName) {
@@ -197,6 +419,11 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
             return "generateGraphQL";
         }
         return "generate" + specName.substring(0, 1).toUpperCase(Locale.ROOT) + specName.substring(1) + "GraphQL";
+    }
+
+    private static String pathValidationTaskName(String specName) {
+        String suffix = CodegenSpec.MAIN.equals(specName) ? "" : specName.substring(0, 1).toUpperCase(Locale.ROOT) + specName.substring(1);
+        return "validate" + suffix + "GraphQLPaths";
     }
 
     private static void addRuntimeDependency(Project project, GraphQLToolsExtension extension, CodegenSpec spec, String version) {

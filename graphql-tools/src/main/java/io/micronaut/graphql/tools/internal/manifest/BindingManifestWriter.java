@@ -33,7 +33,8 @@ import io.micronaut.graphql.tools.config.GraphQLToolsConfiguration;
 
 /**
  * Writes the {@link BindingManifest} to the configured {@code manifest.path} at startup when
- * {@code micronaut.graphql.tools.manifest.enabled} is {@code true} and the configuration has a path, however it was set. This binds the schema at startup.
+ * {@code micronaut.graphql.tools.manifest.enabled} is {@code true} and the configuration has a path, however it was
+ * set. This binds the schema at startup.
  * Without a path the manifest is recorded and read from its bean, and nothing is written.
  */
 @Internal
@@ -54,11 +55,12 @@ public final class BindingManifestWriter implements ApplicationEventListener<Sta
 
     @Override
     public void onApplicationEvent(StartupEvent event) {
-        if (configuration.getPath() == null) {
+        String configuredPath = configuration.getPath();
+        if (configuredPath == null || configuredPath.isBlank()) {
             return;
         }
         BindingManifest manifest = bindingManifest.get();
-        Path path = Path.of(configuration.getPath());
+        Path path = Path.of(configuredPath);
         try {
             manifest.write(path);
         } catch (IOException e) {

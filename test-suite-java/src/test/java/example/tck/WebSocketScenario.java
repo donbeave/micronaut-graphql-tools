@@ -21,6 +21,7 @@ import graphql.execution.DataFetcherResult;
 import graphql.schema.DataFetchingEnvironment;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
+import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate;
 import io.micronaut.graphql.tools.annotation.GraphQLType;
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver;
 import io.micronaut.graphql.tools.customizer.GraphQLErrorsCustomizer;
@@ -195,6 +196,33 @@ public final class WebSocketScenario {
     @Singleton
     @GraphQLRootResolver
     @Requires(property = "tck.scenario", value = SCENARIO)
+    public static class ScopedQueries {
+
+        @GraphQLSchemaCoordinate("Query.status")
+        public String status(String id) {
+            return "query " + id;
+        }
+
+        @GraphQLSchemaCoordinate("Query.number")
+        public Integer number() {
+            return 1;
+        }
+    }
+
+    @Singleton
+    @GraphQLRootResolver
+    @Requires(property = "tck.scenario", value = SCENARIO)
+    public static class Mutations {
+
+        @GraphQLSchemaCoordinate("Mutation.status")
+        public String status(String id) {
+            return "mutation " + id;
+        }
+    }
+
+    @Singleton
+    @GraphQLRootResolver
+    @Requires(property = "tck.scenario", value = SCENARIO)
     public static class Subscriptions {
 
         private final CancelledStreams cancelled;
@@ -244,6 +272,22 @@ public final class WebSocketScenario {
             return Flux.interval(Duration.ofMillis(20))
                     .map(number -> new Tick(number.intValue(), true))
                     .doOnCancel(cancelled.count::incrementAndGet);
+        }
+    }
+
+    @Singleton
+    @GraphQLRootResolver
+    @Requires(property = "tck.scenario", value = SCENARIO)
+    public static class ScopedSubscriptions {
+
+        @GraphQLSchemaCoordinate("Subscription.status")
+        public Flux<String> status(String id) {
+            return Flux.just("subscription " + id);
+        }
+
+        @GraphQLSchemaCoordinate("Subscription.number")
+        public Flux<Integer> number() {
+            return Flux.just(2);
         }
     }
 

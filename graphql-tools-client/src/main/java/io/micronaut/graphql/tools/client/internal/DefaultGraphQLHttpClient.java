@@ -29,11 +29,13 @@ import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.OperationType;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLClientException;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException;
+import io.micronaut.graphql.tools.client.internal.observer.ClientRequestObserver;
 import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec;
 import io.micronaut.graphql.tools.client.internal.serde.OperationRequest;
 import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpMethod;
 import io.micronaut.http.HttpRequest;
+import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MediaType;
 import io.micronaut.http.MutableHttpRequest;
 import io.micronaut.http.client.HttpClient;
@@ -54,6 +56,7 @@ import java.util.function.Consumer;
 @Internal
 public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
 
+    static final ClientRequestObserver[] EMPTY_OBSERVERS = new ClientRequestObserver[0];
     private static final Argument<byte[]> BYTES = Argument.of(byte[].class);
 
     private final HttpClient transport;
@@ -61,6 +64,7 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
     private final String endpoint;
     private final String path;
     private final CookieJar.Limits cookieLimits;
+    private final ClientRequestObserver[] observers;
 
     /**
      * Creates a client.
@@ -71,15 +75,29 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
      * @param path      the path of the endpoint on the server, which the cookies of a session are matched against
      */
     public DefaultGraphQLHttpClient(HttpClient transport, GraphQLCodec codec, String endpoint, String path) {
-        this(transport, codec, endpoint, path, CookieJar.Limits.DEFAULT);
+        this(transport, codec, endpoint, path, CookieJar.Limits.DEFAULT, EMPTY_OBSERVERS);
+    }
+
+    DefaultGraphQLHttpClient(HttpClient transport, GraphQLCodec codec, String endpoint, String path, ClientRequestObserver[] observers) {
+        this(transport, codec, endpoint, path, CookieJar.Limits.DEFAULT, observers);
     }
 
     DefaultGraphQLHttpClient(HttpClient transport, GraphQLCodec codec, String endpoint, String path, CookieJar.Limits cookieLimits) {
+        this(transport, codec, endpoint, path, cookieLimits, EMPTY_OBSERVERS);
+    }
+
+    DefaultGraphQLHttpClient(HttpClient transport, GraphQLCodec codec, String endpoint, String path, CookieJar.Limits cookieLimits,
+                             ClientRequestObserver[] observers) {
         this.transport = transport;
         this.codec = codec;
         this.endpoint = endpoint;
         this.path = path;
         this.cookieLimits = cookieLimits;
+        this.observers = observers;
+    }
+
+    static ClientRequestObserver[] snapshotObservers(List<ClientRequestObserver> observers) {
+        return observers.toArray(EMPTY_OBSERVERS);
     }
 
     @Override
@@ -182,7 +200,7 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
     public <R> CompletableFuture<R> executeOperation(OperationRequest request, @Nullable Consumer<MutableHttpRequest<?>> customizer,
                                                      boolean unwrap, Outcome outcome) {
         try {
-            return send(build(request), customizer, request.responseType(), unwrap, outcome, null);
+            return send(build(request), customizer, request.responseType(), unwrap, outcome, request.operationName(), request.operationType(), null);
         } catch (Exception e) {
             return CompletableFuture.failedFuture(e);
         }
@@ -242,7 +260,8 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
     private <D> CompletableFuture<GraphQLResponse<D>> call(GraphQLRequest<D> request, @Nullable Consumer<MutableHttpRequest<?>> customizer,
                                                            @Nullable Consumer<HttpHeaders> observer) {
         try {
-            return send(build(request), customizer, codec.responseType(request.getDataType(), false), false, Outcome.RESPONSE, observer);
+            return send(build(request), customizer, codec.responseType(request.getDataType(), false), false, Outcome.RESPONSE,
+                    request.getOperationName(), request.getOperationType(), observer);
         } catch (Exception e) {
             return CompletableFuture.failedFuture(e);
         }
@@ -252,20 +271,38 @@ public final class DefaultGraphQLHttpClient implements GraphQLHttpClient {
                                                       @Nullable Consumer<HttpHeaders> observer) {
         try {
             boolean unwrap = operation.getRootField() != null;
-            return send(build(operation), customizer, codec.responseType(operation.getResultType(), unwrap), unwrap, Outcome.RESPONSE, observer);
+            return send(build(operation), customizer, codec.responseType(operation.getResultType(), unwrap), unwrap, Outcome.RESPONSE,
+                    operation.getName(), operation.getKind(), observer);
         } catch (Exception e) {
             return CompletableFuture.failedFuture(e);
         }
     }
 
     private <R> CompletableFuture<R> send(MutableHttpRequest<?> http, @Nullable Consumer<MutableHttpRequest<?>> customizer,
-                                          Argument<?> responseType, boolean unwrap, Outcome outcome, @Nullable Consumer<HttpHeaders> observer) {
+                                          Argument<?> responseType, boolean unwrap, Outcome outcome, @Nullable String operationName,
+                                          OperationType operationType,
+                                          @Nullable Consumer<HttpHeaders> responseHeadersObserver) {
         if (customizer != null) {
             customizer.accept(http);
+            http.setAttribute(GraphQLClientAttributes.OPERATION_NAME, operationName);
+            http.setAttribute(GraphQLClientAttributes.OPERATION_TYPE, operationType);
         }
-        Call<R> call = new Call<>(codec, responseType, unwrap, outcome, observer);
-        transport.exchange(http, BYTES, BYTES).subscribe(call);
-        return call;
+        ClientRequestObserver[] activeObservers = observers;
+        Call<R> call = activeObservers.length == 0
+                ? new Call<>(codec, responseType, unwrap, outcome, responseHeadersObserver)
+                : new ObservedCall<>(codec, responseType, unwrap, outcome, responseHeadersObserver, activeObservers, operationName,
+                        operationType);
+        CompletableFuture<R> result = call.resultFuture();
+        try {
+            Publisher<HttpResponse<byte[]>> exchange = transport.exchange(http, BYTES, BYTES);
+            exchange.subscribe(call);
+        } catch (Throwable failure) {
+            call.failSynchronously(failure);
+            if (failure instanceof Error error) {
+                throw error;
+            }
+        }
+        return result;
     }
 
     private MutableHttpRequest<?> build(GraphQLRequest<?> request) {
