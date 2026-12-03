@@ -114,7 +114,11 @@ final class ClientEmitter implements Emitter {
 
     @Override
     public List<GeneratedFile> emit(Ir ir, Options options) {
-        Emission emission = new Emission(ir, options);
+        return emit(ir, options, null);
+    }
+
+    List<GeneratedFile> emit(Ir ir, Options options, JavaLangCollisions collisions) {
+        Emission emission = new Emission(ir, options, collisions);
         return emission.run();
     }
 
@@ -129,6 +133,7 @@ final class ClientEmitter implements Emitter {
 
         private final Ir ir;
         private final Options options;
+        private final JavaLangCollisions collisions;
         private final JavaTypes types;
         private final Map<String, Declared> specs = new LinkedHashMap<>();
         private final List<GeneratedFile> files = new ArrayList<>();
@@ -145,9 +150,10 @@ final class ClientEmitter implements Emitter {
         private final Set<String> readers = new HashSet<>();
         private final Set<String> abstractTypes = new HashSet<>();
 
-        Emission(Ir ir, Options options) {
+        Emission(Ir ir, Options options, JavaLangCollisions collisions) {
             this.ir = ir;
             this.options = options;
+            this.collisions = collisions;
             this.types = new JavaTypes(options.nullableAnnotation());
         }
 
@@ -233,7 +239,7 @@ final class ClientEmitter implements Emitter {
                 if (!declared.nested()) {
                     Names names = declared.names();
                     files.add(new GeneratedFile(JavaEmitter.path(names.packageName(), names.simpleName()),
-                            JavaEmitter.write(names.packageName(), declared.spec(), declared.explicitJavaLangImports())));
+                            JavaEmitter.write(names.packageName(), declared.spec(), declared.explicitJavaLangImports(), collisions)));
                     packages.add(names.packageName());
                 }
             }

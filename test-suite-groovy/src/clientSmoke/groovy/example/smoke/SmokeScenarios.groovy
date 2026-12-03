@@ -52,6 +52,7 @@ import groovy.transform.CompileStatic
 import groovy.transform.Canonical
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Timer
+import io.micronaut.graphql.tools.client.GraphQLError
 import io.micronaut.graphql.tools.client.InputValue
 import io.micronaut.graphql.tools.client.GraphQLHttpClient
 import io.micronaut.graphql.tools.client.GraphQLRequest
@@ -245,8 +246,13 @@ class SmokeScenarios {
     private void partialDataWithError() {
         scenario('an error keeps the partial data')
         GraphQLResponse<Partial> response = client.partial()
-        expect('partial data: errors', response.errors().empty, false)
-        expect('partial data: path', response.errors().first().path(), ['unreliable'] as List<Object>)
+        GraphQLError error = response.getErrors().first()
+        expect('error message', error.getMessage(), 'Internal server error')
+        expect('error path', error.getPath(), ['unreliable'] as List<Object>)
+        expect('error code', error.getExtensions().get('code'), 'INTERNAL_ERROR')
+        GraphQLError.Location location = error.getLocations().first()
+        expect('error line', location.getLine(), 1)
+        expect('error column', location.getColumn() > 0, true)
         expect('partial data: introduced', response.data().introduced, 'introduced introduced')
         expect('partial data: null field', response.data().unreliable, null)
         GraphQLErrorsException failure = null

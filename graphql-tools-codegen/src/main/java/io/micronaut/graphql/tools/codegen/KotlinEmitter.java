@@ -63,6 +63,7 @@ import java.util.Set;
  */
 final class KotlinEmitter implements Emitter {
 
+    private static final String DEPRECATED_DIRECTIVE = "deprecated";
     private static final String GENERATOR = "io.micronaut.graphql.tools.codegen";
     private static final ClassName DEPRECATED = new ClassName("kotlin", "Deprecated");
     private static final ClassName THROWS = new ClassName("kotlin.jvm", "Throws");
@@ -125,13 +126,19 @@ final class KotlinEmitter implements Emitter {
 
     private static TypeSpec enumType(EnumType type, Options options) {
         TypeSpec.Builder spec = TypeSpec.enumBuilder(type.names().simpleName());
+        boolean mapDeprecated = options.directiveAnnotations().containsKey(DEPRECATED_DIRECTIVE);
         documentation(spec, type.docs());
         generated(spec, options);
         spec.addAnnotation(INTROSPECTED);
         annotateModel(spec, type.directives(), options);
         for (EnumValue value : type.values()) {
             TypeSpec.Builder constant = TypeSpec.anonymousClassBuilder();
-            documentation(constant, value.docs());
+            boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(value.directives(), options,
+                    DeprecatedAnnotationMapping.KOTLIN_ANNOTATION);
+            documentation(constant, value.docs(), mappedDeprecated);
+            if (mapDeprecated) {
+                deprecatedDirectiveAnnotations(value.directives(), options).forEach(constant::addAnnotation);
+            }
             spec.addEnumConstant(value.name(), constant.build());
         }
         return spec.build();
@@ -190,7 +197,8 @@ final class KotlinEmitter implements Emitter {
             if (inherited.contains(field.name())) {
                 property.addModifiers(KModifier.OVERRIDE);
             }
-            if (field.docs().deprecation() != null) {
+            if (field.docs().deprecation() != null && !DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
+                    DeprecatedAnnotationMapping.KOTLIN_ANNOTATION)) {
                 property.addAnnotation(deprecated(field.docs()));
             }
             spec.addProperty(property.build());
@@ -296,7 +304,8 @@ final class KotlinEmitter implements Emitter {
             directiveAnnotations(field.directives(), options, null).forEach(parameter::addAnnotation);
             constructor.addParameter(parameter.build());
             PropertySpec.Builder property = PropertySpec.builder(field.name(), componentType).initializer("%N", field.name());
-            if (field.docs().deprecation() != null) {
+            if (field.docs().deprecation() != null && !DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
+                    DeprecatedAnnotationMapping.KOTLIN_ANNOTATION)) {
                 property.addAnnotation(deprecated(field.docs()));
             }
             spec.addProperty(property.build());
@@ -319,6 +328,7 @@ final class KotlinEmitter implements Emitter {
         options.contractAnnotations().forEach(text -> spec.addAnnotation(annotation(AnnotationTemplate.parse(text), null)));
         ClassName marker = KotlinTypes.of(contract.marker());
         TypeName source = contract.source() == null ? null : KotlinTypes.of(contract.source());
+        boolean mapDeprecated = options.directiveAnnotations().containsKey(DEPRECATED_DIRECTIVE);
         extend(spec, source == null ? marker : ParameterizedTypeName.get(marker, source));
         for (ContractMethod method : contract.methods()) {
             boolean generic = method.wrapper().shape() == Wrapper.Shape.GENERIC;
@@ -335,14 +345,25 @@ final class KotlinEmitter implements Emitter {
             if (method.wrapper().shape() == Wrapper.Shape.SUSPEND) {
                 builder.addModifiers(KModifier.SUSPEND);
             }
-            documentation(builder, method.docs());
+            boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(method.directives(), options,
+                    DeprecatedAnnotationMapping.KOTLIN_ANNOTATION);
+            documentation(builder, method.docs(), mappedDeprecated);
             directiveAnnotations(method.directives(), options, null).forEach(builder::addAnnotation);
             String sourceName = source == null ? null : parameterName("source", method, null);
             if (source != null) {
                 builder.addParameter(sourceName, source);
             }
             for (Argument argument : method.arguments()) {
-                builder.addParameter(argument.name(), types.component(argument.type()));
+                ParameterSpec.Builder parameter = ParameterSpec.builder(argument.name(), types.component(argument.type()));
+                if (mapDeprecated) {
+                    if (DeprecatedAnnotationMapping.mapsTo(argument.directives(), options,
+                            DeprecatedAnnotationMapping.KOTLIN_ANNOTATION)) {
+                        builder.addKdoc("@param %L %L\n", argument.name(), argument.docs().deprecation().reason());
+                    } else {
+                        deprecatedDirectiveAnnotations(argument.directives(), options).forEach(parameter::addAnnotation);
+                    }
+                }
+                builder.addParameter(parameter.build());
             }
             if (method.environment()) {
                 builder.addParameter(parameterName("environment", method, sourceName), ENVIRONMENT);
@@ -427,6 +448,27 @@ final class KotlinEmitter implements Emitter {
         return specs;
     }
 
+    private static List<AnnotationSpec> deprecatedDirectiveAnnotations(List<AppliedDirective> directives, Options options) {
+        String text = options.directiveAnnotations().get(DEPRECATED_DIRECTIVE);
+        if (text == null) {
+            return List.of();
+        }
+        AnnotationTemplate template = null;
+        List<AnnotationSpec> specs = null;
+        for (AppliedDirective directive : directives) {
+            if (directive.name().equals(DEPRECATED_DIRECTIVE)) {
+                if (template == null) {
+                    template = AnnotationTemplate.parse(text);
+                }
+                if (specs == null) {
+                    specs = new ArrayList<>();
+                }
+                specs.add(annotation(template.resolve(directive.arguments()), null));
+            }
+        }
+        return specs == null ? List.of() : specs;
+    }
+
     private static AnnotationSpec annotation(AnnotationTemplate template, String target) {
         AnnotationSpec.Builder builder = AnnotationSpec.builder(KotlinTypes.of(template.getClassName()));
         if (target != null) {
@@ -468,11 +510,22 @@ final class KotlinEmitter implements Emitter {
     }
 
     private static void documentation(TypeSpec.Builder builder, Docs docs) {
+        documentation(builder, docs, false);
+    }
+
+    private static void documentation(TypeSpec.Builder builder, Docs docs, boolean mappedDeprecated) {
         if (docs.description() != null) {
             builder.addKdoc("%L\n", docs.description());
         }
         if (docs.deprecation() != null) {
-            builder.addAnnotation(deprecated(docs));
+            if (mappedDeprecated) {
+                if (docs.description() != null) {
+                    builder.addKdoc("\n");
+                }
+                builder.addKdoc("@deprecated %L\n", docs.deprecation().reason());
+            } else {
+                builder.addAnnotation(deprecated(docs));
+            }
         }
     }
 
@@ -485,12 +538,19 @@ final class KotlinEmitter implements Emitter {
         }
     }
 
-    private static void documentation(FunSpec.Builder builder, Docs docs) {
+    private static void documentation(FunSpec.Builder builder, Docs docs, boolean mappedDeprecated) {
         if (docs.description() != null) {
             builder.addKdoc("%L\n", docs.description());
         }
         if (docs.deprecation() != null) {
-            builder.addAnnotation(deprecated(docs));
+            if (mappedDeprecated) {
+                if (docs.description() != null) {
+                    builder.addKdoc("\n");
+                }
+                builder.addKdoc("@deprecated %L\n", docs.deprecation().reason());
+            } else {
+                builder.addAnnotation(deprecated(docs));
+            }
         }
     }
 

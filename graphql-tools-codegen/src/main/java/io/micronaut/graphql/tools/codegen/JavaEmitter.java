@@ -67,6 +67,7 @@ final class JavaEmitter implements Emitter {
     static final ClassName DEPRECATED = ClassName.get(Deprecated.class);
     static final ClassName INTROSPECTED = ClassName.get("io.micronaut.core.annotation", "Introspected");
     static final ClassName GRAPHQL_TYPE = ClassName.get("io.micronaut.graphql.tools.annotation", "GraphQLType");
+    private static final String DEPRECATED_DIRECTIVE = "deprecated";
     private static final String GENERATOR = "io.micronaut.graphql.tools.codegen";
     private static final ClassName STRING = ClassName.get(String.class);
     private static final ClassName ACCESSORS_STYLE = ClassName.get("io.micronaut.core.annotation", "AccessorsStyle");
@@ -76,13 +77,19 @@ final class JavaEmitter implements Emitter {
     private static final String JSPECIFY = "org.jspecify.annotations";
 
     private final boolean groovy;
+    private final JavaLangCollisions collisions;
 
     JavaEmitter() {
-        this(false);
+        this(false, null);
     }
 
     JavaEmitter(boolean groovy) {
+        this(groovy, null);
+    }
+
+    JavaEmitter(boolean groovy, JavaLangCollisions collisions) {
         this.groovy = groovy;
+        this.collisions = collisions;
     }
 
     @Override
@@ -93,7 +100,7 @@ final class JavaEmitter implements Emitter {
     @Override
     public List<GeneratedFile> emit(Ir ir, Options options) {
         if (options.mode() == Mode.CLIENT) {
-            return new ClientEmitter().emit(ir, options);
+            return new ClientEmitter().emit(ir, options, collisions);
         }
         List<GeneratedFile> files = new ArrayList<>();
         TreeSet<String> packages = new TreeSet<>();
@@ -166,18 +173,24 @@ final class JavaEmitter implements Emitter {
         if (groovy) {
             spec.addAnnotation(COMPILE_STATIC);
         }
-        return write(packageName, spec);
+        return write(packageName, spec, false, collisions);
     }
 
     private String enumFile(EnumType type, Options options) {
         TypeSpec.Builder spec = TypeSpec.enumBuilder(type.names().simpleName()).addModifiers(Modifier.PUBLIC);
+        boolean mapDeprecated = options.directiveAnnotations().containsKey(DEPRECATED_DIRECTIVE);
         documentation(spec, type.docs());
         generated(spec, options);
         spec.addAnnotation(INTROSPECTED);
         annotateModel(spec, type.directives(), options);
         for (EnumValue value : type.values()) {
             TypeSpec.Builder constant = TypeSpec.anonymousClassBuilder("");
-            documentation(constant, value.docs());
+            boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(value.directives(), options,
+                    DeprecatedAnnotationMapping.JAVA_ANNOTATION);
+            documentation(constant, value.docs(), mappedDeprecated);
+            if (mapDeprecated) {
+                deprecatedDirectiveAnnotations(value.directives(), options).forEach(constant::addAnnotation);
+            }
             spec.addEnumConstant(value.name(), constant.build());
         }
         return source(type.names().packageName(), spec);
@@ -220,7 +233,9 @@ final class JavaEmitter implements Emitter {
             MethodSpec.Builder accessor = MethodSpec.methodBuilder(bean ? getter(field.name()) : field.name())
                     .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
                     .returns(types.component(field));
-            documentation(accessor, field.docs());
+            boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
+                    DeprecatedAnnotationMapping.JAVA_ANNOTATION);
+            documentation(accessor, field.docs(), mappedDeprecated);
             directiveAnnotations(field.directives(), options).forEach(accessor::addAnnotation);
             spec.addMethod(accessor.build());
         }
@@ -251,7 +266,8 @@ final class JavaEmitter implements Emitter {
         for (Field field : components) {
             ParameterSpec.Builder component = ParameterSpec.builder(types.component(field), field.name());
             directiveAnnotations(field.directives(), options).forEach(component::addAnnotation);
-            if (field.docs().deprecation() != null) {
+            if (field.docs().deprecation() != null && !DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
+                    DeprecatedAnnotationMapping.JAVA_ANNOTATION)) {
                 component.addAnnotation(DEPRECATED);
             }
             spec.addRecordComponent(component.build());
@@ -296,7 +312,9 @@ final class JavaEmitter implements Emitter {
                     .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
                     .returns(types.component(field))
                     .addStatement("return this.$N", field.name());
-            documentation(getter, field.docs());
+            boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
+                    DeprecatedAnnotationMapping.JAVA_ANNOTATION);
+            documentation(getter, field.docs(), mappedDeprecated);
             directiveAnnotations(field.directives(), options).forEach(getter::addAnnotation);
             spec.addMethod(getter.build());
             MethodSpec.Builder setter = MethodSpec.methodBuilder(setter(field.name()))
@@ -366,7 +384,8 @@ final class JavaEmitter implements Emitter {
             TypeName componentType = field.omission() ? omissionValue(types, field.type()) : types.component(field.type(), false);
             ParameterSpec.Builder component = ParameterSpec.builder(componentType, field.name());
             directiveAnnotations(field.directives(), options).forEach(component::addAnnotation);
-            if (field.docs().deprecation() != null) {
+            if (field.docs().deprecation() != null && !DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
+                    DeprecatedAnnotationMapping.JAVA_ANNOTATION)) {
                 component.addAnnotation(DEPRECATED);
             }
             spec.addRecordComponent(component.build());
@@ -386,6 +405,7 @@ final class JavaEmitter implements Emitter {
         spec.addSuperinterface(source == null ? JavaTypes.className(contract.marker())
                 : ParameterizedTypeName.get(JavaTypes.className(contract.marker()), source));
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
+        boolean mapDeprecated = options.directiveAnnotations().containsKey(DEPRECATED_DIRECTIVE);
         for (ContractMethod method : contract.methods()) {
             boolean generic = method.wrapper().shape() == Wrapper.Shape.GENERIC;
             boolean subscription = contract.operation() == Operation.SUBSCRIPTION;
@@ -400,14 +420,20 @@ final class JavaEmitter implements Emitter {
             MethodSpec.Builder builder = MethodSpec.methodBuilder(method.name())
                     .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
                     .returns(returned);
-            documentation(builder, method.docs());
+            boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(method.directives(), options,
+                    DeprecatedAnnotationMapping.JAVA_ANNOTATION);
+            documentation(builder, method.docs(), mappedDeprecated);
             directiveAnnotations(method.directives(), options).forEach(builder::addAnnotation);
             String sourceName = source == null ? null : parameterName("source", method, null);
             if (source != null) {
                 builder.addParameter(source, sourceName);
             }
             for (Argument argument : method.arguments()) {
-                builder.addParameter(types.component(argument.type(), false), argument.name());
+                ParameterSpec.Builder parameter = ParameterSpec.builder(types.component(argument.type(), false), argument.name());
+                if (mapDeprecated) {
+                    deprecatedDirectiveAnnotations(argument.directives(), options).forEach(parameter::addAnnotation);
+                }
+                builder.addParameter(parameter.build());
             }
             if (method.environment()) {
                 builder.addParameter(ENVIRONMENT, parameterName("environment", method, sourceName));
@@ -434,6 +460,27 @@ final class JavaEmitter implements Emitter {
             }
         }
         return specs;
+    }
+
+    static List<AnnotationSpec> deprecatedDirectiveAnnotations(List<AppliedDirective> directives, Options options) {
+        String text = options.directiveAnnotations().get(DEPRECATED_DIRECTIVE);
+        if (text == null) {
+            return List.of();
+        }
+        AnnotationTemplate template = null;
+        List<AnnotationSpec> specs = null;
+        for (AppliedDirective directive : directives) {
+            if (directive.name().equals(DEPRECATED_DIRECTIVE)) {
+                if (template == null) {
+                    template = AnnotationTemplate.parse(text);
+                }
+                if (specs == null) {
+                    specs = new ArrayList<>();
+                }
+                specs.add(annotation(template.resolve(directive.arguments()), options));
+            }
+        }
+        return specs == null ? List.of() : specs;
     }
 
     private static AnnotationSpec annotation(AnnotationTemplate template, Options options) {
@@ -506,15 +553,28 @@ final class JavaEmitter implements Emitter {
     }
 
     static String write(String packageName, TypeSpec.Builder spec) {
-        return write(packageName, spec, false);
+        return write(packageName, spec, false, null);
     }
 
     static String write(String packageName, TypeSpec.Builder spec, boolean explicitJavaLangImports) {
-        return JavaFile.builder(packageName, spec.build())
+        return write(packageName, spec, explicitJavaLangImports, null);
+    }
+
+    static String write(String packageName, TypeSpec.Builder spec, boolean explicitJavaLangImports, JavaLangCollisions collisions) {
+        TypeSpec type = spec.build();
+        JavaFile file = JavaFile.builder(packageName, type)
                 .indent("    ")
                 .skipJavaLangImports(!explicitJavaLangImports)
-                .build()
-                .toString();
+                .build();
+        String source = file.toString();
+        if (collisions != null) {
+            // an explicit java.lang import wins over a same-package type, so the emitted reference is not shadowed
+            collisions.noteGenerated(packageName, type.name);
+        }
+        if (collisions != null && !explicitJavaLangImports) {
+            collisions.inspect(packageName, type.name, file, source);
+        }
+        return source;
     }
 
     static void generated(TypeSpec.Builder spec, Options options) {
@@ -524,12 +584,14 @@ final class JavaEmitter implements Emitter {
         }
     }
 
-    private static void documentation(MethodSpec.Builder builder, Docs docs) {
+    private static void documentation(MethodSpec.Builder builder, Docs docs, boolean mappedDeprecated) {
         if (docs.description() != null) {
             builder.addJavadoc("$L\n", docs.description());
         }
         if (docs.deprecation() != null) {
-            builder.addAnnotation(DEPRECATED);
+            if (!mappedDeprecated) {
+                builder.addAnnotation(DEPRECATED);
+            }
             if (docs.description() != null) {
                 builder.addJavadoc("\n");
             }
@@ -538,11 +600,17 @@ final class JavaEmitter implements Emitter {
     }
 
     static void documentation(TypeSpec.Builder builder, Docs docs) {
+        documentation(builder, docs, false);
+    }
+
+    private static void documentation(TypeSpec.Builder builder, Docs docs, boolean mappedDeprecated) {
         if (docs.description() != null) {
             builder.addJavadoc("$L\n", docs.description());
         }
         if (docs.deprecation() != null) {
-            builder.addAnnotation(DEPRECATED);
+            if (!mappedDeprecated) {
+                builder.addAnnotation(DEPRECATED);
+            }
             builder.addJavadoc("@deprecated $L\n", docs.deprecation().reason());
         }
     }
