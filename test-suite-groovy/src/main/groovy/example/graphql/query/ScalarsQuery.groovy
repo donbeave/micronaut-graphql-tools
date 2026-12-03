@@ -16,7 +16,9 @@
 package example.graphql.query
 
 import groovy.transform.CompileStatic
+import example.graphql.type.BookFormat
 import io.micronaut.graphql.tools.annotation.GraphQLArgument
+import io.micronaut.graphql.tools.annotation.GraphQLInput
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import jakarta.inject.Singleton
 
@@ -41,5 +43,14 @@ class ScalarsQuery {
 
     long echoLong(long value) {
         value
+    }
+
+    BookFormat echoBookFormat(BookFormatInput input) {
+        BookFormat.valueOf(input.format)
+    }
+
+    @GraphQLInput
+    static class BookFormatInput {
+        String format
     }
 }

@@ -19,7 +19,11 @@ import example.codegen.legacy.LegacyClient;
 import example.codegen.legacy.model.AllBooksQuery;
 import example.codegen.legacy.model.BookBasics;
 import example.codegen.legacy.model.BookCard;
+import example.codegen.legacy.model.BookFormat;
+import example.codegen.legacy.model.BookFormatInput;
 import example.codegen.legacy.model.BookWithSellers;
+import example.codegen.legacy.model.EchoFormatQuery;
+import example.codegen.legacy.model.FormatFields;
 import example.codegen.legacy.model.FragmentBooksQuery;
 import example.codegen.legacy.model.FragmentClassBooksQuery;
 import example.codegen.legacy.model.FragmentClassCardsQuery;
@@ -59,6 +63,16 @@ class LegacyGeneratedModelsTest {
     @Inject
     @GraphQLClient("/")
     GraphQLHttpClient http;
+
+    @Test
+    void lowercaseSchemaNamesWorkWithCapitalizedModelTypes() {
+        BookFormatInput input = BookFormatInput.builder().format("DIGITAL").build();
+        EchoFormatQuery.Data data = http.executeBlocking(EchoFormatQuery.builder().input(input).build()).dataOrThrow();
+
+        FormatFields fragment = data.fragments().formatFields();
+        assertEquals(BookFormat.DIGITAL, data.echoBookFormat());
+        assertEquals(BookFormat.DIGITAL, fragment.echoBookFormat());
+    }
 
     @Test
     void aUnionMemberIsTestedWithInstanceofAndItsEnumHasTheRawValue() {

@@ -16,8 +16,9 @@
 /**
  * The names that the Micrometer module uses for its meters and tags:
  * {@link io.micronaut.graphql.tools.micrometer.GraphQLMetrics} lists them, so that a dashboard, an alert or a test refers to a
- * constant. The module records one timer for each request (tagged by operation name and outcome) and DataLoader batch
- * counters; the keys under {@code micronaut.metrics.binders.graphql} configure them.
+ * constant. The module records one timer for each server request, one timer for each GraphQL client call when the client module
+ * is present (both tagged by operation name and outcome, and the client timer by operation type), and DataLoader batch counters;
+ * the keys under {@code micronaut.metrics.binders.graphql} configure them.
  *
  * <p><b>Audience.</b> Public API. An application reads the constants; it never calls into the implementation.</p>
  */

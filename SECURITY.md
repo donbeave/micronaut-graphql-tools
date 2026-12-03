@@ -4,6 +4,6 @@ This project publishes milestone and release candidate versions to the GitHub Pa
 
 ## Reporting a Vulnerability
 
-Please do not report a suspected vulnerability in a public issue. Use GitHub private vulnerability reporting instead: open the [Security tab](https://github.com/donbeave/micronaut-graphql-tools/security) of this repository and choose "Report a vulnerability" (direct link: [new advisory](https://github.com/donbeave/micronaut-graphql-tools/security/advisories/new)).
+Please do not report a suspected vulnerability in a public issue. Use GitHub private vulnerability reporting instead: open the [Security tab](https://github.com/tailrocks/micronaut-graphql-tools/security) of this repository and choose "Report a vulnerability" (direct link: [new advisory](https://github.com/tailrocks/micronaut-graphql-tools/security/advisories/new)).
 
 The report stays private between you and the maintainers until a fix is ready.

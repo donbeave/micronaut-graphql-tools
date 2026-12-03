@@ -116,7 +116,9 @@ import java.util.Objects;
  * @param directiveAnnotations    the annotation that a directive adds, keyed by the directive name without {@code @}: the text of an
  *                               annotation ({@link AnnotationTemplate}) in which {@code {{argument}}} is the value of an argument of the
  *                               directive. The annotation goes on the contract method of a field, on the generated type that a type
- *                               definition declares, and on the record component or accessor of a field. Default empty.
+ *                               definition declares, and on the record component or accessor of a field. For the built-in
+ *                               {@code deprecated} directive, it also annotates enum values and field arguments emitted as resolver
+ *                               parameters. Default empty.
  * @param contractAnnotations    the annotations (texts as in {@code directiveAnnotations}, without placeholders) that every generated resolver
  *                               contract gets. Default empty.
  * @param modelAnnotations       the annotations (texts as in {@code directiveAnnotations}, without placeholders) that every generated enum,

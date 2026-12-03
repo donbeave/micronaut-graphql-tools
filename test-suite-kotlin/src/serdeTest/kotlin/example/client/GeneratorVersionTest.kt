@@ -21,10 +21,17 @@ import io.micronaut.graphql.tools.client.internal.GeneratorVersionGuard.Compatib
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
 import jakarta.inject.Inject
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.net.URL
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.Collections
+import java.util.Enumeration
 
 @MicronautTest
 class GeneratorVersionTest {
@@ -51,6 +58,30 @@ class GeneratorVersionTest {
         assertTrue(failure.message!!.contains(KEY), failure.message)
     }
     // end::fail[]
+
+    @Test
+    fun theApplicationContextClassLoaderSuppliesGeneratorStamps(@TempDir tempDir: Path) {
+        val stamp = tempDir.resolve(GeneratorVersionGuard.STAMP)
+        val runtime = tempDir.resolve(GeneratorVersionGuard.RUNTIME)
+        Files.createDirectories(stamp.parent)
+        Files.writeString(stamp, "version=context-only\n")
+        Files.writeString(runtime, "version=context-only\n")
+        val stampUrl = stamp.toUri().toURL()
+        val runtimeUrl = runtime.toUri().toURL()
+        val child = object : ClassLoader(GeneratorVersionGuard::class.java.classLoader) {
+            override fun getResource(name: String): URL? =
+                if (name == GeneratorVersionGuard.RUNTIME) runtimeUrl else super.getResource(name)
+
+            override fun getResources(name: String): Enumeration<URL> =
+                if (name == GeneratorVersionGuard.STAMP) Collections.enumeration(listOf(stampUrl)) else super.getResources(name)
+        }
+
+        ApplicationContext.builder().classLoader(child).properties(mapOf(KEY to "WARN")).start().use { context ->
+            val finding = context.getBean(GeneratorVersionGuard::class.java).findings.first { it.generator() == "context-only" }
+            assertNotEquals("context-only", finding.runtime())
+            assertEquals(Compatibility.LINE_DIFFERENT, finding.compatibility())
+        }
+    }
 
     @Test
     fun theOffModeDoesNotReadTheStamp() {

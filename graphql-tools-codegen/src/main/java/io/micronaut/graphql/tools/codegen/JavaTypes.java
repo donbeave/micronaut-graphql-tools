@@ -38,7 +38,7 @@ final class JavaTypes {
     private final AnnotationSpec nullable;
 
     JavaTypes(String nullableAnnotation) {
-        this.nullable = nullableAnnotation.isEmpty() ? null : AnnotationSpec.builder(ClassName.bestGuess(nullableAnnotation)).build();
+        this.nullable = nullableAnnotation.isEmpty() ? null : AnnotationSpec.builder(className(nullableAnnotation)).build();
     }
 
     TypeName component(Field field) {
@@ -158,6 +158,25 @@ final class JavaTypes {
         return ClassName.get(names.packageName(), path[0], java.util.Arrays.copyOfRange(path, 1, path.length));
     }
 
+    /**
+     * The class of a configured qualified name. JavaPoet infers nested types from uppercase name segments; when that inference fails
+     * for a lowercase simple name, the final segment is the class name and the preceding segments are its package.
+     *
+     * @param qualifiedName the qualified name of the class
+     * @return the class
+     */
+    static ClassName className(String qualifiedName) {
+        try {
+            return ClassName.bestGuess(qualifiedName);
+        } catch (IllegalArgumentException exception) {
+            int separator = qualifiedName.lastIndexOf('.');
+            if (separator <= 0 || separator == qualifiedName.length() - 1) {
+                throw exception;
+            }
+            return ClassName.get(qualifiedName.substring(0, separator), qualifiedName.substring(separator + 1));
+        }
+    }
+
     static String qualify(String packageName, String simpleName) {
         return packageName.isEmpty() ? simpleName : packageName + "." + simpleName;
     }
@@ -171,7 +190,7 @@ final class JavaTypes {
                 case BOOLEAN -> ClassName.get(Boolean.class);
             };
         } else if (type instanceof TypeRef.Mapped mapped) {
-            return ClassName.bestGuess(mapped.className());
+            return className(mapped.className());
         }
         TypeRef.Reference reference = (TypeRef.Reference) type;
         return className(reference.target());
