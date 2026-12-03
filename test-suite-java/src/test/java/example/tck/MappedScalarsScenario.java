@@ -103,7 +103,7 @@ public final class MappedScalarsScenario {
         }
 
         @GraphQLField
-        public String standardInput(StandardScalarInput input) {
+        public String standardInput(MappedStandardScalarInput input) {
             return input.getText() + "|" + standardArguments(input.getOptionalText(),
                     input.getFlag(), input.getBoxedFlag(), input.getOptionalFlag(),
                     input.getNumber(), input.getBoxedNumber(), input.getOptionalNumber(),
@@ -137,7 +137,7 @@ public final class MappedScalarsScenario {
     }
 
     @GraphQLInput
-    public static class StandardScalarInput {
+    public static class MappedStandardScalarInput {
         private String text;
         private String optionalText;
         private boolean flag;

@@ -119,7 +119,7 @@ class DirectScalarValues {
     }
 
     @GraphQLField
-    String standardInput(StandardScalarInput input) {
+    String standardInput(MappedStandardScalarInput input) {
         return input.text + '|' + standardArguments(input.optionalText,
                 input.flag, input.boxedFlag, input.optionalFlag, input.number, input.boxedNumber,
                 input.optionalNumber, input.ratio, input.boxedRatio, input.optionalRatio, input.id, input.requiredId)
@@ -154,7 +154,7 @@ class NullableDirectScalarValues {
 
 @CompileStatic
 @GraphQLInput
-class StandardScalarInput {
+class MappedStandardScalarInput {
     String text
     String optionalText
     boolean flag

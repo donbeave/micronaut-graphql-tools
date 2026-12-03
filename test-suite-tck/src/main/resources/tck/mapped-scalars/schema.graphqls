@@ -75,7 +75,7 @@ type DirectScalarValues {
     integer: BigInteger
     requiredInteger: BigInteger!
   ): String!
-  standardInput(input: StandardScalarInput!): String!
+  standardInput(input: MappedStandardScalarInput!): String!
   extendedInput(input: ExtendedScalarInput!): String!
 }
 
@@ -96,7 +96,7 @@ type NullableDirectScalarValues {
   integer: BigInteger
 }
 
-input StandardScalarInput {
+input MappedStandardScalarInput {
   text: String!
   optionalText: String
   flag: Boolean!

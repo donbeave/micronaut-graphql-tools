@@ -102,7 +102,7 @@ class DirectScalarValues {
             "${decimal.toPlainString()}|${optionalDecimal?.toPlainString()}|$integer|$requiredInteger"
 
     @GraphQLField
-    fun standardInput(input: StandardScalarInput): String =
+    fun standardInput(input: MappedStandardScalarInput): String =
         "${input.text}|" + standardArguments(
             input.optionalText, input.flag, input.boxedFlag, input.optionalFlag,
             input.number, input.boxedNumber, input.optionalNumber, input.ratio, input.boxedRatio,
@@ -136,7 +136,7 @@ class NullableDirectScalarValues {
 }
 
 @GraphQLInput
-class StandardScalarInput {
+class MappedStandardScalarInput {
     lateinit var text: String
     var optionalText: String? = null
     var flag: Boolean = false
