@@ -1,0 +1,7 @@
+{
+  futureStandardStringNonNull
+  futureStandardBooleanNonNull
+  futureStandardIntNonNull
+  futureStandardFloatNonNull
+  futureStandardIdNonNull
+}

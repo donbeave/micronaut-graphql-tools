@@ -24,6 +24,7 @@ import io.micronaut.graphql.tools.input.ArgumentValue
 import io.micronaut.graphql.tools.annotation.GraphQLArgument
 import io.micronaut.graphql.tools.annotation.GraphQLInput
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
+import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate
 
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -48,6 +49,26 @@ class Shape {
     Color color
     List<Point> points
     String note
+}
+
+@CompileStatic
+@GraphQLInput
+class NullableResolverInput {
+    String firstName
+    String lastName
+}
+
+@CompileStatic
+@GraphQLInput
+class StandardScalarInput {
+    String stringValue
+    boolean primitiveBoolean
+    Boolean boxedBoolean
+    int primitiveInt
+    Integer boxedInt
+    float primitiveFloat
+    Float boxedFloat
+    String id
 }
 
 // tag::constructor-input[]
@@ -115,13 +136,160 @@ class Crate {
 // end::nested-constructor-input[]
 
 @CompileStatic
+@GraphQLInput
+class CollectionsInput {
+    List<String> testList
+    Set<String> testSet
+    Queue<String> testQueue
+    Iterable<String> testIterable
+}
+
+@CompileStatic
+@GraphQLInput
+class StandardListsNullableInput {
+    List<String> testString
+    List<Boolean> testBoolean
+    List<Integer> testInt
+    List<Float> testFloat
+    List<String> testId
+}
+
+@CompileStatic
+@GraphQLInput
+class StandardListsNonNullElementsInput {
+    List<String> testString
+    List<Boolean> testBoolean
+    List<Integer> testInt
+    List<Float> testFloat
+    List<String> testId
+}
+
+@CompileStatic
+@GraphQLInput
+class StandardListsNonNullListInput {
+    List<String> testString
+    List<Boolean> testBoolean
+    List<Integer> testInt
+    List<Float> testFloat
+    List<String> testId
+}
+
+@CompileStatic
+@GraphQLInput
+class StandardListsNonNullListAndElementsInput {
+    List<String> testString
+    List<Boolean> testBoolean
+    List<Integer> testInt
+    List<Float> testFloat
+    List<String> testId
+}
+
+@CompileStatic
+@GraphQLInput
+class ExtendedScalarsNullableInput {
+    Long testLong1
+    Long testLong2
+    Short testShort1
+    Short testShort2
+    BigDecimal testBigDecimal
+    BigInteger testBigInteger
+}
+
+@CompileStatic
+@GraphQLInput
+class ExtendedScalarsNonNullInput {
+    long testLong1
+    Long testLong2
+    short testShort1
+    Short testShort2
+    BigDecimal testBigDecimal
+    BigInteger testBigInteger
+}
+
+@CompileStatic
 @Singleton
 @GraphQLRootResolver
 @Requires(property = 'tck.scenario', value = 'arguments')
 class ArgumentsQueries {
 
+    String collections(CollectionsInput input) {
+        assert input.testList == ['test1', 'test2']
+        assert input.testSet == ['test1', 'test2'].toSet()
+        assert input.testQueue == new LinkedList<>(['test1', 'test2'])
+        assert input.testIterable == ['test1', 'test2']
+        return 'World'
+    }
+
+    String scalarListsNullable(StandardListsNullableInput input) {
+        assertStandardLists(input.testString, input.testBoolean, input.testInt, input.testFloat, input.testId)
+        return 'World'
+    }
+
+    String scalarListsNonNullElements(StandardListsNonNullElementsInput input) {
+        assertStandardLists(input.testString, input.testBoolean, input.testInt, input.testFloat, input.testId)
+        return 'World'
+    }
+
+    String scalarListsNonNullList(StandardListsNonNullListInput input) {
+        assertStandardLists(input.testString, input.testBoolean, input.testInt, input.testFloat, input.testId)
+        return 'World'
+    }
+
+    String scalarListsNonNullListAndElements(StandardListsNonNullListAndElementsInput input) {
+        assertStandardLists(input.testString, input.testBoolean, input.testInt, input.testFloat, input.testId)
+        return 'World'
+    }
+
+    private static void assertStandardLists(List<String> testString, List<Boolean> testBoolean, List<Integer> testInt,
+                                            List<Float> testFloat, List<String> testId) {
+        assert testString == ['test1', 'test2']
+        assert testBoolean == [false, true]
+        assert testInt == [-123, 123]
+        assert testFloat == [-1.23f, 1.23f]
+        assert testId == ['id1', 'id2']
+    }
+
+    String extendedArgumentsNullable(Long testLong1, Long testLong2, Short testShort1, Short testShort2,
+                                     BigDecimal testBigDecimal, BigInteger testBigInteger) {
+        assertExtendedScalars(testLong1, testLong2, testShort1, testShort2, testBigDecimal, testBigInteger)
+        return 'World'
+    }
+
+    String extendedArgumentsNonNull(long testLong1, Long testLong2, short testShort1, Short testShort2,
+                                    BigDecimal testBigDecimal, BigInteger testBigInteger) {
+        assertExtendedScalars(testLong1, testLong2, testShort1, testShort2, testBigDecimal, testBigInteger)
+        return 'World'
+    }
+
+    String extendedInputNullable(ExtendedScalarsNullableInput input) {
+        assertExtendedScalars(input.testLong1, input.testLong2, input.testShort1, input.testShort2,
+                input.testBigDecimal, input.testBigInteger)
+        return 'World'
+    }
+
+    String extendedInputNonNull(ExtendedScalarsNonNullInput input) {
+        assertExtendedScalars(input.testLong1, input.testLong2, input.testShort1, input.testShort2,
+                input.testBigDecimal, input.testBigInteger)
+        return 'World'
+    }
+
+    private static void assertExtendedScalars(Long testLong1, Long testLong2, Short testShort1, Short testShort2,
+                                              BigDecimal testBigDecimal, BigInteger testBigInteger) {
+        assert testLong1 == 123L
+        assert testLong2 == -123L
+        assert testShort1 == 1
+        assert testShort2 == -1
+        assert testBigDecimal == BigDecimal.TEN
+        assert testBigInteger == BigInteger.TEN
+    }
+
     String scalars(String text, int number, double ratio, boolean flag, String id) {
         return "text=$text number=$number ratio=$ratio flag=$flag id=$id".toString()
+    }
+
+    String standardScalarArguments(String text, boolean primitiveBoolean, Boolean boxedBoolean, int primitiveInt,
+                                   Integer boxedInt, float primitiveFloat, Float boxedFloat, String id) {
+        return "$text:$primitiveBoolean:$boxedBoolean:$primitiveInt:$boxedInt:$primitiveFloat:$boxedFloat:$id".toString()
     }
 
     String defaults(@Nullable String text, @Nullable Integer count, @Nullable Color color) {
@@ -162,6 +330,25 @@ class ArgumentsQueries {
         String points = shape.points.collect { "${it.x},${it.y}" }.join(';')
         return "name=$shape.name color=$shape.color points=$points note=$shape.note".toString()
     }
+
+    String nullableArguments(@Nullable NullableResolverInput input,
+                             @Nullable List<@Nullable NullableResolverInput> inputs,
+                             @Nullable String text, @Nullable List<@Nullable String> texts) {
+        if (input == null && inputs == null && text == null && texts == null) {
+            return null
+        }
+        String describedInput = input == null ? null : "$input.firstName $input.lastName".toString()
+        List<String> describedInputs = inputs == null ? null : inputs.collect {
+            it == null ? null : "$it.firstName $it.lastName".toString()
+        }
+        return "input=$describedInput inputs=$describedInputs text=$text texts=$texts".toString()
+    }
+
+    String requiredScalarInput(StandardScalarInput input) {
+        return "string=$input.stringValue primitiveBoolean=$input.primitiveBoolean boxedBoolean=$input.boxedBoolean " +
+                "primitiveInt=$input.primitiveInt boxedInt=$input.boxedInt primitiveFloat=$input.primitiveFloat " +
+                "boxedFloat=$input.boxedFloat id=$input.id".toString()
+    }
 }
 
 @CompileStatic
@@ -174,6 +361,87 @@ class ArgumentsMutations {
 
     int add(int amount) {
         return total.addAndGet(amount)
+    }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'arguments')
+class OperationQuery {
+    @GraphQLSchemaCoordinate('Query.operationStatus')
+    String operationStatus(String id) { 'query ' + id }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'arguments')
+class OperationMutation {
+    @GraphQLSchemaCoordinate('Mutation.operationStatus')
+    String operationStatus(String id) { 'mutation ' + id }
+}
+
+@CompileStatic
+@GraphQLInput
+class NullablePrimitiveScalarsInput {
+    long primitiveLong
+    Long boxedLong
+    short primitiveShort
+    Short boxedShort
+    BigDecimal bigDecimal
+    BigInteger bigInteger
+}
+
+@CompileStatic
+@GraphQLInput
+class NullableStandardScalarsInput {
+    String text
+    boolean primitiveBoolean
+    Boolean boxedBoolean
+    int primitiveInt
+    Integer boxedInt
+    float primitiveFloat
+    Float boxedFloat
+    String id
+}
+
+@CompileStatic
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'extended-scalar-primitives-permissive')
+class NullablePrimitiveScalarsQueries {
+    String ping() { 'pong' }
+
+    String primitiveExtendedArguments(long primitiveLong, Long boxedLong, short primitiveShort, Short boxedShort,
+                                      BigDecimal bigDecimal, BigInteger bigInteger) {
+        extendedScalars(primitiveLong, boxedLong, primitiveShort, boxedShort, bigDecimal, bigInteger)
+    }
+
+    String primitiveExtendedInput(NullablePrimitiveScalarsInput input) {
+        extendedScalars(input.primitiveLong, input.boxedLong, input.primitiveShort, input.boxedShort,
+                input.bigDecimal, input.bigInteger)
+    }
+
+    String primitiveStandardArguments(String text, boolean primitiveBoolean, Boolean boxedBoolean, int primitiveInt,
+                                      Integer boxedInt, float primitiveFloat, Float boxedFloat, String id) {
+        standardScalars(text, primitiveBoolean, boxedBoolean, primitiveInt, boxedInt, primitiveFloat, boxedFloat, id)
+    }
+
+    String primitiveStandardInput(NullableStandardScalarsInput input) {
+        standardScalars(input.text, input.primitiveBoolean, input.boxedBoolean, input.primitiveInt, input.boxedInt,
+                input.primitiveFloat, input.boxedFloat, input.id)
+    }
+
+    private static String standardScalars(String text, boolean primitiveBoolean, Boolean boxedBoolean, int primitiveInt,
+                                          Integer boxedInt, float primitiveFloat, Float boxedFloat, String id) {
+        return "$text:$primitiveBoolean:$boxedBoolean:$primitiveInt:$boxedInt:$primitiveFloat:$boxedFloat:$id".toString()
+    }
+
+    private static String extendedScalars(long primitiveLong, Long boxedLong, short primitiveShort, Short boxedShort,
+                                          BigDecimal bigDecimal, BigInteger bigInteger) {
+        String decimal = bigDecimal == null ? 'null' : bigDecimal.stripTrailingZeros().toPlainString()
+        return "$primitiveLong:$boxedLong:$primitiveShort:$boxedShort:$decimal:$bigInteger".toString()
     }
 }
 

@@ -66,6 +66,10 @@ public final class AbstractTypesScenario {
         public String getArtist() {
             return artist;
         }
+
+        public String getCode() {
+            return "song-" + title;
+        }
     }
 
     @GraphQLType
@@ -92,6 +96,10 @@ public final class AbstractTypesScenario {
 
         public String getHost() {
             return host;
+        }
+
+        public int getCode() {
+            return seconds;
         }
     }
 

@@ -1,0 +1,17 @@
+schema {
+  query: Query
+}
+
+type Query {
+  unionTest: PayloadError
+}
+
+union PayloadError = SecurityError | ValidationError
+
+type SecurityError {
+  code: String!
+}
+
+type ValidationError {
+  code: Int!
+}

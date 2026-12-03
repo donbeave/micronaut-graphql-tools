@@ -21,6 +21,7 @@ import graphql.schema.DataFetchingEnvironment
 import groovy.transform.CompileStatic
 import io.micronaut.context.annotation.Requires
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
+import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
 import io.micronaut.graphql.tools.customizer.GraphQLErrorsCustomizer
@@ -188,6 +189,28 @@ class WebSocketQueries {
 @Singleton
 @GraphQLRootResolver
 @Requires(property = 'tck.scenario', value = 'websocket')
+class ScopedQueries {
+    @GraphQLSchemaCoordinate('Query.status')
+    String status(String id) { 'query ' + id }
+
+    @GraphQLSchemaCoordinate('Query.number')
+    Integer number() { Integer.valueOf(1) }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'websocket')
+class WebSocketMutations {
+
+    @GraphQLSchemaCoordinate('Mutation.status')
+    String status(String id) { 'mutation ' + id }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'websocket')
 class WebSocketSubscriptions {
 
     private final CancelledStreams cancelled
@@ -226,6 +249,18 @@ class WebSocketSubscriptions {
                 .map { Long number -> new Tick(number.intValue(), true) }
                 .doOnCancel { cancelled.count.incrementAndGet() }
     }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'websocket')
+class ScopedSubscriptions {
+    @GraphQLSchemaCoordinate('Subscription.status')
+    Flux<String> status(String id) { Flux.just('subscription ' + id) }
+
+    @GraphQLSchemaCoordinate('Subscription.number')
+    Flux<Integer> number() { Flux.just(Integer.valueOf(2)) }
 }
 
 @CompileStatic

@@ -15,10 +15,14 @@
  */
 package io.micronaut.graphql.tools.tck;
 
+import graphql.ExecutionResult;
+import graphql.GraphQL;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.core.type.Argument;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.runtime.server.EmbeddedServer;
+import org.reactivestreams.Publisher;
+import reactor.core.publisher.Flux;
 
 import java.io.IOException;
 import java.net.URI;
@@ -26,6 +30,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -57,6 +62,7 @@ public final class WebSocketTck {
 
     private static final List<String> CHECKS = List.of(
             "subscribe-and-receive",
+            "direct-subscription-api-result",
             "same-operation-id-after-reconnect",
             "operation-ids-are-per-connection",
             "rejecting-interceptor-closes",
@@ -119,6 +125,7 @@ public final class WebSocketTck {
                     "configured-path".equals(check) ? CONFIGURED_PATH : "/graphql-ws");
             switch (check) {
                 case "subscribe-and-receive" -> subscribeAndReceive(env);
+                case "direct-subscription-api-result" -> directSubscriptionApiResult(context);
                 case "same-operation-id-after-reconnect" -> sameOperationIdAfterReconnect(env);
                 case "operation-ids-are-per-connection" -> operationIdsArePerConnection(env);
                 case "rejecting-interceptor-closes" -> rejectingInterceptorCloses(env);
@@ -167,6 +174,83 @@ public final class WebSocketTck {
             Map<String, Object> complete = socket.next();
             expect("complete", complete.get("type"), complete);
             expect("1", complete.get("id"), complete);
+
+            socket.subscribe("2", "{ status(id: \"query\") }");
+            Map<String, Object> query = socket.next();
+            expect("next", query.get("type"), query);
+            expect("2", query.get("id"), query);
+            expect(false, path(query, "payload", "errors") != null, query);
+            expect("query query", path(query, "payload", "data", "status"), query);
+            complete = socket.next();
+            expect("complete", complete.get("type"), complete);
+            expect("2", complete.get("id"), complete);
+
+            socket.subscribe("3", "mutation { status(id: \"mutation\") }");
+            Map<String, Object> mutation = socket.next();
+            expect("next", mutation.get("type"), mutation);
+            expect("3", mutation.get("id"), mutation);
+            expect(false, path(mutation, "payload", "errors") != null, mutation);
+            expect("mutation mutation", path(mutation, "payload", "data", "status"), mutation);
+            complete = socket.next();
+            expect("complete", complete.get("type"), complete);
+            expect("3", complete.get("id"), complete);
+
+            socket.subscribe("4", "subscription { status(id: \"subscription\") }");
+            Map<String, Object> subscription = socket.next();
+            expect("next", subscription.get("type"), subscription);
+            expect("4", subscription.get("id"), subscription);
+            expect(false, path(subscription, "payload", "errors") != null, subscription);
+            expect("subscription subscription", path(subscription, "payload", "data", "status"), subscription);
+            complete = socket.next();
+            expect("complete", complete.get("type"), complete);
+            expect("4", complete.get("id"), complete);
+        }
+    }
+
+    // The in-process GraphQL API returns the subscription event publisher in ExecutionResult.data; the transport then
+    // consumes it and sends each event as a separate response payload.
+    private static void directSubscriptionApiResult(ApplicationContext context) {
+        GraphQL graphQL = context.getBean(GraphQL.class);
+        ExecutionResult query = graphQL.execute("{ number }");
+        expect(List.of(), query.getErrors(), query);
+        Object queryData = query.getData();
+        expect(true, queryData instanceof Map<?, ?>, query);
+        if (queryData instanceof Map<?, ?> fields) {
+            expect(1, fields.get("number"), query);
+        }
+
+        directSubscriptionEvent(graphQL, "subscription { number }", "number", 2);
+        directSubscriptionEvent(graphQL, "subscription { status(id: \"direct\") }", "status", "subscription direct");
+    }
+
+    private static void directSubscriptionEvent(GraphQL graphQL, String operation, String field, Object expectedValue) {
+        ExecutionResult result = graphQL.execute(operation);
+        expect(List.of(), result.getErrors(), result);
+        Object subscriptionData = result.getData();
+        expect(true, subscriptionData instanceof Publisher<?>, result);
+        if (!(subscriptionData instanceof Publisher<?> publisher)) {
+            return;
+        }
+
+        List<ExecutionResult> events = Flux.from(publisher)
+                .map(ExecutionResult.class::cast)
+                .collectList()
+                .block(Duration.ofSeconds(SECONDS));
+        expect(true, events != null, result);
+        if (events == null) {
+            return;
+        }
+        expect(1, events.size(), events);
+        if (events.size() != 1) {
+            return;
+        }
+
+        ExecutionResult event = events.get(0);
+        expect(List.of(), event.getErrors(), event);
+        Object eventData = event.getData();
+        expect(true, eventData instanceof Map<?, ?>, event);
+        if (eventData instanceof Map<?, ?> fields) {
+            expect(expectedValue, fields.get(field), event);
         }
     }
 

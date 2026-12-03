@@ -1,0 +1,8 @@
+{
+  collections(input: {
+    testList: ["test1", "test2"],
+    testSet: ["test1", "test2"],
+    testQueue: ["test1", "test2"],
+    testIterable: ["test1", "test2"]
+  })
+}
