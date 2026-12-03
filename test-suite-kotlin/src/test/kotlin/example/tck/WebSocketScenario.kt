@@ -203,7 +203,7 @@ class ScopedSubscriptions {
 class TickFields {
 
     fun eventLabel(tick: Tick, environment: DataFetchingEnvironment): String =
-        "${tick.number}@${environment.getLocalContext<String?>()}"
+        "${tick.number}@${environment.getLocalContext<String>()}"
 
     fun onEventLoop(tick: Tick): Boolean = Thread.currentThread() is NonBlocking
 
