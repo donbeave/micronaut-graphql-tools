@@ -162,9 +162,9 @@ public class BookResolver {
         inferred.errors.empty
         inferred.warnings.size() == 1
         inferred.warnings[0].readLines().first() == '[unsupported-return-type] Book.author: the return type of '
-                + 'example.BookResolver#author(example.Book) cannot be bound to Book.author: Optional is only allowed '
+                + 'example.BookResolver#author(example.Book) cannot be bound to Book.author: java.util.Optional is only allowed '
                 + "for a nullable GraphQL type, the field type is String!. Fix: make the GraphQL field type nullable "
-                + "(remove the trailing '!'), or return the value itself instead of an Optional. here; a runtime "
+                + "(remove the trailing '!'), or return the value itself instead of an Optional here; a runtime "
                 + 'SchemaMappingDictionary can map the source class to another GraphQL object type, which a compile-time '
                 + 'check of one class cannot see, so this is a warning and the startup decides.'
         inferred.warnings[0].readLines().last().endsWith('schema.graphqls:6:3')

@@ -103,7 +103,7 @@ class CheckedCompilationSpec extends Specification {
         then:
         on.success
         on.errors == []
-        on.warnings.any { it.contains('[class-not-introspected] Filter') && it.contains('@Introspected(classes)') }
+        on.warnings.any { it.contains('[class-not-introspected] Query.describe') && it.contains('@Introspected(classes)') }
 
         where:
         language << [Language.JAVA, Language.GROOVY]

@@ -330,13 +330,15 @@ public final class GraphQLToolsVisitor implements TypeElementVisitor<Object, Obj
         checkTypeClasses(current, context);
         reportDeferred(current, context);
         // the startup stops at the first class of a resolver that nothing introspects, so a class that a later
-        // @GraphQLModels covers gives the next one its turn. Keep every use-site warning for that first uncovered class.
+        // @GraphQLModels covers gives the next one its turn. An input class is reported at every field that uses it; any other class only at
+        // its first use.
         Map<Integer, String> reported = new LinkedHashMap<>();
         for (Pending pending : current.pending) {
             boolean report = pending.missed == null;
             if (pending.missed != null && !current.coverage.covers(pending.missed)) {
                 String reportedClass = reported.putIfAbsent(pending.group, pending.missed.name());
-                report = reportedClass == null || reportedClass.equals(pending.missed.name());
+                report = reportedClass == null
+                        || reportedClass.equals(pending.missed.name()) && isInputClass(current, pending.missed.name());
             }
             if (report) {
                 current.warnings++;
@@ -414,6 +416,10 @@ public final class GraphQLToolsVisitor implements TypeElementVisitor<Object, Obj
             }
         }
         current.deferred.clear();
+    }
+
+    private static boolean isInputClass(Compilation current, String name) {
+        return current.inputUses.values().stream().anyMatch(it -> it.inputClass().equals(name));
     }
 
     private static String inputUseKey(InputBindingFindings.InputUse use) {
