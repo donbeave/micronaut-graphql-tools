@@ -28,11 +28,23 @@ class RunningTestsTest {
     }
 
     @Test
-    fun `a finished test is not overdue`() {
+    fun `an under-limit test remains valid when completion delivery is delayed`() {
         tests.started("a", "ASpec > feature")
-        tests.finished("a")
         now = Duration.ofMinutes(5).toNanos()
 
+        assertEquals(null, tests.finished("a", Duration.ofSeconds(10)))
+        assertTrue(tests.takeOverdue().isEmpty())
+    }
+
+    @Test
+    fun `a test that finishes over the limit is still reported`() {
+        tests.started("a", "ASpec > feature")
+        now = Duration.ofMinutes(5).toNanos()
+
+        val overdue = tests.finished("a", Duration.ofSeconds(11))
+
+        assertEquals("ASpec > feature", overdue?.name)
+        assertEquals(overdue, tests.timeouts().single())
         assertTrue(tests.takeOverdue().isEmpty())
     }
 
@@ -43,5 +55,6 @@ class RunningTestsTest {
 
         assertEquals(1, tests.takeOverdue().size)
         assertTrue(tests.takeOverdue().isEmpty())
+        assertEquals("ASpec > feature", tests.timeouts().single().name)
     }
 }

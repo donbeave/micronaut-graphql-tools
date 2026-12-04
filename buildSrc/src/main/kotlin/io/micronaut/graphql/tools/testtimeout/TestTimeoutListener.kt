@@ -1,5 +1,6 @@
 package io.micronaut.graphql.tools.testtimeout
 
+import org.gradle.api.GradleException
 import org.gradle.api.logging.Logger
 import org.gradle.api.tasks.testing.TestDescriptor
 import org.gradle.api.tasks.testing.TestListener
@@ -13,9 +14,9 @@ import java.util.concurrent.TimeUnit
 const val TASK_PROPERTY = "graphql.tools.test.task"
 
 /**
- * Fails a test task fast when one test runs longer than [limit]: it logs the name of the test, then stops the test JVM of the
- * task, so Gradle fails the task at once instead of waiting for the job limit. Gradle has no timeout per test, and the JUnit
- * Platform has none for the Spock engine.
+ * Watches for tests that run longer than [limit]. It logs the test name and attempts to stop the task's test JVM. A recorded
+ * timeout remains available to [failOnTimeout] so the Gradle Test task also fails if stopping the worker did not fail it.
+ * Gradle has no timeout per test, and the JUnit Platform has none for the Spock engine.
  */
 class TestTimeoutListener(
     private val taskPath: String,
@@ -23,8 +24,9 @@ class TestTimeoutListener(
     private val logger: Logger,
     private val stop: (String) -> Int = ::stopTestJvm,
     private val pollSeconds: Long = 5,
+    private val nanoTime: () -> Long = System::nanoTime,
 ) : TestListener {
-    private val tests = RunningTests(limit)
+    private val tests = RunningTests(limit, nanoTime)
     private var scheduler: ScheduledExecutorService? = null
 
     @Synchronized
@@ -48,7 +50,8 @@ class TestTimeoutListener(
     }
 
     override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) {
-        tests.finished(idOf(testDescriptor))
+        val runningFor = Duration.ofMillis(result.endTime - result.startTime)
+        tests.finished(idOf(testDescriptor), runningFor)?.let { logTimeouts(listOf(it)) }
     }
 
     internal fun check() {
@@ -56,11 +59,25 @@ class TestTimeoutListener(
         if (overdue.isEmpty()) {
             return
         }
+        logTimeouts(overdue)
+        val stopped = stop(taskPath)
+        logger.error("TEST TIMEOUT: $taskPath: requested stopping $stopped test JVM(s).")
+    }
+
+    /** Fails the Test task if a timeout was recorded but the worker exit did not fail it first. */
+    internal fun failOnTimeout() {
+        val overdue = tests.timeouts()
+        if (overdue.isEmpty()) {
+            return
+        }
+        val names = overdue.joinToString { "'${it.name}' (${it.running.seconds}s)" }
+        throw GradleException("TEST TIMEOUT: $taskPath: $names exceeded the per-test limit of ${limit.seconds}s.")
+    }
+
+    private fun logTimeouts(overdue: List<RunningTests.Overdue>) {
         overdue.forEach {
             logger.error("TEST TIMEOUT: $taskPath: '${it.name}' has run for ${it.running.seconds}s, over the limit of ${limit.seconds}s.")
         }
-        val stopped = stop(taskPath)
-        logger.error("TEST TIMEOUT: $taskPath: stopped $stopped test JVM(s); the task fails. Fix the test, or raise the limit with -PtestTimeoutSeconds.")
     }
 
     private fun idOf(test: TestDescriptor) = System.identityHashCode(test).toString() + ":" + nameOf(test)

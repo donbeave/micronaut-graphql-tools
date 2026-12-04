@@ -15,5 +15,7 @@ tasks.withType<Test>().configureEach {
     timeout = Duration.ofMinutes(55)
     systemProperty("junit.jupiter.execution.timeout.default", "${testLimit.seconds}s")
     systemProperty(TASK_PROPERTY, path)
-    addTestListener(TestTimeoutListener(path, testLimit, logger))
+    val timeoutListener = TestTimeoutListener(path, testLimit, logger)
+    addTestListener(timeoutListener)
+    doLast { timeoutListener.failOnTimeout() }
 }
