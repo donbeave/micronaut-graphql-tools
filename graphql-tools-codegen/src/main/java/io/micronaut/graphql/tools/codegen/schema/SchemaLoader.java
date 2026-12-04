@@ -97,11 +97,14 @@ final class SchemaLoader {
         Set<String> conflicting = new HashSet<>();
         for (SchemaSource source : sources) {
             SchemaSource first = byPath.putIfAbsent(source.path(), source);
-            if (first != null && !first.text().equals(source.text()) && conflicting.add(source.path())) {
-                diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.DUPLICATE_DEFINITION,
-                        "The schema source " + source.path() + " is given twice with different content.", null,
-                        new Origin(source.path(), 0, 0)));
+            if (first != null && !first.text().equals(source.text())) {
+                conflicting.add(source.path());
             }
+        }
+        for (String path : conflicting.stream().sorted(UTF8_ORDER.thenComparing(Comparator.naturalOrder())).toList()) {
+            diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.DUPLICATE_DEFINITION,
+                    "The schema source " + path + " is given twice with different content.", null,
+                    new Origin(path, 0, 0)));
         }
         byPath.values().stream().filter(source -> !conflicting.contains(source.path()))
                 .sorted(Comparator.comparing(SchemaSource::path, UTF8_ORDER)).forEach(loader::read);

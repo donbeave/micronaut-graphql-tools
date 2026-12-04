@@ -228,6 +228,27 @@ class SchemaLoaderSpec extends Specification {
         IrBuilder.fromSources([broken, valid], OPTIONS).diagnostics()*.code() == [Diagnostic.DUPLICATE_DEFINITION]
     }
 
+    def "conflicting schema sources are diagnosed in path order after shuffling"() {
+        given:
+        def sources = [
+                new SchemaSource('z.graphqls', 'type Query { z: Int }'),
+                new SchemaSource('a.graphqls', 'type Query { a: Int }'),
+                new SchemaSource('z.graphqls', 'type Query { z: String }'),
+                new SchemaSource('a.graphqls', 'type Query { a: String }')]
+        def shuffled = sources.toList()
+        Collections.shuffle(shuffled, new Random(1))
+
+        when:
+        def originalDiagnostics = IrBuilder.fromSources(sources, OPTIONS).diagnostics()
+        def shuffledDiagnostics = IrBuilder.fromSources(shuffled, OPTIONS).diagnostics()
+
+        then:
+        shuffled != sources
+        originalDiagnostics*.origin()*.path() == ['a.graphqls', 'z.graphqls']
+        shuffledDiagnostics*.origin()*.path() == ['a.graphqls', 'z.graphqls']
+        originalDiagnostics == shuffledDiagnostics
+    }
+
     def "an extend schema block without a schema block keeps the implicit roots"() {
         when:
         def result = IrBuilder.fromSources([new SchemaSource('a.graphqls', 'type Query { a: Int }\nextend schema @metadata')], OPTIONS)

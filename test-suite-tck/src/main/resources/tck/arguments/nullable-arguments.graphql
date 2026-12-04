@@ -1,0 +1,10 @@
+{
+  omitted: nullableArguments
+  explicitNull: nullableArguments(input: null, inputs: null, text: null, texts: null)
+  supplied: nullableArguments(
+    input: { firstName: "Ada", lastName: "Lovelace" }
+    inputs: [{ firstName: "Grace", lastName: "Hopper" }]
+    text: "text"
+    texts: ["one", "two"]
+  )
+}

@@ -163,7 +163,7 @@ final class VariableTypes {
         }
         List<String> unknown = new ArrayList<>();
         for (JEnumConstant constant : declared.enumConstants()) {
-            // the constant that reads the values this client does not know is never sent: the generated enums have one
+            // the check ignores the marked fallback constant when it compares enum values
             if (constant.annotations().has(ResultTypes.JSON_ENUM_DEFAULT)) {
                 continue;
             }

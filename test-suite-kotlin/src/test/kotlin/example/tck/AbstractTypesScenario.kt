@@ -32,10 +32,14 @@ interface Media {
 interface Lookup
 
 @GraphQLType
-open class Song(override val title: String, override val seconds: Int, val artist: String) : Media, Lookup
+open class Song(override val title: String, override val seconds: Int, val artist: String) : Media, Lookup {
+    val code: String get() = "song-$title"
+}
 
 @GraphQLType
-open class Podcast(override val title: String, override val seconds: Int, open val host: String) : Media, Lookup
+open class Podcast(override val title: String, override val seconds: Int, open val host: String) : Media, Lookup {
+    val code: Int get() = seconds
+}
 
 class AbstractTypesNamedSong(title: String, seconds: Int, artist: String) : Song(title, seconds, artist)
 

@@ -1,0 +1,26 @@
+{
+  "data": {
+    "nullableAsyncScalarValues": {
+      "text": "test",
+      "flag": false,
+      "int": -2147483648,
+      "float": 1.4e-45,
+      "id": "id",
+      "long": -9223372036854775808,
+      "short": -32768,
+      "decimal": 0,
+      "integer": 1
+    },
+    "asyncScalarValues": {
+      "text": "test",
+      "flag": false,
+      "int": -2147483648,
+      "float": 1.4e-45,
+      "id": "id",
+      "long": -9223372036854775808,
+      "short": -32768,
+      "decimal": 0,
+      "integer": 1
+    }
+  }
+}

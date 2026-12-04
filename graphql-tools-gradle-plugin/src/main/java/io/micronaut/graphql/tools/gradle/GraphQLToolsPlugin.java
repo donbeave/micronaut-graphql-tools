@@ -59,7 +59,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * The plugin {@code io.micronaut.graphql.tools}. It adds the {@code graphqlTools} extension, the configurations that resolve the
  * generator (the bucket {@value #CODEGEN_CONFIGURATION} and the resolvable {@value #CODEGEN_CLASSPATH_CONFIGURATION}), one
  * {@link GenerateGraphQLTask} per {@link CodegenSpec}, wires its sources to the source set of its language, and wires the merged
- * resources to the main resource source set.
+ * resources to the main resource source set. When the Java plugin is applied, it registers {@code verifyGraphQL} to verify the compiled
+ * application and {@code exportGraphQLSchema} to write the bound runtime schema.
  */
 public class GraphQLToolsPlugin implements Plugin<Project> {
 
@@ -104,6 +105,8 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
         project.getDependencies().add(CODEGEN_CONFIGURATION, coordinate(CODEGEN_ARTIFACT, version));
 
         extension.getCodegenSpecs().all(spec -> configure(project, extension, spec));
+        PostCompileVerificationWiring.wire(project, version);
+        SchemaExportWiring.wire(project);
         CompileTimeWiring.wire(project, extension);
 
         project.getPluginManager().withPlugin("java", plugin -> {

@@ -1,0 +1,8 @@
+{
+  "data": {
+    "selections": "PriceSelection:US/USD PriceSelection:GB",
+    "matrix": "[PriceSelection:US] [PriceSelection:GB, PriceSelection:FR]",
+    "colors": "Color.GREEN Color.RED",
+    "typedGrid": "GridInput blockTypes=[BESTSELLERS, BANNERS] (BlockType) limit=5 priceSelection=PriceSelection:US"
+  }
+}

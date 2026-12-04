@@ -17,6 +17,7 @@ package example.tck
 
 import graphql.GraphQLError
 import graphql.GraphqlErrorException
+import graphql.language.SourceLocation
 import io.micronaut.context.annotation.Requires
 import io.micronaut.core.annotation.Order
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
@@ -26,6 +27,8 @@ import io.micronaut.graphql.tools.error.GraphQLExceptionMapper
 import jakarta.inject.Singleton
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
+import reactor.core.publisher.Flux
+import reactor.core.publisher.Mono
 
 // The fixtures of the TCK scenarios `error-handling` and `error-details`: the default error handling hides the message of an
 // exception, ordered GraphQLExceptionMapper beans choose the message and the extensions of the exceptions they know, and a
@@ -34,6 +37,13 @@ import java.util.concurrent.CompletionStage
 open class OutOfStockException(val id: Int) : RuntimeException("no stock for item $id")
 
 class SoldOutException : OutOfStockException(0)
+
+@Singleton
+@Order(-5)
+@Requires(property = "tck.scenario", pattern = "error-(handling|details)")
+class DecliningMapper : GraphQLExceptionMapper<RuntimeException> {
+    override fun map(exception: RuntimeException, context: GraphQLExceptionContext): GraphQLError? = null
+}
 
 @Requires(property = "tck.scenario", pattern = "error-(handling|details)")
 // tag::mapper[]
@@ -70,6 +80,14 @@ class ErrorHandlingQueries {
 
     fun stock(): String = "in stock"
 
+    fun stockPublisherBoom(): Mono<String> = Mono.error(IllegalStateException("publisher detail"))
+
+    fun stockFluxPublisherBoom(): Flux<String> =
+        Flux.concat(Flux.just("partial"), Flux.error(IllegalStateException("Flux publisher detail")))
+
+    fun stockRx3PublisherBoom(): io.reactivex.rxjava3.core.Single<String> =
+        io.reactivex.rxjava3.core.Single.error(IllegalStateException("RxJava 3 publisher detail"))
+
     fun stockBoom(): String? = throw IllegalStateException("secret detail")
 
     fun stockBoomNonNull(): String = throw IllegalStateException("secret detail")
@@ -81,6 +99,10 @@ class ErrorHandlingQueries {
     fun stockBoomLater(): CompletionStage<String?> = CompletableFuture.failedFuture(IllegalStateException("secret later detail"))
 
     fun stockRejected(): String? = throw GraphqlErrorException.newErrorException().message("Not allowed").extensions(mapOf("reason" to "policy")).build()
+
+    fun stockEmptyPath(): String? = throw GraphqlErrorException.newErrorException().message("Empty").path(emptyList()).build()
+
+    fun stockCustomPath(): String? = throw GraphqlErrorException.newErrorException().message("Custom").path(listOf("custom", 0)).sourceLocation(SourceLocation(7, 8)).build()
 
     fun stockSoldOut(): String? = throw SoldOutException()
 }

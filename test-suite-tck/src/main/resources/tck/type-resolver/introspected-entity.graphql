@@ -1,0 +1,6 @@
+{
+  resolverIntrospectedUser {
+    username
+    fullName
+  }
+}

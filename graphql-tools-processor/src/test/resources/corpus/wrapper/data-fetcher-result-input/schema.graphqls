@@ -1,0 +1,11 @@
+schema {
+  query: Query
+}
+
+type Query {
+  search(filter: FilterInput): String
+}
+
+input FilterInput {
+  term: String
+}

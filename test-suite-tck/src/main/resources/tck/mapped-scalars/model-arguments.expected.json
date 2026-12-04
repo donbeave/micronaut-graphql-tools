@@ -1,0 +1,11 @@
+{
+  "data": {
+    "directScalarValues": {
+      "requiredText": "test",
+      "standardArguments": "optional|true|false|true|123|-123|456|1.23|-1.23|2.5|id|required-id",
+      "extendedArguments": "123|-123|456|1|-1|2|10.125|-10.125|9223372036854775808|-9223372036854775809",
+      "standardNulls": "null|true|false|null|123|-123|null|1.23|-1.23|null|null|required-id",
+      "extendedNulls": "123|-123|null|1|-1|null|10.125|null|null|-9223372036854775809"
+    }
+  }
+}

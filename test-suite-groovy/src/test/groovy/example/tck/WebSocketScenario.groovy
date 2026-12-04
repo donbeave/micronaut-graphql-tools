@@ -17,10 +17,12 @@ package example.tck
 
 import graphql.GraphQLError
 import graphql.GraphqlErrorBuilder
+import graphql.execution.DataFetcherResult
 import graphql.schema.DataFetchingEnvironment
 import groovy.transform.CompileStatic
 import io.micronaut.context.annotation.Requires
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
+import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
 import io.micronaut.graphql.tools.customizer.GraphQLErrorsCustomizer
@@ -34,6 +36,7 @@ import io.micronaut.http.context.ServerRequestContext
 import jakarta.inject.Singleton
 import org.dataloader.BatchLoader
 import org.dataloader.DataLoader
+import org.reactivestreams.Publisher
 import reactor.core.publisher.Flux
 import reactor.core.scheduler.NonBlocking
 
@@ -188,6 +191,28 @@ class WebSocketQueries {
 @Singleton
 @GraphQLRootResolver
 @Requires(property = 'tck.scenario', value = 'websocket')
+class ScopedQueries {
+    @GraphQLSchemaCoordinate('Query.status')
+    String status(String id) { 'query ' + id }
+
+    @GraphQLSchemaCoordinate('Query.number')
+    Integer number() { Integer.valueOf(1) }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'websocket')
+class WebSocketMutations {
+
+    @GraphQLSchemaCoordinate('Mutation.status')
+    String status(String id) { 'mutation ' + id }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'websocket')
 class WebSocketSubscriptions {
 
     private final CancelledStreams cancelled
@@ -206,6 +231,18 @@ class WebSocketSubscriptions {
 
     Flux<Tick> brokenEvent() {
         return Flux.just(new Tick(1, true))
+    }
+
+    Publisher<Integer> tickNumbers() {
+        return Flux.just(1, 2, 3)
+    }
+
+    CompletionStage<Publisher<String>> asyncNames() {
+        return CompletableFuture.<Publisher<String>> completedFuture(Flux.just('x', 'y'))
+    }
+
+    Publisher<DataFetcherResult<Tick>> wrappedTick() {
+        return Flux.just(DataFetcherResult.<Tick> newResult().data(new Tick(4, false)).localContext('event-4').build())
     }
 
     // tag::ws-subscription[]
@@ -230,9 +267,25 @@ class WebSocketSubscriptions {
 
 @CompileStatic
 @Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'websocket')
+class ScopedSubscriptions {
+    @GraphQLSchemaCoordinate('Subscription.status')
+    Flux<String> status(String id) { Flux.just('subscription ' + id) }
+
+    @GraphQLSchemaCoordinate('Subscription.number')
+    Flux<Integer> number() { Flux.just(Integer.valueOf(2)) }
+}
+
+@CompileStatic
+@Singleton
 @GraphQLTypeResolver(Tick)
 @Requires(property = 'tck.scenario', value = 'websocket')
 class TickFields {
+
+    String eventLabel(Tick tick, DataFetchingEnvironment environment) {
+        return "${tick.number}@${environment.getLocalContext()}"
+    }
 
     boolean onEventLoop(Tick tick) {
         return Thread.currentThread() instanceof NonBlocking

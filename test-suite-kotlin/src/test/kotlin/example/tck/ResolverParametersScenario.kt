@@ -18,6 +18,7 @@ package example.tck
 import graphql.GraphQLContext
 import graphql.schema.DataFetchingEnvironment
 import graphql.schema.DataFetchingFieldSelectionSet
+import graphql.schema.GraphQLNamedType
 import io.micronaut.context.annotation.Requires
 import io.micronaut.graphql.tools.annotation.GraphQLContextValue
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
@@ -70,22 +71,26 @@ class ParameterQueries {
 
     fun paramContextValue(@GraphQLContextValue("tck.tenant") tenant: String): String = tenant
 
-    fun paramMissingValue(@GraphQLContextValue("tck.absent") absent: String?): String? = absent
+    fun paramMissingValue(@GraphQLContextValue absent: String?): String? = absent
 
-    fun paramEnvironment(environment: DataFetchingEnvironment): String = "Query." + environment.fieldDefinition.name
+    fun paramEnvironment(environment: DataFetchingEnvironment): String =
+        (environment.parentType as GraphQLNamedType).name + "." + environment.fieldDefinition.name
 
     fun paramSelection(selection: DataFetchingFieldSelectionSet): ParamBook =
         ParamBook(selection.fields.joinToString(",") { it.name }, "a")
 
-    fun paramLocale(locale: Locale): Boolean = true
+    fun paramLocale(locale: Locale): Boolean = locale == Locale.getDefault()
 
-    fun paramRequest(request: HttpRequest<*>): String = request.path
+    fun paramRequest(request: HttpRequest<*>?): String? = request?.path
 
-    fun paramResponse(response: MutableHttpResponse<*>): Boolean = true
+    fun paramResponse(response: MutableHttpResponse<*>): Boolean {
+        response.header("X-Resolver", "set")
+        return true
+    }
 
     fun paramOptionalResponse(response: Optional<MutableHttpResponse<*>>): Boolean = response.isPresent
 
-    fun paramPrincipal(principal: Principal): String = principal.name
+    fun paramPrincipal(principal: Principal?): String? = principal?.name
 
     fun paramMixed(
         locale: Locale,
@@ -93,6 +98,18 @@ class ParameterQueries {
         @GraphQLContextValue("tck.tenant") tenant: String,
         environment: DataFetchingEnvironment,
         count: Int,
-    ): String = "$name:$count:$tenant:Query." + environment.fieldDefinition.name
+    ): String = "$name:$count:$tenant:${paramLocale(locale)}:${paramEnvironment(environment)}"
+
+    fun paramPlain(name: String): String = "plain:$name"
 }
 // end::parameters[]
+
+@Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "resolver-parameters")
+class RootEnvironmentQueries {
+    fun rootEnvironment(environment: DataFetchingEnvironment): String {
+        val parentType = environment.parentType as GraphQLNamedType
+        return "${parentType.name}.${environment.field.name}"
+    }
+}

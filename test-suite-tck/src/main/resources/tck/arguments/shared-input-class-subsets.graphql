@@ -1,0 +1,3 @@
+mutation {
+  renameShared(input: { id: 7, name: "x" })
+}

@@ -1,0 +1,12 @@
+{
+  standardScalarArguments(
+    text: "test"
+    primitiveBoolean: true
+    boxedBoolean: false
+    primitiveInt: 123
+    boxedInt: -123
+    primitiveFloat: 1.23
+    boxedFloat: -1.23
+    id: "id"
+  )
+}

@@ -1,3 +1,3 @@
 {
-  explicitNull: defaults(text: null)
+  explicitNull: defaults(text: null, count: null)
 }

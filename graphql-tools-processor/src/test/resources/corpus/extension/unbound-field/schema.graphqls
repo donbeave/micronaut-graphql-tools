@@ -1,0 +1,15 @@
+schema {
+  query: Query
+}
+
+type Query {
+  book: Book
+}
+
+type Book {
+  title: String
+}
+
+extend type Book {
+  isbn: String
+}

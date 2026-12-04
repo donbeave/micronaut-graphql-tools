@@ -23,6 +23,8 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -80,6 +82,49 @@ public final class KotlinInMemoryCompiler implements InMemoryCompiler {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new AssertionError(e);
+        } finally {
+            delete(work);
+        }
+    }
+
+    /** Compiles and loads the generated Kotlin classes while their temporary output still exists. */
+    public Class<?> assertLoads(List<GeneratedFile> files, String className) {
+        Path work = null;
+        try {
+            work = Files.createTempDirectory("kotlin-golden-load");
+            Path sources = Files.createDirectories(work.resolve("src"));
+            Path classes = Files.createDirectories(work.resolve("classes"));
+            List<String> command = command(classes, List.of());
+            for (GeneratedFile file : files) {
+                if (file.path().endsWith(".kt")) {
+                    Path target = sources.resolve(file.path());
+                    Files.createDirectories(target.getParent());
+                    Files.writeString(target, file.content(), StandardCharsets.UTF_8);
+                    command.add(target.toString());
+                }
+            }
+            Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            if (!process.waitFor(MINUTES, TimeUnit.MINUTES)) {
+                process.destroyForcibly();
+                throw new AssertionError("The Kotlin compiler did not finish in " + MINUTES + " minutes");
+            }
+            if (process.exitValue() != 0) {
+                throw new AssertionError(output);
+            }
+            try (URLClassLoader loader = new URLClassLoader(new URL[]{classes.toUri().toURL()}, getClass().getClassLoader())) {
+                Class<?> loaded = loader.loadClass(className);
+                loaded.getDeclaredConstructors();
+                loaded.getDeclaredMethods();
+                return loaded;
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(e);
+        } catch (ClassNotFoundException e) {
+            throw new AssertionError("The Kotlin compiler did not produce " + className, e);
         } finally {
             delete(work);
         }

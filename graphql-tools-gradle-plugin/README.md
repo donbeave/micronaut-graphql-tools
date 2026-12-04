@@ -5,9 +5,11 @@ Gradle project `:micronaut-graphql-tools-gradle-plugin`, folder `graphql-tools-g
 
 ## Purpose
 
-The Gradle plugin of the code generator: a thin adapter that maps the `graphqlTools { codegen { } }` extension onto the
-options of `micronaut-graphql-tools-codegen`, runs the generator in an isolated worker, and passes the schema directories to
-the compile-time processor. It has no compile dependency on the Micronaut Gradle plugin, so it works in a project that does not apply it.
+The Gradle plugin for GraphQL code generation and bound-schema export. It maps the `graphqlTools { codegen { } }` extension onto
+the options of `micronaut-graphql-tools-codegen`, runs the generator in an isolated worker, and passes the schema directories to
+the compile-time processor. The `exportGraphQLSchema` task starts the application on its runtime class path and
+writes the bound schema as SDL and introspection JSON. It has no compile dependency on the Micronaut Gradle plugin, so it works
+in a project that does not apply it.
 
 ```kotlin
 plugins {
@@ -33,6 +35,9 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
   inside an `afterEvaluate` action can run after that capture.
 - `validateGraphQLPaths` and `validate<Spec>GraphQLPaths`: no-output prerequisites that reject overlap in either direction with user
   roots from any source set, schema and operation directories, and other outputs before Gradle handles generation outputs.
+- `SchemaExportWiring`: registers `exportGraphQLSchema` when the Java plugin is applied. It runs after the main classes are built
+  with the project Java toolchain and the application's runtime class path. It clears previous export files before starting and writes
+  `build/graphql-schema/schema.graphqls` and `build/graphql-schema/introspection.json` only after the bound schema is rendered.
 - `GraphQLToolsExtension`: `graphqlTools { }` with `addRuntimeDependency`, `schemaDirs` and the named specs.
   `codegen { }` creates and configures the spec `main`, which does not exist until a build calls it; `codegen("client") { }` creates or configures another spec, which has its own task
   `generateClientGraphQL` and its own output directory. The task of `main` is `generateGraphQL`.
@@ -110,6 +115,8 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
 
 - `src/test`: Spock unit tests (`./gradlew :micronaut-graphql-tools-gradle-plugin:test`, part of `check`): option parity with the
   `Options` record, the string form, the default version, the configurations and the language inference.
+- `test-suite-build/samples/schema-export-gradle`: a Java application that runs `exportGraphQLSchema` and verifies that both files
+  include the schema customizer's change (`GradleSchemaExportSampleTest` in `test-suite-build`).
 - `src/functionalTest`: Gradle TestKit scenarios on the lowest supported Gradle (8.14) and the current one
   (`./gradlew :micronaut-graphql-tools-gradle-plugin:functionalTest`; it publishes the generator to `build/repo` and needs the
   network; the CI job `build tools` runs it, `check` does not). They cover the Kotlin and Groovy DSL, the generator being absent

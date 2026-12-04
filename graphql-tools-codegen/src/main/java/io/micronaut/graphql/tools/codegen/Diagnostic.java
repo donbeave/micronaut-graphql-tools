@@ -83,7 +83,7 @@ public record Diagnostic(Severity severity, String code, String message, String 
      */
     public static final String OBJECT_METHOD_NAME = "object-method-name";
 
-    /** The code of two schema elements, or an element and a generated helper class, that generate the same class name. */
+    /** The code of two schema elements, or an element and a generated helper or Java platform class, that generate the same class name. */
     public static final String NAME_COLLISION = "name-collision";
 
     /**
@@ -123,6 +123,9 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of an input type with more fields than the constructor of a record, a Kotlin data class or a Groovy class can take. An error. */
     public static final String INPUT_TOO_WIDE = "input-too-wide";
 
+    /** The code of an object type whose generated model constructor exceeds the JVM parameter-slot limit. An error. */
+    public static final String MODEL_TOO_WIDE = "model-too-wide";
+
     /** The code of a {@code typeMappings} entry {@code Type.field} for a field whose type is not a scalar. An error. */
     public static final String FIELD_MAPPING_NOT_SCALAR = "field-mapping-not-scalar";
 
@@ -141,13 +144,16 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of a union or interface that has a member that {@code typeMappings} maps to an external class. A warning. */
     public static final String MAPPED_MEMBER = "mapped-member";
 
+    /** The code of a union or interface whose member is a root operation type without a generated model. A warning. */
+    public static final String ROOT_OPERATION_MEMBER = "root-operation-member";
+
     /** The code of a union that has a member that {@code interfaceTypes} generates as an interface. A warning. */
     public static final String SELECTED_MEMBER = "selected-member";
 
     /** The code of a field that implements an interface field of a list type with another element type. A warning. */
     public static final String NARROWED_LIST_FIELD = "narrowed-list-field";
 
-    /** The code of a field that two implemented interfaces declare with types that no single Java type can implement. An error. */
+    /** The code of an interface field incompatibility that prevents a generated type from implementing its accessors. An error. */
     public static final String INTERFACE_FIELD_CONFLICT = "interface-field-conflict";
 
     /** The code of a problem with the type mappings that a dependency carries. A warning. */

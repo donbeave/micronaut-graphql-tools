@@ -8,12 +8,14 @@ type Song implements Media {
   title: String!
   seconds: Int!
   artist: String!
+  code: String!
 }
 
 type Podcast implements Media {
   title: String!
   seconds: Int!
   host: String!
+  code: Int!
 }
 
 type Missing {

@@ -157,7 +157,8 @@ final class DriftMutationRunner {
                 long start = System.nanoTime()
                 String problem = null
                 String outcome = 'ok'
-                if (mutant.breaking && !bound(baseline.manifest, mutant.element)) {
+                boolean returnShapeCheckable = hasReturnContract(baseline.manifest, mutant)
+                if (mutant.breaking && (!bound(baseline.manifest, mutant.element) || !returnShapeCheckable)) {
                     outcomes.put("${base.name} [${unit.language.dir}] ${mutant.id}".toString(), 'skipped')
                     return
                 }
@@ -203,7 +204,8 @@ final class DriftMutationRunner {
                 gap(problems, language, mutant, 'compile-extra', "the compile-time check reports '${it.key()}', which neither the startup reports nor names the mutated element".toString())
             }
             if (!runtime.bound) {
-                Parity.check(mutated.name, language, runtime, compile, corpus.divergences, [] as Set<String>, corpus.exceptions)
+                Parity.check(mutated.name, language, runtime, compile, corpus.divergences, [] as Set<String>, corpus.exceptions,
+                        false, mutated)
                         .findAll { it.startsWith('completeness') }.each { gap(problems, language, mutant, 'compile-missed', it) }
             }
         } else {
@@ -235,6 +237,27 @@ final class DriftMutationRunner {
         return manifest.readLines().any { it.startsWith(element + ':') || it.startsWith(element + '(') || it.startsWith(element + ' ->') }
     }
 
+    /** @return whether the manifest says the field has a value return type that can be checked against SDL wrappers */
+    static boolean hasReturnContract(String manifest, Mutant mutant) {
+        return !(mutant.kind in ['change-list-wrapping', 'retype-scalar']) || elementHasReturnContract(manifest, mutant.element)
+    }
+
+    private static boolean elementHasReturnContract(String manifest, String element) {
+        String line = manifest.readLines().find { it.startsWith(element + ':') || it.startsWith(element + '(') }
+        if (line == null) {
+            return true
+        }
+        int arrow = line.indexOf(' -> ')
+        if (arrow < 0) {
+            return true
+        }
+        List<String> columns = line.substring(arrow + ' -> '.length()).split(' ; ', -1).toList()
+        if (columns.size() != 4) {
+            return true
+        }
+        return columns[0] != 'claimed' && columns[3] != 'java.lang.Void'
+    }
+
     /** The manifest with the arguments of every field in alphabetical order: it prints the field as the schema writes it, and the arguments bind by name. */
     static String normalize(String manifest) {
         return manifest.readLines().collect { String line ->
@@ -250,7 +273,7 @@ final class DriftMutationRunner {
     }
 
     /** Copies the case to a corpus root of its own with the schema of the mutant in place of its schema files. */
-    private static CorpusCase mutate(CorpusCase base, Mutant mutant, Path root) {
+    static CorpusCase mutate(CorpusCase base, Mutant mutant, Path root) {
         Path dir = root.resolve(base.name)
         Files.createDirectories(dir)
         Path source = base.dir

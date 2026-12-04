@@ -1,0 +1,4 @@
+{
+  graphNodeFirst(root: { name: "a", edges: [{ weight: 1, target: { name: "b", edges: [{ weight: 2, target: { name: "c" } }] } }, { weight: 3 }] },
+                 edge: { weight: 4, target: { name: "d", edges: [{ weight: 5 }] } })
+}

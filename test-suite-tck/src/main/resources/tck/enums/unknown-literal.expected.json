@@ -1,11 +1,11 @@
 {
   "errors": [
     {
-      "message": "@any",
+      "message": "@contains:EXTREME",
       "locations": [
         {
           "line": 2,
-          "column": 8
+          "column": 11
         }
       ],
       "extensions": {

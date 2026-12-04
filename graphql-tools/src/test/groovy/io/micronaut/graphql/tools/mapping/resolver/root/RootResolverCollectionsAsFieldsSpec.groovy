@@ -25,7 +25,8 @@ class RootResolverCollectionsAsFieldsSpec extends AbstractSpec {
 
     static final String SPEC_NAME = "RootResolverCollectionsAsFieldsSpec"
 
-    void "different Iterable implementations supported as field return types"() {
+    // Keep non-List root collection implementations in the library suite, which also runs on JDK 17.
+    void "non-List Iterable implementations supported as field return types"() {
         given:
         @Language("GraphQL")
         String schema = """
@@ -34,7 +35,6 @@ schema {
 }
 
 type Query {
-  testList: [String]
   testSet: [String]
   testQueue: [String]
   testIterable: [String]
@@ -47,7 +47,6 @@ type Query {
         when:
         def result = executeQuery("""
 {
-    testList
     testSet
     testQueue
     testIterable
@@ -57,7 +56,6 @@ type Query {
 
         then:
         result.errors.isEmpty()
-        result.data.testList == ['test1', 'test2']
         result.data.testSet == ['test1', 'test2']
         result.data.testQueue == ['test1', 'test2']
         result.data.testIterable == ['test1', 'test2']
@@ -68,10 +66,6 @@ type Query {
     @Singleton
     @GraphQLRootResolver
     static class Query {
-        List<String> testList() {
-            return ["test1", "test2"].toList()
-        }
-
         Set<String> testSet() {
             return ["test1", "test2"].toSet()
         }

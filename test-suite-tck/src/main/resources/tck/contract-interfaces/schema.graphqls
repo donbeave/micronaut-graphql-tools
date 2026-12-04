@@ -1,0 +1,49 @@
+extend type Query {
+  reviews: [Review!]!
+  item: LineItem!
+  items: [LineItem!]!
+  tags: [Tag!]!
+  chapter: Chapter
+
+  # Each pair reaches the object type in a different order during binding.
+  featuredCard: Card!
+  deck: [Face!]!
+  board: [BoardPiece!]!
+  featuredTile: Tile!
+}
+
+type Review {
+  text: String!
+  rating: Int!
+  summary: String!
+}
+
+type LineItem {
+  name: String!
+  amount: Int!
+}
+
+type Tag {
+  label: String!
+}
+
+type Chapter {
+  title: String!
+  wordCount: Int!
+}
+
+interface Face {
+  label: String!
+}
+
+type Card implements Face {
+  label: String!
+}
+
+interface BoardPiece {
+  label: String!
+}
+
+type Tile implements BoardPiece {
+  label: String!
+}
