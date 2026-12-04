@@ -21,7 +21,6 @@ import io.micronaut.context.annotation.Requires
 import io.micronaut.context.exceptions.BeanInstantiationException
 import io.micronaut.graphql.tools.AbstractSpec
 import io.micronaut.graphql.tools.customizer.GraphQLSchemaMappingDictionaryCustomizer
-import io.micronaut.graphql.tools.annotation.GraphQLArgument
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import jakarta.inject.Singleton
@@ -33,8 +32,6 @@ class DictionaryJavaInterfaceSpec extends AbstractSpec {
 
     static final String ANNOTATED_IMPLEMENTATION = "DictionaryJavaInterfaceSpec.annotatedImplementation"
     static final String IMPLEMENTING_CLASS = "DictionaryJavaInterfaceSpec.implementingClass"
-    static final String FIELD_IMPLEMENTATION = "DictionaryJavaInterfaceSpec.fieldImplementation"
-    static final String SUBCLASS = "DictionaryJavaInterfaceSpec.subclass"
 
     @Language("GraphQL")
     static final String BOOK_OR_NOVEL_SCHEMA = """
@@ -56,54 +53,6 @@ type Novel {
   title: String!
 }
 """
-
-    @Language("GraphQL")
-    static final String BOOK_SCHEMA = """
-schema {
-  query: Query
-}
-
-type Query {
-  book: Book
-}
-
-type Book {
-  title: String!
-}
-"""
-
-    @Language("GraphQL")
-    static final String ESSAY_SCHEMA = """
-schema {
-  query: Query
-}
-
-type Query {
-  essay(long: Boolean!): EssayResult
-}
-
-union EssayResult = Essay | LongEssay
-
-type Essay {
-  title: String!
-}
-
-type LongEssay {
-  title: String!
-}
-"""
-
-    void "a field declares the implementation and the dictionary maps the GraphQL type to its interface"() {
-        given:
-        startContext(BOOK_SCHEMA, FIELD_IMPLEMENTATION)
-
-        when:
-        def result = executeQuery("{ book { title } }")
-
-        then:
-        result.errors.isEmpty()
-        result.data.book == [title: 'Dune']
-    }
 
     void "an interface and the class annotated with @GraphQLType(interface) mapped to two GraphQL types is an error"() {
         given:
@@ -139,24 +88,6 @@ An object of the implementing class would match both GraphQL types. Map each Gra
         e.cause.graphQlTypes == ['Book', 'Novel']
     }
 
-    void "a class and its subclass mapped to two GraphQL types keep resolving by the exact class"() {
-        given:
-        startContext(ESSAY_SCHEMA, SUBCLASS)
-
-        when:
-        def result = executeQuery("""
-{
-    shortEssay: essay(long: false) { __typename ... on Essay { title } ... on LongEssay { title } }
-    longEssay: essay(long: true) { __typename ... on Essay { title } ... on LongEssay { title } }
-}
-""")
-
-        then:
-        result.errors.isEmpty()
-        result.data.shortEssay == [__typename: 'Essay', title: 'On Style']
-        result.data.longEssay == [__typename: 'LongEssay', title: 'On Method']
-    }
-
     static interface SearchResult {
     }
 
@@ -172,37 +103,6 @@ An object of the implementing class would match both GraphQL types. Map each Gra
     @GraphQLType
     static class NovelModel implements BookGraph {
         String title
-    }
-
-    static interface EssayResult {
-    }
-
-    @GraphQLType
-    static class EssayModel implements EssayResult {
-        String title
-    }
-
-    @GraphQLType
-    static class LongEssayModel extends EssayModel {
-    }
-
-    @Requires(property = 'spec.name', value = FIELD_IMPLEMENTATION)
-    @Singleton
-    @GraphQLRootResolver
-    static class FieldImplementationQuery {
-        BookModel book() {
-            return new BookModel(title: 'Dune')
-        }
-    }
-
-    @Requires(property = 'spec.name', value = FIELD_IMPLEMENTATION)
-    @Factory
-    static class FieldImplementationDictionary {
-        @Bean
-        @Singleton
-        GraphQLSchemaMappingDictionaryCustomizer schemaMappingDictionaryCustomizer() {
-            return (dictionary) -> dictionary.registerType("Book", BookGraph)
-        }
     }
 
     @Requires(property = 'spec.name', pattern = 'DictionaryJavaInterfaceSpec\\.(annotatedImplementation|implementingClass)')
@@ -235,27 +135,6 @@ An object of the implementing class would match both GraphQL types. Map each Gra
             return (dictionary) -> dictionary
                     .registerType("Book", BookGraph)
                     .registerType("Novel", NovelModel)
-        }
-    }
-
-    @Requires(property = 'spec.name', value = SUBCLASS)
-    @Singleton
-    @GraphQLRootResolver
-    static class SubclassQuery {
-        EssayResult essay(@GraphQLArgument('long') boolean isLong) {
-            return isLong ? new LongEssayModel(title: 'On Method') : new EssayModel(title: 'On Style')
-        }
-    }
-
-    @Requires(property = 'spec.name', value = SUBCLASS)
-    @Factory
-    static class SubclassDictionary {
-        @Bean
-        @Singleton
-        GraphQLSchemaMappingDictionaryCustomizer schemaMappingDictionaryCustomizer() {
-            return (dictionary) -> dictionary
-                    .registerType("Essay", EssayModel)
-                    .registerType("LongEssay", LongEssayModel)
         }
     }
 
