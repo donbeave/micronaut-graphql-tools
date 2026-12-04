@@ -32,7 +32,7 @@ class PluginDescriptorSpec extends Specification {
     static final Path SOURCES = Paths.get(System.getProperty('plugin.sources'))
 
     static final Set<String> PLUGIN_ONLY = ['skip', 'schemaDirectory', 'operationDirectories', 'publishTypeMappings', 'outputDirectory'] as Set
-    static final Set<String> INJECTED = ['project', 'plugin'] as Set
+    static final Set<String> INJECTED = ['project', 'plugin', 'session'] as Set
 
     /** The @Parameter fields of the mojo, read from its source (the annotation is not kept in the class file). */
     static Map<String, Map> mojoParameters() {
@@ -116,15 +116,17 @@ class PluginDescriptorSpec extends Specification {
         mojoParameters().keySet() == descriptorParameters().keySet()
     }
 
-    def "the descriptor asks Maven for the compile class path, as the annotation of the mojo does"() {
+    def "the descriptor resolves dependencies inside the goal, so reactor resources are available before compile"() {
         given:
         def source = Files.readString(SOURCES.resolve('java/io/micronaut/graphql/tools/maven/GenerateMojo.java'))
         def xml = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(
                 getClass().getResourceAsStream('/META-INF/maven/plugin.xml'))
+        def mojo = xml.getElementsByTagName('mojo').item(0)
 
         expect:
-        source.contains('requiresDependencyResolution = ResolutionScope.COMPILE')
-        xml.getElementsByTagName('requiresDependencyResolution').item(0).textContent == 'compile'
+        !source.contains('requiresDependencyResolution')
+        xml.getElementsByTagName('requiresDependencyResolution').length == 0
+        child(mojo, 'requirements').textContent.contains('org.apache.maven.project.ProjectDependenciesResolver')
     }
 
     def "the verify goal runs after compilation with the runtime class path"() {
@@ -208,6 +210,7 @@ class PluginDescriptorSpec extends Specification {
             def type = descriptorParameters()[name].type
             def expected = [boolean: 'boolean', Boolean: 'java.lang.Boolean', String: 'java.lang.String', File: 'java.io.File', 'List<String>': 'java.util.List', 'List<File>': 'java.util.List',
                             'Map<String,String>': 'java.util.Map', MavenProject: 'org.apache.maven.project.MavenProject',
+                            MavenSession: 'org.apache.maven.execution.MavenSession',
                             PluginDescriptor: 'org.apache.maven.plugin.descriptor.PluginDescriptor'][mojo.type]
             assert type == expected, "${name}: the descriptor type is ${type}, the mojo type ${mojo.type}"
         }

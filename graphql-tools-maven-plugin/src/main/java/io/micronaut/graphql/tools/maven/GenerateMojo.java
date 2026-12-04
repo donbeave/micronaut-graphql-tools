@@ -23,22 +23,24 @@ import io.micronaut.graphql.tools.codegen.Mode;
 import io.micronaut.graphql.tools.codegen.Options;
 import io.micronaut.graphql.tools.codegen.OptionsResult;
 import io.micronaut.graphql.tools.codegen.schema.SchemaFileSelector;
+import org.apache.maven.execution.MavenSession;
+import org.apache.maven.model.Resource;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
+import org.apache.maven.plugins.annotations.Component;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
-import org.apache.maven.plugins.annotations.ResolutionScope;
-import org.apache.maven.model.Resource;
+import org.apache.maven.project.DependencyResolutionException;
 import org.apache.maven.project.MavenProject;
-
-import org.apache.maven.artifact.DependencyResolutionRequiredException;
+import org.apache.maven.project.ProjectDependenciesResolver;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,12 +57,13 @@ import java.util.TreeMap;
  * belong to the plugin, as they are not options. The files are
  * written under {@code <outputDirectory>/<language>} ({@code java}, {@code kotlin} or {@code groovy}), and that directory is added to
  * the compile source roots of the project. The type mappings file of the module is written under {@code <outputDirectory>/resources},
- * which is added as a resource root unless {@code publishTypeMappings} is {@code false}, and the goal needs the compile class path of the project to read the mappings of the dependencies.</p>
+ * which is added as a resource root unless {@code publishTypeMappings} is {@code false}. The goal resolves compile dependencies to read
+ * their mappings, using the generated resource root of a reactor producer before Maven exposes its compiled artifact.</p>
  *
  * <p>The goal binds to {@code generate-sources} by default, but a third-party plugin cannot join the lifecycle mapping of a packaging,
  * so the project declares an {@code <execution>}.</p>
  */
-@Mojo(name = "generate", defaultPhase = LifecyclePhase.GENERATE_SOURCES, requiresDependencyResolution = ResolutionScope.COMPILE, threadSafe = true)
+@Mojo(name = "generate", defaultPhase = LifecyclePhase.GENERATE_SOURCES, threadSafe = true)
 public class GenerateMojo extends AbstractMojo {
 
     private static final String PROPERTY = "micronaut.graphql.tools.codegen.";
@@ -72,6 +75,12 @@ public class GenerateMojo extends AbstractMojo {
 
     @Parameter(defaultValue = "${plugin}", readonly = true, required = true)
     private PluginDescriptor plugin;
+
+    @Parameter(defaultValue = "${session}", readonly = true, required = true)
+    private MavenSession session;
+
+    @Component
+    private ProjectDependenciesResolver projectDependenciesResolver;
 
     /** Skips the goal. */
     @Parameter(property = PROPERTY + "skip", defaultValue = "false")
@@ -263,9 +272,8 @@ public class GenerateMojo extends AbstractMojo {
     private Map<String, String> scalarCodecs;
 
     /**
-     * Whether the type mappings file of each dependency is read. The goal gives the generator the jars and class directories of the
-     * compile class path of the project (not the classes of the project itself), so a type that a dependency maps needs no
-     * {@code typeMappings} entry.
+     * Whether the type mappings file of each compile dependency is read. For an uncompiled reactor producer, the goal gives the
+     * generator its registered resource root so a mapped type needs no {@code typeMappings} entry at {@code generate-sources}.
      */
     @Parameter(property = PROPERTY + "type.mappings.from.dependencies", defaultValue = "true")
     private boolean typeMappingsFromDependencies;
@@ -350,6 +358,7 @@ public class GenerateMojo extends AbstractMojo {
 
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
+        Path outputRoot = outputDirectory.toPath().toAbsolutePath().normalize();
         if (skip) {
             getLog().info("GraphQL code generation is skipped.");
             return;
@@ -364,7 +373,6 @@ public class GenerateMojo extends AbstractMojo {
         if (!schemaRoot.toFile().isDirectory()) {
             throw new MojoFailureException("The schema directory " + schemaRoot + " does not exist. Set schemaDirectory, or skip the goal.");
         }
-        Path outputRoot = outputDirectory.toPath().toAbsolutePath().normalize();
         String languageDirectory = options.language().name().toLowerCase(Locale.ROOT);
         project.addCompileSourceRoot(outputRoot.resolve(languageDirectory).toString());
         if (publishTypeMappings) {
@@ -393,11 +401,13 @@ public class GenerateMojo extends AbstractMojo {
         }
         if (GeneratedSources.isUpToDate(outputRoot, fingerprint)) {
             getLog().info("The generated GraphQL sources in " + outputRoot + " are up to date, skipped.");
+            registerMappingOutput(outputRoot);
             return;
         }
         if (schemaFiles.isEmpty()) {
             getLog().warn("No schema file in " + schemaRoot + " matches the includes " + options.includes() + ".");
             reconcile(outputRoot, fingerprint, Map.of());
+            registerMappingOutput(outputRoot);
             return;
         }
 
@@ -423,6 +433,13 @@ public class GenerateMojo extends AbstractMojo {
             files.put((file.isResource() ? RESOURCES : languageDirectory) + "/" + file.path(), file.content());
         }
         reconcile(outputRoot, fingerprint, files);
+        registerMappingOutput(outputRoot);
+    }
+
+    private void registerMappingOutput(Path outputRoot) {
+        if (publishTypeMappings) {
+            MavenDependencies.registerMappingOutput(project, outputRoot.resolve(RESOURCES));
+        }
     }
 
     /**
@@ -465,12 +482,8 @@ public class GenerateMojo extends AbstractMojo {
 
     private List<Path> dependencyPaths() throws MojoExecutionException {
         try {
-            Path own = Path.of(project.getBuild().getOutputDirectory()).toAbsolutePath().normalize();
-            return project.getCompileClasspathElements().stream()
-                    .map(element -> Path.of(element).toAbsolutePath().normalize())
-                    .filter(path -> !path.equals(own))
-                    .toList();
-        } catch (DependencyResolutionRequiredException e) {
+            return MavenDependencies.resolve(project, session, projectDependenciesResolver);
+        } catch (DependencyResolutionException e) {
             throw new MojoExecutionException("The compile class path of the project cannot be resolved: " + e.getMessage(), e);
         }
     }
