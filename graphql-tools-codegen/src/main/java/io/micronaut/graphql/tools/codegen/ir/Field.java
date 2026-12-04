@@ -18,6 +18,7 @@ package io.micronaut.graphql.tools.codegen.ir;
 import io.micronaut.graphql.tools.codegen.Origin;
 import io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective;
 import io.micronaut.graphql.tools.codegen.ir.shared.Docs;
+import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 
 import java.util.List;
@@ -38,9 +39,28 @@ import java.util.Objects;
  * @param docs       the description and the deprecation
  * @param directives the applied directives of the field
  * @param origin     where the field is defined: the file of the {@code extend} block for a field that an extension adds
+ * @param result     whether a model property holds a {@code graphql.execution.DataFetcherResult}, and around what; {@link ResultShape#NONE}
+ *                   for every field that no {@code dataFetcherResultFields} entry selects
  */
 public record Field(String sdlName, String name, TypeRef type, boolean boxed, List<Argument> arguments, Docs docs,
-                    List<AppliedDirective> directives, Origin origin) {
+                    List<AppliedDirective> directives, Origin origin, ResultShape result) {
+
+    /**
+     * Creates a field that holds no {@code DataFetcherResult}.
+     *
+     * @param sdlName    the name in the schema
+     * @param name       the name in the generated code
+     * @param type       the type of the field
+     * @param boxed      whether a primitive is written as its wrapper class
+     * @param arguments  the arguments of the field
+     * @param docs       the description and the deprecation
+     * @param directives the applied directives of the field
+     * @param origin     where the field is defined
+     */
+    public Field(String sdlName, String name, TypeRef type, boolean boxed, List<Argument> arguments, Docs docs,
+                 List<AppliedDirective> directives, Origin origin) {
+        this(sdlName, name, type, boxed, arguments, docs, directives, origin, ResultShape.NONE);
+    }
 
     /**
      * Creates a field, keeping immutable copies of the lists.
@@ -51,6 +71,7 @@ public record Field(String sdlName, String name, TypeRef type, boolean boxed, Li
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(docs, "docs");
         Objects.requireNonNull(origin, "origin");
+        Objects.requireNonNull(result, "result");
         arguments = List.copyOf(arguments);
         directives = List.copyOf(directives);
     }

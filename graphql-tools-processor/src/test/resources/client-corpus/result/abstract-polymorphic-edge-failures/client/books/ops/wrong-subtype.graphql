@@ -1,0 +1,7 @@
+query WrongSubtype {
+  search {
+    ... on Book {
+      title
+    }
+  }
+}

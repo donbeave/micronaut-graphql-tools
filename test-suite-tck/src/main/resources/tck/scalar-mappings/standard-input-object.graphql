@@ -1,0 +1,1 @@
+{ describe(range: {from: "2026-12-24", until: "2026-12-25T01:02:03", month: "2027-01", meta: {w: 2}}) }

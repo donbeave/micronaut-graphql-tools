@@ -41,6 +41,8 @@ example.codegen.legacy.model.EchoFormatQuery$Data$Wire(__typename:String, echoBo
 example.codegen.legacy.model.EchoFormatQuery$Variables(input:BookFormatInput)
 example.codegen.legacy.model.EchoLocaleQuery$Data(__typename:String, echoLocale:Locale)
 example.codegen.legacy.model.EchoLocaleQuery$Variables(tag:Locale)
+example.codegen.legacy.model.EchoLocalesQuery$Data(__typename:String, echoLocales:List<Locale>)
+example.codegen.legacy.model.EchoLocalesQuery$Variables(tags:List<Locale>)
 example.codegen.legacy.model.ErrorDetails(__typename:String)
 example.codegen.legacy.model.ErrorDetails$AsError(__typename:String)
 example.codegen.legacy.model.ErrorDetails$AsSecurityError(__typename:String, securityCode:SecurityErrorCode)

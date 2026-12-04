@@ -1,0 +1,5 @@
+query Search {
+  search {
+    __typename
+  }
+}

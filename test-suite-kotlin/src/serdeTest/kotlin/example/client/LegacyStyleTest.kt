@@ -19,6 +19,7 @@ import example.codegen.LocaleTagCodec
 import example.codegen.legacy.model.AllBooksQuery
 import example.codegen.legacy.model.BookWithSellers
 import example.codegen.legacy.model.EchoLocaleQuery
+import example.codegen.legacy.model.EchoLocalesQuery
 import example.codegen.legacy.model.ErrorDetails
 import example.codegen.legacy.model.FragmentBooksQuery
 import example.codegen.legacy.model.FragmentAbstractSignInMutation
@@ -156,6 +157,15 @@ class LegacyStyleTest(
         assertEquals(tag, data.echoLocale)
         assertInstanceOf(LocaleTagCodec::class.java, localeWire)
         // end::scalar-codec[]
+    }
+
+    @Test
+    fun aScalarCodecReadsAListRootAndWritesAListArgument() {
+        val tags = listOf(Locale.forLanguageTag("pt-BR"), Locale.forLanguageTag("en-US"))
+
+        val data = http.executeBlocking(EchoLocalesQuery.builder().tags(tags).build()).dataOrThrow()
+
+        assertEquals(tags, data.echoLocales)
     }
 
     @Test

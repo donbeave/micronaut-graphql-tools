@@ -1,0 +1,1 @@
+scalar-mapping-not-provided BookingInput.day schema.graphqls:8:3

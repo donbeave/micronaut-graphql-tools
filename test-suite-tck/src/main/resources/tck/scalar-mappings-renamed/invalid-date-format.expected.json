@@ -1,0 +1,9 @@
+{
+  "errors": [
+    {
+      "message": "@contains:Date:",
+      "locations": [{ "line": 1, "column": 15 }],
+      "extensions": { "classification": "ValidationError" }
+    }
+  ]
+}

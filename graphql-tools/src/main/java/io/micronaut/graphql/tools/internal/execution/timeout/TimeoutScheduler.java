@@ -19,6 +19,7 @@ import io.micronaut.core.annotation.Internal;
 import jakarta.annotation.PreDestroy;
 import jakarta.inject.Singleton;
 
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ScheduledFuture;
@@ -32,22 +33,24 @@ import java.util.concurrent.TimeUnit;
  * that finishes in time cancels its timer, and a long timeout would otherwise keep every such timer queued until its
  * deadline. The timer thread only submits the work of a timed-out operation. That work goes to the executor of the
  * operations, and to the bounded pool of this class ({@link #blocking}: 2 to 64 daemon threads) when there is none or
- * the executor does not take it. The bean is always present and starts no thread until
+ * the executor does not take it. The class is deliberately not an executor type, so that no metrics binder wraps the bean. The bean is always present and starts no thread until
  * the first timer is scheduled, which happens only when an execution timeout is configured; its threads are daemon
  * threads that end after a minute without work.
  */
 @Internal
 @Singleton
-public class TimeoutScheduler extends ScheduledThreadPoolExecutor {
+public class TimeoutScheduler {
+
+    private final ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(1,
+            runnable -> daemon(runnable, "graphql-tools-timeout"));
 
     private final ThreadPoolExecutor blocking = new ThreadPoolExecutor(2, 64, 1, TimeUnit.MINUTES, new SynchronousQueue<>(),
             runnable -> daemon(runnable, "graphql-tools-timeout-worker"));
 
     public TimeoutScheduler() {
-        super(1, runnable -> daemon(runnable, "graphql-tools-timeout"));
-        setRemoveOnCancelPolicy(true);
-        setKeepAliveTime(1, TimeUnit.MINUTES);
-        allowCoreThreadTimeOut(true);
+        timer.setRemoveOnCancelPolicy(true);
+        timer.setKeepAliveTime(1, TimeUnit.MINUTES);
+        timer.allowCoreThreadTimeOut(true);
         blocking.allowCoreThreadTimeOut(true);
     }
 
@@ -67,6 +70,23 @@ public class TimeoutScheduler extends ScheduledThreadPoolExecutor {
     }
 
     /**
+     * @param command the work to run
+     * @param delay   the delay
+     * @param unit    the unit of the delay
+     * @return the timer
+     */
+    public ScheduledFuture<?> schedule(Runnable command, long delay, TimeUnit unit) {
+        return timer.schedule(command, delay, unit);
+    }
+
+    /**
+     * @return the queue of the pending timers
+     */
+    public BlockingQueue<Runnable> getQueue() {
+        return timer.getQueue();
+    }
+
+    /**
      * @return the bounded pool for the work of a timed-out operation when the operations have no executor, or the
      *         executor does not take it; it rejects the work when its 64 threads are busy
      */
@@ -80,6 +100,6 @@ public class TimeoutScheduler extends ScheduledThreadPoolExecutor {
     @PreDestroy
     void stop() {
         blocking.shutdownNow();
-        shutdownNow();
+        timer.shutdownNow();
     }
 }
