@@ -36,6 +36,9 @@ METHODS = {
 
 GROOVY_TEST_CLASS = re.compile(r"^[\w/.-]*src/test/groovy/.*?(\w+)Test\.groovy$")
 TEST_SOURCE = re.compile(r"(?:^|/)src/[^/]*test[^/]*/(?:java|kotlin)/", re.IGNORECASE)
+# The fixtures of the shared TCK scenarios are resolvers named after GraphQL fields; the Java, Groovy and Kotlin suites and the TCK
+# resources share those names, so renaming them is a schema change of its own.
+TCK_FIXTURE = re.compile(r"/tck/\w+Scenario\.kt$")
 TEST_METHOD = re.compile(r"\b(?:void|fun)\s+(test[A-Z]\w*)\s*\(")
 
 
@@ -74,7 +77,7 @@ def main():
 
     methods = []
     for f in files:
-        if TEST_SOURCE.search(f) and f.endswith((".java", ".kt")):
+        if TEST_SOURCE.search(f) and f.endswith((".java", ".kt")) and not TCK_FIXTURE.search(f):
             for old in TEST_METHOD.findall(Path(f).read_text()):
                 methods.append((f, old))
                 if (Path(f).name, old) not in METHODS:
