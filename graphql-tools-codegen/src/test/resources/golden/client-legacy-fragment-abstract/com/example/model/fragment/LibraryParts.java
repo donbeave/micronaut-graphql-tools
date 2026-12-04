@@ -34,6 +34,9 @@ public record LibraryParts(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record AsBook(
             String __typename,
             int pages
@@ -45,6 +48,9 @@ public record LibraryParts(
      */
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record AsSearchResult(
             String __typename
     ) implements Featured {

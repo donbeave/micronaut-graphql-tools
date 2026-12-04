@@ -1,1 +1,1 @@
-warning class-not-introspected Filter schema.graphqls:9:1
+warning class-not-introspected Query.describe schema.graphqls:6:3

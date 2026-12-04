@@ -78,6 +78,7 @@ final class ClientEmitter implements Emitter {
     private static final ClassName JSON_PROPERTY = ClassName.get(JACKSON, "JsonProperty");
     private static final ClassName JSON_IGNORE = ClassName.get(JACKSON, "JsonIgnore");
     private static final ClassName JSON_IGNORE_PROPERTIES = ClassName.get(JACKSON, "JsonIgnoreProperties");
+    private static final ClassName NON_NULL = ClassName.get("io.micronaut.core.annotation", "NonNull");
     private static final ClassName JSON_MAPPER = ClassName.get("io.micronaut.json", "JsonMapper");
     private static final ClassName FRAGMENT_READS = ClassName.get("io.micronaut.graphql.tools.client.internal", "FragmentReads");
     private static final ClassName FRAGMENT_SCOPE = ClassName.get("io.micronaut.graphql.tools.client.internal", "FragmentReads", "Scope");
@@ -114,11 +115,15 @@ final class ClientEmitter implements Emitter {
 
     @Override
     public List<GeneratedFile> emit(Ir ir, Options options) {
-        Emission emission = new Emission(ir, options);
+        return emit(ir, options, null);
+    }
+
+    List<GeneratedFile> emit(Ir ir, Options options, JavaLangCollisions collisions) {
+        Emission emission = new Emission(ir, options, collisions);
         return emission.run();
     }
 
-    private record Declared(Names names, TypeSpec.Builder spec) {
+    private record Declared(Names names, TypeSpec.Builder spec, boolean explicitJavaLangImports) {
 
         boolean nested() {
             return names.simpleName().indexOf('.') >= 0;
@@ -129,6 +134,7 @@ final class ClientEmitter implements Emitter {
 
         private final Ir ir;
         private final Options options;
+        private final JavaLangCollisions collisions;
         private final JavaTypes types;
         private final Map<String, Declared> specs = new LinkedHashMap<>();
         private final List<GeneratedFile> files = new ArrayList<>();
@@ -144,10 +150,12 @@ final class ClientEmitter implements Emitter {
         // the records that have a holder
         private final Set<String> readers = new HashSet<>();
         private final Set<String> abstractTypes = new HashSet<>();
+        private final Set<String> legacyTolerantRecords = new HashSet<>();
 
-        Emission(Ir ir, Options options) {
+        Emission(Ir ir, Options options, JavaLangCollisions collisions) {
             this.ir = ir;
             this.options = options;
+            this.collisions = collisions;
             this.types = new JavaTypes(options.nullableAnnotation());
         }
 
@@ -167,13 +175,19 @@ final class ClientEmitter implements Emitter {
             }
             Map<String, ModelType> models = new HashMap<>();
             ir.models().forEach(model -> models.put(model.names().qualifiedName(), model));
+            boolean legacy = options.clientStyle() == ClientStyle.APOLLO_LEGACY;
+            Set<Names> fragmentRoots = legacy ? new LinkedHashSet<>() : Set.of();
             for (ModelType model : ir.models()) {
                 if (model.fragments() != null) {
                     readers.add(model.names().qualifiedName());
                     ModelType holder = models.get(model.fragments().qualifiedName());
                     holders.put(holder.names().qualifiedName(), holder);
                     for (Field field : holder.fields()) {
-                        fragmentRecords.add(((TypeRef.Reference) field.type()).target().qualifiedName());
+                        Names root = ((TypeRef.Reference) field.type()).target();
+                        fragmentRecords.add(root.qualifiedName());
+                        if (legacy) {
+                            fragmentRoots.add(root);
+                        }
                     }
                 }
             }
@@ -184,10 +198,19 @@ final class ClientEmitter implements Emitter {
                     type.members().forEach(member -> fragmentRecords.add(member.qualifiedName()));
                 }
             }
+            if (legacy && !fragmentRoots.isEmpty()) {
+                Map<String, AbstractType> abstractTypesByName = new HashMap<>();
+                ir.abstractTypes().forEach(type -> abstractTypesByName.put(type.names().qualifiedName(), type));
+                Set<String> visited = new HashSet<>();
+                for (Names root : fragmentRoots) {
+                    markLegacyTolerantRecords(root, models, abstractTypesByName, visited);
+                }
+            }
             for (ScalarType scalar : ir.scalars()) {
                 codecs.put(scalar.names().sdlName(), scalar);
                 if (scalar.hasCodec()) {
-                    add(new Names(scalar.names().sdlName(), scalar.names().packageName(), scalar.codecName()), ScalarCodecs.codec(scalar, options));
+                    add(new Names(scalar.names().sdlName(), scalar.names().packageName(), scalar.codecName()), ScalarCodecs.codec(scalar, options),
+                            ScalarCodecs.needsExplicitJavaLangImports(scalar));
                 }
             }
             ir.enums().forEach(this::enumeration);
@@ -206,10 +229,58 @@ final class ClientEmitter implements Emitter {
             return files;
         }
 
+        private void markLegacyTolerantRecords(Names names, Map<String, ModelType> models, Map<String, AbstractType> abstractTypes,
+                                               Set<String> visited) {
+            String name = names.qualifiedName();
+            if (!visited.add(name)) {
+                return;
+            }
+            ModelType model = models.get(name);
+            if (model != null) {
+                legacyTolerantRecords.add(name);
+                for (Field field : model.fields()) {
+                    if (field.arguments().isEmpty() && !holds(model, field)) {
+                        markLegacyTolerantRecords(field.type(), models, abstractTypes, visited);
+                    }
+                }
+                return;
+            }
+            AbstractType abstractType = abstractTypes.get(name);
+            if (abstractType != null) {
+                legacyTolerantRecords.add(name);
+                for (Field field : abstractType.fields()) {
+                    if (field.arguments().isEmpty()) {
+                        markLegacyTolerantRecords(field.type(), models, abstractTypes, visited);
+                    }
+                }
+                for (Names member : abstractType.members()) {
+                    markLegacyTolerantRecords(member, models, abstractTypes, visited);
+                }
+            }
+        }
+
+        private void markLegacyTolerantRecords(TypeRef type, Map<String, ModelType> models, Map<String, AbstractType> abstractTypes,
+                                               Set<String> visited) {
+            if (type instanceof TypeRef.Reference reference) {
+                markLegacyTolerantRecords(reference.target(), models, abstractTypes, visited);
+            } else if (type instanceof TypeRef.ListOf list) {
+                markLegacyTolerantRecords(list.element(), models, abstractTypes, visited);
+            }
+        }
+
+        private boolean ignoresUnknownProperties(Names names) {
+            Set<String> tolerant = options.clientStyle() == ClientStyle.APOLLO_LEGACY ? legacyTolerantRecords : fragmentRecords;
+            return tolerant.contains(names.qualifiedName());
+        }
+
         // a type is written after the nested types are attached: the name of a nested type is the names of its enclosing types and its own,
         // separated by dots
         private void add(Names names, TypeSpec.Builder spec) {
-            specs.put(names.qualifiedName(), new Declared(names, spec));
+            add(names, spec, false);
+        }
+
+        private void add(Names names, TypeSpec.Builder spec, boolean explicitJavaLangImports) {
+            specs.put(names.qualifiedName(), new Declared(names, spec, explicitJavaLangImports));
         }
 
         private void write() {
@@ -228,7 +299,7 @@ final class ClientEmitter implements Emitter {
                 if (!declared.nested()) {
                     Names names = declared.names();
                     files.add(new GeneratedFile(JavaEmitter.path(names.packageName(), names.simpleName()),
-                            JavaEmitter.write(names.packageName(), declared.spec())));
+                            JavaEmitter.write(names.packageName(), declared.spec(), declared.explicitJavaLangImports(), collisions)));
                     packages.add(names.packageName());
                 }
             }
@@ -326,6 +397,7 @@ final class ClientEmitter implements Emitter {
             }
             for (InputField field : type.fields()) {
                 ParameterSpec.Builder component = ParameterSpec.builder(valueType(field.type(), field.presence()), ClientIdentifiers.of(field.name()));
+                inputValueComponent(component, field.presence());
                 wire(component, field.type());
                 property(component, field.name());
                 if (field.docs().deprecation() != null) {
@@ -364,6 +436,12 @@ final class ClientEmitter implements Emitter {
                     : ParameterizedTypeName.get(INPUT_VALUE, types.wrapped(type));
         }
 
+        private void inputValueComponent(ParameterSpec.Builder component, Presence presence) {
+            if (presence != Presence.REQUIRED) {
+                component.addAnnotation(NON_NULL);
+            }
+        }
+
         // a builder setter takes the type of a required position, and the nullable value type that the InputValue wraps otherwise
         private ClientBuilders.Slot slot(String name, TypeRef type, Presence presence) {
             boolean required = presence == Presence.REQUIRED;
@@ -391,7 +469,7 @@ final class ClientEmitter implements Emitter {
             boolean reads = type.fragments() != null;
             TypeSpec.Builder spec = reads ? readingRecordSpec(names) : holders.containsKey(names.qualifiedName()) ? bareRecordSpec(names)
                     : recordSpec(names);
-            if (fragmentRecords.contains(names.qualifiedName())) {
+            if (ignoresUnknownProperties(names)) {
                 spec.addAnnotation(AnnotationSpec.builder(JSON_IGNORE_PROPERTIES).addMember("ignoreUnknown", "$L", true).build());
             }
             List<Field> components = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
@@ -458,7 +536,7 @@ final class ClientEmitter implements Emitter {
             TypeSpec.Builder spec = TypeSpec.recordBuilder(WIRE);
             JavaEmitter.generated(spec, options);
             spec.addAnnotation(DESERIALIZABLE);
-            if (fragmentRecords.contains(type.names().qualifiedName())) {
+            if (ignoresUnknownProperties(type.names())) {
                 spec.addAnnotation(AnnotationSpec.builder(JSON_IGNORE_PROPERTIES).addMember("ignoreUnknown", "$L", true).build());
             }
             for (Field field : components) {
@@ -633,6 +711,7 @@ final class ClientEmitter implements Emitter {
             variables.addJavadoc("The variables of the operation {@code $L}.\n", operation.names().sdlName());
             for (Variable variable : operation.variables()) {
                 ParameterSpec.Builder component = ParameterSpec.builder(valueType(variable.type(), variable.presence()), ClientIdentifiers.of(variable.name()));
+                inputValueComponent(component, variable.presence());
                 wire(component, variable.type());
                 property(component, variable.name());
                 variables.addRecordComponent(component.build());
@@ -714,7 +793,7 @@ final class ClientEmitter implements Emitter {
             if (field != null) {
                 spec.addField(constant(String.class, "FIELD", "$S", field, "The response key of the one root field that the operation selects."));
             }
-            TypeName payloadType = types.plain(payload);
+            TypeName payloadType = types.reference(payload);
             spec.addSuperinterface(ParameterizedTypeName.get(OPERATION_DESCRIPTOR, variablesType, payloadType));
             spec.addField(FieldSpec.builder(ParameterizedTypeName.get(ARGUMENT, payloadType), "RESULT", Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)
                     .addJavadoc("The type of the payload: the value of the root field when the operation selects one, and the {@code data} object otherwise.\n")
@@ -774,7 +853,7 @@ final class ClientEmitter implements Emitter {
             MethodSpec.Builder method = MethodSpec.methodBuilder("getRootField").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
                     .addJavadoc("The response key of the one root field that the operation selects, or null when it selects more than one.\n");
             if (!nullable.isEmpty()) {
-                string = string.annotated(AnnotationSpec.builder(ClassName.bestGuess(nullable)).build());
+                string = string.annotated(AnnotationSpec.builder(JavaTypes.className(nullable)).build());
             }
             return method.returns(string).addStatement(present ? "return FIELD" : "return null").build();
         }

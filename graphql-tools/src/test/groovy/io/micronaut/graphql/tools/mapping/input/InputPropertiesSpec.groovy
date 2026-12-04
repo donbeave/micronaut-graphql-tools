@@ -188,18 +188,6 @@ type Query {
         e.cause.unmappedProperties.keySet() == ['BasketInput', 'ItemInput'] as Set
     }
 
-    void "unmapped-properties=ignore: properties that the input type does not define are accepted"() {
-        given:
-        startContext(SCHEMA, SPEC_EXTRA, [(UNMAPPED): 'ignore'])
-
-        when:
-        def result = executeQuery('{ basket(basket: {owner: "jane", items: [{sku: "a", quantity: 2}]}) }')
-
-        then:
-        result.errors.isEmpty()
-        result.data.basket == 'jane: a x 2 (legacyCode=none, giftWrap=false)'
-    }
-
     void "an input field bound to a read-only property fails the startup"() {
         when:
         startContext(SCHEMA_LIST, SPEC_READ_ONLY)

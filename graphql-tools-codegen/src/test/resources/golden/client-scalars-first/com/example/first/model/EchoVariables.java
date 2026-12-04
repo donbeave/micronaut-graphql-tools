@@ -1,6 +1,7 @@
 package com.example.first.model;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.micronaut.core.annotation.NonNull;
 import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.serde.annotation.Serdeable;
 import java.math.BigDecimal;
@@ -20,6 +21,6 @@ public record EchoVariables(
         @Serdeable.Serializable(using = DecimalWire.class) @Serdeable.Deserializable(using = DecimalWire.class) BigDecimal amount,
         @Serdeable.Serializable(using = BigWire.class) @Serdeable.Deserializable(using = BigWire.class) Long big,
         Instant moment,
-        @Serdeable.Serializable(using = YearMonthWire.class) @Serdeable.Deserializable(using = YearMonthWire.class) InputValue<List<YearMonth>> months
+        @NonNull @Serdeable.Serializable(using = YearMonthWire.class) @Serdeable.Deserializable(using = YearMonthWire.class) InputValue<List<YearMonth>> months
 ) {
 }

@@ -123,7 +123,9 @@ is generated for the type), or `Type.field` for a field whose type is a scalar (
 any list). A `Type.field` key for a field of another kind is the error `field-mapping-not-scalar`: a GraphQL type has one Java
 type, so map the type itself. An object type that is mapped and is a member of a union, or implements an interface, cannot be
 generated as a permitted subtype: the union or interface is then a plain interface and the generator reports the warning
-`mapped-member`; the application registers the class as a member itself.
+`mapped-member`; the application registers the class as a member itself. A union member or interface implementer that is a root
+operation type has no generated model either, so `root-operation-member` reports that the relation is omitted; add the generated
+interface to the root class yourself when it should be a runtime member.
 
 A scalar that the library registers at runtime has a preset, so a schema that declares it needs no entry, and the class matches the
 runtime `GraphQLScalarMapping`. A preset applies to a scalar only, and an entry of `typeMappings` wins over it. The scalars module
@@ -158,6 +160,12 @@ Reading accepts the other JSON token of the form (a string for a number, a numbe
 | `java.time.Year` | `STRING`, `NUMBER` | none |
 | `java.time.Instant`, `java.time.Duration` | `STRING`, `EPOCH_MILLIS`, `EPOCH_SECONDS` | none |
 | `java.time.OffsetDateTime`, `ZonedDateTime`, `LocalDateTime`, `LocalDate`, `LocalTime`, `OffsetTime` | `STRING` (ISO-8601) | none |
+
+Generated codecs for `BigDecimal` and `BigInteger` reject decoded value text with more than 512 decimal digits before constructing the mapped value.
+The text count includes fractional and exponent digits of a `BigDecimal`; signs, the decimal point and the exponent marker do not count. A parsed
+`BigDecimal` and its default `STRING` output must also expand to at most 512 plain decimal digits, including a leading zero. The output check runs
+before `toPlainString()` expands the value, so a compact exponent can pass the text limit but fail the expanded-value limit. The limit check throws a
+Serde exception that names the mapped class; the generated request encoder wraps an encoding failure in `GraphQLClientException`.
 
 A class without a preset keeps the form of Micronaut Serialization until `scalarWireForms` names one. The presets are the form
 that `ScalarWireForm.presetOf(className)` returns, and an entry of `scalarWireForms` replaces the preset of its scalar. An entry that
@@ -216,18 +224,21 @@ module of the library, so a change to those rules is made in both places.
 
 **Nodes.** `ModelType`, `InputType`, `EnumType`, `AbstractType` (an interface, a union, or an object type that `interfaceTypes`
 selects), `ScalarType`, `ResolverContract` (`ContractMethod`, `Argument`, `Wrapper`) and the name classes (`NameClass`, with its `NameConstant`s). Each carries the SDL name and the generated
-name side by side (`Names`), `Docs` (description and deprecation), the applied directives as a name and string arguments (without
-`@deprecated`, which is in `Docs`) and an `Origin` (relative path, line, column) that is never written into generated code. Every type
+name side by side (`Names`), `Docs` (description and deprecation), the applied directives as a name and string arguments (including
+`@deprecated` when `directiveAnnotations.deprecated` is configured) and an `Origin` (relative path, line, column) that is never written into generated code. Every type
 reference (`TypeRef`) keeps its nullability exactly; primitive or boxed is a rule of the emitter, except that a `Field` has a `boxed` flag (below). A reference is a `Builtin`, a `Mapped` external class
 (`typeMappings`, by SDL name or by `Type.field`, which replaces the named type of that field inside any list), a `Reference` to a generated
 type, or a `ListOf`. An interface that implements an interface keeps it in `implemented`. A sealed interface lists its `members`
 (the object types and interfaces that implement it, or the members of a union) and is open when it has no member, when a member is
 mapped to an external class, when a union has a member that `interfaceTypes` selects, or when `sealedAbstractTypes` is `NEVER`. A model lists the unions it belongs to in `memberOf`.
-A field that implements an interface field follows two rules, so that the generated types compile: a list whose element type the
+A field that implements an interface field follows these rules, so that the generated types compile: a list whose element type the
 implementation narrows (`[Node!]!` in the interface, `[Folder!]!` in the object) keeps the element type of the interface in the IR,
 because Java generics are invariant and the generator writes no wildcards, and the diagnostic `narrowed-list-field` says so; a non-null
 `Int`, `Float` or `Boolean` that implements a nullable one has `boxed` set, because a primitive return cannot override a boxed one. A single
-narrowed value (`Node` in the interface, `Folder` in the object) is left alone, because a Java accessor may return a subtype. The root types are not models: each field of
+narrowed value (`Node` in the interface, `Folder` in the object) is left alone, because a Java accessor may return a subtype. An implementing
+field with arguments cannot provide the no-argument accessor generated for an interface field without arguments, so generation reports
+`interface-field-conflict`. A `typeMappings.Type.field` entry that makes the implementing field incompatible with the interface field's Java
+type reports the same error and names the mapping option. The root types are not models: each field of
 `Query`, `Mutation` and `Subscription` is a `ResolverContract` named by `contractNameTemplate` in `resolverPackage`, extending
 `QueryResolver`, `MutationResolver` or `SubscriptionResolver`. With `kotlinSuspend` a query or mutation method has the wrapper `SUSPEND`;
 a subscription method is wrapped in `subscriptionReturnType`. `rootContracts` `PER_TYPE` groups the fields of a root type into one contract named by the type and `Contract`, and `NONE` generates none; the fields of the root types are still validated. An `extend schema` block without a `schema` block adds its operations to the implicit roots (`Query`, `Mutation`, `Subscription`) that the files define. Every list is in schema order.
@@ -256,8 +267,9 @@ type definition (an object, interface, union, enum or input type), and the recor
 where it is escaped for the literal. A string argument is its content, any other value is written in GraphQL syntax (`3`, `RED`, `[1, 2]`). A
 placeholder that names no argument at a use of the directive, including an optional argument that the use leaves out, is the error
 `unknown-annotation-placeholder` with the schema location, and a directive that no annotated element applies is the warning
-`unused-directive-annotation`. `contractAnnotations` and `modelAnnotations` take texts without placeholders. The three options need mode
-`SERVER`. No template can change the shape of the generated code.
+`unused-directive-annotation`. For the built-in `deprecated` directive, the mapping also annotates enum values and emitted resolver
+parameters; `{{reason}}` uses the explicit non-null reason or `No longer supported` when omitted or null. `contractAnnotations` and `modelAnnotations`
+take texts without placeholders. The three options need mode `SERVER`. No template can change the shape of the generated code.
 
 **Type contracts.** A field that is not a record component because it has arguments (`parameterizedFieldResolvers`), or because `resolverFields`
 selects it, is a method of a type contract: a `ResolverContract` with no operation, extending `TypeResolver<T>` where `T` is the generated class of
@@ -305,13 +317,14 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `invalid-union-member` | error | A union has a member that is not an object type |
 | `reserved-contract-name` | error | `contractNameTemplate` resolves a contract to `Query`, `Mutation` or `Subscription`, the name of a root type |
 | `object-method-name` | error | A field or (client mode) variable is named like a method of `java.lang.Object` (`clone`, `finalize`, `getClass`, `hashCode`, `notify`, `notifyAll`, `toString`, `wait`) |
-| `name-collision` | error | Two schema elements, or an element and a generated helper class (`GraphQLTypeNames`, `<Type>Names`), generate the same class, or two name constants of one class have the same identifier; the class comparison folds the case of the path, because two names such as `Foo` and `foo` overwrite each other on a case-insensitive file system |
+| `name-collision` | error, or warning | Two schema elements, or an element and a generated helper class (`GraphQLTypeNames`, `<Type>Names`), generate the same class, or two name constants of one class have the same identifier; the class comparison folds the case of the path, because two names such as `Foo` and `foo` overwrite each other on a case-insensitive file system. A warning when a generated type has the simple name of a `java.lang` class that the emitted source uses unqualified (such as `Integer`, `Double`, `Boolean` or a mapped wrapper like `Long`): the source is unchanged, and references to that platform type in the package resolve to the generated type |
 | `root-type-reference` | error | A field or argument has a root operation type as its type (map it with `typeMappings`) |
 | `field-mapping-not-scalar` | error | A `Type.field` entry of `typeMappings` names a field whose type is an object, interface, union, enum or input type |
 | `mapped-member` | warning | A union has a member, or an interface an implementing type, that `typeMappings` maps to an external class; the union or interface is not sealed (reported with `sealedAbstractTypes` `AUTO` only) |
+| `root-operation-member` | warning | A union member or interface implementer is a root operation type, which has no generated model; the relation is omitted |
 | `selected-member` | warning | A union has a member that `interfaceTypes` generates as an interface; an interface cannot implement the union, so the union is not sealed |
 | `narrowed-list-field` | warning | A field implements an interface field of a list type with a narrower element type; the generated type keeps the element type of the interface, because Java generics are invariant |
-| `interface-field-conflict` | error | Two interfaces that a type implements declare one field with a different list element type, or one as a primitive-capable non-null scalar and the other as a nullable scalar, so no single Java type implements both |
+| `interface-field-conflict` | error | An implementing field has arguments while an interface field generates a no-argument accessor, a field mapping conflicts with the interface field's Java type, or implemented interfaces require incompatible Java field types |
 | `dependency-type-mappings` | warning | The mappings of a dependency conflict with another's, are unreadable or are not class names |
 | `unused-type-mapping` | warning | A `typeMappings` entry names no type or field of the schema |
 | `invalid-operation-package` | error | Client mode with `operationPackages` `SOURCE`: the directory of an operation document has a segment that is not a Java package name, such as a keyword or a name with a hyphen; the message names the document and the segment |
@@ -327,7 +340,8 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `unknown-annotation-placeholder` | error | A `directiveAnnotations` placeholder names no argument of the directive where the schema applies it |
 | `unused-directive-annotation` | warning | A `directiveAnnotations` entry names a directive that no annotated element of the schema applies |
 | `unused-omission-field` | warning | An `omissionFields` entry selects no nullable field of an input type |
-| `input-too-wide` | error | An input type has more fields than a constructor takes: 254 parameter slots, where a primitive `double` (a non-null `Float`, except in client mode when it has a default value) takes two |
+| `input-too-wide` | error | An input type exceeds the JVM width for its generated form. Java records and Groovy classes allow 254 constructor slots; Kotlin server input data classes allow 255 `copy$default` slots, including one mask per 32 fields plus receiver and marker. Non-null `Float` and mapped `Long` or `Double` take two slots in Kotlin; nullable values, lists and omission wrappers take one |
+| `model-too-wide` | error | An object type exceeds the JVM width for its generated form. Java records and Groovy classes allow 254 constructor slots; Kotlin data classes (`modelStyle` `RECORD`) allow 255 `copy$default` slots, including one mask per 32 model components plus receiver and marker. Non-null Kotlin `Float` and mapped `Long` or `Double` take two slots; nullable values and lists take one. A Java or Kotlin bean is not measured |
 
 The option diagnostics (`unknown-option`, `invalid-option-value`, `missing-option`, `invalid-option-combination`) are described under the
 options above. In server mode a keyword or `Object` method name is an error until a renaming rule exists; there is no renaming option yet. In client mode the
@@ -369,7 +383,7 @@ case. The record has `@Generated` (no date) and `@Introspected`, which is all th
 | `inputOmission` `ARGUMENT_VALUE` | A nullable field that `omissionFields` selects is `ArgumentValue<T>` of its reference type, which tells a left-out field from an explicit `null`; a list keeps the nullability of its elements (`ArgumentValue<List<@Nullable String>>`). A non-null field is never an `ArgumentValue`. Server mode only |
 | `omissionFields` | `Type.field` selects one field, `Type.*` every field of a type, `*.field` a field of that name in every input type, and `*.*` everything; empty selects every nullable field. An entry that selects no nullable field is the warning `unused-omission-field` |
 | Equality | A record has value equality (`equals`, `hashCode`, `toString`), and so does `ArgumentValue`, so an input is usable as a key of a data loader |
-| Width | A constructor takes at most 254 parameter slots, so an input type of more fields is the error `input-too-wide`; split it, or map it to a hand-written class with `typeMappings` |
+| Width | Java and Groovy input constructors allow 254 parameter slots; a Kotlin server input data class allows 255 slots in its `copy$default` method, including default masks, receiver and marker. An input over its language's limit is `input-too-wide`; split it, or map it to a hand-written class with `typeMappings` |
 
 The runtime needs no option for omission: an `ArgumentValue` component is detected on its own (the option `micronaut.graphql.tools.input.detect-omission` is removed, see the
 guide), and a record without one pays nothing for it.
@@ -386,8 +400,8 @@ sealed interfaces are in one package, as Java needs without a named module.
 
 | Rule | Result |
 | --- | --- |
-| `sealedAbstractTypes` `AUTO` | Sealed when every member is a generated type and the union has no member that `interfaceTypes` selects; otherwise a plain interface, and the warning `mapped-member` or `selected-member` says why |
-| `sealedAbstractTypes` `NEVER` | A plain interface, with no diagnostic; the members still implement it |
+| `sealedAbstractTypes` `AUTO` | Sealed when every member is a generated type and the union has no member that `interfaceTypes` selects; otherwise a plain interface, and the warning `mapped-member`, `root-operation-member` or `selected-member` explains omitted members |
+| `sealedAbstractTypes` `NEVER` | A plain interface; `root-operation-member` still reports root types whose relation is omitted, while other sealing diagnostics are suppressed |
 | Accessors | One abstract method named like the field for each field without arguments, with the type rules of the record components (the boxed class for a strengthened scalar, the element type of the interface for a narrowed list, the `nullableAnnotation` on a nullable type); a union has none |
 | Extending | An interface that implements an interface extends it, and re-declares its fields |
 | Annotations | `@Generated`, and for an interface with accessors `@Introspected` and `@AccessorsStyle(readPrefixes = "")`, because the library reads the properties of an interface through its own introspection and the accessors have no `get` prefix |
@@ -410,8 +424,9 @@ type gets one class `<Type>Names` (or `<generated name>Names` with a prefix or s
 one constant for each field, so that a constant change recompiles only that type's users. The root types get one class each too. The
 names of the enums, unions and scalars, and under `TYPES` the names of every type, are constants of the class `GraphQLTypeNames`. A constant
 holds its SDL name; its identifier is the name in upper case with an underscore before each word (`fooBar` gives `FOO_BAR`, and
-`HTTPStatus` gives `HTTP_STATUS`). Two names of one class with the same identifier are a `name-collision` error that names both
-schema locations, and so is a field named `type` in a type, which would clash with `TYPE`. Argument names have no constants yet.
+`HTTPStatus` gives `HTTP_STATUS`), except the SDL name `_`, which gives `UNDERSCORE`. Two names of one class with the same identifier are a
+`name-collision` error that names both schema locations, and so is a field named `type` in a type, which would clash with `TYPE`.
+Argument names have no constants yet.
 
 ## Client mode and the operation IR
 
@@ -607,7 +622,7 @@ A fragment spread reads the same JSON object as the selection it sits in, and th
 fragments as unwrapped components: Micronaut Serialization refuses an unwrapped record whose property names overlap the outer record. A record that has a holder
 is instead read by its own deserializer, a nested `Reader`, which reads the object into a tree once and decodes the nested record `Wire` (the plain components)
 and each fragment class from it with `JsonMapper`; a record with no fragments keeps the generated deserializer, and the tree does not appear in any
-generated model. A fragment class ignores the properties that it does not have at its root, whatever `ignore-unknown` says; its nested records do not (#986). A sealed interface that has such a member has
+generated model. A fragment class ignores the properties that it does not have at its root, whatever `ignore-unknown` says. In this style the records that it reaches through its fields ignore them too, its nested records and the members of a sealed interface, so an operation that selects more fields below a fragment than the fragment does still decodes (#986). The default style keeps the nested records strict. A sealed interface that has such a member has
 a `Reader` as well, which reads the member that `__typename` names, because a lookup of the deserializer of the interface would otherwise find the readers
 of the members. A selection with the response key `fragments`, or a record whose own name is `Wire`, `Reader` or `Fragments`, is the error
 `client-name-collision`; give the field an alias. `LegacyFragmentsSpec` generates a schema with fragments on objects, a union and an interface, compiles the output

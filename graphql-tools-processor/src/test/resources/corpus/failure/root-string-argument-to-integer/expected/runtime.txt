@@ -1,0 +1,1 @@
+incorrect-class-mapping Query.label(value:) schema.graphqls:6:9

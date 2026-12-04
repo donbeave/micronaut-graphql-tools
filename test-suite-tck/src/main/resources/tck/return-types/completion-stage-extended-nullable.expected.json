@@ -1,0 +1,8 @@
+{
+  "data": {
+    "futureLongNullable": -9223372036854775808,
+    "futureShortNullable": -32768,
+    "futureBigDecimalNullable": 0,
+    "futureBigIntegerNullable": 1
+  }
+}

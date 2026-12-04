@@ -40,7 +40,7 @@ import java.util.Objects;
  *                    option maps to an external class, because an external class cannot be listed, for a union that has a member
  *                    that {@code interfaceTypes} selects, because an interface cannot implement the union, and for every type
  *                    when {@code sealedAbstractTypes} is {@code NEVER}.
- * @param directives  the applied directives, without {@code @deprecated}
+ * @param directives  the applied directives of the type
  * @param origin      where the type is defined
  */
 public record AbstractType(Kind kind, Names names, Docs docs, List<Field> fields, List<Names> implemented, List<Names> members,

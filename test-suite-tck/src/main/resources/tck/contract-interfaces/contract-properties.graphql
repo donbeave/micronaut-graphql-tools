@@ -1,0 +1,6 @@
+{
+  reviews { text rating summary }
+  item { name amount }
+  items { name amount }
+  tags { label }
+}

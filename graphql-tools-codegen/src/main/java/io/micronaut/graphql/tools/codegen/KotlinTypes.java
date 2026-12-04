@@ -18,12 +18,12 @@ package io.micronaut.graphql.tools.codegen;
 import com.squareup.kotlinpoet.ClassName;
 import com.squareup.kotlinpoet.ParameterizedTypeName;
 import com.squareup.kotlinpoet.TypeName;
+import io.micronaut.graphql.tools.codegen.internal.KotlinJvmTypes;
 import io.micronaut.graphql.tools.codegen.ir.ContractMethod;
 import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * The Kotlin type of an IR type reference. Nullability is the Kotlin {@code ?}: a nullable position is {@code T?}, everything else
@@ -40,20 +40,6 @@ final class KotlinTypes {
     static final ClassName LIST = new ClassName("kotlin.collections", "List");
     static final ClassName DATA_FETCHER_RESULT = new ClassName("graphql.execution", "DataFetcherResult");
     static final ClassName OPTIONAL = new ClassName("java.util", "Optional");
-
-    private static final Map<String, ClassName> JAVA_LANG = Map.ofEntries(
-            Map.entry("java.lang.String", STRING),
-            Map.entry("java.lang.Object", ANY),
-            Map.entry("java.lang.Integer", INT),
-            Map.entry("java.lang.Long", new ClassName("kotlin", "Long")),
-            Map.entry("java.lang.Short", new ClassName("kotlin", "Short")),
-            Map.entry("java.lang.Byte", new ClassName("kotlin", "Byte")),
-            Map.entry("java.lang.Double", DOUBLE),
-            Map.entry("java.lang.Float", new ClassName("kotlin", "Float")),
-            Map.entry("java.lang.Boolean", BOOLEAN),
-            Map.entry("java.lang.Character", new ClassName("kotlin", "Char")),
-            Map.entry("java.lang.Number", new ClassName("kotlin", "Number")),
-            Map.entry("java.lang.CharSequence", new ClassName("kotlin", "CharSequence")));
 
     /**
      * The type of a value in a direct position.
@@ -125,8 +111,26 @@ final class KotlinTypes {
     }
 
     static ClassName of(String qualifiedName) {
-        ClassName mapped = JAVA_LANG.get(qualifiedName);
-        return mapped != null ? mapped : ClassName.bestGuess(qualifiedName);
+        return className(KotlinJvmTypes.kotlinName(qualifiedName));
+    }
+
+    /**
+     * The class of a configured qualified name. KotlinPoet infers nested types from uppercase name segments; when that inference fails
+     * for a lowercase simple name, the final segment is the class name and the preceding segments are its package.
+     *
+     * @param qualifiedName the qualified name of the class
+     * @return the class
+     */
+    static ClassName className(String qualifiedName) {
+        try {
+            return ClassName.bestGuess(qualifiedName);
+        } catch (IllegalArgumentException exception) {
+            int separator = qualifiedName.lastIndexOf('.');
+            if (separator <= 0 || separator == qualifiedName.length() - 1) {
+                throw exception;
+            }
+            return new ClassName(qualifiedName.substring(0, separator), qualifiedName.substring(separator + 1));
+        }
     }
 
     private static ClassName erased(TypeRef type) {

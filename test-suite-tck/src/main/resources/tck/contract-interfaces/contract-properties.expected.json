@@ -1,0 +1,14 @@
+{
+  "data": {
+    "reviews": [
+      { "text": "Solid", "rating": 4, "summary": "Solid (4)" },
+      { "text": "A classic", "rating": 5, "summary": "A classic (5)" }
+    ],
+    "item": { "name": "Paper", "amount": 3 },
+    "items": [
+      { "name": "Paper", "amount": 3 },
+      { "name": "Ink", "amount": 7 }
+    ],
+    "tags": [{ "label": "fiction" }, { "label": "poetry" }]
+  }
+}

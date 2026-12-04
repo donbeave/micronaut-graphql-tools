@@ -136,6 +136,9 @@ class DocsCoverageSpec extends Specification {
                 checked++
                 def where = "${root.relativize(page)}:${i + 1}"
                 def source = attrs.source ?: 'test'
+                if (source == '{guide-input-source}') {
+                    source = System.getProperty('guide-input-source', '../build-guide-inputs/ksp')
+                }
                 def tags = (attrs.tags ?: '').split(',').collect { it.trim() }.findAll { it }
                 SUITES.each { language, suite ->
                     def base = attrs['project-base'] ?: 'test-suite'

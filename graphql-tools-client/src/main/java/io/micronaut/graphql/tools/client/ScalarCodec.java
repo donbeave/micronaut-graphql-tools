@@ -110,7 +110,24 @@ public abstract class ScalarCodec<T> implements Serializer<Object>, Deserializer
         }
     }
 
+    @Override
+    public Object deserializeNullable(Decoder decoder, DecoderContext context, Argument<? super Object> argument) throws IOException {
+        if (InputValue.class.equals(argument.getType())) {
+            return decoder.decodeNull() ? InputValue.nullValue() : deserialize(decoder, context, argument);
+        }
+        return Deserializer.super.deserializeNullable(decoder, context, argument);
+    }
+
+    @Override
+    public Object getDefaultValue(DecoderContext context, Argument<? super Object> argument) {
+        return InputValue.class.equals(argument.getType()) ? InputValue.omitted() : Deserializer.super.getDefaultValue(context, argument);
+    }
+
     private Object readShape(Decoder decoder, Argument<?> argument) throws IOException {
+        if (argument.getType() == InputValue.class) {
+            Argument<?> value = argument.getFirstTypeVariable().orElse(Argument.OBJECT_ARGUMENT);
+            return InputValue.of(readShape(decoder, value));
+        }
         if (Collection.class.isAssignableFrom(argument.getType())) {
             Argument<?> element = argument.getFirstTypeVariable().orElse(argument);
             Decoder array = decoder.decodeArray();

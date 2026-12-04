@@ -1,0 +1,8 @@
+{
+  text: interfaceResolverTextAfter { summary text }
+  sections: interfaceResolverSectionsAfter {
+    __typename
+    id
+    summary
+  }
+}

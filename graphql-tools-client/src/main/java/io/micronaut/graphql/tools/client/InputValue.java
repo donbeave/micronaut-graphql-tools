@@ -36,6 +36,9 @@ import java.util.Objects;
  * its own type and cannot be omitted. An omitted value that is not a variable or a property of an object, such as the element of a
  * list, has no key to leave out and is written as {@code null}.
  *
+ * <p>When Micronaut Serialization reads a generated input or variables record, a missing property becomes {@link #omitted()}, an
+ * explicit JSON {@code null} becomes {@link #nullValue()}, and a non-null value becomes {@link #of(Object)}.
+ *
  * <p>The type is the client's counterpart of the {@code ArgumentValue} that a server resolver or input class declares; it is a separate
  * type because the client does not depend on the server runtime.</p>
  *

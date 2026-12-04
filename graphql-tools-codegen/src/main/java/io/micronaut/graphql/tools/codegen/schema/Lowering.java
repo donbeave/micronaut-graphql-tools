@@ -31,10 +31,12 @@ import graphql.language.TypeName;
 import graphql.language.UnionTypeDefinition;
 import io.micronaut.graphql.tools.codegen.ClientStyle;
 import io.micronaut.graphql.tools.codegen.Diagnostic;
+import io.micronaut.graphql.tools.codegen.Language;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType.Kind;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType;
 import io.micronaut.graphql.tools.codegen.InputOmission;
 import io.micronaut.graphql.tools.codegen.Mode;
+import io.micronaut.graphql.tools.codegen.ModelStyle;
 import io.micronaut.graphql.tools.codegen.NameConstants;
 import io.micronaut.graphql.tools.codegen.Options;
 import io.micronaut.graphql.tools.codegen.Origin;
@@ -43,6 +45,7 @@ import io.micronaut.graphql.tools.codegen.TypeContracts;
 import io.micronaut.graphql.tools.codegen.ScalarWireForm;
 import io.micronaut.graphql.tools.codegen.UnmappedScalars;
 import io.micronaut.graphql.tools.codegen.SealedAbstractTypes;
+import io.micronaut.graphql.tools.codegen.internal.KotlinJvmTypes;
 import io.micronaut.graphql.tools.codegen.ir.AbstractType;
 import io.micronaut.graphql.tools.codegen.ir.Argument;
 import io.micronaut.graphql.tools.codegen.ir.ContractMethod;
@@ -68,6 +71,7 @@ import io.micronaut.graphql.tools.codegen.ir.shared.Presence;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 import io.micronaut.graphql.tools.codegen.ir.shared.Wrapper;
 
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -89,7 +93,8 @@ final class Lowering {
     static final String NAMES_SUFFIX = "Names";
     static final String TYPE_CONSTANT = "TYPE";
 
-    private static final int MAX_INPUT_SLOTS = 254;
+    private static final int MAX_CONSTRUCTOR_SLOTS = 254;
+    private static final int MAX_KOTLIN_DEFAULT_METHOD_SLOTS = 255;
     private static final String OBJECT = "java.lang.Object";
 
     private static final Map<String, BuiltinScalar> BUILTIN = Map.of(
@@ -133,6 +138,7 @@ final class Lowering {
     private final Map<String, List<Field>> contracted = new HashMap<>();
 
     private final OperationDocuments.Parsed operations;
+    private Map<ClientLowering.FragmentModel, String> fragmentModelRenames = Map.of();
 
     private Lowering(Options options, MergedSchema schema, Map<String, String> inherited, OperationDocuments.Parsed operations,
                      List<Diagnostic> diagnostics) {
@@ -141,7 +147,7 @@ final class Lowering {
         this.inherited = inherited;
         this.schema = schema;
         this.diagnostics = diagnostics;
-        this.text = new NodeText(options.commentsAsDescriptions());
+        this.text = new NodeText(options.commentsAsDescriptions(), options.directiveAnnotations().containsKey(NodeText.DEPRECATED));
         this.selectedObjects = selectedObjects(options, schema);
     }
 
@@ -165,7 +171,17 @@ final class Lowering {
 
     static Ir lower(Options options, MergedSchema schema, Map<String, String> inherited, OperationDocuments.Parsed operations,
                     List<Diagnostic> diagnostics) {
-        return new Lowering(options, schema, inherited, operations, diagnostics).lower();
+        int firstDiagnostic = diagnostics.size();
+        Lowering first = new Lowering(options, schema, inherited, operations, diagnostics);
+        Ir ir = first.lower();
+        if (first.fragmentModelRenames.isEmpty()) {
+            return ir;
+        }
+        // Lower again with the final names so references and emitted types agree. Only the diagnostics from this pass are final.
+        diagnostics.subList(firstDiagnostic, diagnostics.size()).clear();
+        Lowering renamed = new Lowering(options, schema, inherited, operations, diagnostics);
+        renamed.fragmentModelRenames = first.fragmentModelRenames;
+        return renamed.lower();
     }
 
     private Ir lower() {
@@ -181,6 +197,9 @@ final class Lowering {
         List<ModelType> models = new ArrayList<>();
         List<AbstractType> abstractTypes = new ArrayList<>();
         for (MergedType type : schema.types.values()) {
+            if (type.kind == Kind.INTERFACE || type.kind == Kind.UNION) {
+                warnRootOperationMembers(type);
+            }
             switch (type.kind) {
                 case SCALAR -> scalar(type, scalars);
                 case ENUM -> enumType(type, enums);
@@ -202,7 +221,8 @@ final class Lowering {
 
     // client mode: the operations, the result models that they select, and the enums, inputs and scalars that they reach
     private Ir client() {
-        ClientLowering.Result result = new ClientLowering(this, schema, diagnostics).lower(operations);
+        ClientLowering client = new ClientLowering(this, schema, diagnostics, fragmentModelRenames);
+        ClientLowering.Result result = client.lower(operations);
         List<ScalarType> scalars = new ArrayList<>();
         List<EnumType> enums = new ArrayList<>();
         List<InputType> inputs = new ArrayList<>();
@@ -221,6 +241,7 @@ final class Lowering {
         if (options.generateInterface()) {
             units.add(new Unit(options.packageName(), options.clientInterface(), "client interface", null));
         }
+        fragmentModelRenames = client.fragmentModelRenames(units.stream().map(Unit::folded));
         collisions();
         checkOptionEntries();
         return new Ir(enums, inputs, result.models(), result.abstractTypes(), scalars, List.of(), List.of(), result.operations(),
@@ -464,6 +485,23 @@ final class Lowering {
         return found;
     }
 
+    private void warnRootOperationMembers(MergedType owner) {
+        if (!names.containsKey(owner.name)) {
+            return;
+        }
+        Iterable<String> members = owner.kind == Kind.INTERFACE ? implementers.getOrDefault(owner.name, List.of()) : owner.members;
+        for (String member : members) {
+            MergedType type = schema.types.get(member);
+            if (type != null && isRoot(type)) {
+                diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.ROOT_OPERATION_MEMBER, "The "
+                        + owner.kind.name().toLowerCase(Locale.ROOT) + " '" + owner.name + "' (" + owner.origin
+                        + ") has the root operation type '" + member + "' as a member, but that type has no generated model, so the"
+                        + " generator cannot represent this relationship. Implement the generated interface on the root class if it should be a"
+                        + " member.", null, owner.origin));
+            }
+        }
+    }
+
     private void resolveRoots() {
         schema.roots.forEach((operation, root) -> {
             MergedType type = schema.types.get(root.typeName());
@@ -647,17 +685,70 @@ final class Lowering {
     }
 
     private void checkWidth(MergedType type, List<InputField> fields) {
+        boolean kotlinDataClass = options.mode() == Mode.SERVER && options.language() == Language.KOTLIN && !fields.isEmpty();
         int slots = 0;
         for (InputField field : fields) {
-            boolean primitive = options.mode() == Mode.SERVER || field.presence() == Presence.REQUIRED;
-            slots += primitive && field.type() instanceof TypeRef.Builtin builtin && !builtin.nullable()
-                    && builtin.scalar() == BuiltinScalar.FLOAT ? 2 : 1;
+            if (kotlinDataClass) {
+                slots += field.omission() ? 1 : KotlinJvmTypes.positionSlots(field.type());
+            } else {
+                boolean primitive = options.mode() == Mode.SERVER || field.presence() == Presence.REQUIRED;
+                slots += primitive && field.type() instanceof TypeRef.Builtin builtin && !builtin.nullable()
+                        && builtin.scalar() == BuiltinScalar.FLOAT ? 2 : 1;
+            }
         }
-        if (slots > MAX_INPUT_SLOTS) {
-            error(Diagnostic.INPUT_TOO_WIDE, "The input type '" + type.name + "' (" + type.origin + ") has " + fields.size() + " fields that take "
-                    + slots + " parameter slots, and a constructor takes at most " + MAX_INPUT_SLOTS + " (a non-null Float takes two). Split the input type"
-                    + " into smaller ones, or map it to a hand-written class with the option typeMappings." + type.name + ".", type.origin);
+        int methodSlots = kotlinDataClass ? slots + defaultMaskCount(fields.size()) + 2 : slots;
+        int maximum = kotlinDataClass ? MAX_KOTLIN_DEFAULT_METHOD_SLOTS : MAX_CONSTRUCTOR_SLOTS;
+        if (methodSlots > maximum) {
+            String message = kotlinDataClass
+                    ? "The Kotlin input type '" + type.name + "' (" + type.origin + ") has " + fields.size()
+                            + " data-class fields and its generated copy$default method takes " + methodSlots
+                            + " JVM parameter slots, exceeding the limit of " + maximum
+                            + " (including default masks, receiver and marker parameters). Split the input type"
+                    : "The input type '" + type.name + "' (" + type.origin + ") has " + fields.size() + " fields that take "
+                            + slots + " parameter slots, and a constructor takes at most " + maximum
+                            + " (a non-null Float takes two). Split the input type";
+            error(Diagnostic.INPUT_TOO_WIDE, message + ", or map it to a hand-written class with the option typeMappings." + type.name + ".",
+                    type.origin);
         }
+    }
+
+    private void checkModelWidth(MergedType type, List<Field> fields) {
+        boolean groovy = options.language() == Language.GROOVY;
+        if (options.modelStyle() != ModelStyle.RECORD && !groovy) {
+            return;
+        }
+        boolean kotlin = options.language() == Language.KOTLIN;
+        int slots = 0;
+        int components = 0;
+        for (Field field : fields) {
+            if (field.arguments().isEmpty()) {
+                components++;
+                if (kotlin) {
+                    slots += KotlinJvmTypes.positionSlots(field.type());
+                } else {
+                    boolean primitive = primitive(field);
+                    slots += primitive && ((TypeRef.Builtin) field.type()).scalar() == BuiltinScalar.FLOAT ? 2 : 1;
+                }
+            }
+        }
+        int methodSlots = kotlin && components > 0 ? slots + defaultMaskCount(components) + 2 : slots;
+        int maximum = kotlin ? MAX_KOTLIN_DEFAULT_METHOD_SLOTS : MAX_CONSTRUCTOR_SLOTS;
+        if (methodSlots > maximum) {
+            String message = kotlin
+                    ? "The Kotlin object type '" + type.name + "' (" + type.origin + ") has " + components
+                            + " model components and its generated copy$default method takes " + methodSlots
+                            + " JVM parameter slots, exceeding the limit of " + maximum
+                            + " (including default masks, receiver and marker parameters)"
+                    : "The object type '" + type.name + "' (" + type.origin + ") has " + components
+                            + " model components that take " + slots + " JVM parameter slots, and its generated model constructor takes at most "
+                            + maximum + " (a primitive double takes two)";
+            error(Diagnostic.MODEL_TOO_WIDE, message + ". Split the type into smaller ones, or map it to a hand-written class"
+                    + " with the option typeMappings." + type.name + ".", type.origin);
+        }
+    }
+
+    private static int defaultMaskCount(int components) {
+        return (components + 31) / 32;
     }
 
     private void objectType(MergedType type, List<ModelType> models, List<AbstractType> abstractTypes) {
@@ -675,6 +766,7 @@ final class Lowering {
                     directives, type.origin));
         } else {
             register(type, "object type");
+            checkModelWidth(type, fields);
             models.add(new ModelType(generated, docs, fields, generatedNames(unionsOf.getOrDefault(type.name, List.of())), implemented,
                     directives, type.origin));
         }
@@ -755,42 +847,90 @@ final class Lowering {
         List<MergedType> parents = new ArrayList<>();
         for (String name : owner.implemented) {
             MergedType parent = schema.types.get(name);
-            if (parent != null && parent.kind == Kind.INTERFACE && !resolving.contains(name)) {
+            if (parent != null && parent.kind == Kind.INTERFACE && names.containsKey(name) && !resolving.contains(name)) {
                 parents.add(parent);
             }
         }
         if (parents.isEmpty()) {
             return fields;
         }
+        Map<String, FieldDefinition> ownerDefinitions = fieldDefinitions(owner);
+        Map<String, Map<String, FieldDefinition>> parentDefinitions = new HashMap<>();
+        for (MergedType parent : parents) {
+            parentDefinitions.put(parent.name, fieldDefinitions(parent));
+        }
         List<Field> result = new ArrayList<>(fields.size());
         for (Field field : fields) {
+            boolean hasArguments = !field.arguments().isEmpty();
+            if (!hasArguments && !modelAccessor(owner, field, ownerDefinitions)) {
+                result.add(field);
+                continue;
+            }
             List<Declared> declared = new ArrayList<>();
             for (MergedType parent : parents) {
                 for (Field inherited : fields(parent)) {
-                    if (inherited.sdlName().equals(field.sdlName())) {
+                    if (inherited.sdlName().equals(field.sdlName())
+                            && modelAccessor(parent, inherited, parentDefinitions.get(parent.name))) {
                         declared.add(new Declared(parent.name, inherited));
                     }
                 }
             }
-            result.add(declared.isEmpty() ? field : implementing(owner, field, declared));
+            if (hasArguments) {
+                if (!declared.isEmpty()) {
+                    Declared declaration = declared.get(0);
+                    String arguments = String.join(", ", field.arguments().stream().map(Argument::sdlName).toList());
+                    error(Diagnostic.INTERFACE_FIELD_CONFLICT, "The field '" + owner.name + "." + field.sdlName() + "' ("
+                            + field.origin() + ") has arguments [" + arguments + "], so it cannot provide the no-argument accessor "
+                            + "declared by the interface field '" + declaration.owner() + "." + field.sdlName() + "'.", field.origin());
+                }
+                result.add(field);
+                continue;
+            }
+            result.add(declared.isEmpty() ? field : implementing(owner, field, declared, ownerDefinitions));
         }
         return result;
     }
 
-    private Field implementing(MergedType owner, Field field, List<Declared> declared) {
+    private Field implementing(MergedType owner, Field field, List<Declared> declared, Map<String, FieldDefinition> ownerDefinitions) {
         String coordinate = owner.name + "." + field.sdlName();
         Declared first = declared.get(0);
-        for (Declared other : declared.subList(1, declared.size())) {
-            if (!invariantShape(first.field().type(), false).equals(invariantShape(other.field().type(), false))
-                    || primitive(first.field()) != primitive(other.field())) {
-                error(Diagnostic.INTERFACE_FIELD_CONFLICT, "The field '" + coordinate + "' (" + field.origin() + ") implements the field '"
-                        + first.owner() + "." + field.sdlName() + "' and the field '" + other.owner() + "." + field.sdlName()
-                        + "', which differ in a list element type or in a primitive against a nullable scalar. No single Java type"
-                        + " implements both. Give the two interface fields the same list element type and nullability.", field.origin());
+        for (int i = 0; i < declared.size(); i++) {
+            Declared left = declared.get(i);
+            for (int j = i + 1; j < declared.size(); j++) {
+                Declared right = declared.get(j);
+                if (incompatibleKotlinParents(left.field(), right.field())) {
+                    error(Diagnostic.INTERFACE_FIELD_CONFLICT, "The interface fields '" + left.owner() + "." + field.sdlName()
+                            + "' and '" + right.owner() + "." + field.sdlName() + "' emit incompatible Kotlin return types '"
+                            + accessorType(left.field()) + "' and '" + accessorType(right.field())
+                            + "'. No Kotlin return type can satisfy both declarations.", field.origin());
+                    return field;
+                }
+                if (listShapeConflict(left.field().type(), right.field().type())) {
+                    error(Diagnostic.INTERFACE_FIELD_CONFLICT, "The field '" + coordinate + "' (" + field.origin()
+                            + ") implements the field '" + left.owner() + "." + field.sdlName() + "' and the field '" + right.owner()
+                            + "." + field.sdlName() + "', which differ in a list element type. No single Java generic list type implements"
+                            + " both. Give the two interface fields the same list element type.", field.origin());
+                    return field;
+                }
+            }
+        }
+        boolean objectCovariance = compositeField(field.sdlName(), ownerDefinitions);
+        TypeRef type = widen(field.type(), first.field().type(), false, objectCovariance);
+        for (Declared declaration : declared) {
+            if (listShapeConflict(type, declaration.field().type())) {
+                String mapping = mappingOption(owner.name, field.sdlName());
+                if (mapping == null) {
+                    mapping = mappingOption(declaration.owner(), field.sdlName());
+                }
+                String advice = mapping == null ? "The emitted list element types must match."
+                        : "The option '" + mapping + "' must map the fields to compatible list element types.";
+                error(Diagnostic.INTERFACE_FIELD_CONFLICT, "The field '" + coordinate + "' (" + field.origin() + ") emits list element type '"
+                        + leafName(type) + "', which differs from the interface field '" + declaration.owner() + "." + field.sdlName()
+                        + "' emitted as '" + leafName(declaration.field().type()) + "'. Java generic lists are invariant. " + advice,
+                        field.origin());
                 return field;
             }
         }
-        TypeRef type = widen(field.type(), first.field().type(), false);
         if (type != field.type()) {
             diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.NARROWED_LIST_FIELD, "The field '" + coordinate + "' ("
                     + field.origin() + ") narrows the list element type '" + leafName(first.field().type()) + "' of the field '"
@@ -798,27 +938,294 @@ final class Lowering {
                     + " the generated type keeps the list of the interface, with the element type '" + leafName(first.field().type())
                     + "'; the schema still returns the narrower objects.", null, field.origin()));
         }
-        boolean boxed = declared.stream().anyMatch(it -> it.field().boxed() || it.field().type() instanceof TypeRef.Builtin builtin
-                && builtin.nullable());
+        boolean boxed = declared.stream().anyMatch(it -> it.field().boxed()
+                || (it.field().type() instanceof TypeRef.Builtin builtin && builtin.nullable())
+                || mappedSupertype(field.type(), it.field().type()));
         boolean primitiveCapable = type instanceof TypeRef.Builtin builtin && !builtin.nullable() && isPrimitiveScalar(builtin);
-        return new Field(field.sdlName(), field.name(), type, boxed && primitiveCapable, field.arguments(), field.docs(),
+        Field implementation = new Field(field.sdlName(), field.name(), type, boxed && primitiveCapable, field.arguments(), field.docs(),
                 field.directives(), field.origin());
+        for (Declared declaration : declared) {
+            if (accessorReturnConflict(implementation, declaration.field())) {
+                String mapping = mappingOption(owner.name, field.sdlName());
+                if (mapping == null) {
+                    mapping = mappingOption(declaration.owner(), field.sdlName());
+                }
+                String advice = mapping == null ? "The emitted return types must be compatible."
+                        : "The option '" + mapping + "' must map the fields to compatible types.";
+                error(Diagnostic.INTERFACE_FIELD_CONFLICT, "The field '" + coordinate + "' (" + field.origin() + ") emits '"
+                        + accessorType(implementation) + "', which is not compatible with the interface field '"
+                        + declaration.owner() + "." + field.sdlName() + "' emitted as '" + accessorType(declaration.field())
+                        + "'. " + advice, field.origin());
+                return field;
+            }
+        }
+        return implementation;
     }
 
     private static boolean primitive(Field field) {
         return field.type() instanceof TypeRef.Builtin builtin && !builtin.nullable() && isPrimitiveScalar(builtin) && !field.boxed();
     }
 
+    private boolean incompatibleKotlinParents(Field left, Field right) {
+        if (options.language() != Language.KOTLIN || !directAccessorType(left.type()) || !directAccessorType(right.type())) {
+            return false;
+        }
+        String leftType = kotlinType(left.type());
+        String rightType = kotlinType(right.type());
+        if (leftType.equals(rightType)) {
+            return false;
+        }
+        Class<?> leftClass = platformClass(javaPlatformType(leftType));
+        Class<?> rightClass = platformClass(javaPlatformType(rightType));
+        if (leftClass == null || rightClass == null
+                || leftClass.isAssignableFrom(rightClass) || rightClass.isAssignableFrom(leftClass)) {
+            return false;
+        }
+        return Modifier.isFinal(leftClass.getModifiers()) || Modifier.isFinal(rightClass.getModifiers())
+                || !leftClass.isInterface() && !rightClass.isInterface();
+    }
+
     private static boolean isPrimitiveScalar(TypeRef.Builtin builtin) {
         return builtin.scalar() == BuiltinScalar.INT || builtin.scalar() == BuiltinScalar.FLOAT || builtin.scalar() == BuiltinScalar.BOOLEAN;
     }
 
-    private static TypeRef widen(TypeRef own, TypeRef declared, boolean inList) {
+    private boolean mappedSupertype(TypeRef implementing, TypeRef declared) {
+        if (!(implementing instanceof TypeRef.Builtin builtin && !builtin.nullable() && isPrimitiveScalar(builtin))
+                || !(declared instanceof TypeRef.Mapped mapped)) {
+            return false;
+        }
+        return options.language() == Language.KOTLIN
+                ? compatibleKotlinType(kotlinType(implementing), kotlinType(declared))
+                : compatiblePlatformType(emittedJavaClass(implementing), mapped.className());
+    }
+
+    private boolean modelAccessor(MergedType owner, Field field, Map<String, FieldDefinition> definitions) {
+        if (!field.arguments().isEmpty()) {
+            return false;
+        }
+        if (options.mode() == Mode.CLIENT) {
+            return true;
+        }
+        FieldDefinition definition = definitions.get(field.sdlName());
+        return !ownsResolver(owner, definition) && !inheritsResolver(owner, field.sdlName());
+    }
+
+    private boolean compositeField(String fieldName, Map<String, FieldDefinition> definitions) {
+        FieldDefinition definition = definitions.get(fieldName);
+        if (definition == null) {
+            return false;
+        }
+        Type<?> type = definition.getType();
+        while (type instanceof NonNullType nonNull) {
+            type = nonNull.getType();
+        }
+        while (type instanceof ListType list) {
+            type = list.getType();
+            while (type instanceof NonNullType nonNull) {
+                type = nonNull.getType();
+            }
+        }
+        String name = ((TypeName) type).getName();
+        MergedType target = schema.types.get(name);
+        return target != null && (target.kind == Kind.OBJECT || target.kind == Kind.INTERFACE || target.kind == Kind.UNION);
+    }
+
+    private static Map<String, FieldDefinition> fieldDefinitions(MergedType owner) {
+        Map<String, FieldDefinition> definitions = new HashMap<>();
+        for (FieldDefinition definition : owner.fields) {
+            definitions.put(definition.getName(), definition);
+        }
+        return definitions;
+    }
+
+    private boolean ownsResolver(MergedType owner, FieldDefinition definition) {
+        return definition != null && options.typeContracts() != TypeContracts.NONE
+                && (owner.kind == Kind.OBJECT || options.interfaceContracts()) && resolves(owner.name, definition);
+    }
+
+    private boolean inheritsResolver(MergedType owner, String fieldName) {
+        return owner.kind == Kind.OBJECT && options.typeContracts() != TypeContracts.NONE && options.interfaceContracts()
+                && inheritedResolver(owner, fieldName);
+    }
+
+    private boolean accessorReturnConflict(Field implementation, Field declared) {
+        TypeRef actual = implementation.type();
+        TypeRef expected = declared.type();
+        if (actual instanceof TypeRef.ListOf || expected instanceof TypeRef.ListOf) {
+            return false;
+        }
+        if (!(directAccessorType(actual) && directAccessorType(expected))) {
+            return false;
+        }
+        if (options.language() == Language.KOTLIN) {
+            if (actual.isNullable() && !expected.isNullable()) {
+                return true;
+            }
+            return !compatibleKotlinType(kotlinType(actual), kotlinType(expected));
+        }
+        return !compatibleJavaType(javaAccessorType(implementation), javaAccessorType(declared));
+    }
+
+    private static boolean directAccessorType(TypeRef type) {
+        return type instanceof TypeRef.Builtin || type instanceof TypeRef.Mapped;
+    }
+
+    private static boolean compatibleJavaType(String actual, String expected) {
+        if (actual.equals(expected)) {
+            return true;
+        }
+        if (primitiveType(actual) || primitiveType(expected)) {
+            return false;
+        }
+        return compatiblePlatformType(actual, expected);
+    }
+
+    private static boolean compatibleKotlinType(String actual, String expected) {
+        return compatiblePlatformType(javaPlatformType(actual), javaPlatformType(expected), true);
+    }
+
+    // Resolve only platform classes, without initialization; application mappings remain unknown and keep possible covariance.
+    private static boolean compatiblePlatformType(String actual, String expected) {
+        return compatiblePlatformType(actual, expected, false);
+    }
+
+    private static boolean compatiblePlatformType(String actual, String expected, boolean unknownCompatible) {
+        if (actual.equals(expected) || actual.indexOf('.') < 0 || expected.indexOf('.') < 0) {
+            return true;
+        }
+        Class<?> actualClass = platformClass(actual);
+        Class<?> expectedClass = platformClass(expected);
+        if (actualClass != null && expectedClass != null) {
+            return expectedClass.isAssignableFrom(actualClass);
+        }
+        if (unknownCompatible) {
+            return true;
+        }
+        if (actualClass != null) {
+            return false;
+        }
+        return expectedClass == null || !Modifier.isFinal(expectedClass.getModifiers());
+    }
+
+    private static Class<?> platformClass(String className) {
+        try {
+            return Class.forName(className, false, ClassLoader.getPlatformClassLoader());
+        } catch (ClassNotFoundException | LinkageError | SecurityException ignored) {
+            return null;
+        }
+    }
+
+    private String accessorType(Field field) {
+        if (options.language() == Language.KOTLIN) {
+            return kotlinType(field.type()) + (field.type().isNullable() ? "?" : "");
+        }
+        return javaAccessorType(field);
+    }
+
+    private static String javaAccessorType(Field field) {
+        if (field.type() instanceof TypeRef.Builtin builtin && !builtin.nullable() && !field.boxed() && isPrimitiveScalar(builtin)) {
+            return switch (builtin.scalar()) {
+                case INT -> "int";
+                case FLOAT -> "double";
+                case BOOLEAN -> "boolean";
+                default -> emittedJavaClass(field.type());
+            };
+        }
+        return emittedJavaClass(field.type());
+    }
+
+    private static boolean primitiveType(String type) {
+        return type.equals("int") || type.equals("double") || type.equals("boolean");
+    }
+
+    private static String kotlinType(TypeRef type) {
+        if (type instanceof TypeRef.Builtin builtin) {
+            return switch (builtin.scalar()) {
+                case ID, STRING -> "kotlin.String";
+                case INT -> "kotlin.Int";
+                case FLOAT -> "kotlin.Double";
+                case BOOLEAN -> "kotlin.Boolean";
+            };
+        }
+        String className = ((TypeRef.Mapped) type).className();
+        return switch (className) {
+            case "java.lang.String" -> "kotlin.String";
+            case "java.lang.Integer" -> "kotlin.Int";
+            case "java.lang.Long" -> "kotlin.Long";
+            case "java.lang.Short" -> "kotlin.Short";
+            case "java.lang.Byte" -> "kotlin.Byte";
+            case "java.lang.Double" -> "kotlin.Double";
+            case "java.lang.Float" -> "kotlin.Float";
+            case "java.lang.Boolean" -> "kotlin.Boolean";
+            case "java.lang.Character" -> "kotlin.Char";
+            case "java.lang.Number" -> "kotlin.Number";
+            case "java.lang.Object" -> "kotlin.Any";
+            case "java.lang.CharSequence" -> "kotlin.CharSequence";
+            default -> className;
+        };
+    }
+
+    private static String javaPlatformType(String kotlinType) {
+        return switch (kotlinType) {
+            case "kotlin.String" -> "java.lang.String";
+            case "kotlin.Int" -> "java.lang.Integer";
+            case "kotlin.Long" -> "java.lang.Long";
+            case "kotlin.Short" -> "java.lang.Short";
+            case "kotlin.Byte" -> "java.lang.Byte";
+            case "kotlin.Double" -> "java.lang.Double";
+            case "kotlin.Float" -> "java.lang.Float";
+            case "kotlin.Boolean" -> "java.lang.Boolean";
+            case "kotlin.Char" -> "java.lang.Character";
+            case "kotlin.Number" -> "java.lang.Number";
+            case "kotlin.Any" -> "java.lang.Object";
+            case "kotlin.CharSequence" -> "java.lang.CharSequence";
+            case "kotlin.Comparable" -> "java.lang.Comparable";
+            default -> kotlinType;
+        };
+    }
+
+    private static String emittedJavaClass(TypeRef type) {
+        if (type instanceof TypeRef.Builtin builtin) {
+            return switch (builtin.scalar()) {
+                case ID, STRING -> "java.lang.String";
+                case INT -> "java.lang.Integer";
+                case FLOAT -> "java.lang.Double";
+                case BOOLEAN -> "java.lang.Boolean";
+            };
+        } else if (type instanceof TypeRef.Mapped mapped) {
+            return mapped.className();
+        }
+        Names names = ((TypeRef.Reference) type).target();
+        return names.packageName().isEmpty() ? names.simpleName() : names.packageName() + "." + names.simpleName();
+    }
+
+    private String mappingOption(String owner, String fieldName) {
+        String coordinate = owner + "." + fieldName;
+        if (options.typeMappings().containsKey(coordinate)) {
+            return "typeMappings." + coordinate;
+        }
+        MergedType type = schema.types.get(owner);
+        if (type == null) {
+            return null;
+        }
+        for (FieldDefinition definition : type.fields) {
+            if (definition.getName().equals(fieldName)) {
+                String name = baseName(definition.getType());
+                return options.typeMappings().containsKey(name) ? "typeMappings." + name : null;
+            }
+        }
+        return null;
+    }
+
+    private static TypeRef widen(TypeRef own, TypeRef declared, boolean inList, boolean objectCovariance) {
         if (own instanceof TypeRef.ListOf ownList && declared instanceof TypeRef.ListOf declaredList) {
-            TypeRef element = widen(ownList.element(), declaredList.element(), true);
+            TypeRef element = widen(ownList.element(), declaredList.element(), true, objectCovariance);
             return element == ownList.element() ? own : new TypeRef.ListOf(element, ownList.nullable());
         }
-        if (!inList || own instanceof TypeRef.ListOf || declared instanceof TypeRef.ListOf || leafName(own).equals(leafName(declared))) {
+        if (!inList || own instanceof TypeRef.ListOf || declared instanceof TypeRef.ListOf || emittedJavaClass(own).equals(emittedJavaClass(declared))) {
+            return own;
+        }
+        if (!objectCovariance) {
             return own;
         }
         boolean nullable = own.isNullable();
@@ -830,11 +1237,36 @@ final class Lowering {
         return own;
     }
 
-    private static String invariantShape(TypeRef type, boolean inList) {
-        if (type instanceof TypeRef.ListOf list) {
-            return "[" + invariantShape(list.element(), true) + "]";
+    private boolean listShapeConflict(TypeRef actual, TypeRef expected) {
+        if (!(actual instanceof TypeRef.ListOf) && !(expected instanceof TypeRef.ListOf)) {
+            return false;
         }
-        return inList ? leafName(type) : "";
+        return !sameListShape(actual, expected);
+    }
+
+    private boolean sameListShape(TypeRef actual, TypeRef expected) {
+        if (actual instanceof TypeRef.ListOf actualList && expected instanceof TypeRef.ListOf expectedList) {
+            return sameListShape(actualList.element(), expectedList.element());
+        }
+        if (actual instanceof TypeRef.ListOf || expected instanceof TypeRef.ListOf) {
+            return false;
+        }
+        if (options.language() != Language.KOTLIN) {
+            return emittedJavaClass(actual).equals(emittedJavaClass(expected));
+        }
+        if (actual instanceof TypeRef.Reference && expected instanceof TypeRef.Reference) {
+            return emittedJavaClass(actual).equals(emittedJavaClass(expected));
+        }
+        if (actual instanceof TypeRef.Reference || expected instanceof TypeRef.Reference) {
+            TypeRef other = actual instanceof TypeRef.Reference ? expected : actual;
+            return other instanceof TypeRef.Mapped mapped && platformClass(javaPlatformType(kotlinType(mapped))) == null;
+        }
+        String actualType = kotlinType(actual);
+        String expectedType = kotlinType(expected);
+        if (actualType.equals(expectedType)) {
+            return true;
+        }
+        return platformClass(javaPlatformType(actualType)) == null || platformClass(javaPlatformType(expectedType)) == null;
     }
 
     private static String leafName(TypeRef type) {
@@ -985,14 +1417,11 @@ final class Lowering {
         }
         List<Field> components = new ArrayList<>(fields.size());
         List<Field> resolved = new ArrayList<>();
-        Map<String, FieldDefinition> definitions = new HashMap<>();
-        owner.fields.forEach(it -> definitions.put(it.getName(), it));
+        Map<String, FieldDefinition> definitions = fieldDefinitions(owner);
         for (Field field : fields) {
             FieldDefinition definition = definitions.get(field.sdlName());
-            boolean own = options.typeContracts() != TypeContracts.NONE && (owner.kind == Kind.OBJECT || options.interfaceContracts())
-                    && resolves(owner.name, definition);
-            boolean inherited = owner.kind == Kind.OBJECT && options.typeContracts() != TypeContracts.NONE
-                    && options.interfaceContracts() && inheritedResolver(owner, field.sdlName());
+            boolean own = ownsResolver(owner, definition);
+            boolean inherited = inheritsResolver(owner, field.sdlName());
             if (inherited) {
                 continue;
             }
@@ -1133,7 +1562,7 @@ final class Lowering {
         units.add(new Unit(namesPackage, TYPE_NAMES_CLASS, "the class of the type name constants", null));
         List<Pending> shared = new ArrayList<>();
         for (MergedType type : schema.types.values()) {
-            if (!isRoot(type) && !names.containsKey(type.name)) {
+            if (options.nameConstants() != NameConstants.TYPES && !isRoot(type) && !names.containsKey(type.name)) {
                 continue;
             }
             boolean fielded = type.kind == Kind.OBJECT || type.kind == Kind.INTERFACE || type.kind == Kind.INPUT;
@@ -1187,12 +1616,16 @@ final class Lowering {
     /**
      * The identifier of the constant of a schema name: the name in upper case, with an underscore before each word, so that
      * {@code fooBar} gives {@code FOO_BAR} and {@code HTTPStatus} gives {@code HTTP_STATUS}. GraphQL names are ASCII, so the
-     * case conversion does not depend on the locale.
+     * case conversion does not depend on the locale. The name {@code _} gives {@code UNDERSCORE}, since {@code _} alone is not a
+     * portable source identifier.
      *
      * @param name the schema name
      * @return the identifier
      */
     static String constantName(String name) {
+        if (name.equals("_")) {
+            return "UNDERSCORE";
+        }
         StringBuilder out = new StringBuilder(name.length() + 4);
         for (int i = 0; i < name.length(); i++) {
             char c = name.charAt(i);

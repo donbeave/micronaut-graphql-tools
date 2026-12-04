@@ -631,6 +631,42 @@ union SearchResult = Book | Magazine
         FindingRenderer.render(outcome.findings().find { it.code() == 'client-get-mutation' }).contains('\n  fix: remove method = GET')
     }
 
+    void "a GET mutation still reports its type when the client schema is missing"() {
+        given:
+        def unresolved = new ClientOperations(new ClientDirectories([], []), true, ClientSchemaBuilder.STACK_BYTES)
+
+        when:
+        def outcome = unresolved.resolve(get('mutation { save(title: "a") { id } }'))
+
+        then:
+        codes(outcome) == ['client-schema-missing', 'client-get-mutation']
+        outcome.selectedType() == 'mutation'
+    }
+
+    void "a GET mutation still reports its type when inline fragments are duplicated"() {
+        given:
+        schemaDir('books')
+
+        when:
+        def outcome = operations().resolve(get('mutation { save(title: "a") { id } } '
+                + 'fragment Data on Book { id } fragment Data on Book { title }'))
+
+        then:
+        codes(outcome) == ['client-document-invalid', 'client-get-mutation']
+        outcome.selectedType() == 'mutation'
+    }
+
+    void "a GET mutation reports a reserved alias alongside the GET finding"() {
+        given:
+        schemaDir('books')
+
+        when:
+        def outcome = operations().resolve(get('mutation { save(title: "a") { id __typename: title } }'))
+
+        then:
+        codes(outcome).toSet() == ['client-get-mutation', 'client-document-invalid'] as Set
+    }
+
     void "a retry on an interface that declares mutations names the mutations"() {
         when:
         def finding = ClientRules.retryOnMutation('example.BookClient', ['example.BookClient#save(java.lang.String)'])

@@ -16,6 +16,7 @@
 package io.micronaut.graphql.tools.benchmarks.loopback;
 
 import io.micronaut.context.ApplicationContext;
+import io.micronaut.context.env.PropertySource;
 import io.micronaut.graphql.tools.benchmarks.BenchmarkCases;
 import io.micronaut.graphql.tools.benchmarks.loopback.LoopbackModels.BookData;
 import io.micronaut.graphql.tools.benchmarks.loopback.LoopbackModels.RawRequest;
@@ -45,11 +46,9 @@ public final class LoopbackCases implements AutoCloseable {
     private final ApplicationContext context;
 
     public LoopbackCases() {
-        int port = freePort();
         server = ApplicationContext.run(EmbeddedServer.class, Map.of(
                 ENABLED, true,
-                "micronaut.server.port", port,
-                "micronaut.http.services." + SERVICE + ".url", "http://localhost:" + port,
+                "micronaut.server.port", 0,
                 "graphql.enabled", false,
                 // the modules that the other cases measure are on the classpath: the loopback server needs none of them
                 "micronaut.security.enabled", false,
@@ -59,14 +58,8 @@ public final class LoopbackCases implements AutoCloseable {
                 "micronaut.graphql.tools.scalars.enabled", false,
                 "micronaut.application.name", "loopback"));
         context = server.getApplicationContext();
-    }
-
-    private static int freePort() {
-        try (java.net.ServerSocket socket = new java.net.ServerSocket(0)) {
-            return socket.getLocalPort();
-        } catch (java.io.IOException e) {
-            throw new IllegalStateException("No free port for the loopback server", e);
-        }
+        context.getEnvironment().addPropertySource(PropertySource.of("loopback-server-address", Map.of(
+                "micronaut.http.services." + SERVICE + ".url", "http://localhost:" + server.getPort())));
     }
 
     /**

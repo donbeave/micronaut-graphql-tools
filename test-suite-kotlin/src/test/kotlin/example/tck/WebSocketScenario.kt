@@ -16,9 +16,11 @@
 package example.tck
 
 import graphql.GraphQLError
+import graphql.execution.DataFetcherResult
 import graphql.schema.DataFetchingEnvironment
 import io.micronaut.context.annotation.Requires
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
+import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
 import io.micronaut.graphql.tools.customizer.GraphQLErrorsCustomizer
@@ -32,8 +34,10 @@ import io.micronaut.http.context.ServerRequestContext
 import jakarta.inject.Singleton
 import org.dataloader.BatchLoader
 import org.dataloader.DataLoader
+import org.reactivestreams.Publisher
 import reactor.core.publisher.Flux
 import reactor.core.scheduler.NonBlocking
+import java.lang.Integer as BoxedInteger
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
@@ -130,6 +134,26 @@ class WebSocketQueries(private val cancelled: CancelledStreams) {
 @Singleton
 @GraphQLRootResolver
 @Requires(property = "tck.scenario", value = "websocket")
+class ScopedQueries {
+    @GraphQLSchemaCoordinate("Query.status")
+    fun status(id: String): String = "query $id"
+
+    @GraphQLSchemaCoordinate("Query.number")
+    fun number(): BoxedInteger = BoxedInteger::class.java.cast(1)
+}
+
+@Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "websocket")
+class WebSocketMutations {
+
+    @GraphQLSchemaCoordinate("Mutation.status")
+    fun status(id: String): String = "mutation $id"
+}
+
+@Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "websocket")
 class WebSocketSubscriptions(private val cancelled: CancelledStreams) {
 
     fun failing(): Flux<Tick> = Flux.error<Tick>(IllegalStateException("secret internal detail"))
@@ -137,6 +161,13 @@ class WebSocketSubscriptions(private val cancelled: CancelledStreams) {
     fun failingMapped(): Flux<Tick> = Flux.error<Tick>(TickFailure())
 
     fun brokenEvent(): Flux<Tick> = Flux.just(Tick(1, true))
+
+    fun tickNumbers(): Publisher<Int> = Flux.just(1, 2, 3)
+
+    fun asyncNames(): CompletionStage<Publisher<String>> = CompletableFuture.completedFuture(Flux.just("x", "y"))
+
+    fun wrappedTick(): Publisher<DataFetcherResult<Tick>> =
+        Flux.just(DataFetcherResult.newResult<Tick>().data(Tick(4, false)).localContext("event-4").build())
 
     // tag::ws-subscription[]
     fun ticks(count: Int): Flux<Tick> =
@@ -156,9 +187,23 @@ class WebSocketSubscriptions(private val cancelled: CancelledStreams) {
 }
 
 @Singleton
+@GraphQLRootResolver
+@Requires(property = "tck.scenario", value = "websocket")
+class ScopedSubscriptions {
+    @GraphQLSchemaCoordinate("Subscription.status")
+    fun status(id: String): Flux<String> = Flux.just("subscription $id")
+
+    @GraphQLSchemaCoordinate("Subscription.number")
+    fun number(): Flux<Int> = Flux.just(2)
+}
+
+@Singleton
 @GraphQLTypeResolver(Tick::class)
 @Requires(property = "tck.scenario", value = "websocket")
 class TickFields {
+
+    fun eventLabel(tick: Tick, environment: DataFetchingEnvironment): String =
+        "${tick.number}@${environment.getLocalContext<String>()}"
 
     fun onEventLoop(tick: Tick): Boolean = Thread.currentThread() is NonBlocking
 

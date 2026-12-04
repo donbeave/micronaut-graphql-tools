@@ -18,6 +18,7 @@ package example.tck
 import graphql.GraphQLError
 import graphql.GraphqlErrorBuilder
 import graphql.GraphqlErrorException
+import graphql.language.SourceLocation
 import groovy.transform.CompileStatic
 import io.micronaut.context.annotation.Requires
 import io.micronaut.core.annotation.Order
@@ -29,6 +30,8 @@ import jakarta.inject.Singleton
 
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
+import reactor.core.publisher.Flux
+import reactor.core.publisher.Mono
 
 // The fixtures of the TCK scenarios `error-handling` and `error-details`: the default error handling hides the message of an
 // exception, ordered GraphQLExceptionMapper beans choose the message and the extensions of the exceptions they know, and a
@@ -49,6 +52,15 @@ class SoldOutException extends OutOfStockException {
     SoldOutException() {
         super(0)
     }
+}
+
+@CompileStatic
+@Singleton
+@Order(-5)
+@Requires(property = 'tck.scenario', pattern = 'error-(handling|details)')
+class DecliningMapper implements GraphQLExceptionMapper<RuntimeException> {
+    @Override
+    GraphQLError map(RuntimeException exception, GraphQLExceptionContext context) { null }
 }
 
 @CompileStatic
@@ -103,6 +115,18 @@ class ErrorHandlingQueries {
         return 'in stock'
     }
 
+    Mono<String> stockPublisherBoom() {
+        return Mono.error(new IllegalStateException('publisher detail'))
+    }
+
+    Flux<String> stockFluxPublisherBoom() {
+        return Flux.concat(Flux.just('partial'), Flux.error(new IllegalStateException('Flux publisher detail')))
+    }
+
+    io.reactivex.rxjava3.core.Single<String> stockRx3PublisherBoom() {
+        return io.reactivex.rxjava3.core.Single.error(new IllegalStateException('RxJava 3 publisher detail'))
+    }
+
     String stockBoom() {
         throw new IllegalStateException('secret detail')
     }
@@ -125,6 +149,15 @@ class ErrorHandlingQueries {
 
     String stockRejected() {
         throw GraphqlErrorException.newErrorException().message('Not allowed').extensions([reason: 'policy'] as Map<String, Object>).build()
+    }
+
+    String stockEmptyPath() {
+        throw GraphqlErrorException.newErrorException().message('Empty').path([]).build()
+    }
+
+    String stockCustomPath() {
+        throw GraphqlErrorException.newErrorException().message('Custom').path(['custom', 0])
+                .sourceLocation(new SourceLocation(7, 8)).build()
     }
 
     String stockSoldOut() {

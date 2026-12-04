@@ -1,0 +1,8 @@
+{
+  "data": {
+    "uniqueSelections": "Set of 1 PriceSelection",
+    "shop": {
+      "prices": "Main: first=PriceSelection:US second=PriceSelection:GB/GBP:prices"
+    }
+  }
+}

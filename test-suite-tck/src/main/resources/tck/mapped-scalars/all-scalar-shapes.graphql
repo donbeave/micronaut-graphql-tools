@@ -1,0 +1,4 @@
+{
+  nullableAsyncScalarValues { text flag int float id long short decimal integer }
+  asyncScalarValues { text flag int float id long short decimal integer }
+}

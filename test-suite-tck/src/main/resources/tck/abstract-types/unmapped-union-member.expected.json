@@ -1,0 +1,10 @@
+{
+  "data": { "unknown": { "error": null } },
+  "errors": [
+    {
+      "message": "@any",
+      "path": ["unknown", "error"],
+      "extensions": { "classification": "DataFetchingException" }
+    }
+  ]
+}

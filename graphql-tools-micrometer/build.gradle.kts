@@ -8,10 +8,12 @@ plugins {
 dependencies {
     api(projects.micronautGraphqlTools)
     compileOnly(mnMicrometer.micronaut.micrometer.core)
+    compileOnly(projects.micronautGraphqlToolsClient)
 
     testImplementation(mnTest.micronaut.test.spock)
     testImplementation(mn.micronaut.inject.groovy)
     testImplementation(mn.micronaut.inject.java)
+    testImplementation(projects.micronautGraphqlToolsClient)
     testImplementation(libs.jetbrains.annotations)
     testImplementation(libs.archunit)
     testImplementation(mnMicrometer.micronaut.micrometer.core)

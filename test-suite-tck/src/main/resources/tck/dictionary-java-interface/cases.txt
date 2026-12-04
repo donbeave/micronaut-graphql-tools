@@ -1,0 +1,6 @@
+union-interface-mapping
+interface-implementation-mapping
+field-class-to-interface
+field-interface-to-class
+fields-share-a-mapped-type
+subclass-uses-exact-mapping

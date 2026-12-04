@@ -220,7 +220,7 @@ final class ResultTypes {
             }
             return;
         }
-        if (!ScalarCatalog.acceptsClassName(name, javaType)) {
+        if (!ScalarCatalog.acceptsReadClassName(name, javaType)) {
             add(at, "the type of " + describe(path) + " is " + JavaTypes.simple(value.rawName()) + ", and the GraphQL type is the scalar "
                     + name + ", which the catalog maps to " + ScalarCatalog.acceptedClassNames(name),
                     "declare " + ScalarCatalog.acceptedClassNames(name) + ", or change the type of the field");
@@ -255,8 +255,10 @@ final class ResultTypes {
         }
         if (!missing.isEmpty() && !fallback) {
             add(at, "the type of " + describe(path) + " is the enum " + JavaTypes.simple(value.rawName()) + ", which has no constant for "
-                    + missing + " of the GraphQL enum " + enumeration.getName() + ", so a response with one of them cannot be read",
-                    "add the constants, mark one @JsonEnumDefaultValue to read the others as it, or declare a String");
+                    + missing + " of the GraphQL enum " + enumeration.getName()
+                    + ", so the checker cannot confirm that responses containing one of those values can be read",
+                    "add the missing constants or declare a String. With Micronaut Serialization, pair @JsonEnumDefaultValue with a "
+                            + "deserializer that maps unknown names to the marked constant");
         }
     }
 

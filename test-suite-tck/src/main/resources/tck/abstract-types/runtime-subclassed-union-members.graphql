@@ -1,0 +1,17 @@
+{
+  named: abstractTypesSubclassedLookup(kind: "named") {
+    __typename
+    ... on Song { title seconds artist }
+    ... on Podcast { title seconds host }
+  }
+  anonymous: abstractTypesSubclassedLookup(kind: "anonymous") {
+    __typename
+    ... on Song { title seconds artist }
+    ... on Podcast { title seconds host }
+  }
+  base: abstractTypesSubclassedLookup(kind: "base") {
+    __typename
+    ... on Song { title seconds artist }
+    ... on Podcast { title seconds host }
+  }
+}

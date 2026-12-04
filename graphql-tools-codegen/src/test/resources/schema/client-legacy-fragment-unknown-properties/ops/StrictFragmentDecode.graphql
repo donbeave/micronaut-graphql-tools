@@ -1,0 +1,25 @@
+fragment BookDetails on Book {
+  id
+  sellers {
+    name
+  }
+  issue {
+    ... on GoodIssue {
+      message
+    }
+  }
+}
+
+query StrictFragmentDecode {
+  book {
+    sellers {
+      price
+    }
+    issue {
+      ... on GoodIssue {
+        code
+      }
+    }
+    ...BookDetails
+  }
+}

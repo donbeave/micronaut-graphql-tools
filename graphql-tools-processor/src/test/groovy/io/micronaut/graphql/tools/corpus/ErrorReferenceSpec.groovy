@@ -27,7 +27,10 @@ import java.nio.file.Path
  * The example messages of the error reference (the guide page {@code exceptions.adoc}). A block that follows a
  * {@code // corpus: <case>} line must be the message that the startup of that Java case reports, so that no message of
  * the page is written from memory. A block that follows a {@code // compile: <scenario>} line must be the message of the
- * compile error of that scenario of {@link ProcessorCodeScenarios}, for the codes that only the annotation processor raises. The directory of the case is written as {@code <case directory>}. A block that follows a {@code // corpus-kotlin: <case>} line is the message of a Kotlin case, which {@link KotlinErrorReferenceSpec} compiles and starts.
+ * compile error of that scenario of {@link ProcessorCodeScenarios}, for the codes that only the annotation processor raises. The directory
+ * of the case is written as {@code <case directory>}. A block that follows a {@code // corpus-kotlin: <case>} line is the message of
+ * a Kotlin case, which {@link KotlinErrorReferenceSpec} compiles and starts; a block that follows a {@code // compile-kotlin: <case>}
+ * line is a diagnostic from the checked Kotlin compilation.
  */
 class ErrorReferenceSpec extends Specification {
 

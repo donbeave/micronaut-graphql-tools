@@ -1,0 +1,2 @@
+unknown-schema-coordinate Book.synopsis -
+unknown-schema-coordinate Genre.summary -

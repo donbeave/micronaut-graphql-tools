@@ -1,0 +1,15 @@
+scalar Big
+
+enum Character {
+  VALUE
+}
+
+enum java {
+  VALUE
+}
+
+type Query {
+  character: Character!
+  big: Big!
+  java: java!
+}
