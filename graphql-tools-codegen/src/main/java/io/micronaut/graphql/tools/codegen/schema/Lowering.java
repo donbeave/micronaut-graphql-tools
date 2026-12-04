@@ -1204,7 +1204,7 @@ final class Lowering {
         units.add(new Unit(namesPackage, TYPE_NAMES_CLASS, "the class of the type name constants", null));
         List<Pending> shared = new ArrayList<>();
         for (MergedType type : schema.types.values()) {
-            if (!isRoot(type) && !names.containsKey(type.name)) {
+            if (options.nameConstants() != NameConstants.TYPES && !isRoot(type) && !names.containsKey(type.name)) {
                 continue;
             }
             boolean fielded = type.kind == Kind.OBJECT || type.kind == Kind.INTERFACE || type.kind == Kind.INPUT;
@@ -1258,12 +1258,16 @@ final class Lowering {
     /**
      * The identifier of the constant of a schema name: the name in upper case, with an underscore before each word, so that
      * {@code fooBar} gives {@code FOO_BAR} and {@code HTTPStatus} gives {@code HTTP_STATUS}. GraphQL names are ASCII, so the
-     * case conversion does not depend on the locale.
+     * case conversion does not depend on the locale. The name {@code _} gives {@code UNDERSCORE}, since {@code _} alone is not a
+     * portable source identifier.
      *
      * @param name the schema name
      * @return the identifier
      */
     static String constantName(String name) {
+        if (name.equals("_")) {
+            return "UNDERSCORE";
+        }
         StringBuilder out = new StringBuilder(name.length() + 4);
         for (int i = 0; i < name.length(); i++) {
             char c = name.charAt(i);
