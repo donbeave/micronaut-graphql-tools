@@ -153,6 +153,18 @@ Caused by: org.gradle.internal.resource.HttpErrorStatusCodeException: Received s
 * Results written to /tmp/profiler-output/results
 $profiler_footer" 1
 expect compileTimeProfile 0 2 recovered
+stub compileTimeProfileResourceWrapper "> Task :test-suite-build:compileTimeProfile FAILED
+$profiler_header
+* Running scenario java-gradle-clean-on using Gradle 9.9.2 (scenario 1/1)
+ERROR: failed to run build. See log file for details.
+org.gradle.tooling.BuildException: Could not execute build using connection to Gradle installation '/tmp/gradle-9.9.2'.
+Caused by: org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':resolveDependency' (registered in build file 'build.gradle').
+Caused by: org.gradle.api.resources.ResourceException: Could not get resource 'https://repo.maven.apache.org/x'.
+Caused by: org.gradle.internal.resource.transport.http.HttpRequestException: Could not GET 'https://repo.maven.apache.org/x'.
+Caused by: org.gradle.internal.resource.HttpErrorStatusCodeException: Received status code 503 from server: Service Unavailable
+* Results written to /tmp/profiler-output/results
+$profiler_footer" 1
+expect compileTimeProfileResourceWrapper 0 2 recovered
 stub compileTimeProfileMixed "> Task :test-suite-build:compileTimeProfile FAILED
 $profiler_header
 * Running scenario java-gradle-clean-on using Gradle 9.9.2 (scenario 1/2)

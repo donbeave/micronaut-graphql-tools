@@ -119,6 +119,7 @@ only_download_failures() {
         cause ~ /^org\.gradle\.api\.internal\.artifacts\.ivyservice\.TypedResolveException: Could not resolve all (files|artifacts|dependencies) for configuration / ||
         cause ~ /^org\.gradle\.internal\.resolve\.ModuleVersionResolveException: Could not resolve / ||
         cause ~ /^org\.gradle\.internal\.resolve\.ArtifactResolveException: Could (not download|not determine artifacts) / ||
+        cause ~ /^org\.gradle\.api\.resources\.ResourceException: Could not get resource / ||
         cause ~ /^org\.gradle\.internal\.resource\.transport\.http\.HttpRequestException: Got socket exception during request\./ ||
         cause ~ /^org\.gradle\.internal\.exceptions\.DefaultMultiCauseException:/) {
         if (profiler_failure_state != "download") profiler_failure_state = "chain"
