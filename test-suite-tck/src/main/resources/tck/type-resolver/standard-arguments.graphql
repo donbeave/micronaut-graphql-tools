@@ -1,0 +1,22 @@
+{
+  resolverClassSubject {
+    standardScalarArguments(
+      testString: "test"
+      testBoolean1: true
+      testBoolean2: false
+      testInt1: 123
+      testInt2: -123
+      testFloat1: 1.23
+      testFloat2: -1.23
+      testID: "id"
+      requiredTestString: "test"
+      requiredTestBoolean1: true
+      requiredTestBoolean2: false
+      requiredTestInt1: 123
+      requiredTestInt2: -123
+      requiredTestFloat1: 1.23
+      requiredTestFloat2: -1.23
+      requiredTestID: "id"
+    )
+  }
+}

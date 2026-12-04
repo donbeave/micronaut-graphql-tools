@@ -1,0 +1,96 @@
+# The required scalar variants exercise resolver arguments and outputs with strict schema mapping enabled.
+scalar Short
+scalar BigDecimal
+scalar BigInteger
+
+type ResolverRequiredScalarSubject {
+  testString: String!
+  testBoolean1: Boolean!
+  testBoolean2: Boolean!
+  testInt1: Int!
+  testInt2: Int!
+  testFloat1: Float!
+  testFloat2: Float!
+  testID: ID!
+  asyncTestString: String!
+  asyncTestBoolean: Boolean!
+  asyncTestInt: Int!
+  asyncTestFloat: Float!
+  asyncTestID: ID!
+  extendedLong1: Long!
+  extendedLong2: Long!
+  extendedShort1: Short!
+  extendedShort2: Short!
+  extendedBigDecimal: BigDecimal!
+  extendedBigInteger: BigInteger!
+  extendedAsyncLong: Long!
+  extendedAsyncShort: Short!
+  extendedAsyncBigDecimal: BigDecimal!
+  extendedAsyncBigInteger: BigInteger!
+  standardScalarArguments(
+    testString: String!
+    testBoolean1: Boolean!
+    testBoolean2: Boolean!
+    testInt1: Int!
+    testInt2: Int!
+    testFloat1: Float!
+    testFloat2: Float!
+    testID: ID!
+  ): String!
+  standardScalarInputs(input: ResolverRequiredStandardInput!): String!
+  extendedScalarArguments(
+    testLong1: Long!
+    testLong2: Long!
+    testShort1: Short!
+    testShort2: Short!
+    testBigDecimal: BigDecimal!
+    testBigInteger: BigInteger
+  ): String!
+  extendedScalarInputs(input: ResolverRequiredExtendedInput!): String!
+}
+
+input ResolverRequiredStandardInput {
+  testString: String!
+  testBoolean1: Boolean!
+  testBoolean2: Boolean!
+  testInt1: Int!
+  testInt2: Int!
+  testFloat1: Float!
+  testFloat2: Float!
+  testID: ID!
+}
+
+input ResolverRequiredExtendedInput {
+  testLong1: Long!
+  testLong2: Long!
+  testShort1: Short!
+  testShort2: Short!
+  testBigDecimal: BigDecimal!
+  testBigInteger: BigInteger!
+}
+
+type ResolverRequiredSubject {
+  username: String
+  avatar: String
+}
+
+type ResolverRequiredEnvironmentSubject {
+  username: String!
+  paymentMethodList: [ResolverPaymentMethod!]!
+}
+
+type ResolverPaymentMethod {
+  number: String!
+}
+
+type ResolverIntrospectedUser {
+  username: String
+  fullName: String
+}
+
+extend type Query {
+  resolverRequiredScalarSubject: ResolverRequiredScalarSubject!
+  resolverRequiredSubject: ResolverRequiredSubject
+  resolverRequiredEnvironmentSubject: ResolverRequiredEnvironmentSubject
+  resolverIntrospectedUser: ResolverIntrospectedUser
+}
