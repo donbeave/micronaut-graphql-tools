@@ -18,6 +18,14 @@ tasks.withType<JavaCompile>().configureEach {
     options.release = provider { micronautBuild.javaVersion.get().toInt() }
 }
 
+// micronaut-build 7.6.6 sets maxErrors = 1 and maxWarnings = 10 on the checkstyle extension, and Gradle fails a checkstyle task
+// only when the error count is above maxErrors, so a single error passed silently. Any error now fails checkstyleMain;
+// warnings keep the plugin limit of 10. The Micronaut plugin sets its values in an afterEvaluate block registered when it
+// applies the checkstyle plugin; this block is registered later, so it runs after and wins.
+afterEvaluate {
+    extensions.findByType<org.gradle.api.plugins.quality.CheckstyleExtension>()?.maxErrors = 0
+}
+
 val libs = versionCatalogs.named("libs")
 
 // logback and JUnit are managed by the Micronaut platform BOM, which the core BOM behind `mn` is not: tests only, so that
