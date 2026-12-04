@@ -33,6 +33,7 @@ Query.echoBookFormat(input: bookFormatInput!): bookFormat! -> root ; example.gra
 Query.echoInstant(at: Instant!): Instant! -> root ; example.graphql.query.ScalarsQuery#echoInstant(java.time.Instant) ; java.time.Instant ; java.time.Instant
 Query.echoJson(data: JSON): JSON -> root ; example.graphql.query.ScalarsQuery#echoJson(java.lang.Object) ; java.lang.Object ; java.lang.Object
 Query.echoLocale(tag: Locale!): Locale! -> root ; example.graphql.query.ScalarsQuery#echoLocale(java.util.Locale) ; java.util.Locale ; java.util.Locale
+Query.echoLocales(tags: [Locale!]!): [Locale!]! -> root ; example.graphql.query.ScalarsQuery#echoLocales(java.util.List<java.util.Locale>) ; java.util.List<java.util.Locale> ; java.util.List<java.util.Locale>
 Query.echoLong(value: Long!): Long! -> root ; example.graphql.query.ScalarsQuery#echoLong(long) ; long ; long
 Query.introduced: String! -> root ; example.graphql.query.IntroducedQuery#introduced() ; java.lang.String ; java.lang.String
 Query.recentBooks(limit: Int): [Book!]! -> root ; example.graphql.query.RecentBooksQuery#recentBooks(java.lang.Integer) ; java.util.List<example.data.Book> ; java.util.List<example.data.Book>

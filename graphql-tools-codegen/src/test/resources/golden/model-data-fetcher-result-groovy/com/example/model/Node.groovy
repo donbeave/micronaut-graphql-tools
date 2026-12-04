@@ -1,0 +1,12 @@
+package com.example.model;
+
+import groovy.transform.CompileStatic;
+import io.micronaut.core.annotation.Introspected;
+import javax.annotation.processing.Generated;
+
+@Generated("io.micronaut.graphql.tools.codegen")
+@Introspected
+@CompileStatic
+public sealed interface Node permits Book {
+    String getId();
+}

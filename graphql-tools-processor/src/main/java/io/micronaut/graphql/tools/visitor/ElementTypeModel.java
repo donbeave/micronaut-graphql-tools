@@ -394,8 +394,12 @@ final class ElementTypeModel implements TypeModel {
     }
 
     private static AnnotationView view(@Nullable AnnotationMetadata metadata) {
+        return view(metadata, false);
+    }
+
+    private static AnnotationView view(@Nullable AnnotationMetadata metadata, boolean declared) {
         return metadata == null || metadata == AnnotationMetadata.EMPTY_METADATA
-                ? AnnotationView.none() : new MetadataView(metadata);
+                ? AnnotationView.none() : new MetadataView(metadata, declared);
     }
 
     // the name that Class#getName gives, which the startup prints in a method signature
@@ -446,26 +450,30 @@ final class ElementTypeModel implements TypeModel {
         // Serde's processor resolves custom strategies into SerdeConfig.property metadata; only built-ins are applied here.
         // The annotations are read by name: the serde API is not on every classpath the processor runs on.
         String name = property.getName();
-        String result = switch (naming.substring(naming.lastIndexOf('.') + 1)) {
-            case "SnakeCaseStrategy" -> NameUtils.underscoreSeparate(name).toLowerCase(java.util.Locale.ROOT);
-            case "KebabCaseStrategy" -> NameUtils.hyphenate(name);
-            case "UpperCamelCaseStrategy" -> NameUtils.capitalize(name);
-            case "LowerCamelCaseStrategy" -> NameUtils.decapitalize(name);
-            case "LowerCaseStrategy" -> name.toLowerCase(java.util.Locale.ROOT);
+        String result = switch (naming) {
+            case SERDE_NAMING + "SnakeCaseStrategy" -> NameUtils.underscoreSeparate(name).toLowerCase(java.util.Locale.ROOT);
+            case SERDE_NAMING + "KebabCaseStrategy" -> NameUtils.hyphenate(name);
+            case SERDE_NAMING + "UpperCamelCaseStrategy" -> NameUtils.capitalize(name);
+            case SERDE_NAMING + "LowerCamelCaseStrategy" -> NameUtils.decapitalize(name);
+            case SERDE_NAMING + "LowerCaseStrategy" -> name.toLowerCase(java.util.Locale.ROOT);
             default -> "";
         };
         return result.isEmpty() ? Optional.empty() : Optional.of(result);
     }
 
-    private record MetadataView(AnnotationMetadata metadata, @Nullable String serdeProperty) implements AnnotationView {
+    private record MetadataView(AnnotationMetadata metadata, boolean declared, @Nullable String serdeProperty) implements AnnotationView {
 
-        MetadataView(AnnotationMetadata metadata) {
-            this(metadata, null);
+        MetadataView(AnnotationMetadata metadata, boolean declared) {
+            this(metadata, declared, null);
+        }
+
+        private Optional<? extends AnnotationValue<?>> annotation(String name) {
+            return declared ? metadata.findDeclaredAnnotation(name) : metadata.findAnnotation(name);
         }
 
         @Override
         public boolean has(String annotation) {
-            return metadata.hasStereotype(annotation);
+            return declared ? annotation(annotation).isPresent() : metadata.hasStereotype(annotation);
         }
 
         @Override
@@ -473,13 +481,13 @@ final class ElementTypeModel implements TypeModel {
             if (SERDE_CONFIG.equals(annotation) && "property".equals(member) && serdeProperty != null) {
                 return Optional.of(serdeProperty);
             }
-            return metadata.stringValue(annotation, member);
+            return declared ? annotation(annotation).flatMap(value -> value.stringValue(member)) : metadata.stringValue(annotation, member);
         }
 
         @Override
         public List<String> classValues(String annotation, String member) {
             List<String> names = new ArrayList<>();
-            metadata.findAnnotation(annotation).ifPresent(value -> {
+            annotation(annotation).ifPresent(value -> {
                 for (AnnotationClassValue<?> classValue : value.annotationClassValues(member)) {
                     names.add(classValue.getName());
                 }
@@ -490,10 +498,22 @@ final class ElementTypeModel implements TypeModel {
         @Override
         public List<NamedClass> namedClasses(String annotation, String member, String classMember, String nameMember) {
             List<NamedClass> result = new ArrayList<>();
-            metadata.findAnnotation(annotation).ifPresent(value -> {
+            annotation(annotation).ifPresent(value -> {
                 for (AnnotationValue<Annotation> nested : value.getAnnotations(member)) {
-                    nested.annotationClassValue(classMember).ifPresent(it -> result.add(new NamedClass(it.getName(),
-                            nested.stringValue(nameMember).orElse(""))));
+                    nested.annotationClassValue(classMember).ifPresent(it -> {
+                        List<String> names = new ArrayList<>();
+                        nested.stringValue(nameMember).filter(name -> !name.isEmpty()).ifPresent(names::add);
+                        for (String name : nested.stringValues("names")) {
+                            if (!name.isEmpty()) {
+                                names.add(name);
+                            }
+                        }
+                        if (names.isEmpty()) {
+                            result.add(new NamedClass(it.getName(), ""));
+                        } else {
+                            names.forEach(name -> result.add(new NamedClass(it.getName(), name)));
+                        }
+                    });
                 }
             });
             return result;
@@ -549,6 +569,11 @@ final class ElementTypeModel implements TypeModel {
         @Override
         public AnnotationView annotations() {
             return view(element.getAnnotationMetadata());
+        }
+
+        @Override
+        public AnnotationView declaredAnnotations() {
+            return view(element.getAnnotationMetadata(), true);
         }
 
         @Override
@@ -653,7 +678,8 @@ final class ElementTypeModel implements TypeModel {
 
         @Override
         public boolean isAssignableTo(String binaryName) {
-            return element.getName().equals(binaryName) || erasure.isAssignable(binaryName);
+            return element.getName().equals(binaryName) || erasure.isAssignable(binaryName)
+                    || binaryName.indexOf('$') >= 0 && erasure.isAssignable(binaryName.replace('$', '.'));
         }
 
         @Override
@@ -806,7 +832,7 @@ final class ElementTypeModel implements TypeModel {
             Optional<String> name = metadata.stringValue(SERDE_CONFIG, "property")
                     .filter(it -> !it.isEmpty())
                     .or(() -> serdeProperty(property, metadata, beanType));
-            return new MetadataView(metadata, name.orElse(null));
+            return new MetadataView(metadata, false, name.orElse(null));
         }
 
         @Override
