@@ -76,6 +76,7 @@ final class KotlinEmitter implements Emitter {
     private static final ClassName OBJECTS = new ClassName("java.util", "Objects");
     private static final String DEPRECATED_MESSAGE = "Deprecated in the schema.";
 
+    private static final TypeName CONFLICT = ClassName.bestGuess("kotlin.Nothing");
     private final KotlinTypes types = new KotlinTypes();
 
     @Override
@@ -197,7 +198,7 @@ final class KotlinEmitter implements Emitter {
             AbstractType abstractType = abstractTypes.get(next.qualifiedName());
             if (abstractType != null && seen.add(next.qualifiedName())) {
                 abstractType.fields().stream().filter(field -> field.arguments().isEmpty())
-                        .forEach(field -> found.putIfAbsent(field.name(), types.component(field)));
+                        .forEach(field -> found.merge(field.name(), types.component(field), (first, second) -> first.equals(second) ? first : CONFLICT));
                 pending.addAll(abstractType.implemented());
             }
         }
