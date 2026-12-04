@@ -57,7 +57,7 @@ public final class SealedTypesScenario {
         }
     }
 
-    public sealed interface SealedPet permits SealedDog, SealedCat {
+    public sealed interface SealedPet permits SealedDog, SealedCat, SealedLivestock {
         String getName();
     }
 
@@ -85,6 +85,23 @@ public final class SealedTypesScenario {
         }
     }
 
+    public non-sealed interface SealedLivestock extends SealedPet {
+        int getWeight();
+    }
+
+    @GraphQLType
+    public static final class SealedCow implements SealedLivestock {
+        @Override
+        public String getName() {
+            return "Daisy";
+        }
+
+        @Override
+        public int getWeight() {
+            return 600;
+        }
+    }
+
     @Singleton
     @Requires(property = "tck.scenario", value = "sealed-types")
     public static class Mappings implements TckTypeMappings {
@@ -106,6 +123,10 @@ public final class SealedTypesScenario {
 
         public List<SealedPet> sealedPets() {
             return List.of(new SealedDog(), new SealedCat());
+        }
+
+        public List<SealedLivestock> sealedLivestock() {
+            return List.of(new SealedCow());
         }
     }
 
