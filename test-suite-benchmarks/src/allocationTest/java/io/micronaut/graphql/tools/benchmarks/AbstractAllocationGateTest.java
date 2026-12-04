@@ -55,8 +55,19 @@ abstract class AbstractAllocationGateTest {
     private static Baselines baselines;
     private static final String LEG = System.getProperty("allocation.graphqlJavaLeg", DEFAULT_LEG);
     private static final String JDK = String.valueOf(Runtime.version().feature());
-    private static final String PLATFORM = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).startsWith("mac") ? "macos" : "other";
+    private static final String PLATFORM = platform();
     private static final boolean UPDATE = Boolean.getBoolean("allocation.update");
+
+    private static String platform() {
+        String osName = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        if (osName.startsWith("mac")) {
+            return "macos";
+        }
+        if (osName.startsWith("linux")) {
+            return "linux";
+        }
+        return "other";
+    }
 
     @BeforeAll
     static void start() throws Exception {
