@@ -146,6 +146,9 @@ public final class GraphQLClientVisitor implements TypeElementVisitor<Object, Ob
                     method.getAnnotationMetadata().stringValue(OPERATION, "name").orElse(""),
                     GET.equals(method.getAnnotationMetadata().stringValue(OPERATION, "method").orElse("")));
             ClientOutcome outcome = current.operations().resolve(request);
+            for (String warning : current.operations().takeWarnings()) {
+                context.warn(TAG + warning, method);
+            }
             for (Finding finding : outcome.findings()) {
                 current.findings++;
                 context.fail(FindingRenderer.render(finding), method);
@@ -266,7 +269,7 @@ public final class GraphQLClientVisitor implements TypeElementVisitor<Object, Ob
                         + "to the module in " + ownership.moduleDir() + ", an earlier compilation of the same JVM, and this compilation "
                         + "writes to " + ownership.foreignOutput();
                 built = new ClientOperations(new ClientDirectories(options.clientDirs(), options.schemaDirs(), foreign), checks,
-                        ClientSchemaBuilder.STACK_BYTES);
+                        ClientSchemaBuilder.STACK_BYTES, options.deprecatedRequiredInputs());
             }
             return built;
         }
