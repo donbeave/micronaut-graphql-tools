@@ -185,6 +185,26 @@ public record ProcessorOptions(List<Path> schemaDirs, @Nullable Path moduleDir, 
                 looseNullability, convention == null ? null : convention.strip(), clientDirs, clientChecks, errors);
     }
 
+    /**
+     * The options with every relative schema and client directory resolved against the module directory, so that a build can pass a
+     * path relative to the module and keep its compile task independent of the checkout directory. Without a module directory a
+     * relative path stays as it is (it is relative to the working directory of the compiler).
+     *
+     * @param module the module directory: {@code module.dir}, else the project directory that the compiler reports; may be null
+     * @return the options with absolute directories where the module directory is known
+     */
+    public ProcessorOptions resolvedAgainst(@Nullable Path module) {
+        if (module == null) {
+            return this;
+        }
+        return new ProcessorOptions(resolve(schemaDirs, module), moduleDir, checks, accessorPrefixes, looseNullability,
+                typeClassConvention, resolve(clientDirs, module), clientChecks, errors);
+    }
+
+    private static List<Path> resolve(List<Path> directories, Path module) {
+        return directories.stream().map(it -> it.isAbsolute() ? it : module.resolve(it).normalize()).toList();
+    }
+
     private static List<Path> directories(Map<String, String> options, String name, List<Finding> errors) {
         List<Path> directories = new ArrayList<>();
         String value = options.get(name);

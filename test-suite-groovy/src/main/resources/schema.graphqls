@@ -33,6 +33,8 @@ type Query {
 
   echoLocale(tag: Locale!): Locale!
 
+  echoLocales(tags: [Locale!]!): [Locale!]!
+
   echoLong(value: Long!): Long!
 
   echoBookFormat(input: bookFormatInput!): bookFormat!

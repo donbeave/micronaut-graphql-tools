@@ -86,7 +86,7 @@ class CompileTimeWiringFunctionalSpec extends PluginFunctionalSpec {
             }
             tasks.register("report") {
                 val compile = tasks.named<GroovyCompile>("compileGroovy")
-                doLast { println("JVMARGS=" + compile.get().options.forkOptions.jvmArgs) }
+                doLast { println("JVMARGS=" + compile.get().options.forkOptions.allJvmArgs) }
             }
         """.stripIndent())
 
@@ -115,7 +115,7 @@ class CompileTimeWiringFunctionalSpec extends PluginFunctionalSpec {
             dependencies { ksp("$PROCESSOR") }
             tasks.register("report") {
                 val ksp = project.extensions.getByName("ksp") as com.google.devtools.ksp.gradle.KspExtension
-                doLast { println("KSP=" + ksp.arguments) }
+                doLast { println("KSP=" + ksp.arguments + tasks.getByName("kspKotlin").inputs.properties) }
             }
         """.stripIndent())
 
@@ -123,7 +123,7 @@ class CompileTimeWiringFunctionalSpec extends PluginFunctionalSpec {
         def output = build(CURRENT, 'report').output
 
         then:
-        output.contains("micronaut.graphql.tools.processor.schema.dirs=${project.toRealPath()}/src/main/resources/graphql")
+        output.contains("micronaut.graphql.tools.processor.schema.dirs=src/main/resources/graphql")
     }
 
     def "kapt gets the schema directory as an argument when the processor is declared"() {
@@ -141,7 +141,7 @@ class CompileTimeWiringFunctionalSpec extends PluginFunctionalSpec {
             dependencies { kapt("$PROCESSOR") }
             tasks.register("report") {
                 val kapt = project.extensions.getByName("kapt") as org.jetbrains.kotlin.gradle.plugin.KaptExtension
-                doLast { println("KAPT=" + kapt.getAdditionalArguments(project, null, null)) }
+                doLast { println("KAPT=" + kapt.getAdditionalArguments(project, null, null) + tasks.getByName("kaptKotlin").javaClass.methods.filter { it.name == "getAnnotationProcessorOptionProviders" }.flatMap { (it.invoke(tasks.getByName("kaptKotlin")) as List<*>).flatMap { p -> (p as List<*>).flatMap { (it as org.gradle.process.CommandLineArgumentProvider).asArguments() } } }) }
             }
         """.stripIndent())
 

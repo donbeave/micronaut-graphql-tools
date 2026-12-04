@@ -22,6 +22,7 @@ import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
 import jakarta.inject.Singleton;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 
 @Singleton
@@ -38,6 +39,10 @@ public class ScalarsQuery {
 
     public Locale echoLocale(@GraphQLArgument("tag") Locale tag) {
         return tag;
+    }
+
+    public List<Locale> echoLocales(@GraphQLArgument("tags") List<Locale> tags) {
+        return tags;
     }
 
     public Long echoLong(Long value) {

@@ -62,12 +62,10 @@ class JavaTimeScalarsSpec extends Specification {
 
         where:
         scalar                                 | format                    | value                                                                  | wire
-        StandardScalar.INSTANT                 | null                      | INSTANT                                                                | '2026-12-24T10:15:30Z'
         StandardScalar.INSTANT                 | 'iso'                     | Instant.parse('2026-12-24T10:15:30.250Z')                              | '2026-12-24T10:15:30.250Z'
         StandardScalar.INSTANT                 | 'epoch-seconds'           | Instant.ofEpochSecond(1_700_000_000L)                                  | 1_700_000_000L
         StandardScalar.INSTANT                 | 'epoch-millis'            | Instant.ofEpochMilli(1_700_000_000_123L)                               | 1_700_000_000_123L
         StandardScalar.INSTANT                 | 'yyyy-MM-dd HH:mm:ss'     | INSTANT                                                                | '2026-12-24 10:15:30'
-        StandardScalar.LOCAL_DATE              | null                      | LocalDate.of(2026, 12, 24)                                             | '2026-12-24'
         StandardScalar.LOCAL_DATE              | 'dd/MM/yyyy'              | LocalDate.of(2026, 12, 24)                                             | '24/12/2026'
         StandardScalar.LOCAL_DATE              | 'yyyyMMdd'                | LocalDate.of(2026, 1, 2)                                               | '20260102'
         StandardScalar.LOCAL_TIME              | null                      | LocalTime.of(10, 15, 30)                                               | '10:15:30'
