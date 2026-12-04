@@ -196,9 +196,13 @@ The full description, including the cold start procedure, is the "Benchmarks" se
 
 `ClientColdStartBenchmark` starts an application context with no server and resolves 10 clients of 20 operations each: declarative
 (`@GraphQLClient`, `@GraphQLOperation`) against plain (`@Client`, `@Post`). It measures the creation of the clients, not a call (the call is
-measured by the loopback cases). The time includes closing the context, in both modes. Command: `python3 test-suite-benchmarks/scripts/client-coldstart-ab.py --forks 30 plain=plain.jar declarative=declarative.jar`,
+measured by the loopback cases). The timing ends after resolution and before the context closes. JMH closes the context in invocation teardown.
+`ColdStartMain` also records elapsed time before its try-with-resources block closes the context.
+Command: `python3 test-suite-benchmarks/scripts/client-coldstart-ab.py --forks 30 plain=plain.jar declarative=declarative.jar`,
 one jar per `-PcoldStartMode`. Graphql-java default leg (the client does not use it), Apple M1 Max shared with other users' processes, 30 cold JVMs per mode, interleaved.
 The machine was busy: the one-minute load average at the start of a fork had a median of 18.7 (JDK 21) and 12.8 (JDK 25).
+
+The measurements below use the earlier timing boundary, which included context shutdown. They are not comparable with results from the current benchmark.
 
 | JDK | plain @Client median | declarative median | Difference | 95 percent interval |
 | --- | --- | --- | --- | --- |
@@ -210,4 +214,4 @@ that the declarative clients cost less than +5 ms, only that it did not measure 
 
 Native image of the same entry point (`coldStartNativeImage`, Oracle GraalVM 25.0.5, `--no-fallback`, no logging binding, macOS arm64): plain 87,480,688 bytes, declarative 86,374,392 bytes
 (the declarative image is 1,106,296 bytes, 1.3 percent, smaller; the cause was not investigated).
-Both images start, resolve the 10 clients and exit in 32 to 34 ms measured inside the process (one run each).
+Both images start and resolve the 10 clients in 32 to 34 ms measured inside the process (one run each).

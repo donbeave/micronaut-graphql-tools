@@ -32,7 +32,6 @@ import io.micronaut.graphql.tools.binding.internal.finding.Finding;
 import io.micronaut.graphql.tools.binding.internal.model.JClass;
 import io.micronaut.graphql.tools.binding.internal.model.JEnumConstant;
 import io.micronaut.graphql.tools.binding.internal.model.JProperty;
-import io.micronaut.graphql.tools.binding.internal.model.Nullability;
 import io.micronaut.graphql.tools.binding.internal.model.TypeModel;
 import io.micronaut.graphql.tools.binding.internal.model.TypeRef;
 import io.micronaut.graphql.tools.binding.internal.schema.ScalarCatalog;
@@ -112,7 +111,7 @@ final class VariableTypes {
     private void matchList(TypeRef value, GraphQLList list, String path, @Nullable DocumentLocation location) {
         TypeRef element;
         if (value.array()) {
-            element = new TypeRef(value.rawName(), value.typeArguments(), Nullability.UNKNOWN, value.primitive(), false, value.kotlin());
+            element = value.componentType();
         } else {
             JClass declared = resolve(value);
             if (declared == null || !declared.isAssignableTo(JavaTypes.ITERABLE)) {

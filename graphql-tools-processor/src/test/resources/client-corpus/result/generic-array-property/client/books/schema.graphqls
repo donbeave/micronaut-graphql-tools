@@ -1,0 +1,8 @@
+type Query {
+  box: Box!
+}
+
+type Box {
+  value: [String!]!
+  nested: [[String!]!]!
+}

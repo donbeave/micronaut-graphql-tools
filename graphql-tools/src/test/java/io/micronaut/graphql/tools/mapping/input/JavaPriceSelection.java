@@ -17,6 +17,7 @@ package io.micronaut.graphql.tools.mapping.input;
 
 import io.micronaut.graphql.tools.annotation.GraphQLInput;
 
+/** An input class with a country property. */
 @GraphQLInput
 public class JavaPriceSelection {
 
