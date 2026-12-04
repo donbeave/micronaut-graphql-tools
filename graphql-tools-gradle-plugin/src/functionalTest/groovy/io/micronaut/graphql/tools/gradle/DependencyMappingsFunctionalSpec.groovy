@@ -23,9 +23,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * The type mappings file of a dependency: the plugin gives the generator the jars of the project's dependencies, so a type that a
- * dependency maps needs no typeMappings entry, and it writes the mappings file of the module into a resource directory of the main
- * source set.
+ * The type mappings file of a compile-time dependency: the plugin gives the generator its dependency jars, so mapped types need no
+ * typeMappings entry, and it writes the mappings file of the module into a resource directory of the main source set.
  */
 class DependencyMappingsFunctionalSpec extends PluginFunctionalSpec {
 
@@ -126,6 +125,42 @@ class DependencyMappingsFunctionalSpec extends PluginFunctionalSpec {
         result.task(':lib:jar').outcome == TaskOutcome.SUCCESS
         result.task(':generateGraphQL').outcome == TaskOutcome.SUCCESS
         Files.readString(project.resolve(RESOURCE)).contains('Money=org.lib.Money')
+
+        where:
+        gradle << GRADLE_VERSIONS
+    }
+
+    @Unroll
+    def "compile-time transitive mappings are read and runtime-only mappings are not on Gradle #gradle"() {
+        given:
+        settings()
+        write('settings.gradle.kts', Files.readString(project.resolve('settings.gradle.kts')) + 'include("lib")\n')
+        write('lib/build.gradle.kts', '''
+            plugins { `java-library` }
+            dependencies {
+                api(files("libs/compile-types.jar"))
+                runtimeOnly(files("libs/runtime-types.jar"))
+            }
+        '''.stripIndent())
+        jar('lib/libs/compile-types.jar', 'Pet=org.compile.Pet\n')
+        jar('lib/libs/runtime-types.jar', 'Toy=org.runtime.Toy\n')
+        schema('''
+            type Query {
+              pet: Pet
+              toy: Toy
+            }
+            type Toy {
+              id: ID!
+            }
+        '''.stripIndent())
+        write('build.gradle.kts', kotlinBuild() + '\ndependencies { implementation(project(":lib")) }\n')
+
+        when:
+        def result = build(gradle, 'generateGraphQL')
+
+        then:
+        result.task(':generateGraphQL').outcome == TaskOutcome.SUCCESS
+        exists('build/generated/sources/graphqlTools/main/example/model/Toy.java')
 
         where:
         gradle << GRADLE_VERSIONS
