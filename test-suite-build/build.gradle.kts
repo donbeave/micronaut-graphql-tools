@@ -120,6 +120,8 @@ val compileTimeProfile by tasks.registering(Exec::class) {
     dependsOn(prepareCompileTimeProfile)
     inputs.dir(profilerDir).withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.upToDateWhen { false }
+    environment("COMPILE_TIME_PROFILE_RETRY_ATTEMPT",
+        providers.gradleProperty("compileTimeProfileRetryAttempt").getOrElse(""))
     commandLine(profilerDir.file("run.sh").asFile.absolutePath, providers.gradleProperty("gradleProfiler").getOrElse("gradle-profiler"),
         profilerProjects.get().asFile.absolutePath, profilerOutput.get().asFile.absolutePath, profilerWarmups.get(), profilerIterations.get(), gradle.gradleVersion)
 }
