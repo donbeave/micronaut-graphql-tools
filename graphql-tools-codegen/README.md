@@ -129,7 +129,7 @@ identifierMappings.Kind.class=CLASS
 
 The member keeps its SDL name: the generator writes `@GraphQLField("case")` on the record component, the bean field, the Kotlin or Groovy property, the interface accessor and the enum constant, and the runtime binds the schema field or value to the member with that annotation. A bean accessor takes the identifier, so `Rule.case` mapped to `caseValue` gives `getCaseValue` and `setCaseValue`; map it to `case_` or any other name to choose the accessor. A field of an interface needs the same entry on each implementing type, because every type has its own entries.
 
-* An entry whose value is a Java keyword (or a Kotlin or Groovy keyword for that language) is the error `reserved-name` naming the entry; a value that is not a Java identifier is `invalid-option-value`.
+* An entry whose value is a Java keyword or is not a Java identifier is `invalid-option-value`; a Kotlin or Groovy keyword is `reserved-name` for that language. Both name the entry.
 * Two members of one type that get the same identifier are the error `name-collision` naming both.
 * An entry may rename a name that is not a keyword.
 * Input fields and arguments are not covered yet: a keyword name there is still `reserved-name`. The option needs `mode` `SERVER`.

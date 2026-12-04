@@ -114,13 +114,15 @@ enum Kind { FAST class }
         def result = run(Language.JAVA, ModelStyle.RECORD, MAPPINGS + ['Rule.case': 'default'])
 
         then:
-        result.diagnostics()*.code() == [Diagnostic.RESERVED_NAME]
-        result.diagnostics()[0].message().contains('The option identifierMappings.Rule.case maps the field')
-        result.diagnostics()[0].message().contains('default, which is a Java keyword')
+        result.diagnostics()*.code() == [Diagnostic.INVALID_OPTION_VALUE]
+        result.diagnostics()[0].optionName() == 'identifierMappings.Rule.case'
+        result.diagnostics()[0].message().contains("not 'default'")
     }
 
     def "a Kotlin keyword is a value error only for Kotlin"() {
         expect:
+        run(Language.KOTLIN, ModelStyle.RECORD, MAPPINGS + ['Rule.case': 'fun']).diagnostics()[0].message()
+                .contains('The option identifierMappings.Rule.case maps the field')
         run(Language.JAVA, ModelStyle.RECORD, MAPPINGS + ['Rule.case': 'fun']).diagnostics().empty
         run(Language.KOTLIN, ModelStyle.RECORD, MAPPINGS + ['Rule.case': 'fun']).diagnostics()*.code() == [Diagnostic.RESERVED_NAME]
     }
