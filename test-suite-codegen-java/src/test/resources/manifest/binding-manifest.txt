@@ -60,6 +60,7 @@ Query.notes: [Note!]! -> root ; example.library.QueryResolvers$NotesQuery#notes(
 Query.search(text: String!): [SearchResult!]! -> root ; example.library.QueryResolvers$SearchQuery#search(java.lang.String) ; java.util.List<example.generated.model.SearchResult> ; java.util.List<example.generated.model.SearchResult>
 Query.shelf(id: ID!): Shelf -> root ; example.library.QueryResolvers$ShelfQuery#shelf(java.lang.String) ; example.generated.model.Shelf ; example.generated.model.Shelf
 Query.started: Instant! -> root ; example.library.QueryResolvers$StartedQuery#started() ; java.time.Instant ; java.time.Instant
+Query.titled(id: ID!): Titled -> root ; example.library.QueryResolvers$TitledQuery#titled(java.lang.String) ; example.generated.model.Titled ; example.generated.model.Titled
 Review -> object ; example.generated.model.Review ; - ; -
 Review.id: ID! -> property ; example.generated.model.Review#id ; java.lang.String ; java.lang.String
 Review.stars: Int! -> property ; example.generated.model.Review#stars ; int ; int
@@ -74,5 +75,5 @@ Shelf.label: String -> property ; example.generated.model.Shelf#label ; java.lan
 String -> scalar ; String ; - ; -
 Subscription -> object ; - ; - ; -
 Subscription.bookAdded: Book! -> root ; example.library.BookResolvers$BookAdded#bookAdded() ; org.reactivestreams.Publisher<example.generated.model.Book> ; example.generated.model.Book
-Titled -> interface ; - ; - ; -
+Titled -> interface ; example.generated.model.Titled ; - ; -
 Titled/Entry -> resolves ; example.library.EntryEntity ; - ; -
