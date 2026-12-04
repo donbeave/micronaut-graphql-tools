@@ -653,6 +653,11 @@ final class Lowering {
         if (options.mode() == Mode.CLIENT) {
             checkClientNames("fields", type.name, type.inputFields.stream().map(InputValueDefinition::getName).toList(), type.origin);
         }
+        if (options.mode() == Mode.CLIENT && options.clientStyle() == ClientStyle.APOLLO_LEGACY
+                && "Builder".equals(names.get(type.name).simpleName())) {
+            error(Diagnostic.CLIENT_NAME_COLLISION, "The input type '" + type.name + "' (" + type.origin + ") generates the class Builder,"
+                    + " which the nested Builder of every input record and request class hides. Rename the type in the schema.", type.origin);
+        }
         for (InputValueDefinition field : type.inputFields) {
             Origin origin = SchemaLoader.origin(field);
             checkField("field", type.name, field.getName(), origin);

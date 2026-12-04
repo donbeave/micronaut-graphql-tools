@@ -150,6 +150,25 @@ class ClientStyleSpec extends Specification {
         found*.message().any { it.contains('both generate the request class') }
     }
 
+    def "an input type named Builder fails with client-name-collision in the legacy style only"() {
+        given:
+        def work = Files.createTempDirectory('client-style')
+        Files.writeString(work.resolve('schema.graphqls'), '''type Query { find(filter: Outer): Int }
+            input Outer { inner: Builder }
+            input Builder { id: ID! }''')
+        Files.writeString(work.resolve('a.graphql'), 'query Find($filter: Outer) { find(filter: $filter) }')
+
+        when:
+        def legacy = run(work, ClientStyle.APOLLO_LEGACY).diagnostics().findAll { it.code() == 'client-name-collision' }
+        def plain = run(work, null).diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }
+
+        then:
+        legacy.size() == 1
+        legacy[0].message().contains("'Builder'")
+        legacy[0].message().contains('nested Builder')
+        plain.isEmpty()
+    }
+
     def "a selection whose name is taken by the request class gets the next counter"() {
         given:
         def work = Files.createTempDirectory('client-style')
