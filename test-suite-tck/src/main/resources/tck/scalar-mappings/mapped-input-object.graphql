@@ -1,0 +1,1 @@
+{ describeMapped(period: {from: "2026-12-24", until: "2026-12-24T10:15:30Z", month: "2026-12", meta: {source: "test", weight: 2}, days: ["2026-12-24", "2027-01-01"]}) }

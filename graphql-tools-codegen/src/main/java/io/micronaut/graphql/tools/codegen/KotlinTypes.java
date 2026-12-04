@@ -20,6 +20,7 @@ import com.squareup.kotlinpoet.ParameterizedTypeName;
 import com.squareup.kotlinpoet.TypeName;
 import io.micronaut.graphql.tools.codegen.internal.KotlinJvmTypes;
 import io.micronaut.graphql.tools.codegen.ir.ContractMethod;
+import io.micronaut.graphql.tools.codegen.ir.Field;
 import io.micronaut.graphql.tools.codegen.ir.shared.ResultShape;
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef;
 
@@ -49,6 +50,26 @@ final class KotlinTypes {
      */
     TypeName component(TypeRef type) {
         return reference(type, type.isNullable());
+    }
+
+    /**
+     * The type of a model property: the type of the field, with the value, or each element of a list, in a
+     * {@code DataFetcherResult} when a {@code dataFetcherResultFields} entry selects the field.
+     *
+     * @param field the field
+     * @return the Kotlin type
+     */
+    TypeName component(Field field) {
+        TypeRef type = field.type();
+        if (field.result() == ResultShape.ELEMENTS) {
+            TypeRef.ListOf list = (TypeRef.ListOf) type;
+            return ParameterizedTypeName.get(LIST, ParameterizedTypeName.get(DATA_FETCHER_RESULT, component(list.element())))
+                    .copy(type.isNullable(), List.of());
+        }
+        if (field.result() == ResultShape.VALUE) {
+            return ParameterizedTypeName.get(DATA_FETCHER_RESULT, component(type)).copy(false, List.of());
+        }
+        return component(type);
     }
 
     /**
