@@ -1,6 +1,6 @@
 This page is for applications built on `1.0.0-SNAPSHOT`. No release was published before `1.0.0-M1`, so no published API breaks here. The changes matter for snapshot builds and for anyone who moves to the milestone releases.
 
-The numbers `BC-01` to `BC-19` are the ones of 1.0.0-M1, `BC-20` is the one of 1.0.0-M2, `BC-21` to `BC-33` are the ones of 1.0.0-M3, `BC-34` to `BC-39` and `BC-49` are the ones of 1.0.0-M4, and the other numbers up to `BC-54` belong to 1.0.0-M5. `BC-48` is not used: the issue that reserved it (#511) made no breaking change. Every entry below is on `master` now, and each one sits under the release that carries it.
+The numbers `BC-01` to `BC-19` are the ones of 1.0.0-M1, `BC-20` is the one of 1.0.0-M2, `BC-21` to `BC-33` are the ones of 1.0.0-M3, `BC-34` to `BC-39` and `BC-49` are the ones of 1.0.0-M4, the other numbers up to `BC-54` belong to 1.0.0-M5, and `BC-55` and `BC-56` belong to 1.0.0-M7. `BC-48` is not used: the issue that reserved it (#511) made no breaking change. Every entry below is on `master` now, and each one sits under the release that carries it.
 
 Changes BC-01, BC-02, BC-04, BC-05, BC-06, BC-10, BC-11, BC-13, BC-15 and BC-17 have no opt-out. There is no legacy mode and no warning period for them. Each startup failure names its fix in the message.
 
@@ -65,6 +65,8 @@ Snippets are Java. The same changes apply to Kotlin and Groovy classes.
 | BC-52 `getClaimedFields()` and `ArgumentValue#getRequired()` (#652) | `GraphQLRuntimeWiringCustomizer#claimedFields()` is renamed `getClaimedFields()` and `ArgumentValue#get()` is renamed `getRequired()`. The architecture rule of BC-44 now covers every public package, so no public interface or class declares a record-style accessor. | Rename the method a customizer overrides and the calls of `ArgumentValue#get()`. In Groovy and Kotlin, read the property (`value.required`).
 | BC-53 the enum accessors are bean accessors (#779) | `BindingCode#code()`, `check()`, `compileTime()` and `summary()` are renamed `getCode()`, `isCheck()`, `isCompileTime()` and `getSummary()`. `StandardScalar#id()`, `defaultName()`, `javaClass()`, `group()` and `defaultFormat()` are renamed `getId()`, `getDefaultName()`, `getJavaClass()`, `getGroup()` and `getDefaultFormat()`. `BindingCode#tag(String)`, `fromCode(String)` and `StandardScalar#isFormatConfigurable()` keep their names. The architecture rule of BC-44 now covers enums, and the scalars module. | Rename the calls. In Groovy and Kotlin, read the property (`code.code`, `scalar.defaultName`).
 | BC-54 `CustomWiring` is removed, `RootFieldsHook` is `GraphQLRootFieldsHook` (#780) | `io.micronaut.graphql.tools.directive.CustomWiring`, a public no-op `SchemaDirectiveWiring` that nothing used, is deleted. `io.micronaut.graphql.tools.security.RootFieldsHook` is renamed `GraphQLRootFieldsHook`, because an application implements it as a bean, like `GraphQLContextContributor`. `SchemaDirective`, `SchemaMappingDictionary` and the mapping contexts keep their names: they are value types and diagnostics, not extension points. | Replace `new CustomWiring()` with `new SchemaDirectiveWiring() {}`, and rename the type that a hook bean implements.
+| BC-55 a `GString` client result is rejected (#1141) | A client result or result property declared as Groovy `GString` for a GraphQL `String` field is rejected at compile time, because the response decoder needs a concrete `String`. Before, the check accepted it. A `GString` variable is still accepted. | Declare the result or property as `String`.
+| BC-56 an unparseable request is answered with `400` (#1173) | A `POST` with an empty or invalid JSON body, a `GET` with invalid `variables`, and a JSON body whose `variables` is not an object are answered with `400` and a GraphQL error without `data`. Before, they were answered with `500`. | Treat `400` as a client error; nothing else changes for valid requests.
 |===
 
 == Entries for 1.0.0-M1
@@ -1276,5 +1278,31 @@ micronaut:
       manifest:
         enabled: true
 ----
+
+Status: breaking by design; no opt-out.
+
+== Entries for 1.0.0-M7
+
+=== BC-55: a `GString` client result is rejected (#1141)
+
+The client checks asked the write-side question for a result too, so a `GString` result was accepted for a GraphQL `String` field. The response decoder reads a concrete `String`, so a result is now checked on the read side.
+
+What changes: a client result or result property declared as Groovy `GString` for a GraphQL `String` field is rejected at compile time. A `GString` variable is still accepted, because a variable is written, not read. See the client checks page.
+
+[source,groovy]
+----
+// Before: accepted by the check
+GString name
+// Now: rejected; declare a String
+String name
+----
+
+Status: breaking by design; no opt-out.
+
+=== BC-56: an unparseable request is answered with `400` (#1173)
+
+Before, an empty or invalid JSON body, invalid `variables` on a `GET`, and a `variables` value that is not an object were answered with `500`.
+
+What changes: each is answered with `400` and a body of the form `{"errors":[{"message":"..."}]}` with no `data`, no cause and no class names, under `application/json` and `application/graphql-response+json`. Valid requests and the `405`, `406` and `422` answers are unchanged. A client or a monitor that treated `500` for a malformed request as a server fault now sees a client error.
 
 Status: breaking by design; no opt-out.
