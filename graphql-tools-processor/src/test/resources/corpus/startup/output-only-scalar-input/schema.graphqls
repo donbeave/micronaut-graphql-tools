@@ -1,0 +1,5 @@
+scalar Count
+
+type Query {
+  echo(value: Count): Count
+}

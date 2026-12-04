@@ -1,0 +1,91 @@
+scalar LocalDate
+scalar LocalDateTime
+scalar OffsetDateTime
+scalar YearMonth
+scalar Duration
+scalar UUID
+scalar Url
+scalar PositiveInt
+scalar NonNegativeFloat
+scalar MappedDate
+scalar MappedDateTime
+scalar MappedMonth
+scalar MappedJSON
+scalar MappedAttributes
+scalar Count
+
+input ScalarRange {
+  from: LocalDate!
+  until: LocalDateTime
+  month: YearMonth
+  meta: JSON
+}
+
+input MappedPeriod {
+  from: MappedDate!
+  until: MappedDateTime
+  month: MappedMonth
+  meta: MappedJSON
+  days: [MappedDate!]
+}
+
+input FloatRange {
+  min: Float!
+  max: Float
+}
+
+type ScalarEvent {
+  day: LocalDate!
+  at: OffsetDateTime!
+  payload: JSON
+}
+
+type MappedEvent {
+  date: MappedDate!
+  createdAt: MappedDateTime!
+  month: MappedMonth
+  data: MappedJSON
+  rawData: MappedJSON
+  dates: [MappedDate!]!
+}
+
+type FloatMeasurement {
+  value: Float!
+  average: Float
+}
+
+extend type Query {
+  event: ScalarEvent!
+  echoDate(date: LocalDate!): LocalDate!
+  echoDates(dates: [LocalDate!]!): [LocalDate!]!
+  echoDateTime(value: LocalDateTime!): LocalDateTime!
+  echoOffset(value: OffsetDateTime!): OffsetDateTime!
+  scalarEchoInstant(value: Instant!): Instant!
+  echoMonth(value: YearMonth): YearMonth
+  echoDuration(value: Duration!): Duration!
+  scalarEchoJson(data: JSON): JSON
+  echoUuid(id: UUID!): UUID!
+  echoUrl(url: Url!): Url!
+  echoCount(count: PositiveInt!): PositiveInt!
+  echoPrice(price: NonNegativeFloat!): NonNegativeFloat!
+  describe(range: ScalarRange!): String!
+  mappedEvent: MappedEvent!
+  echoMappedDate(date: MappedDate!): MappedDate!
+  echoMappedDates(dates: [MappedDate!]!): String!
+  echoMappedDateTime(value: MappedDateTime!): MappedDateTime!
+  echoMappedMonth(value: MappedMonth): MappedMonth
+  echoMappedJson(data: MappedJSON!): MappedJSON!
+  echoAnyMappedJson(data: MappedJSON): MappedJSON
+  describeMapped(period: MappedPeriod!): String!
+  attributes: MappedAttributes
+  repeat(times: Count!): String!
+  reading: JSON
+  readings: [JSON!]!
+  measurement: FloatMeasurement!
+  primitiveDouble: Float!
+  boxedDouble: Float
+  asyncDouble: Float!
+  doubles: [Float!]!
+  scale(factor: Float!, offset: Float): Float!
+  width(range: FloatRange!): Float!
+}
