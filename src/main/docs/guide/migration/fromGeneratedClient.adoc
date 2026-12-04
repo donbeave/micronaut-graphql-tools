@@ -108,6 +108,46 @@ And this mutation takes an input and reads an enum:
 
 snippet::example.client.PackageLayoutTest[project-base="test-suite", source="serdeTest", tags="mutation", indent="0"]
 
+[[migrationCustomType]]
+=== The missing `CustomType` enum
+
+An older generated-types client emits an enum named `CustomType` with one constant for each custom scalar, and an adapter registry enumerates it with `CustomType.values()`. The generator does not emit this enum in any style, `APOLLO_LEGACY` included, so an import of `<type package>.CustomType` fails to compile. This is an intended boundary: the package parity of the legacy style leaves `CustomType` out on purpose.
+
+What the enum was used for is covered by explicit settings. Take this schema and operation:
+
+[source,graphql]
+----
+scalar ProbeScalar
+
+type Query {
+  value: ProbeScalar!
+}
+
+query ReadProbe {
+  value
+}
+----
+
+With `mode` set to `CLIENT`, `clientStyle` set to `APOLLO_LEGACY`, `clientPackageLayout` set to `SPLIT` and `typePackage` set to `com.example.type`, map the scalar to its class and pick its wire form:
+
+[source,kotlin]
+----
+graphqlTools {
+    codegen {
+        scalars {
+            register("ProbeScalar") {
+                type = "java.time.LocalDate"
+                wireForm = ScalarWireForm.STRING
+            }
+        }
+    }
+}
+----
+
+The generator then emits the codec `ProbeScalarWire` next to the models, and `ReadProbeQuery` reads the value as a `LocalDate`. The generated code has no registry to fill, because every record component of the scalar already uses its codec. A caller that registered one adapter for each constant of `CustomType.values()` deletes the registry and the loop.
+
+When the adapter did more than a built-in wire form does, write a `ScalarCodec` subclass and name it with `codec` (the option `scalarCodecs`); it wins over `wireForm`, and the class stays in `type`. <<codegenClientScalars,Custom scalars>> shows the recipe.
+
 [[migrationBeforeAfter]]
 == A test, before and after
 
