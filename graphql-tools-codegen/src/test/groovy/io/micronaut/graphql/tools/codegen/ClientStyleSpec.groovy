@@ -169,6 +169,23 @@ class ClientStyleSpec extends Specification {
         plain.isEmpty()
     }
 
+    def "a field named like another field plus Input fails with client-name-collision in the legacy style only"() {
+        given:
+        def work = Files.createTempDirectory('client-style')
+        Files.writeString(work.resolve('schema.graphqls'), '''type Query { find(filter: Pair, name: String, nameInput: String): Int }
+            input Pair { name: String, nameInput: String }''')
+        Files.writeString(work.resolve('a.graphql'), 'query Find($filter: Pair, $name: String, $nameInput: String) { find(filter: $filter, name: $name, nameInput: $nameInput) }')
+
+        when:
+        def legacy = run(work, ClientStyle.APOLLO_LEGACY).diagnostics().findAll { it.code() == 'client-name-collision' }
+        def plain = run(work, null).diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }
+
+        then:
+        legacy.size() == 2
+        legacy.every { it.message().contains("'name' and 'nameInput'") }
+        plain.isEmpty()
+    }
+
     def "a selection whose name is taken by the request class gets the next counter"() {
         given:
         def work = Files.createTempDirectory('client-style')
