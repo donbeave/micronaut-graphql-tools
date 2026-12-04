@@ -65,9 +65,9 @@ final class ResultTypes {
     static final String JSON_TYPE_INFO = "com.fasterxml.jackson.annotation.JsonTypeInfo";
     static final String JSON_SUB_TYPES = "com.fasterxml.jackson.annotation.JsonSubTypes";
     static final String JSON_TYPE_NAME = "com.fasterxml.jackson.annotation.JsonTypeName";
-    private static final String JSON_DESERIALIZE = "com.fasterxml.jackson.databind.annotation.JsonDeserialize";
     static final String JSON_ENUM_DEFAULT = "com.fasterxml.jackson.annotation.JsonEnumDefaultValue";
     static final String TYPENAME = ClientTypenames.TYPENAME;
+    private static final String JSON_DESERIALIZE = "com.fasterxml.jackson.databind.annotation.JsonDeserialize";
 
     private static final String SERDE_CONFIG = "io.micronaut.serde.config.annotation.SerdeConfig";
     private static final String SERDE_SUBTYPED = SERDE_CONFIG + "$SerSubtyped";
