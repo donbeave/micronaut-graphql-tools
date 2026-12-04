@@ -19,6 +19,7 @@ import example.codegen.LocaleTagCodec;
 import example.codegen.legacy.model.AllBooksQuery;
 import example.codegen.legacy.model.BookWithSellers;
 import example.codegen.legacy.model.EchoLocaleQuery;
+import example.codegen.legacy.model.EchoLocalesQuery;
 import example.codegen.legacy.model.ErrorDetails;
 import example.codegen.legacy.model.FragmentBooksQuery;
 import example.codegen.legacy.model.FragmentAbstractSignInMutation;
@@ -39,6 +40,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -165,6 +167,15 @@ class LegacyStyleTest {
         assertEquals(tag, data.echoLocale());
         assertInstanceOf(LocaleTagCodec.class, localeWire);
         // end::scalar-codec[]
+    }
+
+    @Test
+    void aScalarCodecReadsAListRootAndWritesAListArgument() {
+        List<Locale> tags = List.of(Locale.forLanguageTag("pt-BR"), Locale.forLanguageTag("en-US"));
+
+        EchoLocalesQuery.Data data = http.executeBlocking(EchoLocalesQuery.builder().tags(tags).build()).dataOrThrow();
+
+        assertEquals(tags, data.echoLocales());
     }
 
     @Test

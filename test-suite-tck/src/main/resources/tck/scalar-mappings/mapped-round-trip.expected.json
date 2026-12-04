@@ -1,0 +1,14 @@
+{
+  "data": {
+    "echoMappedDate": "2026-12-24",
+    "echoMappedDates": "LocalDate:2026-12-24 LocalDate:2027-01-01",
+    "echoMappedDateTime": "2026-12-24T10:15:30Z",
+    "echoMappedMonth": "2026-12",
+    "echoMappedJson": {"ph": 5.5, "tags": ["a", "b"]},
+    "echoAnyMappedJson": [1, "two"],
+    "echoMappedDateVariable": "2026-12-24",
+    "echoMappedDateTimeVariable": "2026-12-24T10:15:30Z",
+    "echoMappedMonthVariable": null,
+    "echoMappedJsonVariable": {"ph": 5.5}
+  }
+}
