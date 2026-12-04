@@ -69,6 +69,12 @@ import java.util.List;
 @Factory
 public final class GraphQLFactory {
 
+    /**
+     * Binds the application's type definitions and model metadata into the library schema.
+     *
+     * @param schemaBinder binds the type definitions and model metadata
+     * @return the bound schema
+     */
     @Singleton
     @Primary
     @Requires(condition = LibraryBeanSelection.NoCompetingSchema.class)
@@ -76,6 +82,16 @@ public final class GraphQLFactory {
         return schemaBinder.bind();
     }
 
+    /**
+     * Creates the GraphQL executor with the configured instrumentation and execution protections.
+     *
+     * @param graphQLSchema the schema to execute
+     * @param graphQLBuilderCustomizers the customizers to apply to the builder
+     * @param exceptionHandler the data fetcher exception handler
+     * @param instrumentations the application instrumentations to run during GraphQL execution
+     * @param configuration the configuration, including execution protections
+     * @return the configured GraphQL executor
+     */
     @Singleton
     @Primary
     @Requires(condition = LibraryBeanSelection.NoCompetingGraphQL.class)
