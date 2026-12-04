@@ -1,0 +1,28 @@
+scalar ReadbackMonth
+
+enum ReadbackChoice {
+    FIRST
+    SECOND
+}
+
+input ReadbackChildInput {
+    text: String
+}
+
+input InputValueReadbackInput {
+    text: String
+    clear: String
+    missing: String
+    choice: ReadbackChoice
+    nested: ReadbackChildInput
+    texts: [String]
+    choices: [ReadbackChoice]
+    nestedList: [ReadbackChildInput]
+    month: ReadbackMonth
+    months: [ReadbackMonth]
+    defaulted: Int! = 7
+}
+
+type Query {
+    readInputValues(input: InputValueReadbackInput, limit: Int!): String
+}

@@ -5,6 +5,7 @@ import com.example.model.type.MIxedEnum;
 import com.example.model.type.MIxedInput;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.micronaut.core.annotation.NonNull;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
@@ -256,8 +257,8 @@ public final class WithMixedQuery implements OperationDescriptor<WithMixedQuery.
     @Serdeable
     @JsonInclude(JsonInclude.Include.NON_ABSENT)
     public record Variables(
-            InputValue<MIxedInput> input,
-            InputValue<MIxedEnum> kind
+            @NonNull InputValue<MIxedInput> input,
+            @NonNull InputValue<MIxedEnum> kind
     ) {
     }
 }

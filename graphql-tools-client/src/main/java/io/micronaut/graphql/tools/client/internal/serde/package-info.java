@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 /**
- * The Micronaut Serialization codec of the GraphQL client: the response envelope and the unwrapping of its data. It reads and
- * writes the wire format through the Serde API, and no other JSON library.
+ * The Micronaut Serialization codecs of the GraphQL client: request input values, the response envelope and the unwrapping of its data.
+ * They read and write the wire format through the Serde API, and no other JSON library.
  *
  * <p><b>Audience.</b> Internal. Not API.</p>
  */

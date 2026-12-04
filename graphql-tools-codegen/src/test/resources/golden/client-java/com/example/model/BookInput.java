@@ -1,6 +1,7 @@
 package com.example.model;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.micronaut.core.annotation.NonNull;
 import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.serde.annotation.Serdeable;
 import java.util.List;
@@ -16,10 +17,10 @@ import javax.annotation.processing.Generated;
 @JsonInclude(JsonInclude.Include.NON_ABSENT)
 public record BookInput(
         String title,
-        InputValue<String> subtitle,
-        InputValue<Integer> pages,
-        InputValue<List<String>> tags,
-        InputValue<Status> status,
-        InputValue<BookInput> nested
+        @NonNull InputValue<String> subtitle,
+        @NonNull InputValue<Integer> pages,
+        @NonNull InputValue<List<String>> tags,
+        @NonNull InputValue<Status> status,
+        @NonNull InputValue<BookInput> nested
 ) {
 }

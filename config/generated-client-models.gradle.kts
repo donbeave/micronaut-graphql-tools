@@ -99,5 +99,14 @@ registerGeneration("branching", layout.projectDirectory.dir("src/main/resources"
 registerGeneration("legacyOlder", clientModelsDir.dir("schema-older"), clientModelsDir.dir("operations/older"),
     listOf("packageName=example.codegen.legacyolder", "clientStyle=APOLLO_LEGACY"))
 
+// InputValue readback fixture: the same schema and operation exercise the default and legacy model shapes in isolated packages.
+val inputValueReadbackSchema = clientModelsDir.dir("schema-input-readback")
+val inputValueReadbackOperations = clientModelsDir.dir("operations/input-readback")
+registerGeneration("inputValueReadback", inputValueReadbackSchema, inputValueReadbackOperations,
+    listOf("packageName=example.readback.standard", "typeMappings.ReadbackMonth=java.time.YearMonth", "scalarWireForms.ReadbackMonth=STRING"))
+registerGeneration("inputValueReadbackLegacy", inputValueReadbackSchema, inputValueReadbackOperations,
+    listOf("packageName=example.readback.legacy", "clientStyle=APOLLO_LEGACY", "typeMappings.ReadbackMonth=java.time.YearMonth",
+        "scalarWireForms.ReadbackMonth=STRING"))
+
 // The golden manifest of the generated models, shared by the three suites (GeneratedModelManifestTest)
 serdeTestSet.resources.srcDir(clientModelsDir.dir("manifest"))
