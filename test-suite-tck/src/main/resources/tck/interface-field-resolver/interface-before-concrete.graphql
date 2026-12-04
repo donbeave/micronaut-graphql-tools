@@ -1,0 +1,8 @@
+{
+  sections: interfaceResolverSectionsBefore {
+    __typename
+    id
+    summary
+  }
+  text: interfaceResolverTextBefore { summary text }
+}

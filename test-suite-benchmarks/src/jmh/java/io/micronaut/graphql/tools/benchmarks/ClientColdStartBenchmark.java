@@ -15,25 +15,47 @@
  */
 package io.micronaut.graphql.tools.benchmarks;
 
+import io.micronaut.context.ApplicationContext;
 import io.micronaut.graphql.tools.benchmarks.coldstart.ColdStartCases;
 import io.micronaut.graphql.tools.benchmarks.coldstart.ColdStartSuite;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
+import org.openjdk.jmh.annotations.Level;
 import org.openjdk.jmh.annotations.Mode;
 import org.openjdk.jmh.annotations.OutputTimeUnit;
+import org.openjdk.jmh.annotations.Scope;
+import org.openjdk.jmh.annotations.State;
+import org.openjdk.jmh.annotations.TearDown;
 
 import java.util.concurrent.TimeUnit;
 
 @BenchmarkMode(Mode.SingleShotTime)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
+@State(Scope.Thread)
 public class ClientColdStartBenchmark {
+
+    private ApplicationContext context;
+
+    @TearDown(Level.Invocation)
+    public void closeContext() {
+        if (context != null) {
+            context.close();
+            context = null;
+        }
+    }
 
     @Benchmark
     public int startAndResolveClients() {
-        int clients = ColdStartCases.startAndResolve();
-        if (clients != ColdStartSuite.CLIENTS) {
-            throw new IllegalStateException("Resolved " + clients + " clients, expected " + ColdStartSuite.CLIENTS);
+        context = ColdStartCases.startContext();
+        try {
+            int clients = ColdStartCases.resolveClients(context);
+            if (clients != ColdStartSuite.CLIENTS) {
+                throw new IllegalStateException("Resolved " + clients + " clients, expected " + ColdStartSuite.CLIENTS);
+            }
+            return clients;
+        } catch (RuntimeException | Error e) {
+            closeContext();
+            throw e;
         }
-        return clients;
     }
 }

@@ -18,6 +18,7 @@ package io.micronaut.graphql.tools.mapping.resolver.inherited;
 import io.micronaut.context.annotation.Requires;
 import jakarta.inject.Singleton;
 
+/** A root resolver that implements the hello field of its abstract parent. */
 @Singleton
 @Requires(property = "spec.name", value = "InheritedAbstractResolverSpec")
 public class JavaRootResolverImplementation extends JavaAbstractRootResolver {

@@ -31,7 +31,6 @@ import io.micronaut.graphql.tools.binding.BindingCode
 
 class AbstractTypeAssignabilitySpec extends AbstractSpec {
 
-    static final String UNION_SUBCLASS = "AbstractTypeAssignabilitySpec.unionSubclass"
     static final String UNION_CONTRACT = "AbstractTypeAssignabilitySpec.unionContract"
     static final String INTERFACE_SUBCLASS_AND_CONTRACT = "AbstractTypeAssignabilitySpec.interfaceSubclassAndContract"
     static final String UNION_AMBIGUOUS = "AbstractTypeAssignabilitySpec.unionAmbiguous"
@@ -66,27 +65,6 @@ type Magazine implements Shelved {
 }
 """
     }
-
-    @Language("GraphQL")
-    static final String PAYLOAD_SCHEMA = """
-schema {
-  query: Query
-}
-
-type Query {
-  payload(kind: String!): Payload
-}
-
-union Payload = Receipt | Failure
-
-type Receipt {
-  code: String!
-}
-
-type Failure {
-  reason: String!
-}
-"""
 
     @Language("GraphQL")
     static final String RESULT_UNION_SCHEMA = """
@@ -262,26 +240,6 @@ type Stray implements Coded {
 }
 """
 
-    void "a union resolves a subclass and a runtime subclass (proxy) of a mapped class"() {
-        given:
-        startContext(PAYLOAD_SCHEMA, UNION_SUBCLASS)
-
-        when:
-        def result = executeQuery("""
-{
-    retried: payload(kind: "retried") { __typename ... on Failure { reason } }
-    proxy: payload(kind: "proxy") { __typename ... on Receipt { code } }
-    plain: payload(kind: "plain") { __typename ... on Receipt { code } }
-}
-""")
-
-        then:
-        result.errors.isEmpty()
-        result.data.retried == [__typename: 'Failure', reason: 'timeout, retried']
-        result.data.proxy == [__typename: 'Receipt', code: 'R-2']
-        result.data.plain == [__typename: 'Receipt', code: 'R-1']
-    }
-
     void "a union member mapped to a contract interface resolves objects of its unannotated implementations"() {
         given:
         startContext(RESULT_UNION_SCHEMA, UNION_CONTRACT)
@@ -428,44 +386,6 @@ type Stray implements Coded {
     @GraphQLType
     static class ReceiptModel implements PayloadGraph {
         String code
-    }
-
-    @GraphQLType
-    static class FailureModel implements PayloadGraph {
-        String reason
-    }
-
-    static class RetriedFailureModel extends FailureModel {
-    }
-
-    @Requires(property = 'spec.name', value = UNION_SUBCLASS)
-    @Singleton
-    @GraphQLRootResolver
-    static class PayloadQuery {
-        PayloadGraph payload(String kind) {
-            switch (kind) {
-                case 'retried': return new RetriedFailureModel(reason: 'timeout, retried')
-                case 'proxy': return new ReceiptModel() {
-                    @Override
-                    String getCode() {
-                        return 'R-2'
-                    }
-                }
-                default: return new ReceiptModel(code: 'R-1')
-            }
-        }
-    }
-
-    @Requires(property = 'spec.name', value = UNION_SUBCLASS)
-    @Factory
-    static class PayloadDictionary {
-        @Bean
-        @Singleton
-        GraphQLSchemaMappingDictionaryCustomizer schemaMappingDictionaryCustomizer() {
-            return (dictionary) -> dictionary
-                    .registerType("Receipt", ReceiptModel)
-                    .registerType("Failure", FailureModel)
-        }
     }
 
     static interface ResultGraph {

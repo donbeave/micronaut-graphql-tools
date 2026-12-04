@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+/** A root resolver whose methods take generic collections of input types. */
 @Requires(property = "spec.name", value = "InputGenericArgumentsSpecJava")
 @Singleton
 @GraphQLRootResolver

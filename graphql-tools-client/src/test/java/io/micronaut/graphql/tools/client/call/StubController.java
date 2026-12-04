@@ -45,6 +45,15 @@ import java.util.Map;
 @Controller
 public class StubController {
 
+    /**
+     * A request as the stub received it, for assertions on its headers, parameters and body.
+     *
+     * @param method the method
+     * @param uri the uri
+     * @param headers the headers
+     * @param parameters the parameters
+     * @param body the body
+     */
     public record Seen(String method, String uri, Map<String, List<String>> headers, Map<String, List<String>> parameters, String body) {
     }
 

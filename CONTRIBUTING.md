@@ -29,7 +29,7 @@ The tests do not need Docker. These are the commands CI runs (all in `.github/wo
 - `./gradlew build` builds everything and runs every check and test on the default graphql-java leg (JDK 21 or 25).
 - `./gradlew build -PgraphqlJavaLeg=floor|ceiling` runs the same build on another graphql-java leg (`default` is the default; `latest` is for the canary). The versions of each role are in `gradle/libs.versions.toml`; the README explains the roles. `-PgraphqlJavaCompileLeg=default` compiles main code on the default leg while the tests run on the leg of `-PgraphqlJavaLeg` (the `graphql-java-compat` job).
 - `./gradlew :micronaut-graphql-tools:check :micronaut-graphql-tools-binding:check :micronaut-graphql-tools-processor:check :micronaut-graphql-tools-scalars:check :micronaut-graphql-tools-micrometer:check :micronaut-graphql-tools-opentelemetry:check :micronaut-graphql-tools-upload:check :micronaut-graphql-tools-security:check :micronaut-graphql-tools-testing:check :micronaut-graphql-tools-client:check :micronaut-graphql-tools-codegen:check :micronaut-graphql-tools-maven-plugin:check :micronaut-graphql-tools-gradle-plugin:check` checks the library, its binding module, the processor, the scalars module and the client module only; this is the one that works on JDK 17.
-- A test that runs longer than 5 minutes fails its test task at once: the log names the test (`TEST TIMEOUT: <task>: '<class> > <test>' ...`) and the test JVM is stopped. The slowest test of the default leg takes 36 seconds, and a test task has a limit of 40 minutes as well. `-PtestTimeoutSeconds=<n>` changes the per-test limit for one run (the native tests have none). The `build` job of CI stops after 45 minutes; a green run takes 25 to 27 minutes. The logic is in `buildSrc` (`graphql-tools-test-timeout`).
+- For regular JVM test tasks, a test that exceeds 5 minutes is named in a `TEST TIMEOUT: <task>: '<class> > <test>' ...` message and fails its task; the listener attempts to stop the worker when it catches a test still running, and a completed overrun fails the task with its name. Each regular test task has a 55-minute limit as a backstop. The isolated `buildSrcTest` build uses Jupiter's default per-test timeout and the same 55-minute task limit; Jupiter reports its timeout there. `-PtestTimeoutSeconds=<n>` changes the per-test limit in both builds (the native tests have none). The slowest test of the default leg takes 36 seconds. The `build` job of CI stops after 45 minutes; a green run takes 25 to 27 minutes. The logic is in `buildSrc` (`graphql-tools-test-timeout`).
 - `./gradlew :test-suite-java:nativeTest :test-suite-java:nativeSerdeTest :test-suite-serde:nativeTest :test-suite-kotlin:nativeTest :test-suite-kotlin:nativeSerdeTest :test-suite-codegen-java:nativeTest :test-suite-codegen-java-bean:nativeTest :test-suite-codegen-kotlin:nativeTest --no-parallel` runs the native image tests (the build runs tasks in parallel by default, and each native build needs about 5 GB) (Oracle GraalVM 25); add `-PgraphqlJavaLeg=ceiling` for another leg.
 - `./gradlew :test-suite-build:buildToolsTest` builds the sample projects of `test-suite-build` with Gradle TestKit and Maven against the library published to `build/repo` (CI job `build tools`, JDK 25 and `mvn`, needs the network; the job also runs `corpusKotlin`, below). `build` and `check` do not run it.
 
@@ -82,7 +82,7 @@ Two build settings of the suites come from past failures. The suites build their
 | --- | --- | --- | --- |
 | Inputs | `example.tck.GraphQLToolsTckTest` | `arguments`, `input-errors` | Java, Kotlin |
 | Enums | `example.enums.EnumValuesTest` | `enums` | Java, Kotlin |
-| Interfaces and unions | `example.tck.GraphQLToolsTckTest` | `abstract-types` | Java, Kotlin |
+| Interfaces and unions | `example.tck.GraphQLToolsTckTest` | `abstract-types, dictionary-customizers, dictionary-java-interface, interface-field-resolver, interface-inheritance` | Java, Kotlin |
 | Scalar mapping | `example.scalars.ScalarsTest` | | Java, Kotlin |
 | Subscription | `example.tck.WebSocketTest` | `websocket` | Java, Kotlin |
 | Inherited resolver contracts | `example.contracts.InheritedContractTest` | | Java, Kotlin |
@@ -112,7 +112,7 @@ Responses keep their null fields (#45): `example.nullfields` sends raw HTTP requ
 
 ### The execution-behaviour TCK
 
-`test-suite-tck` holds the execution behaviour the library promises (argument binding, enums, null handling, return types, errors and `data: null`, error mapping through a `DataFetcherExceptionHandler`, abstract types, DataLoaders, bean scopes, introspection, variables, aliases, fragments) as scenarios that are written once and run in all three suites: `example.tck.GraphQLToolsTckTest` in `test-suite-java` and `test-suite-kotlin` (JUnit 5, also under `nativeTest`) and `example.tck.GraphQLToolsTckSpec` in `test-suite-groovy` (Spock, JVM only). `./gradlew :test-suite-tck:test` checks the scenario files themselves (listed, complete, well-formed JSON) without a suite; the three suites run the scenarios: `./gradlew :test-suite-java:test --tests 'example.tck.*'` (and the same for Kotlin and Groovy). The whole TCK (9 scenarios) takes about 1.5 to 7 seconds in each suite on a laptop, starting one application per scenario; the first scenario of a JVM carries about 4.7 seconds of warm-up, the others 0.1 to 0.4 seconds each.
+`test-suite-tck` holds the execution behaviour the library promises (argument binding, enums, null handling, return types, errors and `data: null`, error mapping through a `DataFetcherExceptionHandler`, abstract types, DataLoaders, bean scopes, introspection, variables, aliases, fragments) as scenarios that are written once and run in all three suites: `example.tck.GraphQLToolsTckTest` in `test-suite-java` and `test-suite-kotlin` (JUnit 5, also under `nativeTest`) and `example.tck.GraphQLToolsTckSpec` in `test-suite-groovy` (Spock, JVM only). `./gradlew :test-suite-tck:test` checks the scenario files themselves (listed, complete, well-formed JSON) without a suite; the three suites run the scenarios: `./gradlew :test-suite-java:test --tests 'example.tck.*'` (and the same for Kotlin and Groovy). The TCK has 38 scenarios, starting one application per scenario; the first scenario of a JVM carries about 4.7 seconds of warm-up, and the later scenarios take about 0.1 to 0.4 seconds each.
 
 A scenario is a directory under `test-suite-tck/src/main/resources/tck/`:
 
@@ -319,7 +319,7 @@ This is the layout of the code now. `graphql-tools` is the library, `graphql-too
 | `io.micronaut.graphql.tools.security.internal` | graphql-tools-security | Internal | The context contributor, the decorator and fetcher of the secured fields and the instrumentation of the hook |
 | `io.micronaut.graphql.tools.testing` | graphql-tools-testing | Public API | `GraphQLTester`, `GraphQLTestRequest` and `GraphQLTestResponse`, the in-process tester and its fluent assertions |
 | `io.micronaut.graphql.tools.testing.internal` | graphql-tools-testing | Internal | The context contributor that copies the values of a test request into the GraphQL context |
-| `io.micronaut.graphql.tools.client` | graphql-tools-client | Public API | `GraphQLRequest`, `GraphQLResponse`, `GraphQLError`, `OperationDescriptor`, `OperationType`, `GraphQLMediaTypes` and `GraphQLClientAttributes`, the types of a call |
+| `io.micronaut.graphql.tools.client` | graphql-tools-client | Mixed: public API and one helper | `GraphQLRequest`, `GraphQLResponse`, `GraphQLError`, `OperationDescriptor`, `OperationType`, `GraphQLMediaTypes` and `GraphQLClientAttributes`, the types of a call, and `DescriptorJson`, which is `@Internal` |
 | `io.micronaut.graphql.tools.client.annotation` | graphql-tools-client | Public API | The annotations of a client: `GraphQLClient`, `GraphQLOperation` and `GraphQLVariable` |
 | `io.micronaut.graphql.tools.client.exceptions` | graphql-tools-client | Public API | `GraphQLClientException` and its subclasses `GraphQLErrorsException` and `GraphQLTransportException` |
 | `io.micronaut.graphql.tools.client.internal` | graphql-tools-client | Internal | The call path, the wiring of the client beans and the metadata annotation of an operation method |
@@ -491,7 +491,7 @@ We want to keep the code clean, following good practices about organization, Jav
 Micronaut GraphQL Tools uses [Checkstyle](https://checkstyle.sourceforge.io/) to make sure that the code follows those standards. The configuration is defined in `config/checkstyle/checkstyle.xml`. To execute Checkstyle, run:
 
 ```
-./gradlew <module-name>:checkstyleMain
+./gradlew <module-name>:checkstyleMain <module-name>:checkstyleTest
 ```
 
 Before starting to contribute new code we recommended that you install the IntelliJ [CheckStyle-IDEA](https://plugins.jetbrains.com/plugin/1065-checkstyle-idea) plugin and configure it to use `config/checkstyle/checkstyle.xml`.
@@ -503,6 +503,16 @@ IntelliJ will mark in red the issues Checkstyle finds. Typical fixes are:
 - Add an space after `if` in line 34
 
 The plugin also adds a new tab in the bottom of the IDE to run Checkstyle and show errors and warnings. We recommend that you run the report and fix all issues before submitting a pull request.
+
+Any Checkstyle error in `src/main` or `src/test` fails the build: `checkstyleMain` or `checkstyleTest` ends with `BUILD FAILED` when a module has at least one error, and the CI build fails with it. Checkstyle warnings are printed; a task fails only when a module has more than 10 warnings. The Micronaut build plugin disables `checkstyleTest`, and the `graphql-tools-common` convention plugin enables it again so that test sources are checked too.
+
+Three rules are suppressed for test sources only, in `config/checkstyle/suppressions.xml`, and only for paths under `src/test/java`:
+
+- `VisibilityModifier`: fixture fields are public on purpose.
+- `DesignForExtension`: stub and fixture classes are not designed for extension.
+- `InnerTypeLast`: fixtures declare their nested types among their other members.
+
+These rules still apply to `src/main`. Every other rule applies to test sources, including `MissingJavadocType`: each test type needs a one-line Javadoc.
 
 ## Releases
 

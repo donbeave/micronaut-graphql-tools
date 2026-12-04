@@ -1,0 +1,15 @@
+{
+  shelf: abstractTypesShelfPayload(unknown: false) {
+    error { ... on AbstractTypesPlainServerError { __typename code message } }
+  }
+  access: abstractTypesPlainAuthorError(access: true) {
+    __typename
+    ... on AbstractTypesPlainAccessError { accessCode: code message }
+    ... on AbstractTypesPlainServerError { serverCode: code message }
+  }
+  server: abstractTypesPlainAuthorError(access: false) {
+    __typename
+    ... on AbstractTypesPlainAccessError { accessCode: code message }
+    ... on AbstractTypesPlainServerError { serverCode: code message }
+  }
+}

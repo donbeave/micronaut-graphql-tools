@@ -76,7 +76,10 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
     /** The name of the resolvable configuration that the generation tasks read the generator classpath from. */
     public static final String CODEGEN_CLASSPATH_CONFIGURATION = "graphqlToolsCodegenClasspath";
 
-    /** The name of the resolvable configuration that holds the jars of the project's dependencies, whose type mappings the generator reads. */
+    /**
+     * The name of the resolvable configuration that holds the jars of the project's compile-time dependencies, whose type mappings
+     * the generator reads.
+     */
     public static final String DEPENDENCY_CLASSPATH_CONFIGURATION = "graphqlToolsDependencyClasspath";
 
     private static final String GROUP = "io.micronaut.graphql.tools";
@@ -101,7 +104,8 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
                     project.getObjects().named(LibraryElements.class, LibraryElements.JAR));
         });
         project.getConfigurations().resolvable(DEPENDENCY_CLASSPATH_CONFIGURATION, c ->
-                c.setDescription("The dependencies of the project, as jars, whose type mappings the GraphQL code generator reads."));
+                c.setDescription("The compile-time dependencies of the project, as jars, whose type mappings "
+                        + "the GraphQL code generator reads."));
         project.getDependencies().add(CODEGEN_CONFIGURATION, coordinate(CODEGEN_ARTIFACT, version));
 
         extension.getCodegenSpecs().all(spec -> configure(project, extension, spec));
@@ -348,11 +352,11 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
             // The attributes of compileClasspath include the JVM version, which comes from the Java toolchain: reading a value now would
             // finalize the toolchain while the build is still configuring, so each value is read when the configuration resolves.
             for (Attribute attribute : compile.getAttributes().keySet()) {
-                if (!Usage.USAGE_ATTRIBUTE.equals(attribute) && !LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE.equals(attribute)) {
+                if (!LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE.equals(attribute)) {
                     c.getAttributes().attributeProvider(attribute, project.provider(() -> compile.getAttributes().getAttribute(attribute)));
                 }
             }
-            c.getAttributes().attribute(Usage.USAGE_ATTRIBUTE, project.getObjects().named(Usage.class, Usage.JAVA_RUNTIME));
+            // The usage of compileClasspath stays, so runtime-only transitive dependencies are not resolved; only the jar request is set.
             c.getAttributes().attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
                     project.getObjects().named(LibraryElements.class, LibraryElements.JAR));
         });

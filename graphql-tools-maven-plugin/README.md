@@ -46,11 +46,12 @@ executable when a compiler-local toolchain chooses a different JDK.
 - The generated files are written under `<outputDirectory>/<language>` (`java`, `kotlin` or `groovy`) and that directory is added
   with `project.addCompileSourceRoot`. The Kotlin compiler plugin lists the directory in `sourceDirs`, and GMavenPlus lists it in
   `sources` (the guide shows both).
-- Type mappings of dependencies: `@Mojo(requiresDependencyResolution = COMPILE)` and the same value in the hand-written `plugin.xml`
-  (`PluginDescriptorSpec` compares them). The goal gives the generator `project.getCompileClasspathElements()` without
-  `project.getBuild().getOutputDirectory()` (the classes of the project itself, which may hold a mappings file of an earlier build
-  and would map the module's own types to external classes), so a type that a dependency maps needs no `typeMappings` entry. With
-  `typeMappingsFromDependencies` off the generator reads none of them. The mappings file of the module is written to
+- Type mappings of dependencies: `MavenDependencies` resolves compile-scope artifacts and uses the generated resource root registered
+  by a producer in the same Maven reactor while that root has a mapping file. Maven only exposes an uncompiled reactor module's artifact
+  after it reaches `compile`, while this goal runs at `generate-sources`; the registered root makes generated mappings available before
+  then. Run `mvn clean` after removing a mapping because Maven's resources goal can leave a stale copy in `target/classes`. With
+  `typeMappingsFromDependencies` off the generator reads none of
+  them. The mappings file of the module is written to
   `<outputDirectory>/resources` (a file of the manifest), together with the version stamp `META-INF/micronaut-graphql-tools/codegen.properties` and that directory is added with `project.addResource`.
 - The fingerprint of a run also holds the path of each dependency on the class path and the bytes of its mappings file (none when the
   option is off), so a dependency whose mappings change regenerates and one whose other content changes does not.
@@ -105,14 +106,14 @@ Run from the repository root:
 
 ```
 ./gradlew :micronaut-graphql-tools-maven-plugin:check
-./gradlew :test-suite-build:buildToolsTest --tests '*MavenPluginSampleTest' --tests '*MavenPluginClientSampleTest' --tests '*MavenSchemaExportSampleTest'
+./gradlew :test-suite-build:buildToolsTest --tests '*MavenPluginSampleTest' --tests '*MavenPluginClientSampleTest' --tests '*MavenSchemaExportSampleTest' --tests '*MavenReactorMappingsSampleTest'
 ```
 
 The first command compiles with `--release 17`, so it also runs on JDK 17. `GenerateMojoSpec` binds a pom `<configuration>` to the mojo
 with the Maven plugin testing harness (so it reads the hand-written `plugin.xml`) and asserts the options, the defaults and the source
 root of each language; `ExportSchemaMojoSpec` checks skip behavior, toolchain selection, failure cleanup and descriptor metadata; the schema export sample checks default output binding; `IncrementalRunSpec` and `GeneratedSourcesSpec` cover the skip, the regeneration and the
 deletion of a stale file, and `SchemaFileSelectorSpec` of the code generator covers the file selection; `PluginDescriptorSpec` is the parity of the descriptor. `GenerateMojoSpec` also covers the dependency mappings (a jar of the compile class path, the option off, the project's own classes left out) and the
-resource root. The second command needs `mvn` and the network: it
+resource root, and `MavenReactorMappingsSampleTest` uses a multi-module Maven build to verify reactor mappings at `generate-sources`, hand-authored mappings, compilation and mapping removal after `clean`. The second command needs `mvn` and the network: it
 builds the samples `maven-plugin-java`, `maven-plugin-kotlin` and `maven-plugin-groovy` of `test-suite-build` with the published plugin;
 the Java sample compiles the enum, the records, the sealed interfaces and the name constants that the goal generated from a small schema of two files
 (`JavaMavenPluginSampleTest` asserts the generated sources and classes, and that a type that leaves the schema leaves no stale record); the Kotlin sample does the same with the data classes

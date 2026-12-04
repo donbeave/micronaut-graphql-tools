@@ -9,4 +9,11 @@
               <!-- files="DefaultBeanContext.java|BeanDefinitionWriter.java|DefaultHttpClient.java"/> -->
 
     <suppress checks="MissingJavadocType" files=".*doc-examples.*" />
+
+    <!-- Test sources only: fixture fields are public on purpose, so VisibilityModifier does not apply. -->
+    <suppress checks="VisibilityModifier" files=".*[\\/]src[\\/]test[\\/]java[\\/].*" />
+    <!-- Test sources only: stub and fixture classes are not designed for extension, so DesignForExtension does not apply. -->
+    <suppress checks="DesignForExtension" files=".*[\\/]src[\\/]test[\\/]java[\\/].*" />
+    <!-- Test sources only: fixtures declare their nested types among their members, so InnerTypeLast does not apply. -->
+    <suppress checks="InnerTypeLast" files=".*[\\/]src[\\/]test[\\/]java[\\/].*" />
 </suppressions>

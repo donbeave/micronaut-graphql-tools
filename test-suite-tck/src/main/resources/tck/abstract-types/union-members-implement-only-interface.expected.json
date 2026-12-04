@@ -1,0 +1,13 @@
+{
+  "data": {
+    "access": { "__typename": "AbstractTypesAccessError", "message": "login required", "accessCode": "DENIED" },
+    "server": { "__typename": "AbstractTypesServerError", "message": "boom", "serverCode": "INTERNAL" },
+    "errorType": {
+      "kind": "INTERFACE",
+      "possibleTypes": [
+        { "name": "AbstractTypesAccessError" },
+        { "name": "AbstractTypesServerError" }
+      ]
+    }
+  }
+}

@@ -27,6 +27,7 @@ public final class OtherSockets {
     private OtherSockets() {
     }
 
+    /** A WebSocket endpoint on a legacy path that negotiates the graphql-ws subprotocol. */
     @ServerWebSocket(value = "/legacy", subprotocols = "graphql-ws")
     public static class Legacy {
         @OnMessage
@@ -34,6 +35,7 @@ public final class OtherSockets {
         }
     }
 
+    /** A WebSocket endpoint on a plain path without a subprotocol. */
     @ServerWebSocket("/plain")
     public static class Plain {
         @OnMessage
@@ -41,6 +43,7 @@ public final class OtherSockets {
         }
     }
 
+    /** A WebSocket endpoint on a prefixed path that negotiates graphql-transport-ws. */
     @ServerWebSocket(value = "/api/subscriptions", subprotocols = "graphql-transport-ws")
     public static class Prefixed extends StubSocket {
         public Prefixed(io.micronaut.serde.ObjectMapper mapper) {

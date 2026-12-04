@@ -16,6 +16,7 @@
 package example.tck
 
 import io.micronaut.context.annotation.Requires
+import io.micronaut.core.annotation.Introspected
 import io.micronaut.graphql.tools.mapping.SchemaMappingDictionary
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
@@ -31,17 +32,81 @@ interface Media {
 interface Lookup
 
 @GraphQLType
-class Song(override val title: String, override val seconds: Int, val artist: String) : Media, Lookup {
+open class Song(override val title: String, override val seconds: Int, val artist: String) : Media, Lookup {
     val code: String get() = "song-$title"
 }
 
 @GraphQLType
-class Podcast(override val title: String, override val seconds: Int, val host: String) : Media, Lookup {
+open class Podcast(override val title: String, override val seconds: Int, open val host: String) : Media, Lookup {
     val code: Int get() = seconds
 }
 
+class AbstractTypesNamedSong(title: String, seconds: Int, artist: String) : Song(title, seconds, artist)
+
 @GraphQLType
 class Missing(val reason: String) : Lookup
+
+interface AbstractTypesAuthorError
+
+@Introspected
+enum class AbstractTypesServerErrorCode {
+    INTERNAL,
+}
+
+@Introspected
+enum class AbstractTypesAccessErrorCode {
+    DENIED,
+}
+
+@Introspected
+data class AbstractTypesServerError(
+    val message: String = "boom",
+    val code: AbstractTypesServerErrorCode = AbstractTypesServerErrorCode.INTERNAL,
+) : AbstractTypesAuthorError
+
+@Introspected
+data class AbstractTypesAccessError(
+    val message: String = "login required",
+    val code: AbstractTypesAccessErrorCode = AbstractTypesAccessErrorCode.DENIED,
+) : AbstractTypesAuthorError
+
+interface AbstractTypesShelfError
+
+interface AbstractTypesPlainAuthorError
+
+@Introspected
+data class AbstractTypesPlainServerError(
+    val code: AbstractTypesServerErrorCode = AbstractTypesServerErrorCode.INTERNAL,
+    val message: String = "boom",
+) : AbstractTypesShelfError, AbstractTypesPlainAuthorError
+
+@Introspected
+data class AbstractTypesPlainAccessError(
+    val code: AbstractTypesAccessErrorCode = AbstractTypesAccessErrorCode.DENIED,
+    val message: String = "login required",
+) : AbstractTypesPlainAuthorError
+
+@Introspected
+data class AbstractTypesPlainUnknownError(val message: String = "unknown") : AbstractTypesShelfError
+
+@Introspected
+data class AbstractTypesShelfPayload(val error: AbstractTypesShelfError)
+
+interface AbstractTypesWrapper {
+    val label: String
+}
+
+@GraphQLType
+interface AbstractTypesMarked : AbstractTypesWrapper
+
+@GraphQLType
+interface AbstractTypesStamped : AbstractTypesWrapper
+
+@Introspected
+@GraphQLType(AbstractTypesMarked::class)
+data class AbstractTypesMarkedAndStamped(
+    override val label: String = "exact",
+) : AbstractTypesMarked, AbstractTypesStamped
 
 // tag::mappings[]
 @Singleton
@@ -52,6 +117,13 @@ class AbstractTypesMappings : TckTypeMappings {
             .registerType("Song", Song::class.java)
             .registerType("Podcast", Podcast::class.java)
             .registerType("Missing", Missing::class.java)
+            .registerType("AbstractTypesServerError", AbstractTypesServerError::class.java)
+            .registerType("AbstractTypesAccessError", AbstractTypesAccessError::class.java)
+            .registerType("AbstractTypesPlainServerError", AbstractTypesPlainServerError::class.java)
+            .registerType("AbstractTypesPlainAccessError", AbstractTypesPlainAccessError::class.java)
+            .registerType("AbstractTypesShelfPayload", AbstractTypesShelfPayload::class.java)
+            .registerType("AbstractTypesMarked", AbstractTypesMarked::class.java)
+            .registerType("AbstractTypesStamped", AbstractTypesStamped::class.java)
     }
 }
 // end::mappings[]
@@ -71,4 +143,24 @@ class AbstractTypesQueries {
 
     fun find(title: String): Lookup =
         library.firstOrNull { it.title == title } as Lookup? ?: Missing("no media titled $title")
+
+    fun abstractTypesAuthorError(access: Boolean): AbstractTypesAuthorError =
+        if (access) AbstractTypesAccessError() else AbstractTypesServerError()
+
+    fun abstractTypesPlainAuthorError(access: Boolean): AbstractTypesPlainAuthorError =
+        if (access) AbstractTypesPlainAccessError() else AbstractTypesPlainServerError()
+
+    fun abstractTypesShelfPayload(unknown: Boolean): AbstractTypesShelfPayload =
+        AbstractTypesShelfPayload(if (unknown) AbstractTypesPlainUnknownError() else AbstractTypesPlainServerError())
+
+    fun abstractTypesChoice(): AbstractTypesWrapper = AbstractTypesMarkedAndStamped()
+
+    fun abstractTypesSubclassedLookup(kind: String): Lookup =
+        when (kind) {
+            "named" -> AbstractTypesNamedSong("Aria (live)", 245, "Ada")
+            "anonymous" -> object : Podcast("Weekly (proxy)", 1800, "Grace") {
+                override val host: String = "Grace (proxy)"
+            }
+            else -> Podcast("Weekly", 1800, "Grace")
+        }
 }

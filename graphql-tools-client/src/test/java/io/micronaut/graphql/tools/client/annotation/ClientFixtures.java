@@ -18,11 +18,13 @@ package io.micronaut.graphql.tools.client.annotation;
 import io.micronaut.http.client.HttpClientConfiguration;
 import io.micronaut.graphql.tools.client.internal.GraphQLOperationMetadata;
 
+/** Client interfaces, configuration and injection points that the annotation tests use. */
 public final class ClientFixtures {
 
     private ClientFixtures() {
     }
 
+    /** A client configuration class that the full client names with its configuration attribute. */
     public static class CustomConfiguration extends HttpClientConfiguration {
         @Override
         public ConnectionPoolConfiguration getConnectionPoolConfiguration() {
@@ -30,6 +32,7 @@ public final class ClientFixtures {
         }
     }
 
+    /** A client with an id and one inline operation. */
     @GraphQLClient("books")
     public interface ValueClient {
 
@@ -37,6 +40,7 @@ public final class ClientFixtures {
         String books();
     }
 
+    /** A client that sets every attribute of the client annotation. */
     @GraphQLClient(id = "authors", endpoint = "/api/graphql", webSocketEndpoint = "/api/ws", schema = "library",
             configuration = CustomConfiguration.class)
     public interface FullClient {
@@ -52,10 +56,12 @@ public final class ClientFixtures {
         String touch();
     }
 
+    /** A client with no annotation attributes. */
     @GraphQLClient
     public interface BareClient {
     }
 
+    /** A class that carries the client annotation on a field and on a parameter. */
     public static class InjectionPoints {
 
         @GraphQLClient("inline")

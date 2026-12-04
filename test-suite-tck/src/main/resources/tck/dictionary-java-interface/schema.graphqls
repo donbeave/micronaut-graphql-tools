@@ -1,0 +1,54 @@
+# The object and interface types of this scenario have distinct names so each Java mapping form can coexist.
+union DictionaryMappingSearchResult = DictionaryMappingBook | DictionaryMappingAuthor
+
+type DictionaryMappingBook {
+  title: String!
+}
+
+type DictionaryMappingAuthor {
+  name: String!
+}
+
+interface DictionaryMappingEntry {
+  title: String!
+}
+
+type DictionaryMappingPoem implements DictionaryMappingEntry {
+  title: String!
+}
+
+type DictionaryMappingLetter implements DictionaryMappingEntry {
+  title: String!
+}
+
+type DictionaryMappingBookFromImplementation {
+  title: String!
+}
+
+type DictionaryMappingBookFromInterface {
+  title: String!
+}
+
+type DictionaryMappingBothFields {
+  title: String!
+}
+
+union DictionaryMappingEssayResult = DictionaryMappingEssay | DictionaryMappingLongEssay
+
+type DictionaryMappingEssay {
+  title: String!
+}
+
+type DictionaryMappingLongEssay {
+  title: String!
+}
+
+extend type Query {
+  dictionaryMappingSearch(book: Boolean!): DictionaryMappingSearchResult
+  dictionaryMappingShelf: [DictionaryMappingEntry!]!
+  dictionaryMappingBookFromImplementation: DictionaryMappingBookFromImplementation
+  dictionaryMappingBookFromInterface: DictionaryMappingBookFromInterface
+  dictionaryMappingFirstBook: DictionaryMappingBothFields
+  dictionaryMappingLatestBook: DictionaryMappingBothFields
+  dictionaryMappingEssay(long: Boolean!): DictionaryMappingEssayResult
+}
