@@ -121,11 +121,12 @@ class PluginDescriptorSpec extends Specification {
         def source = Files.readString(SOURCES.resolve('java/io/micronaut/graphql/tools/maven/GenerateMojo.java'))
         def xml = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(
                 getClass().getResourceAsStream('/META-INF/maven/plugin.xml'))
-        def mojo = xml.getElementsByTagName('mojo').item(0)
+        def mojos = xml.getElementsByTagName('mojo')
+        def mojo = (0..<mojos.length).collect { mojos.item(it) }.find { child(it, 'goal').textContent == 'generate' }
 
         expect:
         !source.contains('requiresDependencyResolution')
-        xml.getElementsByTagName('requiresDependencyResolution').length == 0
+        child(mojo, 'requiresDependencyResolution') == null
         child(mojo, 'requirements').textContent.contains('org.apache.maven.project.ProjectDependenciesResolver')
     }
 

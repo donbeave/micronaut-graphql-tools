@@ -55,7 +55,12 @@ final class MavenDependencies {
     private MavenDependencies() {
     }
 
-    /** Registers the current generated mapping root after generation wrote its mapping file. */
+    /**
+     * Registers the current generated mapping root after generation wrote its mapping file.
+     *
+     * @param project the project that generated
+     * @param root    the generated resource root
+     */
     static void registerMappingOutput(MavenProject project, Path root) {
         Path mappingFile = root.resolve(MAPPING_RESOURCE);
         if (!Files.isRegularFile(mappingFile)) {
@@ -69,6 +74,12 @@ final class MavenDependencies {
     /**
      * Resolves compile class path files and substitutes registered resource roots for the matching main artifacts in the reactor.
      * Maven does not expose an uncompiled reactor module's output directory as an artifact before that module reaches {@code compile}.
+     *
+     * @param project  the project
+     * @param session  the Maven session
+     * @param resolver the dependency resolver
+     * @return the files of the compile class path
+     * @throws DependencyResolutionException when a dependency cannot be resolved
      */
     static List<Path> resolve(MavenProject project, MavenSession session, ProjectDependenciesResolver resolver)
             throws DependencyResolutionException {
