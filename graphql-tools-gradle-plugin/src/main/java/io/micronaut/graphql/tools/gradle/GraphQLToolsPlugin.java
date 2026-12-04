@@ -352,11 +352,11 @@ public class GraphQLToolsPlugin implements Plugin<Project> {
             // The attributes of compileClasspath include the JVM version, which comes from the Java toolchain: reading a value now would
             // finalize the toolchain while the build is still configuring, so each value is read when the configuration resolves.
             for (Attribute attribute : compile.getAttributes().keySet()) {
-                if (!Usage.USAGE_ATTRIBUTE.equals(attribute) && !LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE.equals(attribute)) {
+                if (!LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE.equals(attribute)) {
                     c.getAttributes().attributeProvider(attribute, project.provider(() -> compile.getAttributes().getAttribute(attribute)));
                 }
             }
-            // Keep the compile classpath's API usage; runtime usage also resolves runtime-only transitive dependencies.
+            // The usage of compileClasspath stays, so runtime-only transitive dependencies are not resolved; only the jar request is set.
             c.getAttributes().attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
                     project.getObjects().named(LibraryElements.class, LibraryElements.JAR));
         });

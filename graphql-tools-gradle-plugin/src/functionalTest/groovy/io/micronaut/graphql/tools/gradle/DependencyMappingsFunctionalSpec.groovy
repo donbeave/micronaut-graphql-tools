@@ -142,27 +142,36 @@ class DependencyMappingsFunctionalSpec extends PluginFunctionalSpec {
                 runtimeOnly(files("libs/runtime-types.jar"))
             }
         '''.stripIndent())
-        jar('lib/libs/compile-types.jar', 'Pet=org.compile.Pet\n')
-        jar('lib/libs/runtime-types.jar', 'Toy=org.runtime.Toy\n')
+        jar('lib/libs/compile-types.jar', 'Money=org.compile.Money\n')
+        jar('lib/libs/runtime-types.jar', 'Coin=org.runtime.Coin\n')
         schema('''
             type Query {
-              pet: Pet
-              toy: Toy
+              money: Money
+              coin: Coin
             }
-            type Toy {
-              id: ID!
-            }
+            scalar Money
+            scalar Coin
         '''.stripIndent())
-        write('build.gradle.kts', kotlinBuild() + '\ndependencies { implementation(project(":lib")) }\n')
+        write('src/main/graphql/operations/prices.graphql', 'query Prices { money coin }\n')
+        write('build.gradle.kts', kotlinBuild('codegen { mode = Mode.CLIENT; packageName = "example"; client { unmappedScalars = UnmappedScalars.OBJECT; operations { dirs.from("src/main/graphql/operations") } } }')
+                + '\ndependencies { implementation(project(":lib")) }\n')
 
         when:
         def result = build(gradle, 'generateGraphQL')
 
         then:
         result.task(':generateGraphQL').outcome == TaskOutcome.SUCCESS
-        exists('build/generated/sources/graphqlTools/main/example/model/Toy.java')
+        generatedText().contains('org.compile.Money')
+        !generatedText().contains('org.runtime.Coin')
 
         where:
         gradle << GRADLE_VERSIONS
+    }
+
+    private String generatedText() {
+        def root = project.resolve('build/generated/sources/graphqlTools')
+        Files.walk(root).withCloseable { paths ->
+            paths.filter { it.toString().endsWith('.java') }.collect { Files.readString(it) }.join('\n')
+        }
     }
 }
