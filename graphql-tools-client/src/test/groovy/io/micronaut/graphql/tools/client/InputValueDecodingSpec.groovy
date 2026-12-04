@@ -33,8 +33,8 @@ class InputValueDecodingSpec extends Specification {
     @Shared @AutoCleanup ApplicationContext context = ApplicationContext.run()
     @Shared ObjectMapper mapper = context.getBean(ObjectMapper)
 
-    private Models.Patch patch(String json) {
-        mapper.readValue(json, Models.Patch)
+    private Models.Readable patch(String json) {
+        mapper.readValue(json, Models.Readable)
     }
 
     @Unroll
@@ -96,8 +96,8 @@ class InputValueDecodingSpec extends Specification {
 
     def "what is written is read back to the same states"() {
         given:
-        def original = new Models.Patch(InputValue.omitted(), InputValue.nullValue(), InputValue.of(['a']),
-                InputValue.of(new Models.Patch(InputValue.of('n'), InputValue.omitted(), InputValue.omitted(), InputValue.omitted(), InputValue.omitted())),
+        def original = new Models.Readable(InputValue.omitted(), InputValue.nullValue(), InputValue.of(['a']),
+                InputValue.of(new Models.Readable(InputValue.of('n'), InputValue.omitted(), InputValue.omitted(), InputValue.omitted(), InputValue.omitted())),
                 InputValue.omitted())
 
         expect:
