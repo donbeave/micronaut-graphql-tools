@@ -24,11 +24,6 @@ import io.micronaut.graphql.tools.annotation.GraphQLArgument
 import io.micronaut.graphql.tools.annotation.GraphQLIgnore
 import io.micronaut.graphql.tools.annotation.GraphQLInput
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
-import io.micronaut.graphql.tools.annotation.GraphQLType
-import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
-import io.micronaut.graphql.tools.input.ArgumentValue
-import jakarta.inject.Singleton
-import java.util.Optional
 import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -39,6 +34,11 @@ import java.lang.Long as BoxedLong
 import java.lang.Short as BoxedShort
 import java.util.LinkedList
 import java.util.Queue
+import io.micronaut.graphql.tools.annotation.GraphQLType
+import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
+import io.micronaut.graphql.tools.input.ArgumentValue
+import jakarta.inject.Singleton
+import java.util.Optional
 import java.util.concurrent.atomic.AtomicInteger
 
 // The fixtures of the TCK scenario `arguments`.
@@ -231,10 +231,6 @@ data class Crate(
 // end::nested-constructor-input[]
 
 @GraphQLInput
-data class PlainInput(val name: String, val count: Int, val limit: Int?)
-
-@GraphQLInput
-data class NestedPartsInput(val first: Part, val parts: List<Part>, val memo: ArgumentValue<String>)
 class CollectionsInput {
     lateinit var testList: List<String>
     lateinit var testSet: Set<String>
@@ -312,6 +308,12 @@ data class StandardScalarInput(
     val boxedFloat: BoxedFloat,
     val id: String,
 )
+
+@GraphQLInput
+data class PlainInput(val name: String, val count: Int, val limit: Int?)
+
+@GraphQLInput
+data class NestedPartsInput(val first: Part, val parts: List<Part>, val memo: ArgumentValue<String>)
 
 @Singleton
 @GraphQLRootResolver
@@ -436,6 +438,23 @@ class ArgumentsQueries : RenamedArguments {
     fun shape(shape: Shape): String =
         "name=${shape.name} color=${shape.color} points=${shape.points.joinToString(";") { "${it.x},${it.y}" }} note=${shape.note}"
 
+    fun nullableArguments(
+        input: NullableResolverInput?,
+        inputs: List<NullableResolverInput?>?,
+        text: String?,
+        texts: List<String?>?,
+    ): String? {
+        if (input == null && inputs == null && text == null && texts == null) return null
+        val inputValue = input?.let { "${it.firstName} ${it.lastName}" }
+        val inputListValue = inputs?.map { value -> value?.let { "${it.firstName} ${it.lastName}" } }
+        return "input=$inputValue inputs=$inputListValue text=$text texts=$texts"
+    }
+
+    fun requiredScalarInput(input: StandardScalarInput): String =
+        "string=${input.stringValue} primitiveBoolean=${input.primitiveBoolean} boxedBoolean=${input.boxedBoolean} " +
+            "primitiveInt=${input.primitiveInt} boxedInt=${input.boxedInt} primitiveFloat=${input.primitiveFloat} " +
+            "boxedFloat=${input.boxedFloat} id=${input.id}"
+
     fun selections(selections: List<PriceSelection>): String = selections.joinToString(" ") { describe(it) }
 
     fun matrix(rows: List<List<PriceSelection>>): String = rows.joinToString(" ") { row ->
@@ -468,7 +487,7 @@ class ArgumentsQueries : RenamedArguments {
 
     fun writeOnlyNested(input: WriteOnlyProfileInput): String = input.addressState()
 
-    fun collections(tags: MutableList<String>, unique: Set<String>): String {
+    fun mutableCollections(tags: MutableList<String>, unique: Set<String>): String {
         tags.add("added")
         return "${tags.javaClass.simpleName} $tags ${unique.javaClass.simpleName} $unique"
     }
@@ -563,22 +582,6 @@ private fun describeArgumentValueValue(value: Any?): String = when (value) {
     is PresenceProfile -> "{${value.describe()}}"
     is WriteOnlyAddressInput -> "{${value.cityState()} zip=${value.zip}}"
     else -> value.toString()
-    fun nullableArguments(
-        input: NullableResolverInput?,
-        inputs: List<NullableResolverInput?>?,
-        text: String?,
-        texts: List<String?>?,
-    ): String? {
-        if (input == null && inputs == null && text == null && texts == null) return null
-        val inputValue = input?.let { "${it.firstName} ${it.lastName}" }
-        val inputListValue = inputs?.map { value -> value?.let { "${it.firstName} ${it.lastName}" } }
-        return "input=$inputValue inputs=$inputListValue text=$text texts=$texts"
-    }
-
-    fun requiredScalarInput(input: StandardScalarInput): String =
-        "string=${input.stringValue} primitiveBoolean=${input.primitiveBoolean} boxedBoolean=${input.boxedBoolean} " +
-            "primitiveInt=${input.primitiveInt} boxedInt=${input.boxedInt} primitiveFloat=${input.primitiveFloat} " +
-            "boxedFloat=${input.boxedFloat} id=${input.id}"
 }
 
 @Singleton

@@ -1,5 +1,5 @@
 {
   "data": {
-    "collections": "ArrayList [b, a, b, added] LinkedHashSet [b, a]"
+    "mutableCollections": "ArrayList [b, a, b, added] LinkedHashSet [b, a]"
   }
 }

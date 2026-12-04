@@ -47,6 +47,79 @@ input Crate {
   memo: String
 }
 
+input CollectionsInput {
+  testList: [String]
+  testSet: [String]
+  testQueue: [String]
+  testIterable: [String]
+}
+
+input NullableResolverInput {
+  firstName: String
+  lastName: String
+}
+
+input StandardScalarInput {
+  stringValue: String!
+  primitiveBoolean: Boolean!
+  boxedBoolean: Boolean!
+  primitiveInt: Int!
+  boxedInt: Int!
+  primitiveFloat: Float!
+  boxedFloat: Float!
+  id: ID!
+}
+
+input StandardListsNullableInput {
+  testString: [String]
+  testBoolean: [Boolean]
+  testInt: [Int]
+  testFloat: [Float]
+  testId: [ID]
+}
+
+input StandardListsNonNullElementsInput {
+  testString: [String!]
+  testBoolean: [Boolean!]
+  testInt: [Int!]
+  testFloat: [Float!]
+  testId: [ID!]
+}
+
+input StandardListsNonNullListInput {
+  testString: [String]!
+  testBoolean: [Boolean]!
+  testInt: [Int]!
+  testFloat: [Float]!
+  testId: [ID]!
+}
+
+input StandardListsNonNullListAndElementsInput {
+  testString: [String!]!
+  testBoolean: [Boolean!]!
+  testInt: [Int!]!
+  testFloat: [Float!]!
+  testId: [ID!]!
+}
+
+input ExtendedScalarsNullableInput {
+  testLong1: Long
+  testLong2: Long
+  testShort1: Short
+  testShort2: Short
+  testBigDecimal: BigDecimal
+  testBigInteger: BigInteger
+}
+
+input ExtendedScalarsNonNullInput {
+  testLong1: Long!
+  testLong2: Long!
+  testShort1: Short!
+  testShort2: Short!
+  testBigDecimal: BigDecimal!
+  testBigInteger: BigInteger!
+}
+
 input PlainInput {
   name: String!
   count: Int!
@@ -166,77 +239,6 @@ input ReverseEdge {
 type Shop {
   name: String!
   prices(first: [PriceSelection!]!, second: [PriceSelection!]!): String!
-input CollectionsInput {
-  testList: [String]
-  testSet: [String]
-  testQueue: [String]
-  testIterable: [String]
-}
-
-input NullableResolverInput {
-  firstName: String
-  lastName: String
-}
-
-input StandardScalarInput {
-  stringValue: String!
-  primitiveBoolean: Boolean!
-  boxedBoolean: Boolean!
-  primitiveInt: Int!
-  boxedInt: Int!
-  primitiveFloat: Float!
-  boxedFloat: Float!
-  id: ID!
-}
-
-input StandardListsNullableInput {
-  testString: [String]
-  testBoolean: [Boolean]
-  testInt: [Int]
-  testFloat: [Float]
-  testId: [ID]
-}
-
-input StandardListsNonNullElementsInput {
-  testString: [String!]
-  testBoolean: [Boolean!]
-  testInt: [Int!]
-  testFloat: [Float!]
-  testId: [ID!]
-}
-
-input StandardListsNonNullListInput {
-  testString: [String]!
-  testBoolean: [Boolean]!
-  testInt: [Int]!
-  testFloat: [Float]!
-  testId: [ID]!
-}
-
-input StandardListsNonNullListAndElementsInput {
-  testString: [String!]!
-  testBoolean: [Boolean!]!
-  testInt: [Int!]!
-  testFloat: [Float!]!
-  testId: [ID!]!
-}
-
-input ExtendedScalarsNullableInput {
-  testLong1: Long
-  testLong2: Long
-  testShort1: Short
-  testShort2: Short
-  testBigDecimal: BigDecimal
-  testBigInteger: BigInteger
-}
-
-input ExtendedScalarsNonNullInput {
-  testLong1: Long!
-  testLong2: Long!
-  testShort1: Short!
-  testShort2: Short!
-  testBigDecimal: BigDecimal!
-  testBigInteger: BigInteger!
 }
 
 extend type Query {
@@ -292,7 +294,7 @@ extend type Query {
   profile(profile: PresenceProfile, color: Color, limit: Int = 10): String!
   writeOnly(input: WriteOnlyProfileInput!): String!
   writeOnlyNested(input: WriteOnlyProfileInput!): String!
-  collections(tags: [String!]!, unique: [String!]!): String!
+  mutableCollections(tags: [String!]!, unique: [String!]!): String!
   weigh(item: WeightInput!, extra: Float, exact: Float!): String!
   mixedConstructor(input: MixedInput!): String!
   tree(root: TreeInput!): String!

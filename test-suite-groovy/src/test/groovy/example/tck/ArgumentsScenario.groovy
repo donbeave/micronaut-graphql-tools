@@ -27,11 +27,11 @@ import io.micronaut.graphql.tools.annotation.GraphQLArgument
 import io.micronaut.graphql.tools.annotation.GraphQLIgnore
 import io.micronaut.graphql.tools.annotation.GraphQLInput
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
+import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
 import io.micronaut.graphql.tools.input.ArgumentValue
 import jakarta.inject.Singleton
-import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate
 
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -375,16 +375,6 @@ class Crate {
 
 @CompileStatic
 @GraphQLInput
-class PlainInput {
-    final String name
-    final int count
-    final Integer limit
-
-    PlainInput(String name, int count, Integer limit) {
-        this.name = name
-        this.count = count
-        this.limit = limit
-    }
 class CollectionsInput {
     List<String> testList
     Set<String> testSet
@@ -394,16 +384,6 @@ class CollectionsInput {
 
 @CompileStatic
 @GraphQLInput
-class NestedPartsInput {
-    final Part first
-    final List<Part> parts
-    final ArgumentValue<String> memo
-
-    NestedPartsInput(Part first, List<Part> parts, ArgumentValue<String> memo) {
-        this.first = first
-        this.parts = parts
-        this.memo = memo
-    }
 class StandardListsNullableInput {
     List<String> testString
     List<Boolean> testBoolean
@@ -462,6 +442,34 @@ class ExtendedScalarsNonNullInput {
     Short testShort2
     BigDecimal testBigDecimal
     BigInteger testBigInteger
+}
+
+@CompileStatic
+@GraphQLInput
+class PlainInput {
+    final String name
+    final int count
+    final Integer limit
+
+    PlainInput(String name, int count, Integer limit) {
+        this.name = name
+        this.count = count
+        this.limit = limit
+    }
+}
+
+@CompileStatic
+@GraphQLInput
+class NestedPartsInput {
+    final Part first
+    final List<Part> parts
+    final ArgumentValue<String> memo
+
+    NestedPartsInput(Part first, List<Part> parts, ArgumentValue<String> memo) {
+        this.first = first
+        this.parts = parts
+        this.memo = memo
+    }
 }
 
 @CompileStatic
@@ -653,7 +661,7 @@ class ArgumentsQueries implements RenamedArguments {
         return input.addressState()
     }
 
-    String collections(List<String> tags, Set<String> unique) {
+    String mutableCollections(List<String> tags, Set<String> unique) {
         tags.add('added')
         return "${tags.getClass().simpleName} $tags ${unique.getClass().simpleName} $unique".toString()
     }
@@ -721,6 +729,25 @@ class ArgumentsQueries implements RenamedArguments {
         return node.children == null || node.children.isEmpty() ? node.value.toString() :
                 "${node.value}(${node.children.collect { showTree(it) }.join(',')})".toString()
     }
+
+    String nullableArguments(@Nullable NullableResolverInput input,
+                             @Nullable List<@Nullable NullableResolverInput> inputs,
+                             @Nullable String text, @Nullable List<@Nullable String> texts) {
+        if (input == null && inputs == null && text == null && texts == null) {
+            return null
+        }
+        String describedInput = input == null ? null : "$input.firstName $input.lastName".toString()
+        List<String> describedInputs = inputs == null ? null : inputs.collect {
+            it == null ? null : "$it.firstName $it.lastName".toString()
+        }
+        return "input=$describedInput inputs=$describedInputs text=$text texts=$texts".toString()
+    }
+
+    String requiredScalarInput(StandardScalarInput input) {
+        return "string=$input.stringValue primitiveBoolean=$input.primitiveBoolean boxedBoolean=$input.boxedBoolean " +
+                "primitiveInt=$input.primitiveInt boxedInt=$input.boxedInt primitiveFloat=$input.primitiveFloat " +
+                "boxedFloat=$input.boxedFloat id=$input.id".toString()
+    }
 }
 
 @CompileStatic
@@ -751,23 +778,6 @@ class ScaledPointConverter implements TypeConverter<Map, ScaledPoint> {
         Number x = (Number) values.get('x')
         Number y = (Number) values.get('y')
         return Optional.of(new ScaledPoint(x.doubleValue() * 10, y.doubleValue() * 10))
-    String nullableArguments(@Nullable NullableResolverInput input,
-                             @Nullable List<@Nullable NullableResolverInput> inputs,
-                             @Nullable String text, @Nullable List<@Nullable String> texts) {
-        if (input == null && inputs == null && text == null && texts == null) {
-            return null
-        }
-        String describedInput = input == null ? null : "$input.firstName $input.lastName".toString()
-        List<String> describedInputs = inputs == null ? null : inputs.collect {
-            it == null ? null : "$it.firstName $it.lastName".toString()
-        }
-        return "input=$describedInput inputs=$describedInputs text=$text texts=$texts".toString()
-    }
-
-    String requiredScalarInput(StandardScalarInput input) {
-        return "string=$input.stringValue primitiveBoolean=$input.primitiveBoolean boxedBoolean=$input.boxedBoolean " +
-                "primitiveInt=$input.primitiveInt boxedInt=$input.boxedInt primitiveFloat=$input.primitiveFloat " +
-                "boxedFloat=$input.boxedFloat id=$input.id".toString()
     }
 }
 
