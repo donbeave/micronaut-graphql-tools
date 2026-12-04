@@ -20,12 +20,15 @@ import io.micronaut.context.BeanProvider
 import io.micronaut.context.annotation.Prototype
 import io.micronaut.context.annotation.Requires
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
+import io.micronaut.graphql.tools.annotation.GraphQLType
+import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
 import io.micronaut.runtime.http.scope.RequestScope
 import jakarta.inject.Singleton
 
 import java.util.concurrent.atomic.AtomicInteger
 
-// The fixtures of the TCK scenario `bean-scopes`: a resolver is a singleton, and the beans it uses keep their own scope.
+// The fixtures of the TCK scenario `bean-scopes`: singleton and prototype resolvers, and beans whose scope is independent
+// of the resolver that uses them.
 
 @CompileStatic
 @Singleton
@@ -35,6 +38,22 @@ class IdSequence {
 
     int next() {
         return next.incrementAndGet()
+    }
+}
+
+@CompileStatic
+@Singleton
+@Requires(property = 'tck.scenario', value = 'bean-scopes')
+class ResolverIds {
+    private final AtomicInteger prototypeResolvers = new AtomicInteger()
+    private final AtomicInteger modelResolvers = new AtomicInteger()
+
+    int nextPrototypeResolver() {
+        return prototypeResolvers.incrementAndGet()
+    }
+
+    int nextModelResolver() {
+        return modelResolvers.incrementAndGet()
     }
 }
 
@@ -93,5 +112,61 @@ class BeanScopesQueries {
 
     int freshPrototypeId() {
         return tickets.get().id
+    }
+
+    ScopeBook scopeBook() {
+        return new ScopeBook()
+    }
+}
+
+@CompileStatic
+@Prototype
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'bean-scopes')
+class PrototypeResolver {
+    private final int id
+
+    PrototypeResolver(ResolverIds ids) {
+        this.id = ids.nextPrototypeResolver()
+    }
+
+    int prototypeResolverId() {
+        return id
+    }
+}
+
+@CompileStatic
+@RequestScope
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'bean-scopes')
+class RequestResolver {
+    private int calls
+
+    int requestResolverId() {
+        return ++calls
+    }
+}
+
+@CompileStatic
+@GraphQLType
+class ScopeBook {
+    int getId() {
+        return 1
+    }
+}
+
+@CompileStatic
+@Prototype
+@GraphQLTypeResolver(ScopeBook)
+@Requires(property = 'tck.scenario', value = 'bean-scopes')
+class ScopeBookResolver {
+    private final int id
+
+    ScopeBookResolver(ResolverIds ids) {
+        this.id = ids.nextModelResolver()
+    }
+
+    int edition(ScopeBook book) {
+        return id
     }
 }

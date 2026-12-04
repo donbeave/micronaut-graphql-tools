@@ -10,5 +10,7 @@ extend type Query {
   stockMissingLater(id: Int!): String
   stockBoomLater: String
   stockRejected: String
+  stockEmptyPath: String
+  stockCustomPath: String
   stockSoldOut: String
 }

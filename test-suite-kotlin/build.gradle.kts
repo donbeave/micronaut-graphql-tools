@@ -27,6 +27,8 @@ dependencies {
     kspTest(mn.micronaut.inject.kotlin)
     // the compile-time checks (#291): the processor registers the visitor, which KSP loads next to Micronaut's processor
     ksp(projects.micronautGraphqlToolsProcessor)
+    // TCK fixtures use inherited resolver and marker contracts; their schemas are selected at runtime, so compile checks are off.
+    kspTest(projects.micronautGraphqlToolsProcessor)
     runtimeOnly(mnLogging.logback.classic)
     testImplementation(mn.micronaut.http.client)
     // The graphql-binding management endpoint (#515) is served only with Micronaut Management on the classpath. Test scope: the application itself does not depend on it.
@@ -113,11 +115,11 @@ tasks.named<io.micronaut.gradle.docker.NativeImageDockerfile>("dockerfileNative"
 // so that a schema edit reruns them. `module.dir` is the project directory: a compilation that forgot the options in the same JVM
 // fails instead of reading these.
 val graphqlSchemaDirs = files("src/main/resources")
-// The checks cover `main` only: the test fixtures (for example the precedence classes) have no schema file in the schema directories.
-// KSP gives `kspTest` the processors of `ksp` (releases before 2.3), so the processor is excluded from it.
-configurations.matching { it.name == "kspTest" }.configureEach {
-    val processor = project(projects.micronautGraphqlToolsProcessor.path)
-    exclude(group = processor.group.toString(), module = processor.name)
+// Test fixtures span TCK schemas selected at runtime, so the visitor records inherited contracts without checking them against
+// the single application schema used by main.
+tasks.matching { it.name == "kspTestKotlin" }.configureEach {
+    (this as com.google.devtools.ksp.gradle.KspAATask).commandLineArgumentProviders.add(
+        CommandLineArgumentProvider { listOf("micronaut.graphql.tools.processor.checks=false") })
 }
 // The directory of the KSP output of the test source set, which IntrospectionEntriesTest checks (#566).
 tasks.withType<Test>().configureEach {

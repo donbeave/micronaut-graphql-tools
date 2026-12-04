@@ -88,6 +88,12 @@ tasks.named<io.micronaut.gradle.docker.NativeImageDockerfile>("dockerfileNative"
 // project directory: a compilation that forgot the options in the same JVM fails instead of reading these.
 dependencies {
     annotationProcessor(projects.micronautGraphqlToolsProcessor)
+    // TCK fixtures use inherited resolver and marker contracts; their schemas are selected at runtime, so compile checks are off.
+    testAnnotationProcessor(projects.micronautGraphqlToolsProcessor)
+}
+
+tasks.named<JavaCompile>("compileTestJava") {
+    options.compilerArgs.add("-Amicronaut.graphql.tools.processor.checks=false")
 }
 
 abstract class GraphQLSchemaDirs : CommandLineArgumentProvider {

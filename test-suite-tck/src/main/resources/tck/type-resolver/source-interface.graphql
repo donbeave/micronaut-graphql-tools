@@ -1,0 +1,6 @@
+{
+  resolverSubject {
+    username
+    avatar
+  }
+}

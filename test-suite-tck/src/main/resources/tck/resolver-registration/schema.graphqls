@@ -1,0 +1,62 @@
+# Extends the Query (and Mutation) of the example schema that every suite serves; the types below must not clash with its names.
+type ResolverContractNovel {
+  title: String!
+  bookExtra: String!
+  author: ResolverContractWriter!
+}
+
+type ResolverContractWriter {
+  name: String!
+  authorExtra: String!
+}
+
+type ResolverInheritedBook {
+  title: String!
+  inheritedLabel: String!
+}
+
+type ResolverReplacementBook {
+  title: String!
+  summary: String!
+}
+
+type ResolverMarkerBook {
+  title: String!
+  summary: String!
+}
+
+type ResolverCoordinateBook {
+  title: String!
+  summary: String!
+}
+
+type ResolverCoordinateNovel {
+  title: String!
+  summary: String!
+}
+
+type ResolverCallCountsSnapshot {
+  rootCalls: Int!
+  typeCalls: Int!
+}
+
+extend type Query {
+  contractNovel: ResolverContractNovel!
+  abstractGreeting: String!
+  inheritedGreeting: String!
+  overriddenGreeting: String!
+  replacedGreeting: String!
+  hello: String!
+  goodbye: String!
+  inheritedBook: ResolverInheritedBook!
+  replacedBook: ResolverReplacementBook!
+  markerBook: ResolverMarkerBook!
+  coordinateBook: ResolverCoordinateBook!
+  coordinateNovel: ResolverCoordinateNovel!
+  resolverCallCounts: ResolverCallCountsSnapshot!
+  stock: String!
+}
+
+extend type Mutation {
+  stock: String!
+}

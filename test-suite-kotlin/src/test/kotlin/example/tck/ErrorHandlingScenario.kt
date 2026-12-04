@@ -17,6 +17,7 @@ package example.tck
 
 import graphql.GraphQLError
 import graphql.GraphqlErrorException
+import graphql.language.SourceLocation
 import io.micronaut.context.annotation.Requires
 import io.micronaut.core.annotation.Order
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
@@ -36,6 +37,13 @@ import reactor.core.publisher.Mono
 open class OutOfStockException(val id: Int) : RuntimeException("no stock for item $id")
 
 class SoldOutException : OutOfStockException(0)
+
+@Singleton
+@Order(-5)
+@Requires(property = "tck.scenario", pattern = "error-(handling|details)")
+class DecliningMapper : GraphQLExceptionMapper<RuntimeException> {
+    override fun map(exception: RuntimeException, context: GraphQLExceptionContext): GraphQLError? = null
+}
 
 @Requires(property = "tck.scenario", pattern = "error-(handling|details)")
 // tag::mapper[]
@@ -91,6 +99,10 @@ class ErrorHandlingQueries {
     fun stockBoomLater(): CompletionStage<String?> = CompletableFuture.failedFuture(IllegalStateException("secret later detail"))
 
     fun stockRejected(): String? = throw GraphqlErrorException.newErrorException().message("Not allowed").extensions(mapOf("reason" to "policy")).build()
+
+    fun stockEmptyPath(): String? = throw GraphqlErrorException.newErrorException().message("Empty").path(emptyList()).build()
+
+    fun stockCustomPath(): String? = throw GraphqlErrorException.newErrorException().message("Custom").path(listOf("custom", 0)).sourceLocation(SourceLocation(7, 8)).build()
 
     fun stockSoldOut(): String? = throw SoldOutException()
 }

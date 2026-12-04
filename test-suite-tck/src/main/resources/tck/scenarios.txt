@@ -24,6 +24,9 @@ error-details
 field-decorator
 type-class-derivation
 type-extensions
+type-resolver
+type-resolver-required
+resolver-registration
 resolver-parameters
 constraint-violations
 constraint-violation-mapper
@@ -32,6 +35,8 @@ model-shapes
 contributor-loader
 disconnect
 customizer
+directives
+runtime-wiring
 http-access
 security
 unreturned-interface-resolver

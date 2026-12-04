@@ -18,6 +18,7 @@ package example.tck;
 import graphql.GraphQLError;
 import graphql.GraphqlErrorBuilder;
 import graphql.GraphqlErrorException;
+import graphql.language.SourceLocation;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.core.annotation.Order;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
@@ -61,6 +62,16 @@ public final class ErrorHandlingScenario {
     public static class SoldOutException extends OutOfStockException {
         public SoldOutException() {
             super(0);
+        }
+    }
+
+    @Singleton
+    @Order(-5)
+    @Requires(property = "tck.scenario", pattern = "error-(handling|details)")
+    public static class DecliningMapper implements GraphQLExceptionMapper<RuntimeException> {
+        @Override
+        public GraphQLError map(RuntimeException exception, GraphQLExceptionContext context) {
+            return null;
         }
     }
 
@@ -146,6 +157,15 @@ public final class ErrorHandlingScenario {
 
         public String stockRejected() {
             throw GraphqlErrorException.newErrorException().message("Not allowed").extensions(Map.of("reason", "policy")).build();
+        }
+
+        public String stockEmptyPath() {
+            throw GraphqlErrorException.newErrorException().message("Empty").path(List.of()).build();
+        }
+
+        public String stockCustomPath() {
+            throw GraphqlErrorException.newErrorException().message("Custom").path(List.of("custom", 0))
+                    .sourceLocation(new SourceLocation(7, 8)).build();
         }
 
         public String stockSoldOut() {
