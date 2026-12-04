@@ -229,11 +229,14 @@ reference (`TypeRef`) keeps its nullability exactly; primitive or boxed is a rul
 type, or a `ListOf`. An interface that implements an interface keeps it in `implemented`. A sealed interface lists its `members`
 (the object types and interfaces that implement it, or the members of a union) and is open when it has no member, when a member is
 mapped to an external class, when a union has a member that `interfaceTypes` selects, or when `sealedAbstractTypes` is `NEVER`. A model lists the unions it belongs to in `memberOf`.
-A field that implements an interface field follows two rules, so that the generated types compile: a list whose element type the
+A field that implements an interface field follows these rules, so that the generated types compile: a list whose element type the
 implementation narrows (`[Node!]!` in the interface, `[Folder!]!` in the object) keeps the element type of the interface in the IR,
 because Java generics are invariant and the generator writes no wildcards, and the diagnostic `narrowed-list-field` says so; a non-null
 `Int`, `Float` or `Boolean` that implements a nullable one has `boxed` set, because a primitive return cannot override a boxed one. A single
-narrowed value (`Node` in the interface, `Folder` in the object) is left alone, because a Java accessor may return a subtype. The root types are not models: each field of
+narrowed value (`Node` in the interface, `Folder` in the object) is left alone, because a Java accessor may return a subtype. An implementing
+field with arguments cannot provide the no-argument accessor generated for an interface field without arguments, so generation reports
+`interface-field-conflict`. A `typeMappings.Type.field` entry that makes the implementing field incompatible with the interface field's Java
+type reports the same error and names the mapping option. The root types are not models: each field of
 `Query`, `Mutation` and `Subscription` is a `ResolverContract` named by `contractNameTemplate` in `resolverPackage`, extending
 `QueryResolver`, `MutationResolver` or `SubscriptionResolver`. With `kotlinSuspend` a query or mutation method has the wrapper `SUSPEND`;
 a subscription method is wrapped in `subscriptionReturnType`. `rootContracts` `PER_TYPE` groups the fields of a root type into one contract named by the type and `Contract`, and `NONE` generates none; the fields of the root types are still validated. An `extend schema` block without a `schema` block adds its operations to the implicit roots (`Query`, `Mutation`, `Subscription`) that the files define. Every list is in schema order.
@@ -318,7 +321,7 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `mapped-member` | warning | A union has a member, or an interface an implementing type, that `typeMappings` maps to an external class; the union or interface is not sealed (reported with `sealedAbstractTypes` `AUTO` only) |
 | `selected-member` | warning | A union has a member that `interfaceTypes` generates as an interface; an interface cannot implement the union, so the union is not sealed |
 | `narrowed-list-field` | warning | A field implements an interface field of a list type with a narrower element type; the generated type keeps the element type of the interface, because Java generics are invariant |
-| `interface-field-conflict` | error | Two interfaces that a type implements declare one field with a different list element type, or one as a primitive-capable non-null scalar and the other as a nullable scalar, so no single Java type implements both |
+| `interface-field-conflict` | error | An implementing field has arguments while an interface field generates a no-argument accessor, a field mapping conflicts with the interface field's Java type, or implemented interfaces require incompatible Java field types |
 | `dependency-type-mappings` | warning | The mappings of a dependency conflict with another's, are unreadable or are not class names |
 | `unused-type-mapping` | warning | A `typeMappings` entry names no type or field of the schema |
 | `invalid-operation-package` | error | Client mode with `operationPackages` `SOURCE`: the directory of an operation document has a segment that is not a Java package name, such as a keyword or a name with a hyphen; the message names the document and the segment |

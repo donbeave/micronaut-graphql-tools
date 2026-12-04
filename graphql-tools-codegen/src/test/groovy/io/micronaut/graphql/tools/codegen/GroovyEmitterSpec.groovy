@@ -299,6 +299,19 @@ type Query { item: Item }
         new GroovyInMemoryCompiler().assertCompiles(generate(schema, base().modelStyle(ModelStyle.BEAN).build()))
     }
 
+    def "a String property covariantly implements an interface property mapped to CharSequence"() {
+        given:
+        def schema = '''
+type Query { item: Item }
+interface Node { value: String }
+type Item implements Node { value: String! }
+'''
+        def files = generate(schema, base().typeMappings(['Node.value': 'java.lang.CharSequence']).build())
+
+        expect:
+        new GroovyInMemoryCompiler().assertCompiles(files)
+    }
+
     def "with the JSpecify annotation the model package is null-marked, in a package-info.groovy that compiles"() {
         given:
         def files = generate(SCHEMA, base().nullableAnnotation('org.jspecify.annotations.Nullable').build())
