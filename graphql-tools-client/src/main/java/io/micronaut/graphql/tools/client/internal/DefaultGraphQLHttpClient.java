@@ -165,7 +165,7 @@ public class DefaultGraphQLHttpClient implements GraphQLHttpClient {
         return Collections.unmodifiableMap(copy);
     }
 
-    CookieJar.Limits cookieLimits() {
+    final CookieJar.Limits cookieLimits() {
         return cookieLimits;
     }
 
@@ -293,7 +293,7 @@ public class DefaultGraphQLHttpClient implements GraphQLHttpClient {
         }
     }
 
-    <D> CompletableFuture<GraphQLResponse<D>> executeObserved(GraphQLRequest<D> request, @Nullable Consumer<MutableHttpRequest<?>> customizer,
+    final <D> CompletableFuture<GraphQLResponse<D>> executeObserved(GraphQLRequest<D> request, @Nullable Consumer<MutableHttpRequest<?>> customizer,
                                                               Consumer<HttpHeaders> observer) {
         return call(request, customizer, observer);
     }
@@ -312,7 +312,7 @@ public class DefaultGraphQLHttpClient implements GraphQLHttpClient {
         }
     }
 
-    <V, R> CompletableFuture<GraphQLResponse<R>> call(OperationDescriptor<V, R> operation, @Nullable Consumer<MutableHttpRequest<?>> customizer,
+    final <V, R> CompletableFuture<GraphQLResponse<R>> call(OperationDescriptor<V, R> operation, @Nullable Consumer<MutableHttpRequest<?>> customizer,
                                                       @Nullable Consumer<HttpHeaders> observer) {
         try {
             boolean unwrap = operation.getRootField() != null;

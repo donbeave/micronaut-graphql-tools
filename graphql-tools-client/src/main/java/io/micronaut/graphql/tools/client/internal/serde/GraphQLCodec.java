@@ -56,6 +56,10 @@ public final class GraphQLCodec {
         this.mapper = mappers.get();
     }
 
+    private GraphQLCodec(ObjectMapper mapper) {
+        this.mapper = mapper;
+    }
+
     /**
      * Creates a codec for a programmatic client.
      *
@@ -65,10 +69,6 @@ public final class GraphQLCodec {
     @Internal
     public static GraphQLCodec create(ObjectMapper mapper) {
         return new GraphQLCodec(Objects.requireNonNull(mapper, "mapper"));
-    }
-
-    private GraphQLCodec(ObjectMapper mapper) {
-        this.mapper = mapper;
     }
 
     /**
