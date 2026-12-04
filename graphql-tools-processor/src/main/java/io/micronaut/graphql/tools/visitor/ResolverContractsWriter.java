@@ -101,7 +101,8 @@ final class ResolverContractsWriter {
     @Nullable
     private static String modelClass(AnnotationValue<?> annotation) {
         AnnotationClassValue<?>[] values = annotation.annotationClassValues("value");
-        // the annotation on the marker TypeResolver has no source type: its value is the default, void
-        return values.length == 0 || values[0].getName().equals("void") ? null : values[0].getName();
+        // the annotation on the marker TypeResolver has no source type: its value is the default, void (kotlin.Unit in Kotlin)
+        return values.length == 0 || values[0].getName().equals("void") || values[0].getName().equals("kotlin.Unit")
+                ? null : values[0].getName();
     }
 }

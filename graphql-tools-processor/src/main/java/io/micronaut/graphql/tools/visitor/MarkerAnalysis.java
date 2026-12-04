@@ -191,7 +191,8 @@ final class MarkerAnalysis {
     private static String declaredModel(ClassElement contract) {
         return contract.findDeclaredAnnotation(AnnotationNames.TYPE_RESOLVER)
                 .map(it -> it.annotationClassValues("value"))
-                .filter(it -> it.length > 0 && !it[0].getName().equals("void"))
+                .filter(it -> it.length > 0 && !it[0].getName().equals("void")
+                        && !it[0].getName().equals("kotlin.Unit"))
                 .map(it -> it[0].getName())
                 .orElse(null);
     }
