@@ -1,0 +1,2 @@
+client-result-shape example.BookClient#book() inline:1:21
+client-result-shape example.BookClient#text() inline:1:14
