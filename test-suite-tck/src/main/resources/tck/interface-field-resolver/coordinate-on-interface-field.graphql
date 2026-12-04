@@ -1,0 +1,7 @@
+{
+  coordinateSections: interfaceResolverCoordinateSections {
+    __typename
+    title
+    summary
+  }
+}

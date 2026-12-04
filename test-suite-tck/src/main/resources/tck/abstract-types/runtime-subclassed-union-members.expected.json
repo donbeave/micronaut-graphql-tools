@@ -1,0 +1,7 @@
+{
+  "data": {
+    "named": { "__typename": "Song", "title": "Aria (live)", "seconds": 245, "artist": "Ada" },
+    "anonymous": { "__typename": "Podcast", "title": "Weekly (proxy)", "seconds": 1800, "host": "Grace (proxy)" },
+    "base": { "__typename": "Podcast", "title": "Weekly", "seconds": 1800, "host": "Grace" }
+  }
+}

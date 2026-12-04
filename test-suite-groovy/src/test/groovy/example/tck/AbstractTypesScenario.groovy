@@ -17,6 +17,7 @@ package example.tck
 
 import groovy.transform.CompileStatic
 import io.micronaut.context.annotation.Requires
+import io.micronaut.core.annotation.Introspected
 import io.micronaut.graphql.tools.mapping.SchemaMappingDictionary
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
@@ -70,6 +71,13 @@ class Podcast implements Media, Lookup {
 }
 
 @CompileStatic
+class AbstractTypesNamedSong extends Song {
+    AbstractTypesNamedSong(String title, int seconds, String artist) {
+        super(title, seconds, artist)
+    }
+}
+
+@CompileStatic
 @GraphQLType
 class Missing implements Lookup {
     final String reason
@@ -77,6 +85,92 @@ class Missing implements Lookup {
     Missing(String reason) {
         this.reason = reason
     }
+}
+
+@CompileStatic
+interface AbstractTypesAuthorError {
+}
+
+@Introspected
+enum AbstractTypesServerErrorCode {
+    INTERNAL
+}
+
+@Introspected
+enum AbstractTypesAccessErrorCode {
+    DENIED
+}
+
+@CompileStatic
+@Introspected
+class AbstractTypesServerError implements AbstractTypesAuthorError {
+    AbstractTypesServerErrorCode getCode() { AbstractTypesServerErrorCode.INTERNAL }
+    String getMessage() { 'boom' }
+}
+
+@CompileStatic
+@Introspected
+class AbstractTypesAccessError implements AbstractTypesAuthorError {
+    AbstractTypesAccessErrorCode getCode() { AbstractTypesAccessErrorCode.DENIED }
+    String getMessage() { 'login required' }
+}
+
+@CompileStatic
+interface AbstractTypesShelfError {
+}
+
+@CompileStatic
+interface AbstractTypesPlainAuthorError {
+}
+
+@CompileStatic
+@Introspected
+class AbstractTypesPlainServerError implements AbstractTypesShelfError, AbstractTypesPlainAuthorError {
+    AbstractTypesServerErrorCode getCode() { AbstractTypesServerErrorCode.INTERNAL }
+    String getMessage() { 'boom' }
+}
+
+@CompileStatic
+@Introspected
+class AbstractTypesPlainAccessError implements AbstractTypesPlainAuthorError {
+    AbstractTypesAccessErrorCode getCode() { AbstractTypesAccessErrorCode.DENIED }
+    String getMessage() { 'login required' }
+}
+
+@CompileStatic
+@Introspected
+class AbstractTypesPlainUnknownError implements AbstractTypesShelfError {
+    String getMessage() { 'unknown' }
+}
+
+@CompileStatic
+@Introspected
+class AbstractTypesShelfPayload {
+    final AbstractTypesShelfError error
+
+    AbstractTypesShelfPayload(AbstractTypesShelfError error) {
+        this.error = error
+    }
+}
+
+@CompileStatic
+interface AbstractTypesWrapper {
+    String getLabel()
+}
+
+@CompileStatic
+@GraphQLType
+interface AbstractTypesMarked extends AbstractTypesWrapper {}
+
+@CompileStatic
+@GraphQLType
+interface AbstractTypesStamped extends AbstractTypesWrapper {}
+
+@CompileStatic
+@Introspected
+@GraphQLType(AbstractTypesMarked)
+class AbstractTypesMarkedAndStamped implements AbstractTypesMarked, AbstractTypesStamped {
+    String getLabel() { 'exact' }
 }
 
 // tag::mappings[]
@@ -90,6 +184,13 @@ class AbstractTypesMappings implements TckTypeMappings {
                 .registerType('Song', Song)
                 .registerType('Podcast', Podcast)
                 .registerType('Missing', Missing)
+                .registerType('AbstractTypesServerError', AbstractTypesServerError)
+                .registerType('AbstractTypesAccessError', AbstractTypesAccessError)
+                .registerType('AbstractTypesPlainServerError', AbstractTypesPlainServerError)
+                .registerType('AbstractTypesPlainAccessError', AbstractTypesPlainAccessError)
+                .registerType('AbstractTypesShelfPayload', AbstractTypesShelfPayload)
+                .registerType('AbstractTypesMarked', AbstractTypesMarked)
+                .registerType('AbstractTypesStamped', AbstractTypesStamped)
     }
 }
 // end::mappings[]
@@ -113,5 +214,37 @@ class AbstractTypesQueries {
     Lookup find(String title) {
         Media found = library.find { it.title == title }
         return found != null ? (Lookup) found : new Missing("no media titled $title".toString())
+    }
+
+    AbstractTypesAuthorError abstractTypesAuthorError(boolean access) {
+        return access ? new AbstractTypesAccessError() : new AbstractTypesServerError()
+    }
+
+    AbstractTypesPlainAuthorError abstractTypesPlainAuthorError(boolean access) {
+        return access ? new AbstractTypesPlainAccessError() : new AbstractTypesPlainServerError()
+    }
+
+    AbstractTypesShelfPayload abstractTypesShelfPayload(boolean unknown) {
+        return new AbstractTypesShelfPayload(
+                unknown ? new AbstractTypesPlainUnknownError() : new AbstractTypesPlainServerError())
+    }
+
+    AbstractTypesWrapper abstractTypesChoice() {
+        return new AbstractTypesMarkedAndStamped()
+    }
+
+    Lookup abstractTypesSubclassedLookup(String kind) {
+        if (kind == 'named') {
+            return new AbstractTypesNamedSong('Aria (live)', 245, 'Ada')
+        }
+        if (kind == 'anonymous') {
+            return new Podcast('Weekly (proxy)', 1800, 'Grace') {
+                @Override
+                String getHost() {
+                    return 'Grace (proxy)'
+                }
+            }
+        }
+        return new Podcast('Weekly', 1800, 'Grace')
     }
 }

@@ -1,8 +1,8 @@
 package example;
 
-import io.micronaut.graphql.tools.annotation.GraphQLType;
+import io.micronaut.core.annotation.Introspected;
 
-@GraphQLType
+@Introspected
 public class TextSection implements Section {
 
     @Override

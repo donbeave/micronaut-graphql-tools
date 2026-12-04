@@ -1,0 +1,5 @@
+{
+  interfaceResolverBook(id: "unknown") {
+    sections { id }
+  }
+}

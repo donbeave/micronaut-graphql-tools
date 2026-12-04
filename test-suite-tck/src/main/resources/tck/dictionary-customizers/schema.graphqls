@@ -1,0 +1,15 @@
+# Extends the suite's base schema with a union whose members are registered by ordered dictionary customizers.
+union CustomizerResult = First | Second
+
+type First {
+  name: String!
+}
+
+type Second {
+  name: String!
+}
+
+extend type Query {
+  customizerFind(first: Boolean!): CustomizerResult!
+  dictionaryCustomizerOrder: [String!]!
+}

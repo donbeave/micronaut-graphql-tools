@@ -1,0 +1,10 @@
+{
+  book: dictionaryMappingSearch(book: true) {
+    ... on DictionaryMappingBook { title }
+    ... on DictionaryMappingAuthor { name }
+  }
+  author: dictionaryMappingSearch(book: false) {
+    ... on DictionaryMappingBook { title }
+    ... on DictionaryMappingAuthor { name }
+  }
+}
