@@ -731,7 +731,9 @@ final class Lowering {
         for (Field field : fields) {
             if (field.arguments().isEmpty()) {
                 components++;
-                if (kotlin) {
+                if (field.result() != ResultShape.NONE) {
+                    slots++;
+                } else if (kotlin) {
                     slots += KotlinJvmTypes.positionSlots(field.type());
                 } else {
                     boolean primitive = primitive(field);
