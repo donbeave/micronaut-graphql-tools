@@ -259,9 +259,8 @@ type Subscription {
                         .asyncResolverFields(['Missing', 'Query.missing']).build()).build().generate()
 
         expect:
-        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }*.optionName() == ['dataFetcherResultFields.0']
-        result.diagnostics().findAll { it.code() == Diagnostic.UNUSED_DATA_FETCHER_RESULT_FIELD }*.optionName() ==
-                ['dataFetcherResultFields.1', 'dataFetcherResultFields.2']
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }*.optionName() == ['dataFetcherResultFields.0', 'dataFetcherResultFields.2']
+        result.diagnostics().findAll { it.code() == Diagnostic.UNUSED_DATA_FETCHER_RESULT_FIELD }*.optionName() == ['dataFetcherResultFields.1']
         result.diagnostics().findAll { it.code() == Diagnostic.UNUSED_ASYNC_RESOLVER_FIELD }*.optionName() == ['asyncResolverFields.0', 'asyncResolverFields.1']
     }
 

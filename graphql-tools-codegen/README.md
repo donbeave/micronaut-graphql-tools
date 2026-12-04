@@ -86,7 +86,7 @@ reference; this is the summary.
 | `environmentParameter` | `true` or `false` | `false`; `true` adds `graphql.schema.DataFetchingEnvironment` as the last parameter of every method |
 | `throwsException` | `true` or `false` | `false`; `true` adds `throws Exception` to every method |
 | `optionalForNullable` | `true` or `false` | `false`; `true` returns `Optional` of a nullable type |
-| `dataFetcherResultFields` | list of `Type.field` or `Type.field[]` | empty; wraps the value, or each element of a list field with `[]`, in `graphql.execution.DataFetcherResult` |
+| `dataFetcherResultFields` | list of `Type.field` or `Type.field[]` | empty; wraps the value, or each element of a list field with `[]`, in `graphql.execution.DataFetcherResult`, in the method of a resolver contract and in the property of a generated object type (mode `SERVER`) |
 | `directiveAnnotations` | map from a directive name (without `@`) to an annotation text, with `{{argument}}` placeholders | empty; mode `SERVER`; adds the annotation where the schema applies the directive |
 | `contractAnnotations` | list of annotation texts | empty; mode `SERVER`; every generated resolver contract gets them |
 | `modelAnnotations` | list of annotation texts | empty; mode `SERVER`; every generated enum, interface, union, record and input type gets them |
@@ -250,7 +250,7 @@ field arguments (and the source object of a type contract), so a service allocat
 `CompletionStage` while the rest stay plain. A subscription method always returns `subscriptionReturnType`, and the options below that
 change a return do not apply to it. `optionalForNullable` returns `Optional<T>` for a nullable field type (the binding reads an empty
 `Optional` as `null`); `dataFetcherResultFields` returns `DataFetcherResult<T>` for `Type.field`, and `List<DataFetcherResult<E>>` for
-`Type.field[]` on a list field. The wrappers nest in the order the binding accepts: `CompletionStage`, then `DataFetcherResult`, then `Optional`.
+`Type.field[]` on a list field. An entry also selects the property of a generated object type (a model property, not a method of a contract): `Type.field` makes the property `DataFetcherResult<T>` and `Type.field[]` makes a list property `List<DataFetcherResult<E>>`, in Java records and beans, Kotlin data classes and Groovy classes alike, and graphql-java unwraps each value and keeps its errors and local context. The target is an error when it cannot carry the wrapper (a subscription field, an interface field or a field that an implemented interface declares, a field of a type that is not generated, and any `CLIENT` model: the option with mode `CLIENT` is the error `invalid-option-combination`). The wrappers nest in the order the binding accepts: `CompletionStage`, then `DataFetcherResult`, then `Optional`.
 `environmentParameter` adds `DataFetchingEnvironment` as the last parameter (named `environment`, with leading underscores when an argument
 has that name) and `throwsException` declares `throws Exception`. `resolverReturnType` other than `PLAIN` and `asyncResolverFields` cannot
 be combined with `kotlinSuspend`. An invalid `resolverReturnType` is `invalid-option-value`; `Type.field[]` on a field that is not a list is
@@ -336,7 +336,7 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `unused-interface-type` | warning | An `interfaceTypes` entry names no object type of the schema, or names a directive that no object type applies |
 | `unused-resolver-field` | warning | A `resolverFields` entry matches no field of a generated object or interface type |
 | `unused-async-resolver-field` | warning | An `asyncResolverFields` entry matches no method of a resolver contract |
-| `unused-data-fetcher-result-field` | warning | A `dataFetcherResultFields` entry matches no method of a query, mutation or type resolver contract |
+| `unused-data-fetcher-result-field` | warning | A `dataFetcherResultFields` entry selects no field of the schema; an entry that selects a field that cannot carry the wrapper is the error `invalid-option-value` |
 | `unknown-annotation-placeholder` | error | A `directiveAnnotations` placeholder names no argument of the directive where the schema applies it |
 | `unused-directive-annotation` | warning | A `directiveAnnotations` entry names a directive that no annotated element of the schema applies |
 | `unused-omission-field` | warning | An `omissionFields` entry selects no nullable field of an input type |
