@@ -25,6 +25,7 @@ import io.micronaut.graphql.tools.client.InputValue
 import io.micronaut.serde.ObjectMapper
 
 import java.time.YearMonth
+import java.util.Objects
 
 /** The generated-record assertions used by the Groovy Serde tests and native client smoke test. */
 @CompileStatic
@@ -54,9 +55,9 @@ final class InputValueReadbackAssertions {
         InputValueReadbackInput values = read(mapper, VALUES_JSON, InputValueReadbackInput)
         assertValueStates(values)
         InputValueReadbackInput expected = expectedStandard()
-        assert values == expected
+        assert Objects.equals(values, expected)
         assert mapper.writeValueAsString(values) == VALUES_JSON
-        assert read(mapper, mapper.writeValueAsString(expected), InputValueReadbackInput) == expected
+        assert Objects.equals(read(mapper, mapper.writeValueAsString(expected), InputValueReadbackInput), expected)
     }
 
     private static void verifyLegacyInput(ObjectMapper mapper) {
@@ -72,50 +73,50 @@ final class InputValueReadbackAssertions {
                 example.readback.legacy.model.InputValueReadbackInput)
         assertValueStates(values)
         example.readback.legacy.model.InputValueReadbackInput expected = expectedLegacy()
-        assert values == expected
+        assert Objects.equals(values, expected)
         assert mapper.writeValueAsString(values) == VALUES_JSON
-        assert read(mapper, mapper.writeValueAsString(expected),
-                example.readback.legacy.model.InputValueReadbackInput) == expected
+        assert Objects.equals(read(mapper, mapper.writeValueAsString(expected),
+                example.readback.legacy.model.InputValueReadbackInput), expected)
     }
 
     private static void verifyVariables(ObjectMapper mapper) {
         ReadInputValuesVariables omitted = read(mapper, '{}', ReadInputValuesVariables)
-        assert omitted.input() == InputValue.omitted()
-        assert omitted.limit() == InputValue.omitted()
+        assert Objects.equals(omitted.input(), InputValue.omitted())
+        assert Objects.equals(omitted.limit(), InputValue.omitted())
         assert mapper.writeValueAsString(omitted) == '{}'
         ReadInputValuesVariables explicitNulls = read(mapper, '{"input":null,"limit":null}', ReadInputValuesVariables)
-        assert explicitNulls.input() == InputValue.nullValue()
-        assert explicitNulls.limit() == InputValue.nullValue()
+        assert Objects.equals(explicitNulls.input(), InputValue.nullValue())
+        assert Objects.equals(explicitNulls.limit(), InputValue.nullValue())
         assert mapper.writeValueAsString(explicitNulls) == '{"input":null,"limit":null}'
         String variablesJson = '{"input":' + VALUES_JSON + ',"limit":9}'
         ReadInputValuesVariables values = read(mapper, variablesJson, ReadInputValuesVariables)
-        assert values.input() == InputValue.of(expectedStandard())
-        assert values.limit() == InputValue.of(9)
+        assert Objects.equals(values.input(), InputValue.of(expectedStandard()))
+        assert Objects.equals(values.limit(), InputValue.of(9))
         assert mapper.writeValueAsString(values) == variablesJson
-        assert read(mapper, mapper.writeValueAsString(values), ReadInputValuesVariables) == values
+        assert Objects.equals(read(mapper, mapper.writeValueAsString(values), ReadInputValuesVariables), values)
 
         example.readback.legacy.model.ReadInputValuesQuery.Variables legacyOmitted = read(mapper, '{}',
                 example.readback.legacy.model.ReadInputValuesQuery.Variables)
-        assert legacyOmitted.input() == InputValue.omitted()
-        assert legacyOmitted.limit() == InputValue.omitted()
+        assert Objects.equals(legacyOmitted.input(), InputValue.omitted())
+        assert Objects.equals(legacyOmitted.limit(), InputValue.omitted())
         assert mapper.writeValueAsString(legacyOmitted) == '{}'
         example.readback.legacy.model.ReadInputValuesQuery.Variables legacyNulls = read(mapper,
                 '{"input":null,"limit":null}', example.readback.legacy.model.ReadInputValuesQuery.Variables)
-        assert legacyNulls.input() == InputValue.nullValue()
-        assert legacyNulls.limit() == InputValue.nullValue()
+        assert Objects.equals(legacyNulls.input(), InputValue.nullValue())
+        assert Objects.equals(legacyNulls.limit(), InputValue.nullValue())
         assert mapper.writeValueAsString(legacyNulls) == '{"input":null,"limit":null}'
         example.readback.legacy.model.ReadInputValuesQuery.Variables legacyValues = read(mapper, variablesJson,
                 example.readback.legacy.model.ReadInputValuesQuery.Variables)
-        assert legacyValues.input() == InputValue.of(expectedLegacy())
-        assert legacyValues.limit() == InputValue.of(9)
+        assert Objects.equals(legacyValues.input(), InputValue.of(expectedLegacy()))
+        assert Objects.equals(legacyValues.limit(), InputValue.of(9))
         assert mapper.writeValueAsString(legacyValues) == variablesJson
-        assert read(mapper, mapper.writeValueAsString(legacyValues),
-                example.readback.legacy.model.ReadInputValuesQuery.Variables) == legacyValues
+        assert Objects.equals(read(mapper, mapper.writeValueAsString(legacyValues),
+                example.readback.legacy.model.ReadInputValuesQuery.Variables), legacyValues)
     }
 
     private static void verifyMalformedMonth(ObjectMapper mapper) {
         InputValueReadbackInput valid = read(mapper, '{"month":"2024-03"}', InputValueReadbackInput)
-        assert valid.month() == InputValue.of(YearMonth.of(2024, 3))
+        assert Objects.equals(valid.month(), InputValue.of(YearMonth.of(2024, 3)))
         try {
             read(mapper, '{"month":"March"}', InputValueReadbackInput)
         } catch (Exception expected) {
@@ -129,46 +130,46 @@ final class InputValueReadbackAssertions {
     }
 
     private static void assertDefaultStates(InputValueReadbackInput input) {
-        assert input.text() == InputValue.omitted()
-        assert input.clear() == InputValue.omitted()
-        assert input.missing() == InputValue.omitted()
-        assert input.choice() == InputValue.omitted()
-        assert input.nested() == InputValue.omitted()
-        assert input.texts() == InputValue.omitted()
-        assert input.choices() == InputValue.omitted()
-        assert input.nestedList() == InputValue.omitted()
-        assert input.month() == InputValue.omitted()
-        assert input.months() == InputValue.omitted()
-        assert input.defaulted() == InputValue.omitted()
+        assert Objects.equals(input.text(), InputValue.omitted())
+        assert Objects.equals(input.clear(), InputValue.omitted())
+        assert Objects.equals(input.missing(), InputValue.omitted())
+        assert Objects.equals(input.choice(), InputValue.omitted())
+        assert Objects.equals(input.nested(), InputValue.omitted())
+        assert Objects.equals(input.texts(), InputValue.omitted())
+        assert Objects.equals(input.choices(), InputValue.omitted())
+        assert Objects.equals(input.nestedList(), InputValue.omitted())
+        assert Objects.equals(input.month(), InputValue.omitted())
+        assert Objects.equals(input.months(), InputValue.omitted())
+        assert Objects.equals(input.defaulted(), InputValue.omitted())
     }
 
     private static void assertNullStates(InputValueReadbackInput input) {
-        assert input.text() == InputValue.nullValue()
-        assert input.clear() == InputValue.nullValue()
-        assert input.missing() == InputValue.nullValue()
-        assert input.choice() == InputValue.nullValue()
-        assert input.nested() == InputValue.nullValue()
-        assert input.texts() == InputValue.nullValue()
-        assert input.choices() == InputValue.nullValue()
-        assert input.nestedList() == InputValue.nullValue()
-        assert input.month() == InputValue.nullValue()
-        assert input.months() == InputValue.nullValue()
-        assert input.defaulted() == InputValue.nullValue()
+        assert Objects.equals(input.text(), InputValue.nullValue())
+        assert Objects.equals(input.clear(), InputValue.nullValue())
+        assert Objects.equals(input.missing(), InputValue.nullValue())
+        assert Objects.equals(input.choice(), InputValue.nullValue())
+        assert Objects.equals(input.nested(), InputValue.nullValue())
+        assert Objects.equals(input.texts(), InputValue.nullValue())
+        assert Objects.equals(input.choices(), InputValue.nullValue())
+        assert Objects.equals(input.nestedList(), InputValue.nullValue())
+        assert Objects.equals(input.month(), InputValue.nullValue())
+        assert Objects.equals(input.months(), InputValue.nullValue())
+        assert Objects.equals(input.defaulted(), InputValue.nullValue())
     }
 
     private static void assertValueStates(InputValueReadbackInput input) {
-        assert input.text() == InputValue.of('readback')
-        assert input.clear() == InputValue.nullValue()
-        assert input.missing() == InputValue.omitted()
-        assert input.choice() == InputValue.of(ReadbackChoice.FIRST)
-        assert input.nested() == InputValue.of(new ReadbackChildInput(InputValue.of('nested')))
-        assert input.texts() == InputValue.of(Arrays.asList('one', null, 'two'))
-        assert input.choices() == InputValue.of(Arrays.asList(ReadbackChoice.FIRST, null, ReadbackChoice.SECOND))
-        assert input.nestedList() == InputValue.of(Arrays.asList(new ReadbackChildInput(InputValue.of('child')), null,
-                new ReadbackChildInput(InputValue.omitted())))
-        assert input.month() == InputValue.of(YearMonth.of(2024, 3))
-        assert input.months() == InputValue.of(Arrays.asList(YearMonth.of(2024, 4), null))
-        assert input.defaulted() == InputValue.of(8)
+        assert Objects.equals(input.text(), InputValue.of('readback'))
+        assert Objects.equals(input.clear(), InputValue.nullValue())
+        assert Objects.equals(input.missing(), InputValue.omitted())
+        assert Objects.equals(input.choice(), InputValue.of(ReadbackChoice.FIRST))
+        assert Objects.equals(input.nested(), InputValue.of(new ReadbackChildInput(InputValue.of('nested'))))
+        assert Objects.equals(input.texts(), InputValue.of(Arrays.asList('one', null, 'two')))
+        assert Objects.equals(input.choices(), InputValue.of(Arrays.asList(ReadbackChoice.FIRST, null, ReadbackChoice.SECOND)))
+        assert Objects.equals(input.nestedList(), InputValue.of(Arrays.asList(new ReadbackChildInput(InputValue.of('child')), null,
+                new ReadbackChildInput(InputValue.omitted()))))
+        assert Objects.equals(input.month(), InputValue.of(YearMonth.of(2024, 3)))
+        assert Objects.equals(input.months(), InputValue.of(Arrays.asList(YearMonth.of(2024, 4), null)))
+        assert Objects.equals(input.defaulted(), InputValue.of(8))
         assert input.nestedList().getRequired()[2].text() == InputValue.omitted()
     }
 
@@ -195,48 +196,48 @@ final class InputValueReadbackAssertions {
     }
 
     private static void assertDefaultStates(example.readback.legacy.model.InputValueReadbackInput input) {
-        assert input.text() == InputValue.omitted()
-        assert input.clear() == InputValue.omitted()
-        assert input.missing() == InputValue.omitted()
-        assert input.choice() == InputValue.omitted()
-        assert input.nested() == InputValue.omitted()
-        assert input.texts() == InputValue.omitted()
-        assert input.choices() == InputValue.omitted()
-        assert input.nestedList() == InputValue.omitted()
-        assert input.month() == InputValue.omitted()
-        assert input.months() == InputValue.omitted()
-        assert input.defaulted() == InputValue.omitted()
+        assert Objects.equals(input.text(), InputValue.omitted())
+        assert Objects.equals(input.clear(), InputValue.omitted())
+        assert Objects.equals(input.missing(), InputValue.omitted())
+        assert Objects.equals(input.choice(), InputValue.omitted())
+        assert Objects.equals(input.nested(), InputValue.omitted())
+        assert Objects.equals(input.texts(), InputValue.omitted())
+        assert Objects.equals(input.choices(), InputValue.omitted())
+        assert Objects.equals(input.nestedList(), InputValue.omitted())
+        assert Objects.equals(input.month(), InputValue.omitted())
+        assert Objects.equals(input.months(), InputValue.omitted())
+        assert Objects.equals(input.defaulted(), InputValue.omitted())
     }
 
     private static void assertNullStates(example.readback.legacy.model.InputValueReadbackInput input) {
-        assert input.text() == InputValue.nullValue()
-        assert input.clear() == InputValue.nullValue()
-        assert input.missing() == InputValue.nullValue()
-        assert input.choice() == InputValue.nullValue()
-        assert input.nested() == InputValue.nullValue()
-        assert input.texts() == InputValue.nullValue()
-        assert input.choices() == InputValue.nullValue()
-        assert input.nestedList() == InputValue.nullValue()
-        assert input.month() == InputValue.nullValue()
-        assert input.months() == InputValue.nullValue()
-        assert input.defaulted() == InputValue.nullValue()
+        assert Objects.equals(input.text(), InputValue.nullValue())
+        assert Objects.equals(input.clear(), InputValue.nullValue())
+        assert Objects.equals(input.missing(), InputValue.nullValue())
+        assert Objects.equals(input.choice(), InputValue.nullValue())
+        assert Objects.equals(input.nested(), InputValue.nullValue())
+        assert Objects.equals(input.texts(), InputValue.nullValue())
+        assert Objects.equals(input.choices(), InputValue.nullValue())
+        assert Objects.equals(input.nestedList(), InputValue.nullValue())
+        assert Objects.equals(input.month(), InputValue.nullValue())
+        assert Objects.equals(input.months(), InputValue.nullValue())
+        assert Objects.equals(input.defaulted(), InputValue.nullValue())
     }
 
     private static void assertValueStates(example.readback.legacy.model.InputValueReadbackInput input) {
-        assert input.text() == InputValue.of('readback')
-        assert input.clear() == InputValue.nullValue()
-        assert input.missing() == InputValue.omitted()
-        assert input.choice() == InputValue.of(example.readback.legacy.model.ReadbackChoice.FIRST)
-        assert input.nested() == InputValue.of(new example.readback.legacy.model.ReadbackChildInput(InputValue.of('nested')))
-        assert input.texts() == InputValue.of(Arrays.asList('one', null, 'two'))
-        assert input.choices() == InputValue.of(Arrays.asList(example.readback.legacy.model.ReadbackChoice.FIRST, null,
-                example.readback.legacy.model.ReadbackChoice.SECOND))
-        assert input.nestedList() == InputValue.of(Arrays.asList(
+        assert Objects.equals(input.text(), InputValue.of('readback'))
+        assert Objects.equals(input.clear(), InputValue.nullValue())
+        assert Objects.equals(input.missing(), InputValue.omitted())
+        assert Objects.equals(input.choice(), InputValue.of(example.readback.legacy.model.ReadbackChoice.FIRST))
+        assert Objects.equals(input.nested(), InputValue.of(new example.readback.legacy.model.ReadbackChildInput(InputValue.of('nested'))))
+        assert Objects.equals(input.texts(), InputValue.of(Arrays.asList('one', null, 'two')))
+        assert Objects.equals(input.choices(), InputValue.of(Arrays.asList(example.readback.legacy.model.ReadbackChoice.FIRST, null,
+                example.readback.legacy.model.ReadbackChoice.SECOND)))
+        assert Objects.equals(input.nestedList(), InputValue.of(Arrays.asList(
                 new example.readback.legacy.model.ReadbackChildInput(InputValue.of('child')), null,
-                new example.readback.legacy.model.ReadbackChildInput(InputValue.omitted())))
-        assert input.month() == InputValue.of(YearMonth.of(2024, 3))
-        assert input.months() == InputValue.of(Arrays.asList(YearMonth.of(2024, 4), null))
-        assert input.defaulted() == InputValue.of(8)
+                new example.readback.legacy.model.ReadbackChildInput(InputValue.omitted()))))
+        assert Objects.equals(input.month(), InputValue.of(YearMonth.of(2024, 3)))
+        assert Objects.equals(input.months(), InputValue.of(Arrays.asList(YearMonth.of(2024, 4), null)))
+        assert Objects.equals(input.defaulted(), InputValue.of(8))
         assert input.nestedList().getRequired()[2].text() == InputValue.omitted()
     }
 }
