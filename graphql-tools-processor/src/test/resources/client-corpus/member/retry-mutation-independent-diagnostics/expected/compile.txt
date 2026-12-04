@@ -1,1 +1,8 @@
-ok
+client-document-invalid example.BookClient#alias() inline:1:47
+client-document-invalid example.BookClient#duplicate() inline:1:80
+client-get-mutation example.BookClient#alias() -
+client-get-mutation example.BookClient#duplicate() -
+client-get-mutation example.MissingClient#save() -
+client-retry-mutation example.BookClient -
+client-retry-mutation example.MissingClient -
+client-schema-missing example.MissingClient#save() -
