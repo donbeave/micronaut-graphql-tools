@@ -1,4 +1,5 @@
 {
-  present { message }
+  present { message note missingNote }
   absent { message }
+  optionalNames
 }

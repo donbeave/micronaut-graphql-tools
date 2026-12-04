@@ -27,6 +27,8 @@ import io.micronaut.graphql.tools.error.GraphQLExceptionMapper
 import jakarta.inject.Singleton
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
+import reactor.core.publisher.Flux
+import reactor.core.publisher.Mono
 
 // The fixtures of the TCK scenarios `error-handling` and `error-details`: the default error handling hides the message of an
 // exception, ordered GraphQLExceptionMapper beans choose the message and the extensions of the exceptions they know, and a
@@ -77,6 +79,14 @@ class ServiceNameCustomizer : GraphQLErrorsCustomizer {
 class ErrorHandlingQueries {
 
     fun stock(): String = "in stock"
+
+    fun stockPublisherBoom(): Mono<String> = Mono.error(IllegalStateException("publisher detail"))
+
+    fun stockFluxPublisherBoom(): Flux<String> =
+        Flux.concat(Flux.just("partial"), Flux.error(IllegalStateException("Flux publisher detail")))
+
+    fun stockRx3PublisherBoom(): io.reactivex.rxjava3.core.Single<String> =
+        io.reactivex.rxjava3.core.Single.error(IllegalStateException("RxJava 3 publisher detail"))
 
     fun stockBoom(): String? = throw IllegalStateException("secret detail")
 

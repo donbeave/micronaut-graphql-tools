@@ -1,6 +1,9 @@
 # Extends the Query of the example schema that every suite serves; the types below must not clash with its names.
 extend type Query {
   stock: String!
+  stockPublisherBoom: String
+  stockFluxPublisherBoom: [String]
+  stockRx3PublisherBoom: String
   stockBoom: String
   stockBoomNonNull: String!
   stockMissing(id: Int!): String

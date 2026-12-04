@@ -17,6 +17,7 @@ package example.tck;
 
 import graphql.GraphQLError;
 import graphql.GraphqlErrorBuilder;
+import graphql.execution.DataFetcherResult;
 import graphql.schema.DataFetchingEnvironment;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
@@ -34,6 +35,7 @@ import io.micronaut.http.context.ServerRequestContext;
 import jakarta.inject.Singleton;
 import org.dataloader.BatchLoader;
 import org.dataloader.DataLoader;
+import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
 import reactor.core.scheduler.NonBlocking;
 
@@ -241,6 +243,18 @@ public final class WebSocketScenario {
             return Flux.just(new Tick(1, true));
         }
 
+        public Publisher<Integer> tickNumbers() {
+            return Flux.just(1, 2, 3);
+        }
+
+        public CompletionStage<Publisher<String>> asyncNames() {
+            return CompletableFuture.completedFuture(Flux.just("x", "y"));
+        }
+
+        public Publisher<DataFetcherResult<Tick>> wrappedTick() {
+            return Flux.just(DataFetcherResult.<Tick>newResult().data(new Tick(4, false)).localContext("event-4").build());
+        }
+
         // tag::ws-subscription[]
         public Flux<Tick> ticks(int count) {
             // the timer of Reactor emits on a thread that declares itself an event-loop thread
@@ -284,6 +298,11 @@ public final class WebSocketScenario {
 
         public int number(Tick tick) {
             return tick.number;
+        }
+
+        public String eventLabel(Tick tick, DataFetchingEnvironment environment) {
+            String localContext = environment.getLocalContext();
+            return tick.number + "@" + localContext;
         }
 
         public boolean sourceNonBlocking(Tick tick) {

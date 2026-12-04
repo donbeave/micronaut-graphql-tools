@@ -3,6 +3,8 @@
 arguments
 extended-scalar-primitives-permissive
 return-types
+mapped-scalars
+mapped-scalars-permissive
 abstract-types
 errors
 data-loader
@@ -21,6 +23,7 @@ error-handling
 error-details
 field-decorator
 type-class-derivation
+type-extensions
 type-resolver
 type-resolver-required
 resolver-registration
@@ -28,6 +31,7 @@ resolver-parameters
 constraint-violations
 constraint-violation-mapper
 sealed-types
+model-shapes
 contributor-loader
 disconnect
 customizer
@@ -36,6 +40,7 @@ runtime-wiring
 http-access
 security
 unreturned-interface-resolver
+contract-interfaces
 protection
 http
 http-conformance

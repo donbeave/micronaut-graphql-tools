@@ -1,6 +1,7 @@
 {
   "data": {
-    "present": { "message": "present" },
-    "absent": null
+    "present": { "message": "present", "note": "a note", "missingNote": null },
+    "absent": null,
+    "optionalNames": ["one", null, "three"]
   }
 }

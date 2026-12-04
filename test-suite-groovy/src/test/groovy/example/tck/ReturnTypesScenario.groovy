@@ -21,15 +21,27 @@ import graphql.execution.DataFetcherResult
 import graphql.schema.DataFetchingEnvironment
 import groovy.transform.CompileStatic
 import io.micronaut.context.annotation.Requires
+import io.micronaut.core.async.annotation.SingleResult
+import io.micronaut.core.async.publisher.CompletableFuturePublisher
+import io.micronaut.core.async.publisher.Publishers
 import io.micronaut.core.annotation.Introspected
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
+import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
+import io.reactivex.Completable
+import io.reactivex.Maybe
+import io.reactivex.Single
+import io.reactivex.rxjava3.core.Completable as Rx3Completable
+import io.reactivex.rxjava3.core.Maybe as Rx3Maybe
+import io.reactivex.rxjava3.core.Single as Rx3Single
+import org.reactivestreams.Publisher
 
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
 
 import java.util.OptionalDouble
 import java.util.OptionalInt
+import java.util.OptionalLong
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.util.concurrent.CompletableFuture
@@ -44,6 +56,25 @@ class Greeting {
 
     Greeting(String message) {
         this.message = message
+    }
+
+    Optional<String> getNote() {
+        return Optional.of('a note')
+    }
+
+    Optional<String> getMissingNote() {
+        return Optional.empty()
+    }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLTypeResolver(Greeting)
+@Requires(property = 'tck.scenario', value = 'return-types')
+class GreetingResolver {
+
+    String contextLabel(Greeting greeting, DataFetchingEnvironment environment) {
+        return greeting.message + '@' + environment.getLocalContext()
     }
 }
 
@@ -174,6 +205,10 @@ class ReturnTypesQueries {
         return Optional.empty()
     }
 
+    List<Optional<String>> optionalNames() {
+        return [Optional.of('one'), Optional.<String> empty(), Optional.of('three')]
+    }
+
     CompletionStage<Greeting> future(String name) {
         return CompletableFuture.supplyAsync { new Greeting("hello $name".toString()) }
     }
@@ -187,7 +222,25 @@ class ReturnTypesQueries {
     }
 
     DataFetcherResult<Greeting> result() {
-        return DataFetcherResult.<Greeting> newResult().data(new Greeting('from a data fetcher result')).build()
+        return greetingResult('from a data fetcher result', 'field')
+    }
+
+    CompletionStage<DataFetcherResult<Greeting>> futureResult() {
+        return CompletableFuture.supplyAsync { greetingResult('async', 'future') }
+    }
+
+    List<DataFetcherResult<Greeting>> listResults() {
+        return [greetingResult('one', 'first'), greetingResult('two', 'second')]
+    }
+
+    private static DataFetcherResult<Greeting> greetingResult(String message, String context) {
+        return DataFetcherResult.<Greeting> newResult().data(new Greeting(message)).localContext(context).build()
+    }
+
+    DataFetcherResult<Optional<String>> optionalResult(boolean present) {
+        return DataFetcherResult.<Optional<String>> newResult()
+                .data(present ? Optional.of('wrapped') : Optional.<String> empty())
+                .build()
     }
 
     DataFetcherResult<List<Greeting>> partial(DataFetchingEnvironment environment) {
@@ -221,6 +274,18 @@ class ReturnTypesQueries {
         return OptionalDouble.of(0.5d)
     }
 
+    OptionalDouble primitiveAbsentRatio() {
+        return OptionalDouble.empty()
+    }
+
+    OptionalLong primitiveLong() {
+        return OptionalLong.of(9_000_000_000L)
+    }
+
+    OptionalLong primitiveAbsentLong() {
+        return OptionalLong.empty()
+    }
+
     List<OptionalInt> primitiveCounts() {
         return [OptionalInt.of(1), OptionalInt.empty(), OptionalInt.of(3)]
     }
@@ -239,6 +304,10 @@ class ReturnTypesQueries {
         return Mono.empty()
     }
 
+    Mono<Greeting> reactiveRequired() {
+        return Mono.empty()
+    }
+
     Flux<Greeting> reactiveNone() {
         return Flux.empty()
     }
@@ -249,6 +318,75 @@ class ReturnTypesQueries {
 
     Flux<Greeting> reactiveManyFailing() {
         return Flux.concat(Flux.just(new Greeting('lost')), Flux.<Greeting> error(new IllegalStateException('reactive boom')))
+    }
+
+    Mono<List<Greeting>> reactiveList() {
+        return Mono.just([new Greeting('list-one'), new Greeting('list-two')])
+    }
+
+    Flux<List<Integer>> reactiveNested() {
+        return Flux.just([1, 2], [3])
+    }
+
+    Single<String> rx2Single() {
+        return Single.just('rx2 single')
+    }
+
+    Maybe<String> rx2Maybe() {
+        return Maybe.just('rx2 maybe')
+    }
+
+    Completable rx2Completable() {
+        return Completable.complete()
+    }
+
+    Single<String> rx2Failing() {
+        return Single.error(new IllegalStateException('rx2 publisher failed'))
+    }
+
+    Rx3Single<String> rx3Single() {
+        return Rx3Single.just('rx3 single')
+    }
+
+    Rx3Maybe<String> rx3Maybe() {
+        return Rx3Maybe.just('rx3 maybe')
+    }
+
+    Rx3Maybe<String> rx3EmptyMaybe() {
+        return Rx3Maybe.empty()
+    }
+
+    Rx3Completable rx3Completable() {
+        return Rx3Completable.complete()
+    }
+
+    Rx3Single<String> rx3Failing() {
+        return Rx3Single.error(new IllegalStateException('rx3 publisher failed'))
+    }
+
+    CompletableFuturePublisher<String> futurePublisher() {
+        return (CompletableFuturePublisher<String>) Publishers.fromCompletableFuture(
+                CompletableFuture.<String> supplyAsync { 'future publisher' })
+    }
+
+    CompletableFuturePublisher<String> futurePublisherFailing() {
+        return (CompletableFuturePublisher<String>) Publishers.fromCompletableFuture(
+                CompletableFuture.<String> failedFuture(new IllegalStateException('future publisher failed')))
+    }
+
+    @SingleResult
+    Publisher<String> singleResultPublisher() {
+        return Flux.just('single publisher')
+    }
+
+    @SingleResult
+    Flux<String> singleResultFlux() {
+        return Flux.just('first', 'ignored')
+    }
+
+    @SingleResult
+    Flux<String> singleResultFailing() {
+        return Flux.error(new IllegalStateException('single publisher failed'))
     }
 
     CompletionStage<String> futureStandardStringNullable() { CompletableFuture.completedFuture('test') }
@@ -272,5 +410,20 @@ class ReturnTypesQueries {
 
     IntrospectedPayload introspectedPayload() {
         new IntrospectedPayload(username: 'test')
+    }
+}
+
+@CompileStatic
+@Singleton
+@GraphQLRootResolver
+@Requires(property = 'tck.scenario', value = 'return-types')
+class ReturnTypesMutations {
+
+    Mono<Greeting> reactiveRename(String name) {
+        return Mono.just(new Greeting(name))
+    }
+
+    Flux<Greeting> reactiveRenameAll(List<String> names) {
+        return Flux.fromIterable(names).map { new Greeting(it) }
     }
 }

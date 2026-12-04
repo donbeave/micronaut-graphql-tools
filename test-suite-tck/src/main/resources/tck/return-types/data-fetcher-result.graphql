@@ -1,3 +1,7 @@
 {
-  result { message }
+  result { message contextLabel }
+  futureResult { message contextLabel }
+  listResults { message contextLabel }
+  present: optionalResult(present: true)
+  absent: optionalResult(present: false)
 }

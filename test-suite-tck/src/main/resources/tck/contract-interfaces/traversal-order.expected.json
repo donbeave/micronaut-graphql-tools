@@ -1,0 +1,14 @@
+{
+  "data": {
+    "featuredCard": { "label": "Ace" },
+    "deck": [
+      { "__typename": "Card", "label": "Ace" },
+      { "__typename": "Card", "label": "Ace (foil)" }
+    ],
+    "board": [
+      { "__typename": "Tile", "label": "Square" },
+      { "__typename": "Tile", "label": "Square (glazed)" }
+    ],
+    "featuredTile": { "label": "Square" }
+  }
+}

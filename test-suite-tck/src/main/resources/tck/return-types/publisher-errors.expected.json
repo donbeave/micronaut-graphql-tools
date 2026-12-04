@@ -1,5 +1,9 @@
 {
-  "data": { "reactiveFailing": null, "reactiveManyFailing": null },
+  "data": {
+    "reactiveFailing": null,
+    "reactiveManyFailing": null,
+    "plain": { "message": "hello" }
+  },
   "errors": [
     {
       "message": "Internal server error",
