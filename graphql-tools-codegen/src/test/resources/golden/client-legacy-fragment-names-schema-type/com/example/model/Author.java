@@ -18,6 +18,9 @@ public record Author(
 ) {
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Author1(
             String __typename,
             String name
