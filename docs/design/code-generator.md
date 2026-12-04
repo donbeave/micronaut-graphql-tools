@@ -411,7 +411,8 @@ Name constants are generated as classes, not resources.
   needs a second copy. The guide says so when the generator ships.
 - Layout: one class per object, interface and input type (the types that have fields), `{Type}Names`, with a `TYPE` constant and one
   constant per field, in the names package (a Kotlin `object` with `const val`). The names of enums, unions and
-  scalars, and of every other type under `nameConstants = TYPES`, are constants of one class `GraphQLTypeNames`. `NONE`
+  scalars, and of every other type under `nameConstants = TYPES`, are constants of one class `GraphQLTypeNames`. The SDL name `_`
+  uses the valid identifier `UNDERSCORE`. `NONE`
   emits nothing. The spike emitted the per-type classes and did not emit `GraphQLTypeNames`.
 
 Why a class per type and not one class for the schema:
