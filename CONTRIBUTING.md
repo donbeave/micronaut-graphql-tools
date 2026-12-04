@@ -504,6 +504,8 @@ IntelliJ will mark in red the issues Checkstyle finds. Typical fixes are:
 
 The plugin also adds a new tab in the bottom of the IDE to run Checkstyle and show errors and warnings. We recommend that you run the report and fix all issues before submitting a pull request.
 
+Any Checkstyle error in `src/main` fails the build: `checkstyleMain` ends with `BUILD FAILED` when a module has at least one error, and the CI build fails with it. Checkstyle warnings are printed; the task fails only when a module has more than 10 warnings. The Micronaut build plugin disables `checkstyleTest`, so test sources are not checked by the build.
+
 ## Releases
 
 Milestone versions (`1.0.0-M<n>`) and release candidates (`1.0.0-RC<n>`) are published to the GitHub Packages Maven registry of this repository, and the 1.0 line ends with the release candidate `1.0.0-RC1`. The final `1.0.0` release is a later manual step, taken after trials on real projects. There is no Maven Central, GitHub Release or snapshot publishing. A maintainer cuts a release by pushing a version tag on `master`; the `Release` workflow (`.github/workflows/release.yml`) then builds the tagged commit, checks that the build version equals the tag and publishes the library, the annotation processor and the BOM. Contributors never publish. See [MAINTAINING.md](MAINTAINING.md#releases) for the steps and [quickStart.adoc](src/main/docs/guide/quickStart.adoc) for how to consume a release.
