@@ -9,7 +9,16 @@ output="$3"
 warmups="$4"
 iterations="$5"
 gradle_version="$6"
-gradle_user_home="$(dirname "$projects")/gradle-user-home"
+profiler_work_dir="$(dirname "$projects")"
+gradle_user_home="$profiler_work_dir/gradle-user-home"
+retry_attempt=${COMPILE_TIME_PROFILE_RETRY_ATTEMPT:-}
+if [ -n "$retry_attempt" ]; then
+  if [[ ! "$retry_attempt" =~ ^[0-9]+$ ]] || ((10#$retry_attempt < 2)); then
+    echo "Invalid compile-time profiler retry attempt: $retry_attempt" >&2
+    exit 2
+  fi
+  gradle_user_home="$(mktemp -d "$profiler_work_dir/gradle-user-home-retry-${retry_attempt}.XXXXXX")"
+fi
 scenarios="$(cd "$(dirname "$0")" && pwd)/compile-time.scenarios"
 
 rm -rf "$output"
