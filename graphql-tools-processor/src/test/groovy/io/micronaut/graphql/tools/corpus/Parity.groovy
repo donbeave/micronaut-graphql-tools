@@ -167,6 +167,13 @@ final class Parity {
             List<graphql.language.FieldDefinition> fields = definition instanceof ObjectTypeDefinition
                     ? ((ObjectTypeDefinition) definition).fieldDefinitions
                     : definition instanceof InterfaceTypeDefinition ? ((InterfaceTypeDefinition) definition).fieldDefinitions : []
+            if (definition instanceof InputObjectTypeDefinition) {
+                ((InputObjectTypeDefinition) definition).inputValueDefinitions.each { inputField ->
+                    if (reachesInputType(inputField.type, inputType, schema, new HashSet<String>())) {
+                        coordinates.add(definition.name + '.' + inputField.name)
+                    }
+                }
+            }
             fields.each { graphql.language.FieldDefinition field ->
                 boolean uses = field.inputValueDefinitions.any { argument ->
                     reachesInputType(argument.type, inputType, schema, new HashSet<String>())

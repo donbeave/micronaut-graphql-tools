@@ -1,6 +1,7 @@
 package com.example.model;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.micronaut.core.annotation.NonNull;
 import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.serde.annotation.Serdeable;
 import java.util.Objects;
@@ -12,8 +13,8 @@ import org.jspecify.annotations.Nullable;
 @JsonInclude(JsonInclude.Include.NON_ABSENT)
 public record YearRange(
         int from,
-        InputValue<Integer> to,
-        InputValue<String> note
+        @NonNull InputValue<Integer> to,
+        @NonNull InputValue<String> note
 ) {
     /**
      * Returns a new builder, which leaves every position that may be left out omitted.

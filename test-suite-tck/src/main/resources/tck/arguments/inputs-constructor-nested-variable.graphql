@@ -1,0 +1,6 @@
+query ($part: Part!) {
+  given: nestedParts(input: {first: {name: "a", note: "n"}, parts: [{name: "b"}, {name: "c", note: null}, {name: "d", note: "m"}], memo: "x"})
+  omitted: nestedParts(input: {first: {name: "a"}, parts: []})
+  explicitNull: nestedParts(input: {first: {name: "a", note: null}, parts: [], memo: null})
+  variables: nestedParts(input: {first: $part, parts: [$part]})
+}

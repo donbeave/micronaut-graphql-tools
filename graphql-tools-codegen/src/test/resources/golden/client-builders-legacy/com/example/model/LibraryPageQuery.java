@@ -1,6 +1,7 @@
 package com.example.model;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.micronaut.core.annotation.NonNull;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
@@ -207,8 +208,8 @@ public final class LibraryPageQuery implements OperationDescriptor<LibraryPageQu
     @Serdeable
     @JsonInclude(JsonInclude.Include.NON_ABSENT)
     public record Variables(
-            InputValue<Integer> size,
-            InputValue<String> after
+            @NonNull InputValue<Integer> size,
+            @NonNull InputValue<String> after
     ) {
     }
 }

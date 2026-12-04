@@ -16,6 +16,7 @@
 package example.smoke
 
 import groovy.transform.CompileStatic
+import example.readback.InputValueReadbackAssertions
 import io.micronaut.context.ApplicationContext
 import io.micronaut.graphql.tools.client.GraphQLHttpClient
 import io.micronaut.graphql.tools.client.GraphQLRequest
@@ -58,6 +59,7 @@ class ClientSmoke {
                     'micronaut.graphql.tools.client.max-session-cookie-bytes': 8
             ] as Map<String, Object>)
             int scenarios = context.getBean(SmokeScenarios).run() + programmaticScenarios
+            scenarios += InputValueReadbackAssertions.verify(context.getBean(ObjectMapper))
             System.out.println("Client smoke test passed: ${scenarios} scenarios against ${url}")
             status = 0
         } catch (Throwable failure) {

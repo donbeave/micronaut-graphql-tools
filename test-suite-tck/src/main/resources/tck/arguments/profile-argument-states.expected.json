@@ -1,0 +1,7 @@
+{
+  "data": {
+    "omitted": "profile=omitted color=omitted limit=value(10)",
+    "explicitNull": "profile=null color=null limit=null",
+    "given": "profile=value({nickname=omitted color=value(GREEN Color) tags=[unset] address=omitted}) color=value(RED Color) limit=value(3)"
+  }
+}

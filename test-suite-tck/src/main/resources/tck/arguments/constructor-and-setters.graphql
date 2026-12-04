@@ -1,0 +1,5 @@
+{
+  omitted: mixedConstructor(input: { label: "l", size: 2 })
+  given: mixedConstructor(input: { label: "l", size: 2, note: "n", tag: "t" })
+  explicitNull: mixedConstructor(input: { label: "l", size: 2, note: null, tag: null })
+}

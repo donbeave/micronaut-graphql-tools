@@ -78,6 +78,7 @@ final class ClientEmitter implements Emitter {
     private static final ClassName JSON_PROPERTY = ClassName.get(JACKSON, "JsonProperty");
     private static final ClassName JSON_IGNORE = ClassName.get(JACKSON, "JsonIgnore");
     private static final ClassName JSON_IGNORE_PROPERTIES = ClassName.get(JACKSON, "JsonIgnoreProperties");
+    private static final ClassName NON_NULL = ClassName.get("io.micronaut.core.annotation", "NonNull");
     private static final ClassName JSON_MAPPER = ClassName.get("io.micronaut.json", "JsonMapper");
     private static final ClassName FRAGMENT_READS = ClassName.get("io.micronaut.graphql.tools.client.internal", "FragmentReads");
     private static final ClassName FRAGMENT_SCOPE = ClassName.get("io.micronaut.graphql.tools.client.internal", "FragmentReads", "Scope");
@@ -338,6 +339,7 @@ final class ClientEmitter implements Emitter {
             }
             for (InputField field : type.fields()) {
                 ParameterSpec.Builder component = ParameterSpec.builder(valueType(field.type(), field.presence()), ClientIdentifiers.of(field.name()));
+                inputValueComponent(component, field.presence());
                 wire(component, field.type());
                 property(component, field.name());
                 if (field.docs().deprecation() != null) {
@@ -374,6 +376,12 @@ final class ClientEmitter implements Emitter {
         private TypeName valueType(TypeRef type, Presence presence) {
             return presence == Presence.REQUIRED ? types.component(type, false)
                     : ParameterizedTypeName.get(INPUT_VALUE, types.wrapped(type));
+        }
+
+        private void inputValueComponent(ParameterSpec.Builder component, Presence presence) {
+            if (presence != Presence.REQUIRED) {
+                component.addAnnotation(NON_NULL);
+            }
         }
 
         // a builder setter takes the type of a required position, and the nullable value type that the InputValue wraps otherwise
@@ -645,6 +653,7 @@ final class ClientEmitter implements Emitter {
             variables.addJavadoc("The variables of the operation {@code $L}.\n", operation.names().sdlName());
             for (Variable variable : operation.variables()) {
                 ParameterSpec.Builder component = ParameterSpec.builder(valueType(variable.type(), variable.presence()), ClientIdentifiers.of(variable.name()));
+                inputValueComponent(component, variable.presence());
                 wire(component, variable.type());
                 property(component, variable.name());
                 variables.addRecordComponent(component.build());

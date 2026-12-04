@@ -196,7 +196,7 @@ Each entry gives the cause, a message and the fix. A block marked `// corpus:` o
 [argument-mismatch] The method parameter 'count' has no GraphQL argument with that name (arguments: [first, offset]). Rename the parameter, or bind it with @GraphQLArgument("<argument name>").
   GraphQL coordinate: Query.page (schema.graphqls, line 6, column 3)
   Mapped class: example.Query
-  Mapped method: page(java.lang.Integer count, java.lang.Integer first)
+  Mapped method: page(java.lang.Integer count, java.lang.Integer offset)
 ----
 
 *Fix.* Rename the parameter to the argument name, or bind it with `@GraphQLArgument("name")`.
