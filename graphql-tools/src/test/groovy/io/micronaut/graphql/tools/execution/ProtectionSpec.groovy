@@ -30,6 +30,7 @@ import io.micronaut.graphql.tools.AbstractSpec
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 import io.micronaut.graphql.tools.annotation.GraphQLType
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
+import io.micronaut.scheduling.annotation.ExecuteOn
 import jakarta.inject.Named
 import jakarta.inject.Singleton
 import org.intellij.lang.annotations.Language
@@ -61,6 +62,9 @@ type Query {
   hello: String
   node: Node
   first: First
+  slowSync: String
+  slowAsync: String
+  fastHop: String
 }
 
 type Node {
@@ -260,6 +264,42 @@ type First {
         result.errors.isEmpty()
     }
 
+    void "a time limit covers a synchronous @ExecuteOn body that is still running"() {
+        given:
+        startContext(SCHEMA, SPEC_NAME, ['micronaut.graphql.tools.execution.timeout': '1s'])
+
+        when:
+        long start = System.nanoTime()
+        ExecutionResult result = invoke('{ slowSync }').block(java.time.Duration.ofSeconds(10))
+        long millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)
+
+        then:
+        result.errors[0].extensions.code == 'EXECUTION_TIMEOUT'
+        millis < 3000
+    }
+
+    void "a time limit covers an asynchronous @ExecuteOn body that does not complete"() {
+        given:
+        startContext(SCHEMA, SPEC_NAME, ['micronaut.graphql.tools.execution.timeout': '1s'])
+
+        when:
+        long start = System.nanoTime()
+        ExecutionResult result = invoke('{ slowAsync }').block(java.time.Duration.ofSeconds(10))
+        long millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)
+
+        then:
+        result.errors[0].extensions.code == 'EXECUTION_TIMEOUT'
+        millis < 3000
+    }
+
+    void "an @ExecuteOn body that finishes within the time limit returns its data"() {
+        given:
+        startContext(SCHEMA, SPEC_NAME, ['micronaut.graphql.tools.execution.timeout': '1s'])
+
+        expect:
+        invoke('{ fastHop }').block(java.time.Duration.ofSeconds(10)).data == [fastHop: 'quick']
+    }
+
     void "without a timeout a slow operation waits"() {
         given:
         startContext(SCHEMA, SPEC_NAME)
@@ -379,6 +419,22 @@ type First {
 
         CompletionStage<First> first() {
             FIRST
+        }
+
+        @ExecuteOn('io')
+        CompletionStage<String> slowSync() {
+            Thread.sleep(5000)
+            CompletableFuture.completedFuture('done')
+        }
+
+        @ExecuteOn('io')
+        CompletionStage<String> slowAsync() {
+            new CompletableFuture<String>()
+        }
+
+        @ExecuteOn('io')
+        CompletionStage<String> fastHop() {
+            CompletableFuture.completedFuture('quick')
         }
     }
 
