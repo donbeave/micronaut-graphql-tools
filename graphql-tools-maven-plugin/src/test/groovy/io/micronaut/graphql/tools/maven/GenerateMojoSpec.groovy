@@ -32,15 +32,18 @@ import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.codegen.RootContracts
 import io.micronaut.graphql.tools.codegen.TypeContracts
 import io.micronaut.graphql.tools.codegen.UnmappedScalars
+import org.apache.maven.artifact.DefaultArtifact
+import org.apache.maven.artifact.handler.DefaultArtifactHandler
+import org.apache.maven.execution.MavenSession
 import org.apache.maven.model.io.xpp3.MavenXpp3Reader
 import org.apache.maven.plugin.MojoFailureException
 import org.apache.maven.plugin.testing.MojoRule
+import org.apache.maven.project.DependencyResolutionResult
+import org.apache.maven.project.DependencyResolutionRequest
+import org.apache.maven.project.ProjectDependenciesResolver
 import org.junit.Rule
 import spock.lang.Specification
 import spock.lang.TempDir
-
-import org.apache.maven.artifact.DefaultArtifact
-import org.apache.maven.artifact.handler.DefaultArtifactHandler
 
 import java.nio.file.Files
 import java.nio.file.Path
@@ -400,9 +403,30 @@ class GenerateMojoSpec extends Specification {
         }
         def built = MojoProject.create(rule, dir, "<packageName>example.api</packageName>${configuration}",
                 ['src/main/resources/graphql/schema.graphqls': 'type Query { pet: Pet  price: Money }\nscalar Money'])
-        def artifact = new DefaultArtifact('org.lib', 'lib', '1.0', 'compile', 'jar', null, new DefaultArtifactHandler(type: 'jar', addedToClasspath: true))
+        def artifact = new DefaultArtifact('org.lib', 'lib', '1.0', 'system', 'jar', null, new DefaultArtifactHandler(type: 'jar', addedToClasspath: true))
         artifact.file = jar.toFile()
-        built.project.artifacts = [artifact] as Set
+        def dependency = new org.apache.maven.model.Dependency()
+        dependency.groupId = 'org.lib'
+        dependency.artifactId = 'lib'
+        dependency.version = '1.0'
+        dependency.scope = 'system'
+        dependency.systemPath = jar.toString()
+        built.project.dependencies = [dependency]
+        built.project.dependencyArtifacts = [artifact] as Set
+        def resolvedArtifact = new org.eclipse.aether.artifact.DefaultArtifact('org.lib', 'lib', '', 'jar', '1.0',
+                [(org.eclipse.aether.artifact.ArtifactProperties.CONSTITUTES_BUILD_PATH): 'true',
+                 (org.eclipse.aether.artifact.ArtifactProperties.LOCAL_PATH): jar.toString()], jar.toFile())
+        def resolution = Stub(DependencyResolutionResult) {
+            getResolvedDependencies() >> [new org.eclipse.aether.graph.Dependency(resolvedArtifact, 'system')]
+            getDependencyGraph() >> null
+        }
+        built.mojo.@session = Stub(MavenSession) {
+            getProjects() >> [built.project]
+            getRepositorySession() >> null
+        }
+        built.mojo.@projectDependenciesResolver = Stub(ProjectDependenciesResolver) {
+            resolve(_ as DependencyResolutionRequest) >> resolution
+        }
         built
     }
 

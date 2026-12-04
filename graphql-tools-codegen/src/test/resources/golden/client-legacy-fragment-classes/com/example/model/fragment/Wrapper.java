@@ -74,6 +74,9 @@ public record Wrapper(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Item(
             String __typename,
             String id,

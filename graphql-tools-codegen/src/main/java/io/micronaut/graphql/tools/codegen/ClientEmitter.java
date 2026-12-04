@@ -150,6 +150,7 @@ final class ClientEmitter implements Emitter {
         // the records that have a holder
         private final Set<String> readers = new HashSet<>();
         private final Set<String> abstractTypes = new HashSet<>();
+        private final Set<String> legacyTolerantRecords = new HashSet<>();
 
         Emission(Ir ir, Options options, JavaLangCollisions collisions) {
             this.ir = ir;
@@ -174,13 +175,19 @@ final class ClientEmitter implements Emitter {
             }
             Map<String, ModelType> models = new HashMap<>();
             ir.models().forEach(model -> models.put(model.names().qualifiedName(), model));
+            boolean legacy = options.clientStyle() == ClientStyle.APOLLO_LEGACY;
+            Set<Names> fragmentRoots = legacy ? new LinkedHashSet<>() : Set.of();
             for (ModelType model : ir.models()) {
                 if (model.fragments() != null) {
                     readers.add(model.names().qualifiedName());
                     ModelType holder = models.get(model.fragments().qualifiedName());
                     holders.put(holder.names().qualifiedName(), holder);
                     for (Field field : holder.fields()) {
-                        fragmentRecords.add(((TypeRef.Reference) field.type()).target().qualifiedName());
+                        Names root = ((TypeRef.Reference) field.type()).target();
+                        fragmentRecords.add(root.qualifiedName());
+                        if (legacy) {
+                            fragmentRoots.add(root);
+                        }
                     }
                 }
             }
@@ -189,6 +196,14 @@ final class ClientEmitter implements Emitter {
                 abstractTypes.add(type.names().qualifiedName());
                 if (fragmentRecords.contains(type.names().qualifiedName())) {
                     type.members().forEach(member -> fragmentRecords.add(member.qualifiedName()));
+                }
+            }
+            if (legacy && !fragmentRoots.isEmpty()) {
+                Map<String, AbstractType> abstractTypesByName = new HashMap<>();
+                ir.abstractTypes().forEach(type -> abstractTypesByName.put(type.names().qualifiedName(), type));
+                Set<String> visited = new HashSet<>();
+                for (Names root : fragmentRoots) {
+                    markLegacyTolerantRecords(root, models, abstractTypesByName, visited);
                 }
             }
             for (ScalarType scalar : ir.scalars()) {
@@ -212,6 +227,50 @@ final class ClientEmitter implements Emitter {
             }
             files.sort(Comparator.comparing(GeneratedFile::path));
             return files;
+        }
+
+        private void markLegacyTolerantRecords(Names names, Map<String, ModelType> models, Map<String, AbstractType> abstractTypes,
+                                               Set<String> visited) {
+            String name = names.qualifiedName();
+            if (!visited.add(name)) {
+                return;
+            }
+            ModelType model = models.get(name);
+            if (model != null) {
+                legacyTolerantRecords.add(name);
+                for (Field field : model.fields()) {
+                    if (field.arguments().isEmpty() && !holds(model, field)) {
+                        markLegacyTolerantRecords(field.type(), models, abstractTypes, visited);
+                    }
+                }
+                return;
+            }
+            AbstractType abstractType = abstractTypes.get(name);
+            if (abstractType != null) {
+                legacyTolerantRecords.add(name);
+                for (Field field : abstractType.fields()) {
+                    if (field.arguments().isEmpty()) {
+                        markLegacyTolerantRecords(field.type(), models, abstractTypes, visited);
+                    }
+                }
+                for (Names member : abstractType.members()) {
+                    markLegacyTolerantRecords(member, models, abstractTypes, visited);
+                }
+            }
+        }
+
+        private void markLegacyTolerantRecords(TypeRef type, Map<String, ModelType> models, Map<String, AbstractType> abstractTypes,
+                                               Set<String> visited) {
+            if (type instanceof TypeRef.Reference reference) {
+                markLegacyTolerantRecords(reference.target(), models, abstractTypes, visited);
+            } else if (type instanceof TypeRef.ListOf list) {
+                markLegacyTolerantRecords(list.element(), models, abstractTypes, visited);
+            }
+        }
+
+        private boolean ignoresUnknownProperties(Names names) {
+            Set<String> tolerant = options.clientStyle() == ClientStyle.APOLLO_LEGACY ? legacyTolerantRecords : fragmentRecords;
+            return tolerant.contains(names.qualifiedName());
         }
 
         // a type is written after the nested types are attached: the name of a nested type is the names of its enclosing types and its own,
@@ -410,7 +469,7 @@ final class ClientEmitter implements Emitter {
             boolean reads = type.fragments() != null;
             TypeSpec.Builder spec = reads ? readingRecordSpec(names) : holders.containsKey(names.qualifiedName()) ? bareRecordSpec(names)
                     : recordSpec(names);
-            if (fragmentRecords.contains(names.qualifiedName())) {
+            if (ignoresUnknownProperties(names)) {
                 spec.addAnnotation(AnnotationSpec.builder(JSON_IGNORE_PROPERTIES).addMember("ignoreUnknown", "$L", true).build());
             }
             List<Field> components = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
@@ -477,7 +536,7 @@ final class ClientEmitter implements Emitter {
             TypeSpec.Builder spec = TypeSpec.recordBuilder(WIRE);
             JavaEmitter.generated(spec, options);
             spec.addAnnotation(DESERIALIZABLE);
-            if (fragmentRecords.contains(type.names().qualifiedName())) {
+            if (ignoresUnknownProperties(type.names())) {
                 spec.addAnnotation(AnnotationSpec.builder(JSON_IGNORE_PROPERTIES).addMember("ignoreUnknown", "$L", true).build());
             }
             for (Field field : components) {

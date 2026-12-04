@@ -1,0 +1,13 @@
+{
+  access: abstractTypesAuthorError(access: true) {
+    __typename
+    ... on AbstractTypesError { message }
+    ... on AbstractTypesAccessError { accessCode: code }
+  }
+  server: abstractTypesAuthorError(access: false) {
+    __typename
+    ... on AbstractTypesError { message }
+    ... on AbstractTypesServerError { serverCode: code }
+  }
+  errorType: __type(name: "AbstractTypesError") { kind possibleTypes { name } }
+}

@@ -24,6 +24,7 @@ import io.micronaut.http.annotation.Produces;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The server of the loopback cases: every POST gets the same body of exactly {@link #BODY_BYTES} bytes, a response with the data
@@ -43,14 +44,14 @@ public class LoopbackServer {
         return BODY;
     }
 
-    private static String body() {
+    static String body() {
         String head = "{\"data\":{\"book\":{\"id\":\"b-1\",\"title\":\"Dune\",\"pages\":412,\"tags\":[";
         String tail = "]}}}";
         List<String> tags = new ArrayList<>();
         String tag;
         int size = head.length() + tail.length();
         for (int i = 0; ; i++) {
-            tag = "\"tag-" + String.format("%03d", i) + "\"";
+            tag = "\"tag-" + String.format(Locale.ROOT, "%03d", i) + "\"";
             int next = size + tag.length() + (tags.isEmpty() ? 0 : 1);
             if (next > BODY_BYTES - 20) {
                 break;

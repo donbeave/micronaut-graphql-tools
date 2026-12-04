@@ -23,9 +23,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * The type mappings file of a dependency: the plugin gives the generator the jars of the project's dependencies, so a type that a
- * dependency maps needs no typeMappings entry, and it writes the mappings file of the module into a resource directory of the main
- * source set.
+ * The type mappings file of a compile-time dependency: the plugin gives the generator its dependency jars, so mapped types need no
+ * typeMappings entry, and it writes the mappings file of the module into a resource directory of the main source set.
  */
 class DependencyMappingsFunctionalSpec extends PluginFunctionalSpec {
 
@@ -129,5 +128,50 @@ class DependencyMappingsFunctionalSpec extends PluginFunctionalSpec {
 
         where:
         gradle << GRADLE_VERSIONS
+    }
+
+    @Unroll
+    def "compile-time transitive mappings are read and runtime-only mappings are not on Gradle #gradle"() {
+        given:
+        settings()
+        write('settings.gradle.kts', Files.readString(project.resolve('settings.gradle.kts')) + 'include("lib")\n')
+        write('lib/build.gradle.kts', '''
+            plugins { `java-library` }
+            dependencies {
+                api(files("libs/compile-types.jar"))
+                runtimeOnly(files("libs/runtime-types.jar"))
+            }
+        '''.stripIndent())
+        jar('lib/libs/compile-types.jar', 'Money=org.compile.Money\n')
+        jar('lib/libs/runtime-types.jar', 'Coin=org.runtime.Coin\n')
+        schema('''
+            type Query {
+              money: Money
+              coin: Coin
+            }
+            scalar Money
+            scalar Coin
+        '''.stripIndent())
+        write('src/main/graphql/operations/prices.graphql', 'query Prices { money coin }\n')
+        write('build.gradle.kts', kotlinBuild('codegen { mode = Mode.CLIENT; packageName = "example"; client { unmappedScalars = UnmappedScalars.OBJECT; operations { dirs.from("src/main/graphql/operations") } } }')
+                + '\ndependencies { implementation(project(":lib")) }\n')
+
+        when:
+        def result = build(gradle, 'generateGraphQL')
+
+        then:
+        result.task(':generateGraphQL').outcome == TaskOutcome.SUCCESS
+        generatedText().contains('org.compile.Money')
+        !generatedText().contains('org.runtime.Coin')
+
+        where:
+        gradle << GRADLE_VERSIONS
+    }
+
+    private String generatedText() {
+        def root = project.resolve('build/generated/sources/graphqlTools')
+        Files.walk(root).withCloseable { paths ->
+            paths.filter { it.toString().endsWith('.java') }.collect { Files.readString(it) }.join('\n')
+        }
     }
 }
