@@ -128,23 +128,21 @@ query ReadProbe {
 }
 ----
 
-With `mode` set to `CLIENT`, `clientStyle` set to `APOLLO_LEGACY`, `clientPackageLayout` set to `SPLIT` and `typePackage` set to `com.example.type`, map the scalar to its class and pick its wire form:
+The build sets the mode `CLIENT`, the style `APOLLO_LEGACY`, the package layout `SPLIT` and the type package, and maps the scalar to its class and picks its wire form:
 
 [source,kotlin]
 ----
-graphqlTools {
-    codegen {
-        scalars {
-            register("ProbeScalar") {
-                type = "java.time.LocalDate"
-                wireForm = ScalarWireForm.STRING
-            }
-        }
-    }
-}
+include::{samples}/client-layouts/probe/build.gradle.kts[tags=imports;probe]
 ----
 
-The generator then emits the codec `ProbeScalarWire` next to the models, and `ReadProbeQuery` reads the value as a `LocalDate`. The generated code has no registry to fill, because every record component of the scalar already uses its codec. A caller that registered one adapter for each constant of `CustomType.values()` deletes the registry and the loop.
+The generator then emits the codec `ProbeScalarWire` next to the models, and `ReadProbeQuery` reads the value as a `LocalDate`, as this caller does (the sample build compiles it):
+
+[source,java]
+----
+include::{samples}/client-layouts/probe/src/main/java/example/caller/ProbeCaller.java[tags=caller]
+----
+
+The generated code has no registry to fill, because every record component of the scalar already uses its codec. A caller that registered one adapter for each constant of `CustomType.values()` deletes the registry and the loop.
 
 When the adapter did more than a built-in wire form does, write a `ScalarCodec` subclass and name it with `codec` (the option `scalarCodecs`); it wins over `wireForm`, and the class stays in `type`. <<codegenClientScalars,Custom scalars>> shows the recipe.
 
