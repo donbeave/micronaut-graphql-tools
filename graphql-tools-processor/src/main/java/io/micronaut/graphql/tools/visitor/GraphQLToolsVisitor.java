@@ -27,7 +27,6 @@ import io.micronaut.graphql.tools.binding.internal.model.AnnotationNames;
 import io.micronaut.graphql.tools.binding.internal.membership.MemberClassRules;
 import io.micronaut.graphql.tools.binding.internal.rules.InputBindingFindings;
 import io.micronaut.graphql.tools.binding.internal.rules.ResolverClassFindings;
-import io.micronaut.graphql.tools.binding.internal.rules.TypePropertyFindings;
 import io.micronaut.graphql.tools.binding.internal.rules.TypeClassDerivation;
 import io.micronaut.graphql.tools.binding.internal.schema.SchemaModel;
 import io.micronaut.inject.ast.ClassElement;
@@ -229,7 +228,7 @@ public final class GraphQLToolsVisitor implements TypeElementVisitor<Object, Obj
             return;
         }
         String declared = element.getAnnotationMetadata().stringValue(AnnotationNames.TYPE, "name").orElse("");
-        for (Finding finding : TypePropertyFindings.check(schema.get(), current.model, current.model.of(element), declared,
+        for (Finding finding : TypeClassDerivation.propertyFindings(schema.get(), current.model, current.model.of(element), declared,
                 current.options.typeClassConvention())) {
             current.pending.add(new Pending(current.checked, finding, null, true));
         }
