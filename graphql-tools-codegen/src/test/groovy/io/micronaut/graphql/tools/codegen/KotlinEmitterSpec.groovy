@@ -24,6 +24,7 @@ import spock.lang.Unroll
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.regex.Pattern
 
 /**
  * The Kotlin emitter on one schema that has every server artifact, with the golden snapshots of each option that changes the shape and
@@ -322,6 +323,52 @@ type Query {
         new KotlinInMemoryCompiler().assertCompiles(files)
     }
 
+    def "mapped Kotlin types implement equivalent and covariant interface properties"() {
+        given:
+        def schema = write('mapped-interface-wrapper.graphqls', '''
+type Query { item: Item }
+interface Node { value: Int! name: String }
+type Item implements Node { value: Int! name: String! }
+''')
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('mapped-interface-wrapper/out'))
+                .withOptions(contractOptions().typeMappings(['Item.value': 'java.lang.Integer', 'Node.name': 'java.lang.CharSequence']).build())
+                .build().generate()
+        def files = result.files()
+        def node = files.find { it.path() == 'com/example/model/Node.kt' }.content()
+        def item = files.find { it.path() == 'com/example/model/Item.kt' }.content()
+
+        expect:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty
+        hasProperty(node, 'value', 'Int', false)
+        hasProperty(node, 'name', 'CharSequence?', false)
+        hasProperty(item, 'value', 'Int', true)
+        hasProperty(item, 'name', 'String', true)
+        new KotlinInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "Kotlin type aliases can implement mapped interface properties in either direction"() {
+        given:
+        def schema = '''
+type Query { item: Item }
+interface Node { value: String items: [String!] }
+type Item implements Node { value: String! items: [String!]! }
+'''
+        def schemaFile = write('kotlin-interface-alias.graphqls', schema)
+        def alias = new GeneratedFile('example/Text.kt', 'package example\n\ntypealias Text = String\n')
+        def parentMapped = GraphQLCodeGenerator.builder().withSchemaFiles(schemaFile).withOutputDirectory(dir.resolve('alias-parent/out'))
+                .withOptions(contractOptions().typeMappings(['Node.value': 'example.Text', 'Node.items': 'example.Text']).build()).build().generate()
+        def implementationMapped = GraphQLCodeGenerator.builder().withSchemaFiles(schemaFile)
+                .withOutputDirectory(dir.resolve('alias-implementation/out'))
+                .withOptions(contractOptions().typeMappings(['Item.value': 'example.Text', 'Item.items': 'example.Text']).build())
+                .build().generate()
+
+        expect:
+        parentMapped.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty
+        implementationMapped.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty
+        new KotlinInMemoryCompiler().assertCompiles(parentMapped.files() + alias)
+        new KotlinInMemoryCompiler().assertCompiles(implementationMapped.files() + alias)
+    }
+
     def "the annotation options write Kotlin annotations: use-site targets, arrays, class literals and the deprecation message"() {
         given:
         def options = contractOptions()
@@ -408,5 +455,19 @@ type Query {
 
     private Path write(String name, String text) {
         Files.writeString(dir.resolve(name), text)
+    }
+
+    private static boolean hasProperty(String source, String name, String type, boolean overridden) {
+        String identifier = "(?:${Pattern.quote(name)}|`\\Q${name}\\E`)"
+        String propertyPattern = "(?m)^[\\h]*(?<modifiers>[^\\r\\n]*?\\b(?:val|var))[\\h]+(?<name>${identifier})" +
+                '[\\h]*:[\\h]*(?<type>[^,\\h\\r\\n]+),?[\\h]*$'
+        def matcher = Pattern.compile(propertyPattern).matcher(source)
+        while (matcher.find()) {
+            boolean isOverride = matcher.group('modifiers').split('[\\h]+').any { it == 'override' }
+            if (matcher.group('name').replace('`', '') == name && matcher.group('type') == type && isOverride == overridden) {
+                return true
+            }
+        }
+        false
     }
 }

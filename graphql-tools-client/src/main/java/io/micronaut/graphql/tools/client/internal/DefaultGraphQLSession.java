@@ -27,6 +27,7 @@ import io.micronaut.http.MutableHttpRequest;
 import org.reactivestreams.Publisher;
 
 import java.time.Clock;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,7 +59,7 @@ public final class DefaultGraphQLSession implements GraphQLSession {
                                  Clock clock) {
         this.client = client;
         this.path = path;
-        this.headers = new LinkedHashMap<>(headers);
+        this.headers = Collections.unmodifiableMap(new LinkedHashMap<>(headers));
         this.jar = new CookieJar(clock, client.cookieLimits());
         this.jar.seed(cookies);
     }

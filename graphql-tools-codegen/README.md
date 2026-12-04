@@ -123,7 +123,9 @@ is generated for the type), or `Type.field` for a field whose type is a scalar (
 any list). A `Type.field` key for a field of another kind is the error `field-mapping-not-scalar`: a GraphQL type has one Java
 type, so map the type itself. An object type that is mapped and is a member of a union, or implements an interface, cannot be
 generated as a permitted subtype: the union or interface is then a plain interface and the generator reports the warning
-`mapped-member`; the application registers the class as a member itself.
+`mapped-member`; the application registers the class as a member itself. A union member or interface implementer that is a root
+operation type has no generated model either, so `root-operation-member` reports that the relation is omitted; add the generated
+interface to the root class yourself when it should be a runtime member.
 
 A scalar that the library registers at runtime has a preset, so a schema that declares it needs no entry, and the class matches the
 runtime `GraphQLScalarMapping`. A preset applies to a scalar only, and an entry of `typeMappings` wins over it. The scalars module
@@ -229,11 +231,14 @@ reference (`TypeRef`) keeps its nullability exactly; primitive or boxed is a rul
 type, or a `ListOf`. An interface that implements an interface keeps it in `implemented`. A sealed interface lists its `members`
 (the object types and interfaces that implement it, or the members of a union) and is open when it has no member, when a member is
 mapped to an external class, when a union has a member that `interfaceTypes` selects, or when `sealedAbstractTypes` is `NEVER`. A model lists the unions it belongs to in `memberOf`.
-A field that implements an interface field follows two rules, so that the generated types compile: a list whose element type the
+A field that implements an interface field follows these rules, so that the generated types compile: a list whose element type the
 implementation narrows (`[Node!]!` in the interface, `[Folder!]!` in the object) keeps the element type of the interface in the IR,
 because Java generics are invariant and the generator writes no wildcards, and the diagnostic `narrowed-list-field` says so; a non-null
 `Int`, `Float` or `Boolean` that implements a nullable one has `boxed` set, because a primitive return cannot override a boxed one. A single
-narrowed value (`Node` in the interface, `Folder` in the object) is left alone, because a Java accessor may return a subtype. The root types are not models: each field of
+narrowed value (`Node` in the interface, `Folder` in the object) is left alone, because a Java accessor may return a subtype. An implementing
+field with arguments cannot provide the no-argument accessor generated for an interface field without arguments, so generation reports
+`interface-field-conflict`. A `typeMappings.Type.field` entry that makes the implementing field incompatible with the interface field's Java
+type reports the same error and names the mapping option. The root types are not models: each field of
 `Query`, `Mutation` and `Subscription` is a `ResolverContract` named by `contractNameTemplate` in `resolverPackage`, extending
 `QueryResolver`, `MutationResolver` or `SubscriptionResolver`. With `kotlinSuspend` a query or mutation method has the wrapper `SUSPEND`;
 a subscription method is wrapped in `subscriptionReturnType`. `rootContracts` `PER_TYPE` groups the fields of a root type into one contract named by the type and `Contract`, and `NONE` generates none; the fields of the root types are still validated. An `extend schema` block without a `schema` block adds its operations to the implicit roots (`Query`, `Mutation`, `Subscription`) that the files define. Every list is in schema order.
@@ -316,9 +321,10 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `root-type-reference` | error | A field or argument has a root operation type as its type (map it with `typeMappings`) |
 | `field-mapping-not-scalar` | error | A `Type.field` entry of `typeMappings` names a field whose type is an object, interface, union, enum or input type |
 | `mapped-member` | warning | A union has a member, or an interface an implementing type, that `typeMappings` maps to an external class; the union or interface is not sealed (reported with `sealedAbstractTypes` `AUTO` only) |
+| `root-operation-member` | warning | A union member or interface implementer is a root operation type, which has no generated model; the relation is omitted |
 | `selected-member` | warning | A union has a member that `interfaceTypes` generates as an interface; an interface cannot implement the union, so the union is not sealed |
 | `narrowed-list-field` | warning | A field implements an interface field of a list type with a narrower element type; the generated type keeps the element type of the interface, because Java generics are invariant |
-| `interface-field-conflict` | error | Two interfaces that a type implements declare one field with a different list element type, or one as a primitive-capable non-null scalar and the other as a nullable scalar, so no single Java type implements both |
+| `interface-field-conflict` | error | An implementing field has arguments while an interface field generates a no-argument accessor, a field mapping conflicts with the interface field's Java type, or implemented interfaces require incompatible Java field types |
 | `dependency-type-mappings` | warning | The mappings of a dependency conflict with another's, are unreadable or are not class names |
 | `unused-type-mapping` | warning | A `typeMappings` entry names no type or field of the schema |
 | `invalid-operation-package` | error | Client mode with `operationPackages` `SOURCE`: the directory of an operation document has a segment that is not a Java package name, such as a keyword or a name with a hyphen; the message names the document and the segment |
@@ -394,8 +400,8 @@ sealed interfaces are in one package, as Java needs without a named module.
 
 | Rule | Result |
 | --- | --- |
-| `sealedAbstractTypes` `AUTO` | Sealed when every member is a generated type and the union has no member that `interfaceTypes` selects; otherwise a plain interface, and the warning `mapped-member` or `selected-member` says why |
-| `sealedAbstractTypes` `NEVER` | A plain interface, with no diagnostic; the members still implement it |
+| `sealedAbstractTypes` `AUTO` | Sealed when every member is a generated type and the union has no member that `interfaceTypes` selects; otherwise a plain interface, and the warning `mapped-member`, `root-operation-member` or `selected-member` explains omitted members |
+| `sealedAbstractTypes` `NEVER` | A plain interface; `root-operation-member` still reports root types whose relation is omitted, while other sealing diagnostics are suppressed |
 | Accessors | One abstract method named like the field for each field without arguments, with the type rules of the record components (the boxed class for a strengthened scalar, the element type of the interface for a narrowed list, the `nullableAnnotation` on a nullable type); a union has none |
 | Extending | An interface that implements an interface extends it, and re-declares its fields |
 | Annotations | `@Generated`, and for an interface with accessors `@Introspected` and `@AccessorsStyle(readPrefixes = "")`, because the library reads the properties of an interface through its own introspection and the accessors have no `get` prefix |
@@ -418,8 +424,9 @@ type gets one class `<Type>Names` (or `<generated name>Names` with a prefix or s
 one constant for each field, so that a constant change recompiles only that type's users. The root types get one class each too. The
 names of the enums, unions and scalars, and under `TYPES` the names of every type, are constants of the class `GraphQLTypeNames`. A constant
 holds its SDL name; its identifier is the name in upper case with an underscore before each word (`fooBar` gives `FOO_BAR`, and
-`HTTPStatus` gives `HTTP_STATUS`). Two names of one class with the same identifier are a `name-collision` error that names both
-schema locations, and so is a field named `type` in a type, which would clash with `TYPE`. Argument names have no constants yet.
+`HTTPStatus` gives `HTTP_STATUS`), except the SDL name `_`, which gives `UNDERSCORE`. Two names of one class with the same identifier are a
+`name-collision` error that names both schema locations, and so is a field named `type` in a type, which would clash with `TYPE`.
+Argument names have no constants yet.
 
 ## Client mode and the operation IR
 
