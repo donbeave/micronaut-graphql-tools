@@ -19,11 +19,11 @@ import graphql.schema.FieldCoordinates;
 import graphql.schema.StaticDataFetcher;
 import graphql.schema.idl.RuntimeWiring;
 import io.micronaut.context.annotation.Requires;
-import io.micronaut.graphql.tools.customizer.GraphQLRuntimeWiringCustomizer;
 import jakarta.inject.Singleton;
 
 import java.util.Set;
 
+/** A runtime wiring customizer that claims the Query.version and Book.isbn fields. */
 @Requires(property = "spec.name", value = "ClaimedFieldsSpecJava")
 @Singleton
 public class JavaClaimingCustomizer implements GraphQLRuntimeWiringCustomizer {

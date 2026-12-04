@@ -87,7 +87,13 @@ public final class KotlinInMemoryCompiler implements InMemoryCompiler {
         }
     }
 
-    /** Compiles and loads the generated Kotlin classes while their temporary output still exists. */
+    /**
+     * Compiles and loads the generated Kotlin classes while their temporary output still exists.
+     *
+     * @param files the generated files to compile
+     * @param className the name of the class to load
+     * @return the loaded class
+     */
     public Class<?> assertLoads(List<GeneratedFile> files, String className) {
         Path work = null;
         try {

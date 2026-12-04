@@ -24,6 +24,7 @@ import io.micronaut.context.event.StartupEvent;
 import io.micronaut.scheduling.annotation.Scheduled;
 import jakarta.annotation.PreDestroy;
 
+/** A root resolver whose ignored members are left out of the schema. */
 @Requires(property = "spec.name", value = "IgnoreSpec")
 @Singleton
 @GraphQLRootResolver

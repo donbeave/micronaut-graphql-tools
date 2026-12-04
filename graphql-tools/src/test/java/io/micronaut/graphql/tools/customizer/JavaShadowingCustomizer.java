@@ -18,9 +18,9 @@ package io.micronaut.graphql.tools.customizer;
 import graphql.schema.StaticDataFetcher;
 import graphql.schema.idl.RuntimeWiring;
 import io.micronaut.context.annotation.Requires;
-import io.micronaut.graphql.tools.customizer.GraphQLRuntimeWiringCustomizer;
 import jakarta.inject.Singleton;
 
+/** A runtime wiring customizer that replaces the data fetcher of Item.name. */
 @Requires(property = "spec.name", value = "GraphQLRuntimeWiringCustomizerSpec.shadowJava")
 @Singleton
 public class JavaShadowingCustomizer implements GraphQLRuntimeWiringCustomizer {

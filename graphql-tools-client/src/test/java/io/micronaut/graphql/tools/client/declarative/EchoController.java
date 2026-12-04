@@ -41,6 +41,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Controller("/echo")
 public class EchoController {
 
+    /**
+     * A request body as the echo controller received it.
+     *
+     * @param method the method
+     * @param uri the uri
+     * @param body the body
+     */
     public record Seen(String method, String uri, Map<String, Object> body) {
     }
 
