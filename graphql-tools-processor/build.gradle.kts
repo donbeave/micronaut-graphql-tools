@@ -1,3 +1,6 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+
 plugins {
     id("io.micronaut.build.internal.graphql-tools-module")
 }
@@ -199,18 +202,26 @@ tasks.named<Test>("test") {
 
 // The processor runs inside a compiler and must never put the runtime on its path: the main classpaths hold no
 // `graphql-tools` project and no `micronaut-graphql-tools` artifact. The test classpath may, for the dual-binder corpus.
+// Read resolved components by their identifier: the core project's standardized path is `:micronaut-graphql-tools`, and its
+// published artifact is `io.micronaut.graphql.tools:micronaut-graphql-tools`.
 val checkNoRuntimeDependency by tasks.registering {
     description = "Fails when a main classpath of this module contains the graphql-tools runtime."
     group = "verification"
     val components = listOf("compileClasspath", "runtimeClasspath").map { name ->
         configurations.named(name).map { configuration ->
-            configuration.incoming.resolutionResult.allComponents.map { it.id.displayName }
+            configuration.incoming.resolutionResult.allComponents.map { component ->
+                when (val id = component.id) {
+                    is ProjectComponentIdentifier -> "project ${id.projectPath}"
+                    is ModuleComponentIdentifier -> "${id.group}:${id.module}"
+                    else -> id.displayName
+                }
+            }
         }
     }
     inputs.property("components", providers.provider { components.flatMap { it.get() } })
     doLast {
         val runtime = components.flatMap { it.get() }.filter {
-            it == "project :graphql-tools" || it.startsWith("io.micronaut.graphql.tools:micronaut-graphql-tools:")
+            it == "project :micronaut-graphql-tools" || it == "io.micronaut.graphql.tools:micronaut-graphql-tools"
         }
         check(runtime.isEmpty()) { "graphql-tools-processor must not depend on the runtime, found: $runtime" }
     }
