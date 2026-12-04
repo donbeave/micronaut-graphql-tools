@@ -21,6 +21,7 @@ import io.micronaut.configuration.graphql.GraphQLInvocation;
 import io.micronaut.configuration.graphql.GraphQLInvocationData;
 import io.micronaut.configuration.graphql.GraphQLJsonSerializer;
 import io.micronaut.configuration.graphql.GraphQLRequestBody;
+import io.micronaut.configuration.graphql.GraphQLResponseBody;
 import io.micronaut.configuration.graphql.RequiresGraphQL;
 import io.micronaut.context.annotation.Replaces;
 import io.micronaut.core.annotation.Internal;
@@ -41,6 +42,7 @@ import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -89,7 +91,13 @@ public final class LibraryGraphQLController {
         if (type == null) {
             return Flux.just(GraphQLHttpResponses.notAcceptable());
         }
-        return execute(query, operationName, variablesOf(variables), request, type);
+        Map<String, Object> parsedVariables;
+        try {
+            parsedVariables = variablesOf(variables);
+        } catch (RuntimeException e) {
+            return Flux.just(badRequest(type, "The variables parameter is not a valid JSON object"));
+        }
+        return execute(query, operationName, parsedVariables, request, type);
     }
 
     /**
@@ -112,16 +120,38 @@ public final class LibraryGraphQLController {
         MediaType contentType = request.getContentType().orElse(null);
         String text = body == null ? "" : body;
         if (MediaType.APPLICATION_JSON_TYPE.equals(contentType)) {
-            GraphQLRequestBody parsed = serializer.deserialize(text, GraphQLRequestBody.class);
+            GraphQLRequestBody parsed;
+            try {
+                parsed = serializer.deserialize(text, GraphQLRequestBody.class);
+            } catch (RuntimeException e) {
+                return Flux.just(badRequest(type, "The request body is not a valid GraphQL request in JSON"));
+            }
+            if (parsed == null) {
+                return Flux.just(badRequest(type, "The request body is empty"));
+            }
             return execute(parsed.getQuery() == null ? "" : parsed.getQuery(), parsed.getOperationName(), parsed.getVariables(), request, type);
         }
         if (query != null) {
-            return execute(query, operationName, variablesOf(variables), request, type);
+            Map<String, Object> parsedVariables;
+            try {
+                parsedVariables = variablesOf(variables);
+            } catch (RuntimeException e) {
+                return Flux.just(badRequest(type, "The variables parameter is not a valid JSON object"));
+            }
+            return execute(query, operationName, parsedVariables, request, type);
         }
         if (MediaType.APPLICATION_GRAPHQL_TYPE.equals(contentType)) {
             return execute(text, null, null, request, type);
         }
         throw new HttpStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Could not process GraphQL request");
+    }
+
+    private MutableHttpResponse<String> badRequest(MediaType type, String message) {
+        Map<String, Object> specification = Collections.singletonMap("errors",
+                List.of(Collections.singletonMap("message", message)));
+        MutableHttpResponse<String> response = HttpResponse.<String>status(HttpStatus.BAD_REQUEST)
+                .body(serializer.serialize(new GraphQLResponseBody(specification)));
+        return GraphQLHttpResponses.prepare(response, type, true);
     }
 
     @SuppressWarnings("unchecked")
