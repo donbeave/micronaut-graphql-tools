@@ -26,6 +26,6 @@
  * nullable variable or input field that tells a left-out value from an explicit {@code null}.
  * {@link io.micronaut.graphql.tools.client.ScalarCodec} is the base of the codecs that the code generator writes for custom scalars.</p>
  *
- * <p><b>Audience.</b> Public. An application imports from here.</p>
+ * <p><b>Audience.</b> Mixed. An application imports the public types from here; {@code DescriptorJson} is {@code @Internal}.</p>
  */
 package io.micronaut.graphql.tools.client;
