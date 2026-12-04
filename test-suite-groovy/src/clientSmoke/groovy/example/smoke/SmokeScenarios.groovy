@@ -35,6 +35,7 @@ import example.codegen.legacy.model.BookFormat
 import example.codegen.legacy.model.BookFormatInput
 import example.codegen.legacy.model.EchoFormatQuery
 import example.codegen.legacy.model.EchoLocaleQuery
+import example.codegen.legacy.model.EchoLocalesQuery
 import example.codegen.legacy.model.FragmentBooksQuery
 import example.codegen.legacy.model.LocaleWire
 import example.codegen.legacy.model.PartialQuery
@@ -181,6 +182,8 @@ class SmokeScenarios {
         expect('partial data: null field', partial.data.unreliable(), null)
         Locale tag = Locale.forLanguageTag('pt-BR')
         expect('a scalar codec of the build', lowLevel.executeBlocking(EchoLocaleQuery.builder().tag(tag).build()).dataOrThrow().echoLocale(), tag)
+        List<Locale> tags = [tag, Locale.forLanguageTag('en-US')]
+        expect('a scalar codec of the build reads a list root', lowLevel.executeBlocking(EchoLocalesQuery.builder().tags(tags).build()).dataOrThrow().echoLocales(), tags)
         expect('the generated codec extends the class of the build', generatedCodec instanceof LocaleTagCodec, true)
         BookFormatInput input = BookFormatInput.builder().format('DIGITAL').build()
         EchoFormatQuery.Data formats = lowLevel.executeBlocking(EchoFormatQuery.builder().input(input).build()).dataOrThrow()

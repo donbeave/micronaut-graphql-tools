@@ -64,7 +64,7 @@ final class ClientSelections {
      */
     Branches collect(List<SelectionSet> sets, GraphQLType parent) {
         Set<String> all = possibleTypes(parent);
-        Branches branches = new Branches();
+        Branches branches = new Branches(all);
         for (SelectionSet set : sets) {
             walk(set, parent, null, all, false, new HashSet<>(), branches);
         }
@@ -150,8 +150,14 @@ final class ClientSelections {
      */
     static final class Branches {
 
+        /** The possible object types, including those with no selected fragment. */
+        final Set<String> possibleTypes;
         final Map<String, List<SelectedField>> common = new LinkedHashMap<>();
         final Map<String, Map<String, List<SelectedField>>> specific = new LinkedHashMap<>();
+
+        Branches(Set<String> possibleTypes) {
+            this.possibleTypes = possibleTypes;
+        }
 
         /**
          * @param type the name of an object type

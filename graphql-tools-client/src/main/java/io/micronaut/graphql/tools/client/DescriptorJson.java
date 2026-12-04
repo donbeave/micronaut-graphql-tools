@@ -17,6 +17,7 @@ package io.micronaut.graphql.tools.client;
 
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.Nullable;
+import io.micronaut.core.beans.exceptions.IntrospectionException;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLClientException;
 import io.micronaut.graphql.tools.client.internal.serde.UnwrappedResponse;
@@ -147,7 +148,13 @@ final class DescriptorJson {
         Argument<R> type = operation.getResultType();
         if (type.getAnnotationMetadata().hasAnnotation(SerdeConfig.class)) {
             JsonNode wrapped = JsonNode.createObjectNode(Map.of("data", JsonNode.createObjectNode(Map.of("value", value))));
-            return ((UnwrappedResponse<R>) mapper.readValueFromTree(wrapped, Argument.of(UnwrappedResponse.class, type))).response().data();
+            try {
+                return ((UnwrappedResponse<R>) mapper.readValueFromTree(wrapped, Argument.of(UnwrappedResponse.class, type))).response().data();
+            } catch (IntrospectionException e) {
+                throw new GraphQLClientException(GraphQLClientException.DECODE_ERROR,
+                        "The response cannot be decoded: a result read by a scalar codec needs a mapper that includes the package "
+                                + "io.micronaut.graphql.tools.client, for example ObjectMapper.create(Map.of(), \"io.micronaut.graphql.tools.client\")", e);
+            }
         }
         return mapper.readValueFromTree(value, type);
     }
