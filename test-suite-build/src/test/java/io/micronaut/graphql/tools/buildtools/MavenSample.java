@@ -117,11 +117,12 @@ final class MavenSample {
                 // Maven Central answers HTTP 429 under load: retry it more often and further apart than the default of 3 at 5 s
                 "-Daether.connector.http.retryHandler.count=5",
                 "-Daether.connector.http.retryHandler.interval=10000",
-                // a stalled connection fails and is retried within a minute: Maven waits 30 minutes on a silent read by default
+                // a stalled connection fails and is retried within a minute: Maven waits 30 minutes on a silent read by default.
+                // Resolver 2 (Maven 3.10) reads aether.transport.http.*, resolver 1.9 (Maven 3.9) aether.connector.*; the other one is ignored
+                "-Daether.transport.http.connectTimeout=15000",
+                "-Daether.transport.http.requestTimeout=45000",
                 "-Daether.connector.connectTimeout=15000",
                 "-Daether.connector.requestTimeout=45000",
-                "-Dmaven.wagon.http.connectionTimeout=15000",
-                "-Dmaven.wagon.http.readTimeout=45000",
                 "-Dmaven.repo.local=" + Environment.WORK.resolve("maven-repository"),
                 "-Dgraphql.tools.repository=" + Environment.REPOSITORY.toUri(),
                 "-Dmicronaut.graphql.tools.version=" + Environment.GRAPHQL_TOOLS_VERSION));
@@ -133,7 +134,9 @@ final class MavenSample {
                     .redirectOutput(log.toFile()).start();
             long remaining = Math.max(deadline - System.nanoTime(), TimeUnit.SECONDS.toNanos(1));
             if (!process.waitFor(remaining, TimeUnit.NANOSECONDS)) {
+                process.descendants().forEach(ProcessHandle::destroyForcibly);
                 process.destroyForcibly();
+                process.waitFor(10, TimeUnit.SECONDS);
                 String tail = java.nio.file.Files.readString(log, StandardCharsets.UTF_8);
                 throw new IllegalStateException("mvn did not finish within the budget of " + BUDGET.toSeconds() + " s in " + dir
                         + ", its output so far:\n" + tail.substring(Math.max(0, tail.length() - 4000)));
