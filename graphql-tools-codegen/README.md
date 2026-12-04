@@ -622,7 +622,7 @@ A fragment spread reads the same JSON object as the selection it sits in, and th
 fragments as unwrapped components: Micronaut Serialization refuses an unwrapped record whose property names overlap the outer record. A record that has a holder
 is instead read by its own deserializer, a nested `Reader`, which reads the object into a tree once and decodes the nested record `Wire` (the plain components)
 and each fragment class from it with `JsonMapper`; a record with no fragments keeps the generated deserializer, and the tree does not appear in any
-generated model. A fragment class ignores the properties that it does not have at its root, whatever `ignore-unknown` says; its nested records do not (#986). A sealed interface that has such a member has
+generated model. A fragment class ignores the properties that it does not have at its root, whatever `ignore-unknown` says. In this style the records that it reaches through its fields ignore them too, its nested records and the members of a sealed interface, so an operation that selects more fields below a fragment than the fragment does still decodes (#986). The default style keeps the nested records strict. A sealed interface that has such a member has
 a `Reader` as well, which reads the member that `__typename` names, because a lookup of the deserializer of the interface would otherwise find the readers
 of the members. A selection with the response key `fragments`, or a record whose own name is `Wire`, `Reader` or `Fragments`, is the error
 `client-name-collision`; give the field an alias. `LegacyFragmentsSpec` generates a schema with fragments on objects, a union and an interface, compiles the output
