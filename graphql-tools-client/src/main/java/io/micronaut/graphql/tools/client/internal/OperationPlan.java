@@ -42,9 +42,11 @@ import io.micronaut.http.client.HttpClientRegistry;
 import io.micronaut.http.cookie.Cookie;
 import io.micronaut.inject.ExecutableMethod;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
@@ -264,8 +266,9 @@ final class OperationPlan {
                     + "io.micronaut.graphql.tools:micronaut-graphql-tools-processor to the module that declares the client (annotationProcessor, ksp or kapt), "
                     + "and make sure that it ran on this interface.");
         }
-        DefaultGraphQLHttpClient client = new DefaultGraphQLHttpClient(registry.getClient(metadata), codec, GraphQLHttpClientFactory.endpoint(metadata),
-                GraphQLHttpClientFactory.path(metadata), observers);
+        DefaultGraphQLHttpClient client = GraphQLHttpClientFactory.create(registry.getClient(metadata), codec,
+                GraphQLHttpClientFactory.endpoint(metadata), GraphQLHttpClientFactory.path(metadata), CookieJar.Limits.DEFAULT, observers,
+                Map.of(), Clock.systemUTC());
         return new OperationPlan(context, client, codec, conversionService, document);
     }
 

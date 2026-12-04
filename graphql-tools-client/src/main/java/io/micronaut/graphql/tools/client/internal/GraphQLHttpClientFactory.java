@@ -25,10 +25,13 @@ import io.micronaut.graphql.tools.client.GraphQLHttpClient;
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient;
 import io.micronaut.graphql.tools.client.internal.observer.ClientRequestObserver;
 import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec;
+import io.micronaut.http.client.HttpClient;
 import io.micronaut.http.client.HttpClientRegistry;
 import io.micronaut.inject.InjectionPoint;
 
+import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Creates the {@link GraphQLHttpClient} of an injection point. The transport is the HTTP client that the registry returns for the
@@ -48,8 +51,20 @@ final class GraphQLHttpClientFactory {
             throw new ConfigurationException("A GraphQLHttpClient is injected with @GraphQLClient(\"<service id>\"), for example "
                     + "@Inject @GraphQLClient(\"books\") GraphQLHttpClient client");
         }
-        return new DefaultGraphQLHttpClient(registry.getClient(metadata), codec, endpoint(metadata), path(metadata),
-                configuration.sessionCookieLimits(), DefaultGraphQLHttpClient.snapshotObservers(observers));
+        return create(registry.getClient(metadata), codec, endpoint(metadata), path(metadata), configuration.sessionCookieLimits(),
+                DefaultGraphQLHttpClient.snapshotObservers(observers), Map.of(), Clock.systemUTC());
+    }
+
+    static DefaultGraphQLHttpClient create(HttpClient transport, GraphQLCodec codec, String endpoint, String path,
+                                           CookieJar.Limits cookieLimits, ClientRequestObserver[] observers,
+                                           Map<String, String> sessionHeaders, Clock sessionClock) {
+        return new DefaultGraphQLHttpClient(transport, codec, endpoint, path, cookieLimits, observers, sessionHeaders, sessionClock);
+    }
+
+    static GraphQLHttpClient.Managed createManaged(HttpClient transport, GraphQLCodec codec, String endpoint, String path,
+                                                   CookieJar.Limits cookieLimits, Map<String, String> sessionHeaders, Clock sessionClock,
+                                                   @Nullable HttpClient ownedTransport) {
+        return new ManagedGraphQLHttpClient(transport, codec, endpoint, path, cookieLimits, sessionHeaders, sessionClock, ownedTransport);
     }
 
     /**
