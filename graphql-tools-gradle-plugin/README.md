@@ -78,7 +78,8 @@ The Groovy DSL is the same: `codegen { packageName = 'example' }`. An option tha
   which would hide a mappings file). The task has it as `@Classpath` input `dependencyClasspath`, resolved when the task runs and
   not when the build is configured. The worker gives the jars to the generator (`withDependencies`), which reads
   `META-INF/micronaut-graphql-tools/type-mappings.properties` from each of them below `typeMappings`, so a type that a dependency
-  maps needs no `typeMappings` entry. With `typeMappingsFromDependencies = false` the classpath is empty, so the dependencies are
+  maps needs no `typeMappings` entry. Only compile-time artifacts are read: the configuration keeps the usage of the compile class
+  path, so a runtime-only transitive dependency does not take part. With `typeMappingsFromDependencies = false` the classpath is empty, so the dependencies are
   neither read nor an input of the task.
 - The generator also returns the version stamp `META-INF/micronaut-graphql-tools/codegen.properties` as a resource, and it follows `publishTypeMappings`.
 - Each spec writes its generated resources to `resourcesDirectory` (default `build/generated/resources/graphqlTools/<name>`, a
