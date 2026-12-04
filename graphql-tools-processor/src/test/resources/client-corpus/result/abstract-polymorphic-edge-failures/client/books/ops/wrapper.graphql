@@ -1,0 +1,7 @@
+query Wrapper {
+  search {
+    ... on Book {
+      title
+    }
+  }
+}

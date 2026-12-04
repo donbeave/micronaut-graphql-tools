@@ -108,6 +108,60 @@ class GradlePluginConsumerTest {
         assertTrue(!failed.getOutput().contains("src/main/resources/graphql"), "the default directory is not read: " + failed.getOutput());
     }
 
+    @Test
+    void theKspProcessorReadsTheMainSchemaDirectoryRelativeToItsModule() {
+        GradleSample sample = GradleSample.copyOf("kotlin-ksp", "main-schema-dirs");
+        Path module = sample.dir().resolve("resolver");
+        try {
+            java.nio.file.Files.createDirectories(module);
+            java.nio.file.Files.move(sample.file("build.gradle.kts"), module.resolve("build.gradle.kts"));
+            java.nio.file.Files.move(sample.file("src"), module.resolve("src"));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        Files.replace(sample.file("settings.gradle.kts"),
+                "    repositories {\n        gradlePluginPortal()",
+                "    repositories {\n"
+                        + "        maven(url = providers.gradleProperty(\"graphqlToolsRepository\").get())\n"
+                        + "        gradlePluginPortal()");
+        Files.replace(sample.file("settings.gradle.kts"),
+                "        id(\"io.micronaut.library\") version providers.gradleProperty(\"micronautGradlePluginVersion\").get()\n",
+                "        id(\"io.micronaut.library\") version providers.gradleProperty(\"micronautGradlePluginVersion\").get()\n"
+                        + "        id(\"io.micronaut.graphql.tools\") version providers.gradleProperty(\"graphqlToolsVersion\").get()\n");
+        Files.write(sample.file("settings.gradle.kts"), Files.read(sample.file("settings.gradle.kts")) + "\ninclude(\":resolver\")\n");
+        Files.replace(module.resolve("build.gradle.kts"),
+                "    id(\"io.micronaut.library\")\n",
+                "    id(\"io.micronaut.library\")\n    id(\"io.micronaut.graphql.tools\")\n");
+        Files.removeTagged(module.resolve("build.gradle.kts"), "schema-dirs");
+        Files.removeTagged(module.resolve("build.gradle.kts"), "client-dirs");
+        Files.deleteTree(module.resolve("src/main/resources/graphql"));
+        Files.write(module.resolve("src/main/graphql/custom/schema.graphqls"), """
+                type Query {
+                  book(id: ID!): Book
+                }
+
+                type Book {
+                  id: ID!
+                  title: String!
+                }
+                """);
+        Files.write(module.resolve("build.gradle.kts"), Files.read(module.resolve("build.gradle.kts")) + """
+
+                graphqlTools {
+                    addRuntimeDependency = false
+                    codegen {
+                        enabled = false
+                        schemaDirs.from("src/main/graphql/custom")
+                    }
+                }
+                """);
+
+        BuildResult failed = sample.buildAndFail(":resolver:compileKotlin");
+
+        assertTrue(failed.getOutput().contains("[unbound-resolver-method]"), failed.getOutput());
+        assertTrue(failed.getOutput().contains("BookQuery#books"), failed.getOutput());
+    }
+
     private static boolean ranOrRestored(TaskOutcome outcome) {
         return outcome == TaskOutcome.SUCCESS || outcome == TaskOutcome.FROM_CACHE;
     }
