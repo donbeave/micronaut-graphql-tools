@@ -18,6 +18,8 @@ dependencies {
     compileOnly("com.google.devtools.ksp:symbol-processing-api:${pluginPin("com.google.devtools.ksp")}")
 
     testImplementation(projects.micronautGraphqlTools)
+    // standard scalar mappings exercised by the binding corpus
+    testRuntimeOnly(projects.micronautGraphqlToolsScalars)
     // the annotations of the client that the client visitor reads by name, and the metadata annotation it writes
     testImplementation(projects.micronautGraphqlToolsClient)
     // the type-level retry annotation that the client visitor reads by name (client-retry-mutation)
