@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.client;
 
+import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLClientException;
@@ -35,6 +36,7 @@ import java.util.Map;
  * mapper and no bean of the client. A response is read as a tree, because a mapper that the application builds does not know the
  * deserializers of the client.
  */
+@Internal
 final class DescriptorJson {
 
     private static final Argument<Map<String, Object>> MAP = Argument.mapOf(String.class, Object.class);
