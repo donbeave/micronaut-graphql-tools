@@ -198,6 +198,9 @@ final class Lowering {
         List<ModelType> models = new ArrayList<>();
         List<AbstractType> abstractTypes = new ArrayList<>();
         for (MergedType type : schema.types.values()) {
+            if (type.kind == Kind.INTERFACE || type.kind == Kind.UNION) {
+                warnRootOperationMembers(type);
+            }
             switch (type.kind) {
                 case SCALAR -> scalar(type, scalars);
                 case ENUM -> enumType(type, enums);
@@ -481,6 +484,23 @@ final class Lowering {
             }
         }
         return found;
+    }
+
+    private void warnRootOperationMembers(MergedType owner) {
+        if (!names.containsKey(owner.name)) {
+            return;
+        }
+        Iterable<String> members = owner.kind == Kind.INTERFACE ? implementers.getOrDefault(owner.name, List.of()) : owner.members;
+        for (String member : members) {
+            MergedType type = schema.types.get(member);
+            if (type != null && isRoot(type)) {
+                diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.ROOT_OPERATION_MEMBER, "The "
+                        + owner.kind.name().toLowerCase(Locale.ROOT) + " '" + owner.name + "' (" + owner.origin
+                        + ") has the root operation type '" + member + "' as a member, but that type has no generated model, so the"
+                        + " generator cannot represent this relationship. Implement the generated interface on the root class if it should be a"
+                        + " member.", null, owner.origin));
+            }
+        }
     }
 
     private void resolveRoots() {

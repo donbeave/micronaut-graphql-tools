@@ -198,6 +198,34 @@ public final class Describe {
         result.diagnostics()[0].message().contains('plain interface')
     }
 
+    def "root operation types that implement an interface or belong to a union produce warnings"(boolean explicitRoot) {
+        given:
+        def rootType = explicitRoot ? 'Root' : 'Query'
+        def schemaDeclaration = explicitRoot ? 'schema { query: Root }\n' : ''
+        def schema = """${schemaDeclaration}interface Node { id: ID! }
+union SearchResult = ${rootType} | Product
+type ${rootType} implements Node { id: ID! }
+type Product { id: ID! }
+"""
+        def result = run(schema, base().build())
+        def node = result.files().find { it.path() == 'com/example/model/Node.java' }.content()
+        def searchResult = result.files().find { it.path() == 'com/example/model/SearchResult.java' }.content()
+        def never = run(schema, base().sealedAbstractTypes(SealedAbstractTypes.NEVER).build())
+
+        expect:
+        result.diagnostics().size() == 2
+        result.diagnostics().every { it.severity() == Diagnostic.Severity.WARNING && it.code() == Diagnostic.ROOT_OPERATION_MEMBER }
+        result.diagnostics().any { it.message().contains("'${rootType}'") && it.message().contains("'Node'") }
+        result.diagnostics().any { it.message().contains("'${rootType}'") && it.message().contains("'SearchResult'") }
+        !node.contains('sealed')
+        !searchResult.contains('sealed')
+        new JavaInMemoryCompiler().assertCompiles(result.files())
+        never.diagnostics().collect { it.code() } == [Diagnostic.ROOT_OPERATION_MEMBER, Diagnostic.ROOT_OPERATION_MEMBER]
+
+        where:
+        explicitRoot << [false, true]
+    }
+
     def "sealedAbstractTypes NEVER writes plain interfaces and every member still implements them"() {
         given:
         def files = generate(SCHEMA, base().sealedAbstractTypes(SealedAbstractTypes.NEVER).build())
