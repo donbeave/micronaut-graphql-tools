@@ -570,10 +570,47 @@ final class Lowering {
                                 + "' (" + type.origin + ") implements '" + implemented + "', which is " + article(target.kind)
                                 + ", not an interface. Only an interface can be implemented.", type.origin);
                     }
+                }
+                for (String implemented : directlyImplemented(type)) {
                     implementers.computeIfAbsent(implemented, key -> new ArrayList<>()).add(type.name);
                 }
             }
         }
+    }
+
+    /**
+     * The interfaces that the type lists, without those that another listed interface already implements, directly or through
+     * other interfaces. A type that reaches an interface through two paths lists both for the schema, but it must extend only
+     * the nearest one, or a class that implements it inherits the same members twice.
+     */
+    private List<String> directlyImplemented(MergedType type) {
+        List<String> direct = new ArrayList<>();
+        for (String candidate : type.implemented) {
+            boolean implied = false;
+            for (String other : type.implemented) {
+                if (!other.equals(candidate) && implementsTransitively(other, candidate, new HashSet<>())) {
+                    implied = true;
+                    break;
+                }
+            }
+            if (!implied) {
+                direct.add(candidate);
+            }
+        }
+        return direct;
+    }
+
+    private boolean implementsTransitively(String type, String target, Set<String> seen) {
+        MergedType merged = schema.types.get(type);
+        if (merged == null || !seen.add(type)) {
+            return false;
+        }
+        for (String parent : merged.implemented) {
+            if (parent.equals(target) || implementsTransitively(parent, target, seen)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String article(Kind kind) {
@@ -767,7 +804,7 @@ final class Lowering {
             return;
         }
         List<Field> fields = components(type, fields(type));
-        List<Names> implemented = generatedNames(type.implemented);
+        List<Names> implemented = generatedNames(directlyImplemented(type));
         Docs docs = text.docs(type.base, description(type), type.directives);
         List<AppliedDirective> directives = text.directives(type.directives);
         if (selectedObjects.contains(type.name)) {
@@ -793,7 +830,7 @@ final class Lowering {
         warnMappedMembers(type, implementing);
         register(type, "interface type");
         abstractTypes.add(new AbstractType(AbstractType.Kind.INTERFACE, generated,
-                text.docs(type.base, description(type), type.directives), components(type, fields(type)), generatedNames(type.implemented), members,
+                text.docs(type.base, description(type), type.directives), components(type, fields(type)), generatedNames(directlyImplemented(type)), members,
                 sealed(members, implementing.size()), text.directives(type.directives), type.origin));
     }
 
