@@ -734,7 +734,7 @@ final class ClientEmitter implements Emitter {
             if (field != null) {
                 spec.addField(constant(String.class, "FIELD", "$S", field, "The response key of the one root field that the operation selects."));
             }
-            TypeName payloadType = types.plain(payload);
+            TypeName payloadType = types.reference(payload);
             spec.addSuperinterface(ParameterizedTypeName.get(OPERATION_DESCRIPTOR, variablesType, payloadType));
             spec.addField(FieldSpec.builder(ParameterizedTypeName.get(ARGUMENT, payloadType), "RESULT", Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)
                     .addJavadoc("The type of the payload: the value of the root field when the operation selects one, and the {@code data} object otherwise.\n")

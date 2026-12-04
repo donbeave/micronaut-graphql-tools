@@ -8,6 +8,7 @@ import com.example.model.FindNodeNodeOther
 import com.example.model.GetBookBook
 import com.example.model.GetUser
 import com.example.model.GetUserVariables
+import com.example.model.NullableTitles
 import com.example.model.PostAdded
 import com.example.model.PostAddedPostAdded
 import com.example.model.Role
@@ -17,10 +18,17 @@ import com.example.model.SearchSearchFolder
 import com.example.model.SearchSearchOther
 import com.example.model.SearchSearchUser
 import com.example.model.Status
+import io.micronaut.core.type.Argument
 import io.micronaut.graphql.tools.client.GraphQLRequest
 import io.micronaut.graphql.tools.client.InputValue
 
 object KotlinCaller {
+
+    fun nullableTitlesResult(): Argument<List<String?>> = NullableTitles.RESULT
+
+    fun nullableTitlesData(): Argument<Map<String, List<String?>>> = NullableTitles.DATA
+
+    fun nullableTitlesResultType(request: NullableTitles): Argument<List<String?>> = request.resultType
 
     fun request(id: String): GetUser = GetUser(GetUserVariables(id, InputValue.of(true), InputValue.omitted()))
 
@@ -30,7 +38,7 @@ object KotlinCaller {
 
     fun states(): List<InputValue<String>> = listOf(InputValue.omitted(), InputValue.nullValue(), InputValue.of("x"))
 
-    fun lowLevel(request: GetUser): GraphQLRequest<Map<String, com.example.model.GetUserUser>> =
+    fun lowLevel(request: GetUser): GraphQLRequest<Map<String, com.example.model.GetUserUser?>> =
         GraphQLRequest.builder(GetUser.DATA)
             .document(request.document)
             .operationName(request.name)

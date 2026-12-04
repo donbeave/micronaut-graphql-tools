@@ -63,7 +63,7 @@ class ClientInterfaceSpec extends Specification {
         result.errors.empty
         type.isInterface()
         type.declaredMethods*.name.sort() == ['addBook', 'bookCount', 'books', 'createPost', 'findNode', 'getBook', 'getUser', 'matrix',
-                                              'postAdded', 'search', 'shelfView', 'titles', 'topStatus', 'updated', 'viewer']
+                                              'nullableTitles', 'postAdded', 'search', 'shelfView', 'titles', 'topStatus', 'updated', 'viewer']
         result.classes.resolve('com/example/Client$Intercepted.class').toFile().exists()
     }
 

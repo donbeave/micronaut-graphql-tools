@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * The request of the query {@code BookDetails1}: its document, its variables and the types of its result. It sends nothing.
  */
 @Generated("io.micronaut.graphql.tools.codegen")
-public final class BookDetails1 implements OperationDescriptor<BookDetails1Variables, BookDetails1Book> {
+public final class BookDetails1 implements OperationDescriptor<BookDetails1Variables, @Nullable BookDetails1Book> {
     /**
      * The name of the operation.
      */
@@ -41,12 +41,12 @@ public final class BookDetails1 implements OperationDescriptor<BookDetails1Varia
     /**
      * The type of the payload: the value of the root field when the operation selects one, and the {@code data} object otherwise.
      */
-    public static final Argument<BookDetails1Book> RESULT = Argument.of(BookDetails1Book.class);
+    public static final Argument<@Nullable BookDetails1Book> RESULT = Argument.of(BookDetails1Book.class);
 
     /**
      * The type that the {@code data} object of the response is read as: a map from the response key of the root field to its value.
      */
-    public static final Argument<Map<String, BookDetails1Book>> DATA = Argument.mapOf(Argument.STRING, RESULT);
+    public static final Argument<Map<String, @Nullable BookDetails1Book>> DATA = Argument.mapOf(Argument.STRING, RESULT);
 
     private final BookDetails1Variables variables;
 
@@ -98,7 +98,7 @@ public final class BookDetails1 implements OperationDescriptor<BookDetails1Varia
      * The type of the result.
      */
     @Override
-    public Argument<BookDetails1Book> getResultType() {
+    public Argument<@Nullable BookDetails1Book> getResultType() {
         return RESULT;
     }
 
