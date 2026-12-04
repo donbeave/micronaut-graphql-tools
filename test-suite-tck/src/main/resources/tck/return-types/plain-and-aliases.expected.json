@@ -1,6 +1,7 @@
 {
   "data": {
     "plain": { "message": "hello" },
-    "again": { "text": "hello" }
+    "again": { "text": "hello" },
+    "plainAgain": { "message": "goodbye" }
   }
 }

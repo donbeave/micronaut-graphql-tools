@@ -1,0 +1,18 @@
+
+schema {
+  query: Query
+}
+
+type Query {
+  entries: [Entry!]!
+}
+
+interface Entry {
+  title: String!
+  subtitle: String
+}
+
+type Memo implements Entry {
+  title: String!
+  subtitle: String
+}

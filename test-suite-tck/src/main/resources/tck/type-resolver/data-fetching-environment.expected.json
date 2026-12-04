@@ -1,0 +1,8 @@
+{
+  "data": {
+    "resolverSubject": {
+      "sourceAndField": "taylor:ResolverSubject:sourceAndField",
+      "paymentMethodList": [{"number": "123"}, {"number": "456"}]
+    }
+  }
+}

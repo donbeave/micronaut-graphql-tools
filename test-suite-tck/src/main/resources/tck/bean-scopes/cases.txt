@@ -1,2 +1,6 @@
 first-request
 second-request
+prototype-resolver-first-request
+prototype-resolver-second-request
+prototype-model-resolver-first-request
+prototype-model-resolver-second-request

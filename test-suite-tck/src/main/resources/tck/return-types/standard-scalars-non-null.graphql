@@ -1,0 +1,10 @@
+{
+  standardStringNonNull
+  standardBooleanPrimitive
+  standardBooleanBoxedNonNull
+  standardIntPrimitive
+  standardIntBoxedNonNull
+  standardFloatPrimitive
+  standardFloatBoxedNonNull
+  standardIdNonNull
+}

@@ -307,6 +307,21 @@ type Query {
         new KotlinInMemoryCompiler().assertCompiles(files)
     }
 
+    def "a mapped class with a lowercase simple name is a Kotlin type and compiles"() {
+        given:
+        def schema = 'scalar Date\ntype Pet { born: Date }\ntype Query { pet: Pet }\n'
+        def options = Options.builder().packageName('com.example').language(Language.KOTLIN).typeMappings([Date: 'com.example.date']).build()
+        def generator = GraphQLCodeGenerator.builder().withSchemaFiles(write('lower.graphqls', schema))
+                .withOutputDirectory(dir.resolve('lower-out')).withOptions(options).build()
+        def result = generator.generate()
+        def files = result.files() + new GeneratedFile('com/example/date.kt', 'package com.example\n\nclass date\n')
+
+        expect:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty
+        files.find { it.path() == 'com/example/model/Pet.kt' }.content().contains('date?')
+        new KotlinInMemoryCompiler().assertCompiles(files)
+    }
+
     def "the annotation options write Kotlin annotations: use-site targets, arrays, class literals and the deprecation message"() {
         given:
         def options = contractOptions()

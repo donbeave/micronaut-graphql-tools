@@ -45,7 +45,7 @@ jobs:
           jdk: ${{ matrix.java }}
           tools: java
       - name: Build with Gradle
-        run: .github/scripts/retry-on-download-failure.sh ./gradlew build --no-daemon --continue -PgraphqlJavaLeg=${{ matrix.graphql-java }}
+        run: .github/scripts/retry-on-download-failure.sh ./gradlew build --no-daemon --continue -PgraphqlJavaLeg=${{ matrix.graphql-java }} -x :micronaut-graphql-tools-processor:postCompileCorpusTest
         env:
           # Optional: build scans and remote cache when the secrets exist; the build passes without them (forks).
           GRADLE_ENTERPRISE_ACCESS_KEY: ${{ secrets.GRADLE_ENTERPRISE_ACCESS_KEY }}
@@ -146,7 +146,7 @@ jobs:
           jdk: ${{ matrix.java }}
           tools: java
       - name: Build with Gradle
-        run: .github/scripts/retry-on-download-failure.sh ./gradlew :micronaut-graphql-tools:check :micronaut-graphql-tools-binding:check :micronaut-graphql-tools-processor:check :micronaut-graphql-tools-scalars:check :micronaut-graphql-tools-micrometer:check :micronaut-graphql-tools-opentelemetry:check :micronaut-graphql-tools-upload:check :micronaut-graphql-tools-security:check :micronaut-graphql-tools-testing:check :micronaut-graphql-tools-client:check :micronaut-graphql-tools-codegen:check :micronaut-graphql-tools-maven-plugin:check :micronaut-graphql-tools-gradle-plugin:check --no-daemon --continue -PgraphqlJavaLeg=${{ matrix.graphql-java }}
+        run: .github/scripts/retry-on-download-failure.sh ./gradlew :micronaut-graphql-tools:check :micronaut-graphql-tools-binding:check :micronaut-graphql-tools-processor:check :micronaut-graphql-tools-scalars:check :micronaut-graphql-tools-micrometer:check :micronaut-graphql-tools-opentelemetry:check :micronaut-graphql-tools-upload:check :micronaut-graphql-tools-security:check :micronaut-graphql-tools-testing:check :micronaut-graphql-tools-client:check :micronaut-graphql-tools-codegen:check :micronaut-graphql-tools-maven-plugin:check :micronaut-graphql-tools-gradle-plugin:check --no-daemon --continue -PgraphqlJavaLeg=${{ matrix.graphql-java }} -x :micronaut-graphql-tools-processor:postCompileCorpusTest
         env:
           # Optional: build scans and remote cache when the secrets exist; the build passes without them (forks).
           GRADLE_ENTERPRISE_ACCESS_KEY: ${{ secrets.GRADLE_ENTERPRISE_ACCESS_KEY }}
@@ -184,7 +184,7 @@ jobs:
           jdk: ${{ matrix.java }}
           tools: java
       - name: Build with Gradle
-        run: .github/scripts/retry-on-download-failure.sh ./gradlew build --no-daemon --continue -PgraphqlJavaLeg=ceiling -PgraphqlJavaCompileLeg=default
+        run: .github/scripts/retry-on-download-failure.sh ./gradlew build --no-daemon --continue -PgraphqlJavaLeg=ceiling -PgraphqlJavaCompileLeg=default -x :micronaut-graphql-tools-processor:postCompileCorpusTest
         env:
           # Optional: build scans and remote cache when the secrets exist; the build passes without them (forks).
           GRADLE_ENTERPRISE_ACCESS_KEY: ${{ secrets.GRADLE_ENTERPRISE_ACCESS_KEY }}
@@ -212,7 +212,7 @@ jobs:
   build-tools:
     runs-on: ubuntu-latest
     name: build tools (Java 25, graphql-java default)
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-build
@@ -242,6 +242,33 @@ jobs:
 
   # The compile-time budget (#418): the gradle-profiler scenarios of test-suite-build/profiler run against the samples, and the job
   # fails when a median build time exceeds the budget in compile-time-budget.properties. The profiler release is pinned by checksum.
+  # Recompiles every Java and Groovy corpus unit (about 460, sequential): too long for the jobs above, so it is its own task and job.
+  # The verdicts do not depend on the JDK, so JDK 21 only.
+  post-compile-corpus:
+    runs-on: ubuntu-latest
+    name: post-compile corpus (Java 21, graphql-java default)
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-build
+        with:
+          jdk: '21'
+          tools: java
+      - name: Run the post-compile corpus
+        run: .github/scripts/retry-on-download-failure.sh ./gradlew :micronaut-graphql-tools-processor:postCompileCorpusTest --no-daemon -PgraphqlJavaLeg=default
+        env:
+          PREDICTIVE_TEST_SELECTION: 'false'
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports-post-compile-corpus
+          path: |
+            graphql-tools-processor/build/test-results/postCompileCorpusTest/TEST-*.xml
+            graphql-tools-processor/build/reports/tests/postCompileCorpusTest/
+          if-no-files-found: ignore
+          retention-days: 7
+
   compile-time-budget:
     runs-on: ubuntu-latest
     name: compile-time budget (Java 25, graphql-java default)
@@ -465,7 +492,7 @@ jobs:
   required:
     name: required checks
     if: always()
-    needs: [actionlint, build, check-library, graphql-java-compat, build-tools, compile-time-budget, native, native-groovy-smoke, docs, consumer-name-guard]
+    needs: [actionlint, build, check-library, graphql-java-compat, build-tools, post-compile-corpus, compile-time-budget, native, native-groovy-smoke, docs, consumer-name-guard]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

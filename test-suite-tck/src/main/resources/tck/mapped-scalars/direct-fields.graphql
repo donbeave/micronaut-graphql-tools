@@ -1,0 +1,8 @@
+{
+  directScalarValues {
+    text flag boxedFlag number boxedNumber ratio boxedRatio id longValue boxedLong shortValue boxedShort decimal integer
+  }
+  nullableDirectScalarValues {
+    text flag boxedFlag number boxedNumber ratio boxedRatio id longValue boxedLong shortValue boxedShort decimal integer
+  }
+}

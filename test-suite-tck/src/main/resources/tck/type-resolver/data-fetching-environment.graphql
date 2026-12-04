@@ -1,0 +1,8 @@
+{
+  resolverSubject {
+    sourceAndField
+    paymentMethodList {
+      number
+    }
+  }
+}

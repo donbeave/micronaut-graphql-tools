@@ -28,7 +28,7 @@ import java.util.Objects;
  * @param sdlName    the name in the schema
  * @param name       the name in the generated code; the SDL name until a renaming rule exists
  * @param docs       the description and the deprecation
- * @param directives the applied directives, without {@code @deprecated}
+ * @param directives the applied directives of the enum value
  * @param origin     where the value is defined
  */
 public record EnumValue(String sdlName, String name, Docs docs, List<AppliedDirective> directives, Origin origin) {

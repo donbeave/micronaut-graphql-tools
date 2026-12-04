@@ -32,7 +32,7 @@ import java.util.Objects;
  * @param fields      the fields in schema order, the fields of an extension after those of the base definition
  * @param memberOf    the unions that list this type as a member, in schema order; only the unions that are generated
  * @param implemented the interfaces that the type implements, in schema order; only the interfaces that are generated
- * @param directives  the applied directives, without {@code @deprecated}
+ * @param directives  the applied directives of the type
  * @param origin      where the type is defined
  * @param fragments   the record that holds the fragments of a client result, or {@code null} when the type spreads none: the type has
  *                    a component of that type, which the reply does not hold, and the emitter reads the fragment records of the

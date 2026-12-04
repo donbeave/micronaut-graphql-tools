@@ -1,0 +1,37 @@
+{
+  "data": {
+    "contractNovel": {
+      "title": "T-1",
+      "bookExtra": "b-T-1-1",
+      "author": {
+        "name": "N",
+        "authorExtra": "a-N"
+      }
+    },
+    "abstractGreeting": "hello",
+    "inheritedGreeting": "hello from the bean",
+    "overriddenGreeting": "hello from the bean",
+    "replacedGreeting": "ReplacementGreetingResolver",
+    "hello": "introduced hello",
+    "goodbye": "introduced goodbye",
+    "inheritedBook": {
+      "title": "inherited",
+      "inheritedLabel": "label inherited"
+    },
+    "replacedBook": {
+      "title": "replaced",
+      "summary": "replacement summary"
+    },
+    "markerBook": {
+      "title": "marker",
+      "summary": "marker summary"
+    },
+    "coordinateBook": {
+      "summary": "Book Dune"
+    },
+    "coordinateNovel": {
+      "summary": "Novel Emma"
+    },
+    "stock": "queried"
+  }
+}

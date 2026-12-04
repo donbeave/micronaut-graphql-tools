@@ -33,7 +33,7 @@ import java.util.Objects;
  * @param className  the qualified name of the class that the scalar is mapped to
  * @param wire       the wire form of the scalar in mode {@code CLIENT}, or {@code null} when it has none
  * @param codec      the qualified name of the {@code scalarCodecs} class that reads and writes the scalar, or {@code null}
- * @param directives the applied directives, without {@code @deprecated}
+ * @param directives the applied directives of the scalar
  * @param origin     where the scalar is defined
  */
 public record ScalarType(Names names, Docs docs, String className, ScalarWireForm wire, String codec,
@@ -48,7 +48,7 @@ public record ScalarType(Names names, Docs docs, String className, ScalarWireFor
      * @param names      the SDL name and the name in the model package
      * @param docs       the description and the deprecation
      * @param className  the qualified name of the class that the scalar is mapped to
-     * @param directives the applied directives, without {@code @deprecated}
+     * @param directives the applied directives of the scalar
      * @param origin     where the scalar is defined
      */
     public ScalarType(Names names, Docs docs, String className, List<AppliedDirective> directives, Origin origin) {

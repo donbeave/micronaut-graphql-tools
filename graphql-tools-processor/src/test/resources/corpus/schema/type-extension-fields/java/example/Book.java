@@ -15,6 +15,10 @@ public class Book {
         return null;
     }
 
+    public Integer getPages() {
+        return 120;
+    }
+
     public String getTitle() {
         return title;
     }

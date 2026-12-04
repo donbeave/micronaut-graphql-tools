@@ -1,4 +1,8 @@
 # Extends the Query (and Mutation) of the example schema that every suite serves; the types below must not clash with its names.
+scalar Short
+scalar BigDecimal
+scalar BigInteger
+
 enum Color {
   RED
   GREEN
@@ -162,9 +166,96 @@ input ReverseEdge {
 type Shop {
   name: String!
   prices(first: [PriceSelection!]!, second: [PriceSelection!]!): String!
+input CollectionsInput {
+  testList: [String]
+  testSet: [String]
+  testQueue: [String]
+  testIterable: [String]
+}
+
+input NullableResolverInput {
+  firstName: String
+  lastName: String
+}
+
+input StandardScalarInput {
+  stringValue: String!
+  primitiveBoolean: Boolean!
+  boxedBoolean: Boolean!
+  primitiveInt: Int!
+  boxedInt: Int!
+  primitiveFloat: Float!
+  boxedFloat: Float!
+  id: ID!
+}
+
+input StandardListsNullableInput {
+  testString: [String]
+  testBoolean: [Boolean]
+  testInt: [Int]
+  testFloat: [Float]
+  testId: [ID]
+}
+
+input StandardListsNonNullElementsInput {
+  testString: [String!]
+  testBoolean: [Boolean!]
+  testInt: [Int!]
+  testFloat: [Float!]
+  testId: [ID!]
+}
+
+input StandardListsNonNullListInput {
+  testString: [String]!
+  testBoolean: [Boolean]!
+  testInt: [Int]!
+  testFloat: [Float]!
+  testId: [ID]!
+}
+
+input StandardListsNonNullListAndElementsInput {
+  testString: [String!]!
+  testBoolean: [Boolean!]!
+  testInt: [Int!]!
+  testFloat: [Float!]!
+  testId: [ID!]!
+}
+
+input ExtendedScalarsNullableInput {
+  testLong1: Long
+  testLong2: Long
+  testShort1: Short
+  testShort2: Short
+  testBigDecimal: BigDecimal
+  testBigInteger: BigInteger
+}
+
+input ExtendedScalarsNonNullInput {
+  testLong1: Long!
+  testLong2: Long!
+  testShort1: Short!
+  testShort2: Short!
+  testBigDecimal: BigDecimal!
+  testBigInteger: BigInteger!
 }
 
 extend type Query {
+  nullableArguments(input: NullableResolverInput, inputs: [NullableResolverInput], text: String, texts: [String]): String
+  requiredScalarInput(input: StandardScalarInput!): String!
+  standardScalarArguments(
+    text: String!, primitiveBoolean: Boolean!, boxedBoolean: Boolean!, primitiveInt: Int!,
+    boxedInt: Int!, primitiveFloat: Float!, boxedFloat: Float!, id: ID!
+  ): String!
+  operationStatus(id: ID!): String!
+  collections(input: CollectionsInput!): String!
+  extendedArgumentsNullable(testLong1: Long, testLong2: Long, testShort1: Short, testShort2: Short, testBigDecimal: BigDecimal, testBigInteger: BigInteger): String!
+  extendedArgumentsNonNull(testLong1: Long!, testLong2: Long!, testShort1: Short!, testShort2: Short!, testBigDecimal: BigDecimal!, testBigInteger: BigInteger!): String!
+  extendedInputNullable(input: ExtendedScalarsNullableInput!): String!
+  extendedInputNonNull(input: ExtendedScalarsNonNullInput!): String!
+  scalarListsNullable(input: StandardListsNullableInput!): String!
+  scalarListsNonNullElements(input: StandardListsNonNullElementsInput!): String!
+  scalarListsNonNullList(input: StandardListsNonNullListInput!): String!
+  scalarListsNonNullListAndElements(input: StandardListsNonNullListAndElementsInput!): String!
   scalars(text: String!, number: Int!, ratio: Float!, flag: Boolean!, id: ID!): String!
 
   defaults(text: String = "fallback", count: Int = 3, color: Color = BLUE): String!
@@ -209,6 +300,7 @@ extend type Query {
 }
 
 extend type Mutation {
+  operationStatus(id: ID!): String!
   add(amount: Int!): Int!
   createShared(input: CreateSharedInput!): String!
   renameShared(input: RenameSharedInput!): String!

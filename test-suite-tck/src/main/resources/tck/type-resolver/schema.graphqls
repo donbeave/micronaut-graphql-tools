@@ -1,0 +1,128 @@
+# Extends the Query (and Mutation) of the example schema that every suite serves; the types below must not clash with its names.
+scalar Short
+scalar BigDecimal
+scalar BigInteger
+
+type ResolverSubject {
+  username: String!
+  avatar: String!
+  sourceAndField: String!
+  paymentMethodList: [ResolverPaymentMethod!]!
+}
+
+type ResolverPaymentMethod {
+  number: String!
+}
+
+extend type Query {
+  resolverSubject: ResolverSubject!
+  resolverClassSubject: ResolverClassSubject!
+  resolverIntrospectedUser: ResolverIntrospectedUser!
+}
+
+type ResolverClassSubject {
+  username: String!
+  avatar: String!
+  testString: String
+  testBoolean1: Boolean
+  testBoolean2: Boolean
+  testInt1: Int
+  testInt2: Int
+  testFloat1: Float
+  testFloat2: Float
+  testID: ID
+  asyncTestString: String
+  asyncTestBoolean: Boolean
+  asyncTestInt: Int
+  asyncTestFloat: Float
+  asyncTestID: ID
+  extendedLong1: Long
+  extendedLong2: Long
+  extendedShort1: Short
+  extendedShort2: Short
+  extendedBigDecimal: BigDecimal
+  extendedBigInteger: BigInteger
+  extendedAsyncLong: Long
+  extendedAsyncShort: Short
+  extendedAsyncBigDecimal: BigDecimal
+  extendedAsyncBigInteger: BigInteger
+  standardScalarArguments(
+    testString: String
+    testBoolean1: Boolean
+    testBoolean2: Boolean
+    testInt1: Int
+    testInt2: Int
+    testFloat1: Float
+    testFloat2: Float
+    testID: ID
+    requiredTestString: String!
+    requiredTestBoolean1: Boolean!
+    requiredTestBoolean2: Boolean!
+    requiredTestInt1: Int!
+    requiredTestInt2: Int!
+    requiredTestFloat1: Float!
+    requiredTestFloat2: Float!
+    requiredTestID: ID!
+  ): String!
+  standardScalarInputs(input: ResolverStandardInput, requiredInput: ResolverRequiredStandardInput!): String!
+  extendedScalarArguments(
+    testLong1: Long
+    testLong2: Long
+    testShort1: Short
+    testShort2: Short
+    testBigDecimal: BigDecimal
+    testBigInteger: BigInteger
+    requiredTestLong1: Long!
+    requiredTestLong2: Long!
+    requiredTestShort1: Short!
+    requiredTestShort2: Short!
+    requiredTestBigDecimal: BigDecimal!
+    requiredTestBigInteger: BigInteger
+  ): String!
+  extendedScalarInputs(input: ResolverExtendedInput, requiredInput: ResolverRequiredExtendedInput!): String!
+}
+
+input ResolverStandardInput {
+  testString: String
+  testBoolean1: Boolean
+  testBoolean2: Boolean
+  testInt1: Int
+  testInt2: Int
+  testFloat1: Float
+  testFloat2: Float
+  testID: ID
+}
+
+input ResolverRequiredStandardInput {
+  testString: String!
+  testBoolean1: Boolean!
+  testBoolean2: Boolean!
+  testInt1: Int!
+  testInt2: Int!
+  testFloat1: Float!
+  testFloat2: Float!
+  testID: ID!
+}
+
+input ResolverExtendedInput {
+  testLong1: Long
+  testLong2: Long
+  testShort1: Short
+  testShort2: Short
+  testBigDecimal: BigDecimal
+  testBigInteger: BigInteger
+}
+
+input ResolverRequiredExtendedInput {
+  testLong1: Long!
+  testLong2: Long!
+  testShort1: Short!
+  testShort2: Short!
+  testBigDecimal: BigDecimal!
+  testBigInteger: BigInteger!
+}
+
+type ResolverIntrospectedUser {
+  username: String!
+  fullName: String!
+}
