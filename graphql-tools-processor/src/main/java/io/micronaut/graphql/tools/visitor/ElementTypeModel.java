@@ -19,6 +19,7 @@ import io.micronaut.core.annotation.AnnotationClassValue;
 import io.micronaut.core.annotation.AnnotationValue;
 import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.Nullable;
+import io.micronaut.core.naming.NameUtils;
 import io.micronaut.graphql.tools.binding.internal.model.AnnotationView;
 import io.micronaut.graphql.tools.binding.internal.model.JClass;
 import io.micronaut.graphql.tools.binding.internal.model.JEnumConstant;
@@ -39,8 +40,6 @@ import io.micronaut.inject.ast.PropertyElement;
 import io.micronaut.inject.ast.PropertyElementQuery;
 import io.micronaut.inject.ast.WildcardElement;
 import io.micronaut.inject.visitor.VisitorContext;
-import io.micronaut.serde.config.annotation.SerdeConfig;
-import io.micronaut.serde.config.naming.PropertyNamingStrategy;
 
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
@@ -73,6 +72,8 @@ final class ElementTypeModel implements TypeModel {
     private static final String INTROSPECTED = "io.micronaut.core.annotation.Introspected";
     private static final String KOTLIN_ELEMENTS = "io.micronaut.kotlin.processing.";
     private static final String JAVAC_ELEMENTS = "io.micronaut.annotation.processing.";
+    private static final String SERDE_CONFIG = "io.micronaut.serde.config.annotation.SerdeConfig";
+    private static final String SERDE_NAMING = "io.micronaut.serde.config.naming.";
     private static final String MODELS = "io.micronaut.graphql.tools.annotation.GraphQLModels";
 
     // what makes a class a bean by its own declaration, as the startup's bean set sees it
@@ -430,22 +431,30 @@ final class ElementTypeModel implements TypeModel {
                 .filter(it -> !it.isEmpty()).isPresent()) {
             return Optional.empty();
         }
-        Optional<String> propertyNaming = metadata.stringValue(SerdeConfig.class.getName(), SerdeConfig.NAMING)
+        Optional<String> propertyNaming = metadata.stringValue(SERDE_CONFIG, "naming")
                 .filter(it -> !it.isEmpty())
-                .filter(it -> !PropertyNamingStrategy.IDENTITY.getClass().getName().equals(it));
+                .filter(it -> !it.equals(SERDE_NAMING + "IdentityStrategy"));
         if (propertyNaming.isPresent()) {
             return translated(property, propertyNaming.get());
         }
-        return beanType.getAnnotationMetadata().stringValue(SerdeConfig.class.getName(), SerdeConfig.NAMING)
+        return beanType.getAnnotationMetadata().stringValue(SERDE_CONFIG, "naming")
                 .filter(it -> !it.isEmpty())
                 .flatMap(it -> translated(property, it));
     }
 
     private static Optional<String> translated(PropertyElement property, String naming) {
-        // Serde's processor resolves custom strategies into SerdeConfig.property metadata; only built-ins are safe to apply here.
-        return PropertyNamingStrategy.forName(naming)
-                .map(it -> it.translate(property))
-                .filter(it -> !it.isEmpty());
+        // Serde's processor resolves custom strategies into SerdeConfig.property metadata; only built-ins are applied here.
+        // The annotations are read by name: the serde API is not on every classpath the processor runs on.
+        String name = property.getName();
+        String result = switch (naming.substring(naming.lastIndexOf('.') + 1)) {
+            case "SnakeCaseStrategy" -> NameUtils.underscoreSeparate(name).toLowerCase(java.util.Locale.ROOT);
+            case "KebabCaseStrategy" -> NameUtils.hyphenate(name);
+            case "UpperCamelCaseStrategy" -> NameUtils.capitalize(name);
+            case "LowerCamelCaseStrategy" -> NameUtils.decapitalize(name);
+            case "LowerCaseStrategy" -> name.toLowerCase(java.util.Locale.ROOT);
+            default -> "";
+        };
+        return result.isEmpty() ? Optional.empty() : Optional.of(result);
     }
 
     private record MetadataView(AnnotationMetadata metadata, @Nullable String serdeProperty) implements AnnotationView {
@@ -461,7 +470,7 @@ final class ElementTypeModel implements TypeModel {
 
         @Override
         public Optional<String> stringValue(String annotation, String member) {
-            if (SerdeConfig.class.getName().equals(annotation) && SerdeConfig.PROPERTY.equals(member) && serdeProperty != null) {
+            if (SERDE_CONFIG.equals(annotation) && "property".equals(member) && serdeProperty != null) {
                 return Optional.of(serdeProperty);
             }
             return metadata.stringValue(annotation, member);
@@ -794,7 +803,7 @@ final class ElementTypeModel implements TypeModel {
         @Override
         public AnnotationView annotations() {
             AnnotationMetadata metadata = property.getAnnotationMetadata();
-            Optional<String> name = metadata.stringValue(SerdeConfig.class.getName(), SerdeConfig.PROPERTY)
+            Optional<String> name = metadata.stringValue(SERDE_CONFIG, "property")
                     .filter(it -> !it.isEmpty())
                     .or(() -> serdeProperty(property, metadata, beanType));
             return new MetadataView(metadata, name.orElse(null));

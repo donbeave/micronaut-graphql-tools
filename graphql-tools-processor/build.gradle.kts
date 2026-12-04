@@ -9,8 +9,6 @@ dependencies {
     // the schema rules shared with the runtime (SchemaSources): the compile-time checks read the same files
     implementation(projects.micronautGraphqlToolsBinding)
     implementation(mnGraphql.graphql.java)
-    // the compile-time model applies Micronaut Serialization property naming strategies
-    implementation(mnSerde.micronaut.serde.api)
     // the visitor API: the processor path of a build brings its own copy
     compileOnly(mn.micronaut.core.processor)
     // the javac elements, for the one question that only they answer (JavacElements); loaded only under javac
