@@ -18,6 +18,7 @@ package io.micronaut.graphql.tools.ignore;
 import io.micronaut.graphql.tools.annotation.GraphQLIgnore;
 import io.micronaut.graphql.tools.annotation.GraphQLInput;
 
+/** An input type with an ignored getter. */
 @GraphQLInput
 public class JavaIgnoreFilter {
 

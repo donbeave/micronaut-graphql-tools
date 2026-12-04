@@ -25,12 +25,12 @@ public final class ColdStartCases {
     }
 
     /**
-     * Starts a context that has no server and resolves every generated client.
+     * Starts a context that has no server. The caller must close the returned context.
      *
-     * @return the number of clients that the context resolved
+     * @return the started context
      */
-    public static int startAndResolve() {
-        try (ApplicationContext context = ApplicationContext.run(Map.of(
+    public static ApplicationContext startContext() {
+        return ApplicationContext.run(Map.of(
                 "micronaut.http.services." + ColdStartSuite.SERVICE + ".url", "http://localhost:1",
                 "micronaut.application.name", "coldstart",
                 "micronaut.security.enabled", false,
@@ -38,8 +38,16 @@ public final class ColdStartCases {
                 "micronaut.otel.enabled", false,
                 "graphql.enabled", false,
                 "micronaut.graphql.tools.eager-init", false,
-                "micronaut.graphql.tools.scalars.enabled", false))) {
-            return ColdStartSuite.resolve(context);
-        }
+                "micronaut.graphql.tools.scalars.enabled", false));
+    }
+
+    /**
+     * Resolves every generated client from the started context.
+     *
+     * @param context the started context
+     * @return the number of clients that the context resolved
+     */
+    public static int resolveClients(ApplicationContext context) {
+        return ColdStartSuite.resolve(context);
     }
 }

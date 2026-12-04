@@ -268,13 +268,17 @@ val buildSrcTest by tasks.registering(Exec::class) {
     dependsOn(prepareBuildSrcTest)
     val copy = buildSrcTestCopy.map { it.dir("buildSrc").asFile }
     val marker = layout.buildDirectory.file("checks/buildsrc-test.ok")
+    val testTimeoutSeconds = providers.gradleProperty("testTimeoutSeconds").orElse("300")
     outputs.file(marker)
     inputs.files(
         fileTree(layout.projectDirectory.dir("buildSrc")) { include("src/**", "*.kts") },
         layout.projectDirectory.file("gradle/libs.versions.toml"),
     ).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("buildLogic")
+    inputs.property("testTimeoutSeconds", testTimeoutSeconds)
     workingDir = layout.projectDirectory.asFile
-    argumentProviders.add(CommandLineArgumentProvider { listOf("--project-dir", copy.get().absolutePath, "test", "--console=plain") })
+    argumentProviders.add(CommandLineArgumentProvider {
+        listOf("--project-dir", copy.get().absolutePath, "-PtestTimeoutSeconds=${testTimeoutSeconds.get()}", "test", "--console=plain")
+    })
     executable(layout.projectDirectory.file("gradlew").asFile.absolutePath)
     doLast { marker.get().asFile.apply { parentFile.mkdirs() }.writeText("ok\n") }
 }

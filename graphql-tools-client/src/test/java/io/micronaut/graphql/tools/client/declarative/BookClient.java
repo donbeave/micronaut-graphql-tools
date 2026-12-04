@@ -30,7 +30,6 @@ import io.micronaut.http.annotation.Get;
 import io.micronaut.http.annotation.Header;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.http.annotation.CookieValue;
-import io.micronaut.http.annotation.QueryValue;
 import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -49,6 +48,7 @@ public interface BookClient {
 
     String BOOK = "query Book($id: ID!) { book(id: $id) { title pages id } }";
     String ECHO = "query Echo($id: ID, $filter: Filter, $count: Int!, $sorts: [Sort!], $missing: String) { echo }";
+    String FAIL = "query Fail { book { title pages id } }";
 
     @GraphQLOperation(BOOK)
     @GraphQLOperationMetadata(document = BOOK, operationName = "Book", variables = "id", payload = "field")
@@ -172,8 +172,6 @@ public interface BookClient {
     @Header(name = "X-Same", value = "X-Same")
     Map<String, Object> echoHeaders(int count, @Header("X-Token") String token, @Header String requestId, @CookieValue("session") String session,
                                     @Nullable @Header("X-Absent") String absent, @Header("X-Number") int number);
-
-    String FAIL = "query Fail { book { title pages id } }";
 
     @GraphQLOperation(FAIL)
     @GraphQLOperationMetadata(document = FAIL, operationName = "Fail", payload = "field")
