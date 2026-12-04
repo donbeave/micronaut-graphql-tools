@@ -23,6 +23,10 @@ One gap remains by design: a fork pull request gets no secrets, so its `consumer
 
 The ruleset is managed in the GitHub settings. The one change made for rule 2, through `gh api -X PUT repos/tailrocks/micronaut-graphql-tools/rulesets/27449469`, set `rules[type=required_status_checks].parameters.strict_required_status_checks_policy` from `false` to `true`; nothing else in the ruleset changed. To revert it, send the same call with `false`. If any other tool manages this ruleset, set the same field there too, or its next apply undoes the change.
 
+## Job time limits
+
+Each job of `gradle.yml` has a `timeout-minutes` limit, and GitHub cancels a job that runs past it, which turns `required checks` red even when the build itself passed. On a loaded runner the `build (Java 25, graphql-java default)` leg finished its Gradle build in 43 minutes, and the KSP2 and kapt comparison step that runs after it in the same job was then cancelled at the old 45-minute limit with `The job has exceeded the maximum execution time of 45m0s`. The `build` job therefore has 75 minutes (its slowest green leg in the sampled runs took 42 minutes), and `native` has 60 (a green default leg took 36 minutes). Keep each limit at least 25 percent above the slowest observed duration of its job. When a job's observed duration comes within that margin, raise its limit in the same change, and check a cancelled job's annotations for `exceeded the maximum execution time` before attributing the cancellation to anything else.
+
 ## Module layout and the binding rules
 
 The modules, and what each may depend on:
