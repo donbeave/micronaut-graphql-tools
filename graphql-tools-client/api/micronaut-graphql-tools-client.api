@@ -188,6 +188,7 @@ public abstract class io.micronaut.graphql.tools.client.ScalarCodec<T> implement
   public final void serialize(io.micronaut.serde.Encoder, io.micronaut.serde.Serializer$EncoderContext, io.micronaut.core.type.Argument<?>, java.lang.Object) throws java.io.IOException;
   public java.lang.Object deserializeNullable(io.micronaut.serde.Decoder, io.micronaut.serde.Deserializer$DecoderContext, io.micronaut.core.type.Argument<? super java.lang.Object>) throws java.io.IOException;
   public java.lang.Object getDefaultValue(io.micronaut.serde.Deserializer$DecoderContext, io.micronaut.core.type.Argument<? super java.lang.Object>);
+  public static <T> io.micronaut.core.type.Argument<T> using(io.micronaut.core.type.Argument<T>, java.lang.Class<? extends io.micronaut.graphql.tools.client.ScalarCodec<?>>);
 }
 
 public interface io.micronaut.graphql.tools.client.annotation.GraphQLClient extends java.lang.annotation.Annotation {
