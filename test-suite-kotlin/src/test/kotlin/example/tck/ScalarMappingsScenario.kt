@@ -22,7 +22,6 @@ import graphql.schema.GraphQLScalarType
 import io.micronaut.context.annotation.Bean
 import io.micronaut.context.annotation.Factory
 import io.micronaut.context.annotation.Requires
-import io.micronaut.core.annotation.Introspected
 import io.micronaut.core.annotation.Nullable
 import io.micronaut.graphql.tools.annotation.GraphQLInput
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
@@ -98,7 +97,7 @@ class ScalarMappingsScenario {
 
             override fun parseValue(value: Any): Any = parse(value.toString())
 
-            override fun parseLiteral(value: Any): Any = parse((value as StringValue).value)
+            override fun parseLiteral(value: Any): Any = parse(requireNotNull((value as StringValue).value))
         }).build()
 }
 
@@ -178,10 +177,15 @@ class ScalarMappingsQueries {
 
     fun repeat(times: Long): String = "x".repeat(times.toInt())
 
-    fun reading(): ScalarReading {
-        val previous = ScalarReading("ph", 4.0, emptyList(), emptyMap(), null)
-        return ScalarReading("ph", 5.5, listOf("a", "b"), mapOf("max" to 9), previous)
-    }
+    // A Kotlin class cannot be serialized by Jackson in a native image (kotlin-reflect has no metadata there, and a Java
+    // @Introspected class crashes the KSP run of this module), so the Kotlin fixture returns the same shape as a map.
+    fun reading(): Any = linkedMapOf(
+        "sensor" to "ph",
+        "value" to 5.5,
+        "tags" to listOf("a", "b"),
+        "limits" to mapOf("max" to 9),
+        "previous" to linkedMapOf("sensor" to "ph", "value" to 4.0)
+    )
 
     fun readings(): List<Any> = listOf(reading(), "text", 7, listOf(1, 2))
 
@@ -230,12 +234,3 @@ data class FloatMeasurement(val value: Double, val average: Double?)
 
 @GraphQLInput
 data class FloatRange(val min: Double, val max: Double?)
-
-@Introspected
-data class ScalarReading(
-    var sensor: String = "",
-    var value: Double = 0.0,
-    var tags: List<String> = emptyList(),
-    var limits: Map<String, Int> = emptyMap(),
-    var previous: ScalarReading? = null
-)
