@@ -1,0 +1,16 @@
+{
+  "data": { "fine": "fine", "tickets": null },
+  "errors": [
+    {
+      "message": "Invalid value for argument Query.tickets(ids) at [1]: the value is not accepted by the scalar Ticket.",
+      "locations": [{ "line": 3, "column": 3 }],
+      "path": ["tickets"],
+      "extensions": {
+        "code": "INPUT_CONVERSION_FAILED",
+        "coordinate": "Query.tickets(ids)",
+        "inputPath": [1],
+        "classification": "DataFetchingException"
+      }
+    }
+  ]
+}

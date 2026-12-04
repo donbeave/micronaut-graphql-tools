@@ -1,0 +1,3 @@
+mutation {
+  createExcluded(input: { name: "x" })
+}

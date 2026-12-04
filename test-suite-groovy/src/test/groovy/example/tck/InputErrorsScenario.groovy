@@ -117,6 +117,10 @@ class InputErrorsQueries {
         return id.toString()
     }
 
+    String tickets(List<UUID> ids) {
+        return ids.toString()
+    }
+
     String blob(Map<String, Object> data) {
         return data.toString()
     }

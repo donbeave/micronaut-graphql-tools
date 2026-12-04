@@ -13,24 +13,29 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.graphql.tools.mapping.input;
+package example.tck;
 
-import jakarta.inject.Singleton;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.graphql.tools.annotation.GraphQLArgument;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
+import jakarta.inject.Singleton;
 
-@Requires(property = "spec.name", value = "ArgumentBindingSpecJava")
-@Singleton
-@GraphQLRootResolver
-public class JavaArgumentBindingQuery {
+/**
+ * The fixtures of the TCK scenario {@code arguments-sdl-reordered}.
+ */
+public final class SdlReorderedArgumentsScenario {
 
-    public String page(Integer offset, Integer first) {
-        return "first=" + first + " offset=" + offset;
+    private SdlReorderedArgumentsScenario() {
     }
 
-    public String renamed(@GraphQLArgument("long") Integer length, @GraphQLArgument("short") Integer width) {
-        return "long=" + length + " short=" + width;
-    }
+    @Requires(property = "tck.scenario", value = "arguments-sdl-reordered")
+    @Singleton
+    @GraphQLRootResolver
+    public static final class ArgumentsQueries {
 
+        public String window(@GraphQLArgument("in") String scope, int offset, int first) {
+            return "first=" + first + " offset=" + offset + " in=" + scope;
+        }
+
+    }
 }

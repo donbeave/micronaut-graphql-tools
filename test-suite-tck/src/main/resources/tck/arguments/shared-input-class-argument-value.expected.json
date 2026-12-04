@@ -1,0 +1,8 @@
+{
+  "data": {
+    "create": "name=value(a) email=omitted",
+    "createNull": "name=omitted email=null",
+    "rename": "name=value(b) email=omitted",
+    "renameEmpty": "name=omitted email=omitted"
+  }
+}

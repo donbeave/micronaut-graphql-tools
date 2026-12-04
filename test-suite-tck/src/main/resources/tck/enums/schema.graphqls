@@ -14,6 +14,8 @@ input Window {
 extend type Query {
   rank(level: Level!): Int!
   next(level: Level!): Level!
+  attempt(level: Level!): Level!
+  attemptCount: Int!
   pick(levels: [Level!]!): [Level!]!
   maybe(level: Level): Level
   window(window: Window!): String!

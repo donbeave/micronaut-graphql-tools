@@ -1,0 +1,3 @@
+extend type Query {
+  window(in: String!, offset: Int!, first: Int!): String!
+}
