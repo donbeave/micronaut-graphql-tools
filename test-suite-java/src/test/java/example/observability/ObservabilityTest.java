@@ -58,6 +58,17 @@ class ObservabilityTest {
     }
     // end::metrics[]
 
+    @Test
+    void anExecutionTimeoutWorksWhenTheExecutorMetricsBinderWrapsExecutors() {
+        Map<String, Object> properties = Map.of(
+                "micronaut.metrics.binders.executor.enabled", true,
+                "micronaut.graphql.tools.execution.timeout", "30s");
+        try (ApplicationContext context = ApplicationContext.run(properties, ObservabilityFixtures.OBSERVED)) {
+            ExecutionResult result = execute(context, "query Hello { observedHello }", "Hello");
+            assertTrue(result.getErrors().isEmpty(), result.getErrors().toString());
+        }
+    }
+
     // tag::tracing[]
     @Test
     void selectedFieldsGetSpansAndPropertyReadsDoNot() {
