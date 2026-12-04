@@ -18,8 +18,10 @@ package io.micronaut.graphql.tools.client;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLClientException;
+import io.micronaut.graphql.tools.client.internal.serde.UnwrappedResponse;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
+import io.micronaut.serde.config.annotation.SerdeConfig;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -120,6 +122,7 @@ final class DescriptorJson {
     }
 
     @Nullable
+    @SuppressWarnings("unchecked")
     private static <R> R readData(JsonMapper mapper, OperationDescriptor<?, R> operation, @Nullable JsonNode data) throws IOException {
         if (data == null || data.isNull()) {
             return null;
@@ -139,7 +142,12 @@ final class DescriptorJson {
                 return null;
             }
         }
-        return mapper.readValueFromTree(value, operation.getResultType());
+        Argument<R> type = operation.getResultType();
+        if (type.getAnnotationMetadata().hasAnnotation(SerdeConfig.class)) {
+            JsonNode wrapped = JsonNode.createObjectNode(Map.of("data", JsonNode.createObjectNode(Map.of("value", value))));
+            return ((UnwrappedResponse<R>) mapper.readValueFromTree(wrapped, Argument.of(UnwrappedResponse.class, type))).response().data();
+        }
+        return mapper.readValueFromTree(value, type);
     }
 
     private static List<GraphQLError> readErrors(JsonMapper mapper, JsonNode errors) throws IOException {

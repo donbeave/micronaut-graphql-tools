@@ -104,6 +104,7 @@ final class ClientEmitter implements Emitter {
     private static final String UNKNOWN = "UNKNOWN__";
     private static final String LEGACY_UNKNOWN = "$UNKNOWN";
     private static final String FALLBACK = "Fallback";
+    private static final ClassName SCALAR_CODEC = ClassName.get("io.micronaut.graphql.tools.client", "ScalarCodec");
     private static final String WIRE = "Wire";
     private static final String READER = "Reader";
 
@@ -729,7 +730,7 @@ final class ClientEmitter implements Emitter {
             spec.addSuperinterface(ParameterizedTypeName.get(OPERATION_DESCRIPTOR, variablesType, payloadType));
             spec.addField(FieldSpec.builder(ParameterizedTypeName.get(ARGUMENT, payloadType), "RESULT", Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)
                     .addJavadoc("The type of the payload: the value of the root field when the operation selects one, and the {@code data} object otherwise.\n")
-                    .initializer(argument(payload)).build());
+                    .initializer(resultArgument(payload)).build());
             if (field == null) {
                 spec.addField(FieldSpec.builder(ParameterizedTypeName.get(ARGUMENT, payloadType), "DATA", Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)
                         .addJavadoc("The type that the {@code data} object of the response is read as.\n")
@@ -788,6 +789,20 @@ final class ClientEmitter implements Emitter {
                 string = string.annotated(AnnotationSpec.builder(JavaTypes.className(nullable)).build());
             }
             return method.returns(string).addStatement(present ? "return FIELD" : "return null").build();
+        }
+
+        // a payload that is a scalar with a wire form, or a list of them, has no record component to name the codec, so its argument does
+        private CodeBlock resultArgument(TypeRef payload) {
+            TypeRef leaf = payload;
+            while (leaf instanceof TypeRef.ListOf list) {
+                leaf = list.element();
+            }
+            if (leaf instanceof TypeRef.Mapped mapped && mapped.scalar() != null) {
+                ScalarType scalar = codecs.get(mapped.scalar());
+                ClassName codec = ClassName.get(scalar.names().packageName(), scalar.codecName());
+                return CodeBlock.of("$T.using($L, $T.class)", SCALAR_CODEC, argument(payload), codec);
+            }
+            return argument(payload);
         }
 
         // the Micronaut argument of a type: of a class, or a list of an argument
