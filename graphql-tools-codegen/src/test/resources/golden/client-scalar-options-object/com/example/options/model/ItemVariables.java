@@ -2,6 +2,7 @@ package com.example.options.model;
 
 import com.example.codec.Rgb;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.micronaut.core.annotation.NonNull;
 import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.serde.annotation.Serdeable;
 import java.util.List;
@@ -15,7 +16,7 @@ import javax.annotation.processing.Generated;
 @JsonInclude(JsonInclude.Include.NON_ABSENT)
 public record ItemVariables(
         @Serdeable.Serializable(using = ColorWire.class) @Serdeable.Deserializable(using = ColorWire.class) Rgb color,
-        InputValue<Object> blob,
-        @Serdeable.Serializable(using = ColorWire.class) @Serdeable.Deserializable(using = ColorWire.class) InputValue<List<Rgb>> colors
+        @NonNull InputValue<Object> blob,
+        @NonNull @Serdeable.Serializable(using = ColorWire.class) @Serdeable.Deserializable(using = ColorWire.class) InputValue<List<Rgb>> colors
 ) {
 }

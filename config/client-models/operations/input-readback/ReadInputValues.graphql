@@ -1,0 +1,3 @@
+query ReadInputValues($input: InputValueReadbackInput, $limit: Int! = 7) {
+    readInputValues(input: $input, limit: $limit)
+}
