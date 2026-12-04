@@ -17,9 +17,12 @@ package io.micronaut.graphql.tools.codegen
 
 import io.micronaut.graphql.tools.codegen.golden.Determinism
 import io.micronaut.graphql.tools.codegen.golden.GoldenFiles
+import io.micronaut.graphql.tools.codegen.golden.GroovyInMemoryCompiler
 import io.micronaut.graphql.tools.codegen.golden.JavaInMemoryCompiler
+import io.micronaut.graphql.tools.codegen.golden.KotlinInMemoryCompiler
 import spock.lang.Specification
 import spock.lang.TempDir
+import spock.lang.Unroll
 
 import java.nio.file.Files
 import java.nio.file.Path
@@ -106,6 +109,45 @@ scalar Date
         files.find { it.path() == 'com/example/names/GraphQLTypeNames.java' }.content().contains('String PET = "Pet";')
     }
 
+    @Unroll
+    def "TYPES includes externally mapped schema types in #language"() {
+        when:
+        def files = generate(Options.builder().packageName('com.example').language(language).nameConstants(NameConstants.TYPES)
+                .typeMappings([External: 'java.lang.Object']).build(),
+                write('mapped.graphqls', 'type Query { external: External }\ntype External { value: String }'))
+        def names = files.find { it.path() == "com/example/names/GraphQLTypeNames.${extension}" }.content()
+
+        then:
+        names.contains(declaration)
+        !files*.path().any { it.startsWith('com/example/model/External.') }
+        assertCompiles(language, files)
+
+        where:
+        language        | extension | declaration
+        Language.JAVA   | 'java'    | 'String EXTERNAL = "External";'
+        Language.KOTLIN | 'kt'      | 'const val EXTERNAL: String = "External"'
+        Language.GROOVY | 'groovy'  | 'String EXTERNAL = "External";'
+    }
+
+    @Unroll
+    def "the underscore schema name has a valid type constant identifier in #language"() {
+        when:
+        def files = generate(Options.builder().packageName('com.example').language(language).nameConstants(NameConstants.TYPES)
+                .typeMappings(['_': 'java.lang.String']).build(),
+                write('underscore.graphqls', 'type Query { value: _ }\nscalar _'))
+        def names = files.find { it.path() == "com/example/names/GraphQLTypeNames.${extension}" }.content()
+
+        then:
+        names.contains(declaration)
+        assertCompiles(language, files)
+
+        where:
+        language        | extension | declaration
+        Language.JAVA   | 'java'    | 'String UNDERSCORE = "_";'
+        Language.KOTLIN | 'kt'      | 'const val UNDERSCORE: String = "_"'
+        Language.GROOVY | 'groovy'  | 'String UNDERSCORE = "_";'
+    }
+
     def "NONE emits no name class"() {
         expect:
         generate(Options.builder().packageName('com.example').nameConstants(NameConstants.NONE).typeMappings(MAPPINGS),
@@ -166,5 +208,15 @@ scalar Date
 
     private Path write(String name, String text) {
         Files.writeString(dir.resolve(name), text)
+    }
+
+    private static void assertCompiles(Language language, List<GeneratedFile> files) {
+        if (language == Language.JAVA) {
+            new JavaInMemoryCompiler().assertCompiles(files)
+        } else if (language == Language.KOTLIN) {
+            new KotlinInMemoryCompiler().assertCompiles(files)
+        } else {
+            new GroovyInMemoryCompiler().assertCompiles(files)
+        }
     }
 }
