@@ -1,0 +1,18 @@
+scalar Short
+
+extend type Query {
+  nullablePrimitiveScalars: NullablePrimitiveScalars!
+}
+
+type NullablePrimitiveScalars {
+  arguments(flag: Boolean, number: Int, ratio: Float, longValue: Long, shortValue: Short): String
+  input(input: NullablePrimitiveScalarInput!): String
+}
+
+input NullablePrimitiveScalarInput {
+  flag: Boolean
+  number: Int
+  ratio: Float
+  longValue: Long
+  shortValue: Short
+}

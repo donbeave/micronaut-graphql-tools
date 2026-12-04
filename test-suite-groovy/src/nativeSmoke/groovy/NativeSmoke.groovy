@@ -39,6 +39,7 @@ Process process = new ProcessBuilder(executable.absolutePath)
 
 HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
 HttpServer cookieServer = null
+HttpServer programmaticServer = null
 
 Map<String, Object> post(HttpClient http, int port, String query, Map<String, Object> variables = [:], String user = null) {
     HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:$port/graphql"))
@@ -147,8 +148,46 @@ try {
         }
     }
     cookieServer.start()
+    programmaticServer = HttpServer.create(new InetSocketAddress('localhost', 0), 0)
+    Map<String, String> programmaticEndpoints = [
+            '/programmatic/first/graphql' : 'first',
+            '/programmatic/second/graphql': 'second'
+    ]
+    programmaticEndpoints.each { String path, String endpoint ->
+        programmaticServer.createContext(path) { exchange ->
+            exchange.withCloseable {
+                String requestBody = new String(exchange.requestBody.readAllBytes(), StandardCharsets.UTF_8)
+                String client = exchange.requestHeaders.getFirst('X-Client')
+                String mode = exchange.requestHeaders.getFirst('X-Mode')
+                String session = exchange.requestHeaders.getFirst('X-Session')
+                String cookie = exchange.requestHeaders.getFirst('Cookie')
+                int status = 200
+                Map<String, Object> body
+                if (requestBody.contains('query Partial')) {
+                    status = 502
+                    body = [data: [available: 'partial'], errors: [[message: 'field unavailable', path: ['available']]]]
+                } else if (requestBody.contains('mutation Change')) {
+                    body = [data: [changed: true]]
+                } else {
+                    body = [data: [endpoint: endpoint, client: client, mode: mode, session: session, cookie: cookie]]
+                }
+                if (session != null) {
+                    exchange.responseHeaders.add('Set-Cookie', "session=${session}; Path=/")
+                }
+                byte[] response = JsonOutput.toJson(body).getBytes(StandardCharsets.UTF_8)
+                exchange.responseHeaders.set('Content-Type', 'application/json')
+                exchange.sendResponseHeaders(status, response.length)
+                exchange.responseBody.write(response)
+            }
+        }
+    }
+    programmaticServer.start()
     File clientLog = File.createTempFile('client-smoke', '.log')
-    Process client = new ProcessBuilder(clientExecutable.absolutePath, "http://localhost:$port", "http://localhost:${cookieServer.address.port}")
+    Process client = new ProcessBuilder(clientExecutable.absolutePath,
+            "http://localhost:$port",
+            "http://localhost:${cookieServer.address.port}",
+            "http://localhost:${programmaticServer.address.port}/programmatic/first/graphql",
+            "http://localhost:${programmaticServer.address.port}/programmatic/second/graphql")
             .redirectErrorStream(true)
             .redirectOutput(clientLog)
             .start()
@@ -161,8 +200,9 @@ try {
     print clientOutput
     assert finished: "The native client smoke test did not finish within 120 seconds"
     assert client.exitValue() == 0: "The native client smoke test exited with ${client.exitValue()}"
-    assert clientOutput.contains('Client smoke test passed: 17 scenarios'): "The native client smoke test did not report its scenarios"
+    assert clientOutput.contains('Client smoke test passed: 18 scenarios'): "The native client smoke test did not report its scenarios"
 } finally {
+    programmaticServer?.stop(0)
     cookieServer?.stop(0)
     process.destroy()
     if (!process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {

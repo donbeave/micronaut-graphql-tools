@@ -16,6 +16,7 @@
 package example.tck
 
 import graphql.GraphQLError
+import graphql.execution.DataFetcherResult
 import graphql.schema.DataFetchingEnvironment
 import io.micronaut.context.annotation.Requires
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
@@ -33,6 +34,7 @@ import io.micronaut.http.context.ServerRequestContext
 import jakarta.inject.Singleton
 import org.dataloader.BatchLoader
 import org.dataloader.DataLoader
+import org.reactivestreams.Publisher
 import reactor.core.publisher.Flux
 import reactor.core.scheduler.NonBlocking
 import java.lang.Integer as BoxedInteger
@@ -160,6 +162,13 @@ class WebSocketSubscriptions(private val cancelled: CancelledStreams) {
 
     fun brokenEvent(): Flux<Tick> = Flux.just(Tick(1, true))
 
+    fun tickNumbers(): Publisher<Int> = Flux.just(1, 2, 3)
+
+    fun asyncNames(): CompletionStage<Publisher<String>> = CompletableFuture.completedFuture(Flux.just("x", "y"))
+
+    fun wrappedTick(): Publisher<DataFetcherResult<Tick>> =
+        Flux.just(DataFetcherResult.newResult<Tick>().data(Tick(4, false)).localContext("event-4").build())
+
     // tag::ws-subscription[]
     fun ticks(count: Int): Flux<Tick> =
         // the timer of Reactor emits on a thread that declares itself an event-loop thread
@@ -192,6 +201,9 @@ class ScopedSubscriptions {
 @GraphQLTypeResolver(Tick::class)
 @Requires(property = "tck.scenario", value = "websocket")
 class TickFields {
+
+    fun eventLabel(tick: Tick, environment: DataFetchingEnvironment): String =
+        "${tick.number}@${environment.getLocalContext<String>()}"
 
     fun onEventLoop(tick: Tick): Boolean = Thread.currentThread() is NonBlocking
 

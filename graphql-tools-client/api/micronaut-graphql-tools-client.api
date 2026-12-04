@@ -47,6 +47,20 @@ public interface io.micronaut.graphql.tools.client.GraphQLHttpClient {
   public abstract io.micronaut.graphql.tools.client.GraphQLSession newSession(java.util.List<io.micronaut.graphql.tools.client.GraphQLSession$Cookie>);
   public abstract io.micronaut.graphql.tools.client.GraphQLSession newSession(java.util.Map<java.lang.String, java.lang.String>);
   public abstract io.micronaut.graphql.tools.client.GraphQLSession newSession(java.util.Map<java.lang.String, java.lang.String>, java.util.List<io.micronaut.graphql.tools.client.GraphQLSession$Cookie>);
+  public static io.micronaut.graphql.tools.client.GraphQLHttpClient$Builder builder();
+}
+
+public static interface io.micronaut.graphql.tools.client.GraphQLHttpClient$Builder {
+  public abstract io.micronaut.graphql.tools.client.GraphQLHttpClient$Builder endpoint(java.net.URI);
+  public abstract io.micronaut.graphql.tools.client.GraphQLHttpClient$Builder httpClient(io.micronaut.http.client.HttpClient);
+  public abstract io.micronaut.graphql.tools.client.GraphQLHttpClient$Builder objectMapper(io.micronaut.serde.ObjectMapper);
+  public abstract io.micronaut.graphql.tools.client.GraphQLHttpClient$Builder sessionClock(java.time.Clock);
+  public abstract io.micronaut.graphql.tools.client.GraphQLHttpClient$Builder sessionHeaders(java.util.Map<java.lang.String, java.lang.String>);
+  public abstract io.micronaut.graphql.tools.client.GraphQLHttpClient$Managed build();
+}
+
+public static interface io.micronaut.graphql.tools.client.GraphQLHttpClient$Managed extends io.micronaut.graphql.tools.client.GraphQLHttpClient,java.lang.AutoCloseable {
+  public abstract void close();
 }
 
 public final class io.micronaut.graphql.tools.client.GraphQLMediaTypes {

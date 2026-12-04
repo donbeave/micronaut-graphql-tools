@@ -1,0 +1,126 @@
+scalar Short
+scalar BigDecimal
+scalar BigInteger
+
+extend type Query {
+  nullableAsyncScalarValues: NullableAsyncScalarValues
+  asyncScalarValues: AsyncScalarValues
+  nullableDirectScalarValues: NullableDirectScalarValues!
+  directScalarValues: DirectScalarValues!
+}
+
+type AsyncScalarValues {
+  text: String!
+  flag: Boolean!
+  int: Int!
+  float: Float!
+  id: ID!
+  long: Long!
+  short: Short!
+  decimal: BigDecimal!
+  integer: BigInteger!
+}
+
+type NullableAsyncScalarValues {
+  text: String
+  flag: Boolean
+  int: Int
+  float: Float
+  id: ID
+  long: Long
+  short: Short
+  decimal: BigDecimal
+  integer: BigInteger
+}
+
+type DirectScalarValues {
+  text: String!
+  flag: Boolean!
+  boxedFlag: Boolean!
+  number: Int!
+  boxedNumber: Int!
+  ratio: Float!
+  boxedRatio: Float!
+  id: ID!
+  longValue: Long!
+  boxedLong: Long!
+  shortValue: Short!
+  boxedShort: Short!
+  decimal: BigDecimal!
+  integer: BigInteger!
+  requiredText(text: String!): String!
+  standardArguments(
+    optionalText: String
+    flag: Boolean!
+    boxedFlag: Boolean!
+    optionalFlag: Boolean
+    number: Int!
+    boxedNumber: Int!
+    optionalNumber: Int
+    ratio: Float!
+    boxedRatio: Float!
+    optionalRatio: Float
+    id: ID
+    requiredId: ID!
+  ): String!
+  extendedArguments(
+    longValue: Long!
+    boxedLong: Long!
+    optionalLong: Long
+    shortValue: Short!
+    boxedShort: Short!
+    optionalShort: Short
+    decimal: BigDecimal!
+    optionalDecimal: BigDecimal
+    integer: BigInteger
+    requiredInteger: BigInteger!
+  ): String!
+  standardInput(input: MappedStandardScalarInput!): String!
+  extendedInput(input: ExtendedScalarInput!): String!
+}
+
+type NullableDirectScalarValues {
+  text: String
+  flag: Boolean
+  boxedFlag: Boolean
+  number: Int
+  boxedNumber: Int
+  ratio: Float
+  boxedRatio: Float
+  id: ID
+  longValue: Long
+  boxedLong: Long
+  shortValue: Short
+  boxedShort: Short
+  decimal: BigDecimal
+  integer: BigInteger
+}
+
+input MappedStandardScalarInput {
+  text: String!
+  optionalText: String
+  flag: Boolean!
+  boxedFlag: Boolean!
+  optionalFlag: Boolean
+  number: Int!
+  boxedNumber: Int!
+  optionalNumber: Int
+  ratio: Float!
+  boxedRatio: Float!
+  optionalRatio: Float
+  id: ID
+  requiredId: ID!
+}
+
+input ExtendedScalarInput {
+  longValue: Long!
+  boxedLong: Long!
+  optionalLong: Long
+  shortValue: Short!
+  boxedShort: Short!
+  optionalShort: Short
+  decimal: BigDecimal!
+  optionalDecimal: BigDecimal
+  integer: BigInteger
+  requiredInteger: BigInteger!
+}

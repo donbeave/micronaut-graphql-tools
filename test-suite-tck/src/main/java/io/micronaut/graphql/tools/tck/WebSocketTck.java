@@ -62,6 +62,7 @@ public final class WebSocketTck {
 
     private static final List<String> CHECKS = List.of(
             "subscribe-and-receive",
+            "subscription-return-types",
             "direct-subscription-api-result",
             "same-operation-id-after-reconnect",
             "operation-ids-are-per-connection",
@@ -125,6 +126,7 @@ public final class WebSocketTck {
                     "configured-path".equals(check) ? CONFIGURED_PATH : "/graphql-ws");
             switch (check) {
                 case "subscribe-and-receive" -> subscribeAndReceive(env);
+                case "subscription-return-types" -> subscriptionReturnTypes(env);
                 case "direct-subscription-api-result" -> directSubscriptionApiResult(context);
                 case "same-operation-id-after-reconnect" -> sameOperationIdAfterReconnect(env);
                 case "operation-ids-are-per-connection" -> operationIdsArePerConnection(env);
@@ -252,6 +254,34 @@ public final class WebSocketTck {
         if (eventData instanceof Map<?, ?> fields) {
             expect(expectedValue, fields.get(field), event);
         }
+    }
+
+    private static void subscriptionReturnTypes(Env env) throws Exception {
+        try (Socket socket = env.connect(Map.of())) {
+            socket.init(TOKEN);
+            expectSubscriptionEvents(socket, "numbers", "subscription { tickNumbers }", List.of(
+                    Map.of("tickNumbers", 1), Map.of("tickNumbers", 2), Map.of("tickNumbers", 3)));
+            expectSubscriptionEvents(socket, "objects", "subscription { ticks(count: 2) { number eventLabel } }", List.of(
+                    Map.of("ticks", Map.of("number", 0, "eventLabel", "0@null")),
+                    Map.of("ticks", Map.of("number", 1, "eventLabel", "1@null"))));
+            expectSubscriptionEvents(socket, "async", "subscription { asyncNames }", List.of(
+                    Map.of("asyncNames", "x"), Map.of("asyncNames", "y")));
+            expectSubscriptionEvents(socket, "wrapped", "subscription { wrappedTick { number eventLabel } }", List.of(
+                    Map.of("wrappedTick", Map.of("number", 4, "eventLabel", "4@event-4"))));
+        }
+    }
+
+    private static void expectSubscriptionEvents(Socket socket, String id, String query, List<Map<String, ?>> expectedData) throws Exception {
+        socket.subscribe(id, query);
+        for (Map<String, ?> data : expectedData) {
+            Map<String, Object> next = socket.next();
+            expect("next", next.get("type"), next);
+            expect(id, next.get("id"), next);
+            expect(Map.of("data", data), next.get("payload"), query);
+        }
+        Map<String, Object> complete = socket.next();
+        expect("complete", complete.get("type"), complete);
+        expect(id, complete.get("id"), complete);
     }
 
     // The upstream handler kept the operations of all sessions in one map and never removed them on close, so a client

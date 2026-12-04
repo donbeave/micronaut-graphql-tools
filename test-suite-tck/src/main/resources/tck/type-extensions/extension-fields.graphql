@@ -1,0 +1,9 @@
+{
+  shelf
+  extensionBook {
+    title
+    pages
+    author
+    environment
+  }
+}

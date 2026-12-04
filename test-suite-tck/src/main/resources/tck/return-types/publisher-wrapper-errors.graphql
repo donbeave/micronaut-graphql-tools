@@ -1,0 +1,7 @@
+{
+  rx2Failing
+  rx3Failing
+  futurePublisherFailing
+  singleResultFailing
+  plain { message }
+}

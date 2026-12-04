@@ -91,6 +91,7 @@ public final class io.micronaut.graphql.tools.codegen.Diagnostic extends java.la
   public static final java.lang.String RESERVED_CONTRACT_NAME = "reserved-contract-name";
   public static final java.lang.String RESERVED_NAME = "reserved-name";
   public static final java.lang.String RESERVED_TYPENAME_ALIAS = "reserved-typename-alias";
+  public static final java.lang.String ROOT_OPERATION_MEMBER = "root-operation-member";
   public static final java.lang.String ROOT_TYPE_REFERENCE = "root-type-reference";
   public static final java.lang.String SCHEMA_FILE_UNREADABLE = "schema-file-unreadable";
   public static final java.lang.String SCHEMA_SYNTAX_ERROR = "schema-syntax-error";

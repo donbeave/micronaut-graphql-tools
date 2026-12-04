@@ -1,0 +1,22 @@
+{
+  directScalarValues {
+    standardInput(input: {
+      text: "test", optionalText: "optional", flag: true, boxedFlag: false, optionalFlag: true,
+      number: 123, boxedNumber: -123, optionalNumber: 456, ratio: 1.23, boxedRatio: -1.23,
+      optionalRatio: 2.5, id: "id", requiredId: "required-id"
+    })
+    extendedInput(input: {
+      longValue: 123, boxedLong: -123, optionalLong: 456, shortValue: 1, boxedShort: -1, optionalShort: 2,
+      decimal: 10.125, optionalDecimal: -10.125, integer: 9223372036854775808, requiredInteger: -9223372036854775809
+    })
+    standardNulls: standardInput(input: {
+      text: "test", optionalText: null, flag: true, boxedFlag: false, optionalFlag: null,
+      number: 123, boxedNumber: -123, optionalNumber: null, ratio: 1.23, boxedRatio: -1.23,
+      optionalRatio: null, id: null, requiredId: "required-id"
+    })
+    extendedNulls: extendedInput(input: {
+      longValue: 123, boxedLong: -123, optionalLong: null, shortValue: 1, boxedShort: -1, optionalShort: null,
+      decimal: 10.125, optionalDecimal: null, integer: null, requiredInteger: -9223372036854775809
+    })
+  }
+}

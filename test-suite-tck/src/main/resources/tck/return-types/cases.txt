@@ -23,4 +23,9 @@ scalar-results
 primitive-optionals
 publisher-single-and-many
 publisher-empty
+publisher-empty-required
 publisher-errors
+publisher-list-shapes
+publisher-mutations
+publisher-wrappers
+publisher-wrapper-errors

@@ -1,0 +1,4 @@
+mutation {
+  reactiveRename(name: "changed") { message }
+  reactiveRenameAll(names: ["one", "two"]) { message }
+}

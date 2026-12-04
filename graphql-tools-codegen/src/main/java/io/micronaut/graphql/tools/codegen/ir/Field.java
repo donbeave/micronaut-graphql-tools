@@ -32,8 +32,8 @@ import java.util.Objects;
  *                   list type of the interface with the nullability of this field: Java generics are invariant, so a record cannot
  *                   implement {@code List<Node>} with {@code List<Folder>}.
  * @param boxed      whether the value is a reference type although {@code type} is a non-null {@code Int}, {@code Float} or
- *                   {@code Boolean}: an implemented interface declares the field with a nullable type, and a primitive return
- *                   cannot override a boxed one. {@code false} for every other field.
+ *                   {@code Boolean}: an implemented interface requires a reference return type that the boxed value can
+ *                   satisfy, and a primitive return cannot override it. {@code false} for every other field.
  * @param arguments  the arguments of the field in schema order
  * @param docs       the description and the deprecation
  * @param directives the applied directives of the field
