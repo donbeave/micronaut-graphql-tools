@@ -22,7 +22,7 @@ The service id is the Micronaut one, see <<clientServer,Configuration and discov
 
 Use `GraphQLHttpClient.builder()` to create a client without an `ApplicationContext`. Set an absolute HTTP(S) endpoint URI and a Micronaut Serialization `ObjectMapper`. The endpoint must include a host and must not have a query or fragment.
 
-When you create the mapper outside an `ApplicationContext`, include the client package so Micronaut Serialization can load the client's codecs. For example, use `ObjectMapper.create(Map.of(), "io.micronaut.graphql.tools.client")`.
+When you create the mapper outside an `ApplicationContext`, include the client package so Micronaut Serialization can load the client's codecs. For example, use `ObjectMapper.create(Map.of(), "io.micronaut.graphql.tools.client")`. Descriptor decoding of a scalar root or a list-of-scalar root that a scalar codec reads needs this package too. Without it the decode fails with a `GraphQLClientException` that names the package. Other results decode with a mapper that has only the model package.
 
 `sessionHeaders` sets default headers for new sessions. Headers passed to `newSession(Map<String, String>)` replace defaults with the same name, regardless of case. Each session stores its own cookies.
 
