@@ -106,6 +106,9 @@ final class Lowering {
             Operation.MUTATION, "io.micronaut.graphql.tools.resolver.MutationResolver",
             Operation.SUBSCRIPTION, "io.micronaut.graphql.tools.resolver.SubscriptionResolver");
 
+    private static final String SUPPORTED_RESULT_TARGETS = "The supported targets are a method of a query, mutation or type resolver"
+            + " contract, and a property of a generated object type that no interface declares; subscription fields, interface fields,"
+            + " fields of types that are not generated and every client model are not supported.";
     private static final String CONTRACT_SUFFIX = "Contract";
     private static final String TYPE_CONTRACT_SUFFIX = "Resolver";
     private static final String COMPLETION_STAGE = "java.util.concurrent.CompletionStage";
@@ -368,10 +371,15 @@ final class Lowering {
                 }
             }
             for (int i = 0; i < options.dataFetcherResultFields().size(); i++) {
-                if (!usedResultFields.contains(i)) {
+                if (!usedResultFields.contains(i) && selectsExistingField(options.dataFetcherResultFields().get(i))) {
+                    diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.INVALID_OPTION_VALUE,
+                            "The option dataFetcherResultFields." + i + " selects '" + options.dataFetcherResultFields().get(i)
+                            + "', a field that cannot carry a DataFetcherResult. " + SUPPORTED_RESULT_TARGETS,
+                            "dataFetcherResultFields." + i, null));
+                } else if (!usedResultFields.contains(i)) {
                     diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_DATA_FETCHER_RESULT_FIELD,
                             "The option dataFetcherResultFields." + i + " selects '" + options.dataFetcherResultFields().get(i)
-                            + "', which matches no method of a query, mutation or type resolver contract, so it changes nothing.",
+                            + "', which matches no field of the schema, so it changes nothing.",
                             "dataFetcherResultFields." + i, null));
                 }
             }
@@ -723,7 +731,9 @@ final class Lowering {
         for (Field field : fields) {
             if (field.arguments().isEmpty()) {
                 components++;
-                if (kotlin) {
+                if (field.result() != ResultShape.NONE) {
+                    slots++;
+                } else if (kotlin) {
                     slots += KotlinJvmTypes.positionSlots(field.type());
                 } else {
                     boolean primitive = primitive(field);
@@ -766,6 +776,7 @@ final class Lowering {
                     directives, type.origin));
         } else {
             register(type, "object type");
+            fields = withResults(type, fields);
             checkModelWidth(type, fields);
             models.add(new ModelType(generated, docs, fields, generatedNames(unionsOf.getOrDefault(type.name, List.of())), implemented,
                     directives, type.origin));
@@ -1329,6 +1340,43 @@ final class Lowering {
             }
         }
         return contracts;
+    }
+
+    private List<Field> withResults(MergedType type, List<Field> fields) {
+        if (options.dataFetcherResultFields().isEmpty() || options.mode() == Mode.CLIENT) {
+            return fields;
+        }
+        List<Field> result = new ArrayList<>(fields.size());
+        for (Field field : fields) {
+            ResultShape shape = field.arguments().isEmpty() ? resultShape(type.name, field) : ResultShape.NONE;
+            if (shape != ResultShape.NONE && declaredByInterface(type, field.sdlName())) {
+                error(Diagnostic.INVALID_OPTION_VALUE, "The option dataFetcherResultFields selects '" + type.name + "." + field.sdlName()
+                        + "' (" + field.origin() + "), which an interface that the type implements declares as well, so the model"
+                        + " property cannot hold a DataFetcherResult. " + SUPPORTED_RESULT_TARGETS, field.origin());
+                shape = ResultShape.NONE;
+            }
+            result.add(shape == ResultShape.NONE ? field : new Field(field.sdlName(), field.name(), field.type(), field.boxed(),
+                    field.arguments(), field.docs(), field.directives(), field.origin(), shape));
+        }
+        return result;
+    }
+
+    private boolean declaredByInterface(MergedType type, String field) {
+        for (String name : type.implemented) {
+            MergedType parent = schema.types.get(name);
+            if (parent != null && parent.kind == Kind.INTERFACE && names.containsKey(name)
+                    && parent.fields.stream().anyMatch(it -> it.getName().equals(field))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean selectsExistingField(String entry) {
+        String coordinate = entry.endsWith("[]") ? entry.substring(0, entry.length() - 2) : entry;
+        int dot = coordinate.indexOf('.');
+        MergedType owner = dot < 0 ? null : schema.types.get(coordinate.substring(0, dot));
+        return owner != null && owner.fields.stream().anyMatch(it -> it.getName().equals(coordinate.substring(dot + 1)));
     }
 
     private ContractMethod method(Operation operation, MergedType type, Field field) {

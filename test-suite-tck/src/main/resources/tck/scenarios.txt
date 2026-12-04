@@ -4,6 +4,8 @@ arguments
 arguments-sdl-reordered
 extended-scalar-primitives-permissive
 return-types
+scalar-mappings
+scalar-mappings-renamed
 mapped-scalars
 mapped-scalars-permissive
 abstract-types

@@ -1,0 +1,1 @@
+incorrect-class-mapping RepeatInput.times schema.graphqls:8:3

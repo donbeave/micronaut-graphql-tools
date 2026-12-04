@@ -88,6 +88,16 @@ class ModelWidthSpec extends Specification {
         !wide(Language.KOTLIN, ModelStyle.RECORD, fields(125, 'Float'))
     }
 
+    def "a Float field wrapped in a DataFetcherResult takes one slot"() {
+        given:
+        def body = fields(128, 'Float!')
+        def selected = (1..128).collect { "W.f$it".toString() }
+
+        expect:
+        wide(Language.JAVA, ModelStyle.RECORD, body)
+        !generateWrapped(Language.JAVA, body, selected).diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
+    }
+
     def "a Kotlin bean has no constructor parameters, so it is not measured"() {
         expect:
         !wide(Language.KOTLIN, ModelStyle.BEAN, fields(300, 'String'))
@@ -121,6 +131,14 @@ class ModelWidthSpec extends Specification {
 
     private static String fields(int count, String type) {
         (1..count).collect { "  f$it: $type" }.join('\n')
+    }
+
+    private GenerationResult generateWrapped(Language language, String body, List<String> selected) {
+        Path schema = Files.writeString(dir.resolve('schema.graphqls'), "type W {\n$body\n}\n")
+        GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('out'))
+                .withOptions(Options.builder().packageName('com.example').language(language).modelStyle(ModelStyle.RECORD)
+                        .dataFetcherResultFields(selected).build())
+                .build().generate()
     }
 
     private GenerationResult generate(Language language, ModelStyle style, String body, Map mappings = [:], String definitions = '') {

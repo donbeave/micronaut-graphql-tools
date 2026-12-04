@@ -325,4 +325,18 @@ public interface BookClient {
         compilation().ownModuleDirOption().compile().findings == ['[unbound-resolver-method] example.QueryResolver#stray()']
         compilation().compile().findings == ['[unbound-resolver-method] example.QueryResolver#stray()']
     }
+
+    def "a relative schema or client directory is resolved against the module directory, and an absolute one is kept"() {
+        given:
+        def read = ProcessorOptions.read([
+                (ProcessorOptions.SCHEMA_DIRS): ['src/main/resources/graphql', '/shared/schema'].join(File.pathSeparator),
+                (ProcessorOptions.CLIENT_DIRS): 'src/main/clients'])
+        def module = java.nio.file.Path.of('/work/books')
+
+        expect:
+        read.resolvedAgainst(module).schemaDirs()*.toString() == ['/work/books/src/main/resources/graphql', '/shared/schema']
+        read.resolvedAgainst(module).clientDirs()*.toString() == ['/work/books/src/main/clients']
+        read.resolvedAgainst(null).is(read)
+        read.resolvedAgainst(module).errors().isEmpty()
+    }
 }
