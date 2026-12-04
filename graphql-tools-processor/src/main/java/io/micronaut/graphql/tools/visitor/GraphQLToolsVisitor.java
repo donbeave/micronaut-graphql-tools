@@ -113,9 +113,10 @@ public final class GraphQLToolsVisitor implements TypeElementVisitor<Object, Obj
 
     @Override
     public void start(VisitorContext context) {
-        Compilation started = new Compilation(ProcessorOptions.read(context.getOptions()));
+        ProcessorOptions read = ProcessorOptions.read(context.getOptions());
+        ModuleOwnership.Ownership ownership = ModuleOwnership.of(read.moduleDir(), context);
+        Compilation started = new Compilation(read.resolvedAgainst(ownership.moduleDir()));
         compilation = started;
-        ModuleOwnership.Ownership ownership = ModuleOwnership.of(started.options.moduleDir(), context);
         started.moduleDir = ownership.moduleDir();
         started.foreignOutput = ownership.foreignOutput();
         started.options.errors().forEach(it -> report(context, it, null));
