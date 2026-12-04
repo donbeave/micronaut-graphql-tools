@@ -1,0 +1,1 @@
+client-result-shape example.BookClient#shallow() inline:1:9

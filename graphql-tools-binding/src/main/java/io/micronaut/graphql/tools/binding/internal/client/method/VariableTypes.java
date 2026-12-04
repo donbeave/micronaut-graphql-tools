@@ -112,7 +112,7 @@ final class VariableTypes {
     private void matchList(TypeRef value, GraphQLList list, String path, @Nullable DocumentLocation location) {
         TypeRef element;
         if (value.array()) {
-            element = new TypeRef(value.rawName(), value.typeArguments(), Nullability.UNKNOWN, value.primitive(), false, value.kotlin());
+            element = value.componentType();
         } else {
             JClass declared = resolve(value);
             if (declared == null || !declared.isAssignableTo(JavaTypes.ITERABLE)) {
