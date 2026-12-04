@@ -1,0 +1,23 @@
+{
+  "data": {
+    "event": {"day": "2026-12-24", "at": "2026-12-24T10:15:30+01:00", "payload": {"kind": "x", "tags": ["a"]}},
+    "echoDate": "2026-12-24",
+    "echoDates": ["2026-12-24", "2027-01-01"],
+    "echoDateTime": "2026-12-24T10:15:30",
+    "echoOffset": "2026-12-24T10:15:30+01:00",
+    "echoInstant": "2026-12-24T10:15:30Z",
+    "echoMonth": "2026-12",
+    "echoDuration": "PT1H30M",
+    "echoJson": {"a": 1, "b": [true, null, "x", 2.5]},
+    "echoAnyJson": [1, "two"],
+    "echoUuid": "123e4567-e89b-12d3-a456-426614174000",
+    "echoUrl": "https://example.org/a?b=c",
+    "echoCount": 3,
+    "echoPrice": 2.5,
+    "echoDateVariable": "2026-12-24",
+    "echoInstantVariable": "2026-12-24T10:15:30Z",
+    "echoJsonVariable": {"k": [1, 2]},
+    "echoMonthVariable": null,
+    "echoDurationVariable": "PT5S"
+  }
+}
