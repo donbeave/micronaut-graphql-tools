@@ -1,0 +1,8 @@
+type Query {
+  stringBox: Box!
+  integerBox: Box!
+}
+
+type Box {
+  value: String!
+}

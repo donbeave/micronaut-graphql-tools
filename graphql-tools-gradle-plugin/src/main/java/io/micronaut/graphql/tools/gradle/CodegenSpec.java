@@ -462,9 +462,10 @@ public abstract class CodegenSpec implements Named {
     public abstract Property<NameConstants> getNameConstants();
 
     /**
-     * Whether the type mappings file of each dependency of the project is read. The plugin gives the generator the jars and class
-     * directories of the {@code implementation} and {@code compileOnly} dependencies (project dependencies as jars), so a type that a
-     * dependency maps needs no {@code typeMappings} entry. The default is {@code true}; with {@code false} the task does not read the
+     * Whether the type mappings in dependency jars selected by the project's compile class path are read. The plugin selects the
+     * compile-time variants of {@code implementation} and {@code compileOnly} dependencies, including {@code compileOnlyApi}
+     * dependencies exposed through {@code java-library}; project dependencies are selected as jars. A type mapped by one of these
+     * dependencies needs no {@code typeMappings} entry. The default is {@code true}; with {@code false} the task does not read the
      * dependencies, and they are not an input of the task.
      *
      * @return the property

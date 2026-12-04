@@ -320,7 +320,7 @@ This is the layout of the code now. `graphql-tools` is the library, `graphql-too
 | `io.micronaut.graphql.tools.security.internal` | graphql-tools-security | Internal | The context contributor, the decorator and fetcher of the secured fields and the instrumentation of the hook |
 | `io.micronaut.graphql.tools.testing` | graphql-tools-testing | Public API | `GraphQLTester`, `GraphQLTestRequest` and `GraphQLTestResponse`, the in-process tester and its fluent assertions |
 | `io.micronaut.graphql.tools.testing.internal` | graphql-tools-testing | Internal | The context contributor that copies the values of a test request into the GraphQL context |
-| `io.micronaut.graphql.tools.client` | graphql-tools-client | Public API | `GraphQLRequest`, `GraphQLResponse`, `GraphQLError`, `OperationDescriptor`, `OperationType`, `GraphQLMediaTypes` and `GraphQLClientAttributes`, the types of a call |
+| `io.micronaut.graphql.tools.client` | graphql-tools-client | Mixed: public API and one helper | `GraphQLRequest`, `GraphQLResponse`, `GraphQLError`, `OperationDescriptor`, `OperationType`, `GraphQLMediaTypes` and `GraphQLClientAttributes`, the types of a call, and `DescriptorJson`, which is `@Internal` |
 | `io.micronaut.graphql.tools.client.annotation` | graphql-tools-client | Public API | The annotations of a client: `GraphQLClient`, `GraphQLOperation` and `GraphQLVariable` |
 | `io.micronaut.graphql.tools.client.exceptions` | graphql-tools-client | Public API | `GraphQLClientException` and its subclasses `GraphQLErrorsException` and `GraphQLTransportException` |
 | `io.micronaut.graphql.tools.client.internal` | graphql-tools-client | Internal | The call path, the wiring of the client beans and the metadata annotation of an operation method |
@@ -504,6 +504,8 @@ IntelliJ will mark in red the issues Checkstyle finds. Typical fixes are:
 - Add an space after `if` in line 34
 
 The plugin also adds a new tab in the bottom of the IDE to run Checkstyle and show errors and warnings. We recommend that you run the report and fix all issues before submitting a pull request.
+
+Any Checkstyle error in `src/main` fails the build: `checkstyleMain` ends with `BUILD FAILED` when a module has at least one error, and the CI build fails with it. Checkstyle warnings are printed; the task fails only when a module has more than 10 warnings. The Micronaut build plugin disables `checkstyleTest`, so test sources are not checked by the build.
 
 ## Releases
 
