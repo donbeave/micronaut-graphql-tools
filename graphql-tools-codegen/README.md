@@ -123,7 +123,9 @@ is generated for the type), or `Type.field` for a field whose type is a scalar (
 any list). A `Type.field` key for a field of another kind is the error `field-mapping-not-scalar`: a GraphQL type has one Java
 type, so map the type itself. An object type that is mapped and is a member of a union, or implements an interface, cannot be
 generated as a permitted subtype: the union or interface is then a plain interface and the generator reports the warning
-`mapped-member`; the application registers the class as a member itself.
+`mapped-member`; the application registers the class as a member itself. A union member or interface implementer that is a root
+operation type has no generated model either, so `root-operation-member` reports that the relation is omitted; add the generated
+interface to the root class yourself when it should be a runtime member.
 
 A scalar that the library registers at runtime has a preset, so a schema that declares it needs no entry, and the class matches the
 runtime `GraphQLScalarMapping`. A preset applies to a scalar only, and an entry of `typeMappings` wins over it. The scalars module
@@ -316,6 +318,7 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `root-type-reference` | error | A field or argument has a root operation type as its type (map it with `typeMappings`) |
 | `field-mapping-not-scalar` | error | A `Type.field` entry of `typeMappings` names a field whose type is an object, interface, union, enum or input type |
 | `mapped-member` | warning | A union has a member, or an interface an implementing type, that `typeMappings` maps to an external class; the union or interface is not sealed (reported with `sealedAbstractTypes` `AUTO` only) |
+| `root-operation-member` | warning | A union member or interface implementer is a root operation type, which has no generated model; the relation is omitted |
 | `selected-member` | warning | A union has a member that `interfaceTypes` generates as an interface; an interface cannot implement the union, so the union is not sealed |
 | `narrowed-list-field` | warning | A field implements an interface field of a list type with a narrower element type; the generated type keeps the element type of the interface, because Java generics are invariant |
 | `interface-field-conflict` | error | Two interfaces that a type implements declare one field with a different list element type, or one as a primitive-capable non-null scalar and the other as a nullable scalar, so no single Java type implements both |
@@ -394,8 +397,8 @@ sealed interfaces are in one package, as Java needs without a named module.
 
 | Rule | Result |
 | --- | --- |
-| `sealedAbstractTypes` `AUTO` | Sealed when every member is a generated type and the union has no member that `interfaceTypes` selects; otherwise a plain interface, and the warning `mapped-member` or `selected-member` says why |
-| `sealedAbstractTypes` `NEVER` | A plain interface, with no diagnostic; the members still implement it |
+| `sealedAbstractTypes` `AUTO` | Sealed when every member is a generated type and the union has no member that `interfaceTypes` selects; otherwise a plain interface, and the warning `mapped-member`, `root-operation-member` or `selected-member` explains omitted members |
+| `sealedAbstractTypes` `NEVER` | A plain interface; `root-operation-member` still reports root types whose relation is omitted, while other sealing diagnostics are suppressed |
 | Accessors | One abstract method named like the field for each field without arguments, with the type rules of the record components (the boxed class for a strengthened scalar, the element type of the interface for a narrowed list, the `nullableAnnotation` on a nullable type); a union has none |
 | Extending | An interface that implements an interface extends it, and re-declares its fields |
 | Annotations | `@Generated`, and for an interface with accessors `@Introspected` and `@AccessorsStyle(readPrefixes = "")`, because the library reads the properties of an interface through its own introspection and the accessors have no `get` prefix |
