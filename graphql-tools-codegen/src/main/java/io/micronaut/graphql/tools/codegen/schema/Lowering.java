@@ -667,12 +667,14 @@ final class Lowering {
         }
         for (InputValueDefinition field : type.inputFields) {
             Origin origin = SchemaLoader.origin(field);
-            checkInputField(type.name, field.getName(), origin);
+            String identifier = checkField("field", type.name, field.getName(), origin);
             TypeRef fieldType = ref(field.getType(), type.name + "." + field.getName(), "field", origin);
-            fields.add(new InputField(field.getName(), field.getName(), fieldType, NodeText.value(field.getDefaultValue()),
+            fields.add(new InputField(field.getName(), identifier, fieldType, NodeText.value(field.getDefaultValue()),
                     Presence.of(fieldType, field.getDefaultValue() != null), omission(type.name, field.getName(), fieldType), text.docs(field, field.getDescription(), field.getDirectives()),
                     text.directives(field.getDirectives()), origin));
         }
+        checkIdentifierCollisions("input fields", type.name, fields.stream().map(InputField::sdlName).toList(),
+                fields.stream().map(InputField::name).toList(), type.origin);
         register(type, "input type");
         checkWidth(type, fields);
         inputs.add(new InputType(names.get(type.name), text.docs(type.base, description(type), type.directives), fields,
@@ -1304,14 +1306,15 @@ final class Lowering {
         List<Argument> arguments = new ArrayList<>(field.getInputValueDefinitions().size());
         for (InputValueDefinition argument : field.getInputValueDefinitions()) {
             Origin argumentOrigin = SchemaLoader.origin(argument);
-            checkReserved("argument", coordinate + "(" + argument.getName() + ")", argument.getName(), argumentOrigin,
-                    "Rename it in the schema; the option identifierMappings does not cover arguments.");
-            arguments.add(new Argument(argument.getName(), argument.getName(),
+            String argumentIdentifier = checkMember("argument", coordinate, argument.getName(), argumentOrigin);
+            arguments.add(new Argument(argument.getName(), argumentIdentifier,
                     ref(argument.getType(), null, "argument '" + coordinate + "(" + argument.getName() + ")'", argumentOrigin),
                     NodeText.value(argument.getDefaultValue()),
                     text.docs(argument, argument.getDescription(), argument.getDirectives()),
                     text.directives(argument.getDirectives()), argumentOrigin));
         }
+        checkIdentifierCollisions("arguments", coordinate, arguments.stream().map(Argument::sdlName).toList(),
+                arguments.stream().map(Argument::name).toList(), origin);
         return new Field(field.getName(), identifier, ref(field.getType(), coordinate, "field '" + coordinate + "'", origin), false,
                 arguments, text.docs(field, field.getDescription(), field.getDirectives()), text.directives(field.getDirectives()),
                 origin);
@@ -1724,19 +1727,6 @@ final class Lowering {
                     + (client ? "Rename it in the schema." : RENAME_ADVICE + owner + "." + name + "."), origin);
         }
         return identifier;
-    }
-
-    private void checkInputField(String owner, String name, Origin origin) {
-        if (options.mode() == Mode.CLIENT) {
-            checkField("field", owner, name, origin);
-            return;
-        }
-        checkReserved("field", owner + "." + name, name, origin, "Rename it in the schema; the option identifierMappings does not cover"
-                + " input fields.");
-        if (OBJECT_METHODS.contains(name)) {
-            error(Diagnostic.OBJECT_METHOD_NAME, "The field '" + owner + "." + name + "' (" + origin + ") clashes with a method of"
-                    + " java.lang.Object: a record component cannot be named " + name + ". Rename it in the schema.", origin);
-        }
     }
 
     // the identifier of a field or an enum value of the server models: the entry of identifierMappings, else the SDL name
