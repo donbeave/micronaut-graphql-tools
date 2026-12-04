@@ -66,7 +66,7 @@ final class GroovyClasses {
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
         for (Field field : type.fields()) {
             if (field.arguments().isEmpty()) {
-                property(spec, field.name(), types.component(field), mutable, field.docs(), field.directives(), options);
+                property(spec, field.name(), field.sdlName(), types.component(field), mutable, field.docs(), field.directives(), options);
             }
         }
         return spec;
@@ -83,12 +83,12 @@ final class GroovyClasses {
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
         for (InputField field : type.fields()) {
             TypeName propertyType = field.omission() ? JavaEmitter.omissionValue(types, field.type()) : types.component(field.type(), false);
-            property(spec, field.name(), propertyType, true, field.docs(), field.directives(), options);
+            property(spec, field.name(), field.name(), propertyType, true, field.docs(), field.directives(), options);
         }
         return spec;
     }
 
-    private static void property(TypeSpec.Builder spec, String name, TypeName type, boolean mutable, Docs docs,
+    private static void property(TypeSpec.Builder spec, String name, String sdlName, TypeName type, boolean mutable, Docs docs,
                                  List<AppliedDirective> directives, Options options) {
         FieldSpec.Builder property = mutable ? FieldSpec.builder(type, name) : FieldSpec.builder(type, name, Modifier.FINAL);
         if (docs.description() != null) {
@@ -102,6 +102,9 @@ final class GroovyClasses {
                 property.addJavadoc(CodeBlock.of("\n"));
             }
             property.addJavadoc(CodeBlock.of("@deprecated $L\n", docs.deprecation().reason()));
+        }
+        if (!sdlName.equals(name)) {
+            property.addAnnotation(JavaEmitter.graphQlField(sdlName));
         }
         JavaEmitter.directiveAnnotations(directives, options).forEach(property::addAnnotation);
         spec.addField(property.build());
