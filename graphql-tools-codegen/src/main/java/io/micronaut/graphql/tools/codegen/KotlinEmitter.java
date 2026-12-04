@@ -166,7 +166,7 @@ final class KotlinEmitter implements Emitter {
             extend(spec, KotlinTypes.className(implemented.packageName(), implemented.simpleName()));
         }
         for (Field field : accessors) {
-            PropertySpec.Builder property = PropertySpec.builder(field.name(), types.component(field.type()));
+            PropertySpec.Builder property = PropertySpec.builder(field.name(), types.component(field));
             if (inherited.contains(field.name())) {
                 property.addModifiers(KModifier.OVERRIDE);
             }
@@ -202,10 +202,10 @@ final class KotlinEmitter implements Emitter {
         spec.addModifiers(KModifier.DATA);
         FunSpec.Builder constructor = FunSpec.constructorBuilder();
         for (Field field : components) {
-            ParameterSpec.Builder parameter = ParameterSpec.builder(field.name(), types.component(field.type()));
+            ParameterSpec.Builder parameter = ParameterSpec.builder(field.name(), types.component(field));
             directiveAnnotations(field.directives(), options, null).forEach(parameter::addAnnotation);
             constructor.addParameter(parameter.build());
-            PropertySpec.Builder property = PropertySpec.builder(field.name(), types.component(field.type())).initializer("%N", field.name());
+            PropertySpec.Builder property = PropertySpec.builder(field.name(), types.component(field)).initializer("%N", field.name());
             graphQlField(property, field);
             if (inherited.contains(field.name())) {
                 property.addModifiers(KModifier.OVERRIDE);
@@ -232,7 +232,7 @@ final class KotlinEmitter implements Emitter {
         supertypes(type).forEach(supertype -> extend(spec, KotlinTypes.className(supertype.packageName(), supertype.simpleName())));
         List<Field> properties = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
         for (Field field : properties) {
-            TypeName propertyType = types.component(field.type());
+            TypeName propertyType = types.component(field);
             PropertySpec.Builder property = PropertySpec.builder(field.name(), propertyType).mutable(true);
             graphQlField(property, field);
             if (inherited.contains(field.name())) {

@@ -53,7 +53,7 @@ A list is a list of strings in Gradle (`excludes = listOf("**/draft/**")`) and a
 
 | `optionalForNullable` | `true` or `false` | `false`; `true` returns `Optional` of a nullable type
 
-| `dataFetcherResultFields` | list of `Type.field` or `Type.field[]` | empty; wraps the value, or each element of a list field with `[]`, in `graphql.execution.DataFetcherResult`
+| `dataFetcherResultFields` | list of `Type.field` or `Type.field[]` | empty; wraps the value, or each element of a list field with `[]`, in `graphql.execution.DataFetcherResult`, in the method of a resolver contract and in the property of a generated object type (mode `SERVER`)
 
 | `directiveAnnotations` | map from a directive name (without `@`) to an annotation text, with `{{argument}}` placeholders | empty; mode `SERVER`; adds the annotation where the schema applies the directive
 

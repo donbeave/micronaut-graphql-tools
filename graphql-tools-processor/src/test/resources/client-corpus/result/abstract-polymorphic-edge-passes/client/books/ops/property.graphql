@@ -1,0 +1,7 @@
+query Property {
+  search {
+    ... on Book {
+      title
+    }
+  }
+}

@@ -523,7 +523,9 @@ public final class io.micronaut.graphql.tools.codegen.ir.Field extends java.lang
   public final java.lang.String toString();
   public io.micronaut.graphql.tools.codegen.Origin origin();
   public io.micronaut.graphql.tools.codegen.ir.Field(java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.ir.shared.TypeRef, boolean, java.util.List<io.micronaut.graphql.tools.codegen.ir.Argument>, io.micronaut.graphql.tools.codegen.ir.shared.Docs, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective>, io.micronaut.graphql.tools.codegen.Origin);
+  public io.micronaut.graphql.tools.codegen.ir.Field(java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.ir.shared.TypeRef, boolean, java.util.List<io.micronaut.graphql.tools.codegen.ir.Argument>, io.micronaut.graphql.tools.codegen.ir.shared.Docs, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective>, io.micronaut.graphql.tools.codegen.Origin, io.micronaut.graphql.tools.codegen.ir.shared.ResultShape);
   public io.micronaut.graphql.tools.codegen.ir.shared.Docs docs();
+  public io.micronaut.graphql.tools.codegen.ir.shared.ResultShape result();
   public io.micronaut.graphql.tools.codegen.ir.shared.TypeRef type();
   public java.lang.String name();
   public java.lang.String sdlName();
