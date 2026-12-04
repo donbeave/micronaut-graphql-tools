@@ -35,7 +35,6 @@ import io.micronaut.graphql.tools.codegen.Language;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType.Kind;
 import io.micronaut.graphql.tools.codegen.schema.MergedSchema.MergedType;
 import io.micronaut.graphql.tools.codegen.InputOmission;
-import io.micronaut.graphql.tools.codegen.Language;
 import io.micronaut.graphql.tools.codegen.Mode;
 import io.micronaut.graphql.tools.codegen.ModelStyle;
 import io.micronaut.graphql.tools.codegen.NameConstants;
