@@ -581,7 +581,8 @@ final class Lowering {
     /**
      * The interfaces that the type lists, without those that another listed interface already implements, directly or through
      * other interfaces. A type that reaches an interface through two paths lists both for the schema, but it must extend only
-     * the nearest one, or a class that implements it inherits the same members twice.
+     * the nearest one, or a class that implements it inherits the same members twice. Only a generated interface implies another:
+     * an interface that a type mapping points at a hand-written class is not extended by the generated code, so it removes nothing.
      */
     private List<String> directlyImplemented(MergedType type) {
         List<String> direct = new ArrayList<>();
@@ -602,7 +603,7 @@ final class Lowering {
 
     private boolean implementsTransitively(String type, String target, Set<String> seen) {
         MergedType merged = schema.types.get(type);
-        if (merged == null || !seen.add(type)) {
+        if (merged == null || names.get(type) == null || !seen.add(type)) {
             return false;
         }
         for (String parent : merged.implemented) {

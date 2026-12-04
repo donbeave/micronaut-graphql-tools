@@ -277,6 +277,34 @@ type Product { id: ID! }
         named.permittedSubclasses*.simpleName == ['Product']
     }
 
+    def "an interface that a type mapping points at a hand-written class removes no supertype of the types that implement it"() {
+        given:
+        def schema = 'type Query { node: Node }\n' +
+                'interface Node { id: ID! }\n' +
+                'interface Titled implements Node { id: ID! }\n' +
+                'type Entry implements Titled & Node { id: ID! }\n'
+        def result = run(schema, base().typeMappings([Titled: 'com.acme.Titled']).build())
+        def loader = load(result.files())
+
+        expect:
+        loader.loadClass('com.example.model.Entry').interfaces*.simpleName == ['Node']
+        loader.loadClass('com.example.model.Node').isAssignableFrom(loader.loadClass('com.example.model.Entry'))
+        !loader.loadClass('com.example.model.Node').isSealed()
+    }
+
+    def "a generated interface that implies another still removes it from the types that list both"() {
+        given:
+        def schema = 'type Query { node: Node }\n' +
+                'interface Node { id: ID! }\n' +
+                'interface Titled implements Node { id: ID! }\n' +
+                'type Entry implements Titled & Node { id: ID! }\n'
+        def loader = load(generate(schema))
+
+        expect:
+        loader.loadClass('com.example.model.Entry').interfaces*.simpleName == ['Titled']
+        loader.loadClass('com.example.model.Node').permittedSubclasses*.simpleName == ['Titled']
+    }
+
     def "the golden schema of the interfaces compiles with the emitted interfaces in every combination of the options"() {
         expect:
         new JavaInMemoryCompiler().assertCompiles(generate(SCHEMA, base().sealedAbstractTypes(sealing).typeNamePrefix(prefix).build()))
