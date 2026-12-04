@@ -29,6 +29,10 @@ Boolean -> scalar ; Boolean ; - ; -
 Citation -> union ; example.generated.model.Citation ; - ; -
 Citation/Book -> resolves ; example.generated.model.Book ; - ; -
 Citation/Review -> resolves ; example.generated.model.Review ; - ; -
+Entry -> object ; example.library.EntryEntity ; - ; -
+Entry.id: ID! -> property ; example.library.EntryEntity#id ; java.lang.String ; java.lang.String
+Entry.pages: Int! -> property ; example.library.EntryEntity#pages ; int ; int
+Entry.title: String! -> property ; example.library.EntryEntity#title ; java.lang.String ; java.lang.String
 Genre -> enum ; example.generated.model.Genre ; - ; -
 Genre.FICTION -> enumValue ; example.generated.model.Genre#FICTION ; - ; -
 Genre.HISTORY -> enumValue ; example.generated.model.Genre#HISTORY ; - ; -
@@ -42,6 +46,7 @@ Mutation.patchBook(id: ID!, patch: BookPatch!): Book -> root ; example.library.B
 Node -> interface ; example.generated.model.Node ; - ; -
 Node/Author -> resolves ; example.generated.model.Author ; - ; -
 Node/Book -> resolves ; example.generated.model.Book ; - ; -
+Node/Entry -> resolves ; example.library.EntryEntity ; - ; -
 Node/Review -> resolves ; example.generated.model.Review ; - ; -
 Note -> object ; example.generated.model.Note ; - ; -
 Note.id: ID! -> property ; example.generated.model.Note#id ; java.lang.String ; java.lang.String
@@ -69,3 +74,5 @@ Shelf.label: String -> property ; example.generated.model.Shelf#label ; java.lan
 String -> scalar ; String ; - ; -
 Subscription -> object ; - ; - ; -
 Subscription.bookAdded: Book! -> root ; example.library.BookResolvers$BookAdded#bookAdded() ; org.reactivestreams.Publisher<example.generated.model.Book> ; example.generated.model.Book
+Titled -> interface ; - ; - ; -
+Titled/Entry -> resolves ; example.library.EntryEntity ; - ; -
