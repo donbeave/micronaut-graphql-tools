@@ -214,7 +214,7 @@ public record ProcessorOptions(List<Path> schemaDirs, @Nullable Path moduleDir, 
             return this;
         }
         return new ProcessorOptions(resolve(schemaDirs, module), moduleDir, checks, accessorPrefixes, looseNullability,
-                typeClassConvention, resolve(clientDirs, module), clientChecks, errors);
+                typeClassConvention, resolve(clientDirs, module), clientChecks, deprecatedRequiredInputs, errors);
     }
 
     private static List<Path> resolve(List<Path> directories, Path module) {
