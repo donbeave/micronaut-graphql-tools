@@ -99,7 +99,7 @@ reference; this is the summary.
 | `scalarWireForms` | map from an SDL scalar name to `STRING`, `NUMBER`, `NUMBER_OR_STRING`, `EPOCH_MILLIS` or `EPOCH_SECONDS` | empty, plus the wire form presets below; client mode only |
 | `unmappedScalars` | `ERROR` or `OBJECT` | `ERROR`; client mode only: `OBJECT` makes an unmapped custom scalar `Object` and the error a warning |
 | `scalarCodecs` | map from an SDL scalar name to the class of a `ScalarCodec` subclass | empty; client mode only: replaces the generated wire codec of the scalar |
-| `identifierMappings` | map from `Type.name` (an object or interface field, or an enum value) to the generated identifier | empty; mode `SERVER` only: the member keeps its SDL name through `@GraphQLField`, see below; a keyword name without an entry is the error `reserved-name` |
+| `identifierMappings` | map from `Type.name` (an object or interface field, or an enum value) to the generated identifier | empty; mode `SERVER`; generates a member whose name is a keyword of the output language, which keeps its SDL name through `@GraphQLField`; a keyword name without an entry is the error `reserved-name` |
 | `nameConstants` | `NONE`, `TYPES` or `FIELDS` | `FIELDS` |
 | `includes`, `excludes` | list of globs | `**/*.graphqls` and `**/*.graphql`; none |
 | `commentsAsDescriptions` | `true` or `false` | `false`; must match the runtime setting |
