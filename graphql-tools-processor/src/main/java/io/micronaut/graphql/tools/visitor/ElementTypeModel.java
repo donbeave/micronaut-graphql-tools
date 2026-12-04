@@ -425,6 +425,29 @@ final class ElementTypeModel implements TypeModel {
         return "[L" + name + ";";
     }
 
+    private static Optional<String> serdeProperty(PropertyElement property, AnnotationMetadata metadata, ClassElement beanType) {
+        if (metadata.stringValue("com.fasterxml.jackson.annotation.JsonProperty", "value")
+                .filter(it -> !it.isEmpty()).isPresent()) {
+            return Optional.empty();
+        }
+        Optional<String> propertyNaming = metadata.stringValue(SerdeConfig.class.getName(), SerdeConfig.NAMING)
+                .filter(it -> !it.isEmpty())
+                .filter(it -> !PropertyNamingStrategy.IDENTITY.getClass().getName().equals(it));
+        if (propertyNaming.isPresent()) {
+            return translated(property, propertyNaming.get());
+        }
+        return beanType.getAnnotationMetadata().stringValue(SerdeConfig.class.getName(), SerdeConfig.NAMING)
+                .filter(it -> !it.isEmpty())
+                .flatMap(it -> translated(property, it));
+    }
+
+    private static Optional<String> translated(PropertyElement property, String naming) {
+        // Serde's processor resolves custom strategies into SerdeConfig.property metadata; only built-ins are safe to apply here.
+        return PropertyNamingStrategy.forName(naming)
+                .map(it -> it.translate(property))
+                .filter(it -> !it.isEmpty());
+    }
+
     private record MetadataView(AnnotationMetadata metadata, @Nullable String serdeProperty) implements AnnotationView {
 
         MetadataView(AnnotationMetadata metadata) {
@@ -781,28 +804,5 @@ final class ElementTypeModel implements TypeModel {
         public String accessorText() {
             return "get" + Character.toUpperCase(property.getName().charAt(0)) + property.getName().substring(1) + "()";
         }
-    }
-
-    private static Optional<String> serdeProperty(PropertyElement property, AnnotationMetadata metadata, ClassElement beanType) {
-        if (metadata.stringValue("com.fasterxml.jackson.annotation.JsonProperty", "value")
-                .filter(it -> !it.isEmpty()).isPresent()) {
-            return Optional.empty();
-        }
-        Optional<String> propertyNaming = metadata.stringValue(SerdeConfig.class.getName(), SerdeConfig.NAMING)
-                .filter(it -> !it.isEmpty())
-                .filter(it -> !PropertyNamingStrategy.IDENTITY.getClass().getName().equals(it));
-        if (propertyNaming.isPresent()) {
-            return translated(property, propertyNaming.get());
-        }
-        return beanType.getAnnotationMetadata().stringValue(SerdeConfig.class.getName(), SerdeConfig.NAMING)
-                .filter(it -> !it.isEmpty())
-                .flatMap(it -> translated(property, it));
-    }
-
-    private static Optional<String> translated(PropertyElement property, String naming) {
-        // Serde's processor resolves custom strategies into SerdeConfig.property metadata; only built-ins are safe to apply here.
-        return PropertyNamingStrategy.forName(naming)
-                .map(it -> it.translate(property))
-                .filter(it -> !it.isEmpty());
     }
 }
