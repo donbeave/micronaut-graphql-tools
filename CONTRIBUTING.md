@@ -491,7 +491,7 @@ We want to keep the code clean, following good practices about organization, Jav
 Micronaut GraphQL Tools uses [Checkstyle](https://checkstyle.sourceforge.io/) to make sure that the code follows those standards. The configuration is defined in `config/checkstyle/checkstyle.xml`. To execute Checkstyle, run:
 
 ```
-./gradlew <module-name>:checkstyleMain
+./gradlew <module-name>:checkstyleMain <module-name>:checkstyleTest
 ```
 
 Before starting to contribute new code we recommended that you install the IntelliJ [CheckStyle-IDEA](https://plugins.jetbrains.com/plugin/1065-checkstyle-idea) plugin and configure it to use `config/checkstyle/checkstyle.xml`.
@@ -504,7 +504,15 @@ IntelliJ will mark in red the issues Checkstyle finds. Typical fixes are:
 
 The plugin also adds a new tab in the bottom of the IDE to run Checkstyle and show errors and warnings. We recommend that you run the report and fix all issues before submitting a pull request.
 
-Any Checkstyle error in `src/main` fails the build: `checkstyleMain` ends with `BUILD FAILED` when a module has at least one error, and the CI build fails with it. Checkstyle warnings are printed; the task fails only when a module has more than 10 warnings. The Micronaut build plugin disables `checkstyleTest`, so test sources are not checked by the build.
+Any Checkstyle error in `src/main` or `src/test` fails the build: `checkstyleMain` or `checkstyleTest` ends with `BUILD FAILED` when a module has at least one error, and the CI build fails with it. Checkstyle warnings are printed; a task fails only when a module has more than 10 warnings. The Micronaut build plugin disables `checkstyleTest`, and the `graphql-tools-common` convention plugin enables it again so that test sources are checked too.
+
+Three rules are suppressed for test sources only, in `config/checkstyle/suppressions.xml`, and only for paths under `src/test/java`:
+
+- `VisibilityModifier`: fixture fields are public on purpose.
+- `DesignForExtension`: stub and fixture classes are not designed for extension.
+- `InnerTypeLast`: fixtures declare their nested types among their other members.
+
+These rules still apply to `src/main`. Every other rule applies to test sources, including `MissingJavadocType`: each test type needs a one-line Javadoc.
 
 ## Releases
 
