@@ -162,4 +162,12 @@ class GeneratedBindingTest {
     fun aBooleanFieldWhoseNameStartsWithIsBindsUnderItsSchemaName() {
         assertEquals(mapOf("shelf" to mapOf("id" to "s1", "isOpen" to true, "label" to "Atlas")), data("{ shelf(id: \"s1\") { id isOpen label } }"))
     }
+
+    @Test
+    fun anOpenInterfaceThatImplementsASealedInterfaceBindsInStrictMode() {
+        assertEquals(
+            mapOf("titled" to mapOf("__typename" to "Entry", "id" to "e1", "title" to "Appendix", "pages" to 12)),
+            data("{ titled(id: \"e1\") { __typename id title ... on Entry { pages } } }"),
+        )
+    }
 }

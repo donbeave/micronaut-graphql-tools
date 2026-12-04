@@ -62,18 +62,9 @@ dependencies {
     serverCodegen(projects.micronautGraphqlToolsCodegen)
 }
 
-// The shared schema plus the types only this suite binds: an open interface that implements a sealed one (#988)
-val extraSchema = layout.projectDirectory.dir("src/main/resources/graphql")
-val stageSchema = tasks.register<Sync>("stageSchema") {
-    from(sharedSchema)
-    from(extraSchema)
-    into(layout.buildDirectory.dir("staged-schema"))
-}
-
 val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode") {
     description = "Generates the contracts and models of the application from its schema."
-    schemaDirectory.set(layout.buildDirectory.dir("staged-schema"))
-    dependsOn(stageSchema)
+    schemaDirectory.set(sharedSchema)
     generatorOptions.set(listOf(
         "packageName=example.generated",
         "interfaceTypes.size=1", "interfaceTypes.0=@open",
@@ -132,7 +123,7 @@ abstract class GraphQLSchemaDirs : CommandLineArgumentProvider {
 
 tasks.named<JavaCompile>("compileJava") {
     options.compilerArgumentProviders.add(objects.newInstance<GraphQLSchemaDirs>().apply {
-        dirs.from(files(sharedSchema, extraSchema))
+        dirs.from(files(sharedSchema))
         moduleDir.set(layout.projectDirectory)
     })
 }

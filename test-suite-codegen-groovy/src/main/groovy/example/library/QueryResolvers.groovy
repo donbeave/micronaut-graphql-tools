@@ -22,6 +22,7 @@ import example.generated.model.Node
 import example.generated.model.Note
 import example.generated.model.SearchResult
 import example.generated.model.Shelf
+import example.generated.model.Titled
 import example.generated.resolver.BookQueryResolver
 import example.generated.resolver.BooksQueryResolver
 import example.generated.resolver.CitationsQueryResolver
@@ -30,6 +31,7 @@ import example.generated.resolver.NotesQueryResolver
 import example.generated.resolver.SearchQueryResolver
 import example.generated.resolver.ShelfQueryResolver
 import example.generated.resolver.StartedQueryResolver
+import example.generated.resolver.TitledQueryResolver
 import groovy.transform.CompileStatic
 import io.micronaut.core.annotation.Nullable
 import jakarta.inject.Singleton
@@ -155,6 +157,15 @@ class QueryResolvers {
         @Override
         @Nullable Shelf shelf(String id) {
             id == 's1' ? new Shelf('s1', true, 'Atlas') : null
+        }
+    }
+
+    @Singleton
+    static class TitledQuery implements TitledQueryResolver {
+
+        @Override
+        @Nullable Titled titled(String id) {
+            id == 'e1' ? new EntryEntity('e1', 'Appendix', 12) : null
         }
     }
 }

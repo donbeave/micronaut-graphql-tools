@@ -22,6 +22,7 @@ import example.generated.model.Node;
 import example.generated.model.Note;
 import example.generated.model.SearchResult;
 import example.generated.model.Shelf;
+import example.generated.model.Titled;
 import example.generated.model.BookFilter;
 import example.generated.resolver.BookQueryResolver;
 import example.generated.resolver.BooksQueryResolver;
@@ -31,6 +32,7 @@ import example.generated.resolver.NotesQueryResolver;
 import example.generated.resolver.SearchQueryResolver;
 import example.generated.resolver.ShelfQueryResolver;
 import example.generated.resolver.StartedQueryResolver;
+import example.generated.resolver.TitledQueryResolver;
 import io.micronaut.core.annotation.Nullable;
 import jakarta.inject.Singleton;
 
@@ -71,9 +73,6 @@ public final class QueryResolvers {
             Node book = library.book(id).orElse(null);
             if (book != null) {
                 return book;
-            }
-            if ("e1".equals(id)) {
-                return new EntryEntity("e1", "Appendix", 12);
             }
             return library.author(id).<Node>map(author -> author).orElseGet(() ->
                     library.allReviews().stream().filter(review -> review.id().equals(id)).findFirst().orElse(null));
@@ -122,6 +121,14 @@ public final class QueryResolvers {
         @Override
         public @Nullable Shelf shelf(String id) {
             return "s1".equals(id) ? new Shelf("s1", true, "Atlas") : null;
+        }
+    }
+
+    @Singleton
+    public record TitledQuery() implements TitledQueryResolver {
+        @Override
+        public @Nullable Titled titled(String id) {
+            return "e1".equals(id) ? new EntryEntity("e1", "Appendix", 12) : null;
         }
     }
 }

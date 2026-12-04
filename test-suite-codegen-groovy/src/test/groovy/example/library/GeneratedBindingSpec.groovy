@@ -134,4 +134,9 @@ class GeneratedBindingSpec extends Specification {
         expect:
         data('{ shelf(id: "s1") { id isOpen label } }') == [shelf: [id: 's1', isOpen: true, label: 'Atlas']]
     }
+
+    def 'an open interface that implements a sealed interface binds in strict mode'() {
+        expect:
+        data('{ titled(id: "e1") { __typename id title ... on Entry { pages } } }') == [titled: [__typename: 'Entry', id: 'e1', title: 'Appendix', pages: 12]]
+    }
 }

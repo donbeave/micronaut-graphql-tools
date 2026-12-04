@@ -13,6 +13,12 @@ interface Node {
   id: ID!
 }
 
+"An open interface that itself implements the sealed Node interface."
+interface Titled implements Node {
+  id: ID!
+  title: String!
+}
+
 enum Genre {
   FICTION
   SCIENCE
@@ -41,6 +47,13 @@ type Review implements Node {
   id: ID!
   stars: Int!
   text: String
+}
+
+"Marks a hand-written class that implements the open Titled interface and the sealed Node interface."
+type Entry implements Titled & Node @open {
+  id: ID!
+  title: String!
+  pages: Int!
 }
 
 "A shelf: a boolean field whose name starts with is."
@@ -87,6 +100,7 @@ type Query {
   search(text: String!): [SearchResult!]!
   citations: [Citation!]!
   shelf(id: ID!): Shelf
+  titled(id: ID!): Titled
   notes: [Note!]!
   started: Instant!
 }

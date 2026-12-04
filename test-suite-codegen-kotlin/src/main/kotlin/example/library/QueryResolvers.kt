@@ -22,6 +22,7 @@ import example.generated.model.Node
 import example.generated.model.Note
 import example.generated.model.SearchResult
 import example.generated.model.Shelf
+import example.generated.model.Titled
 import example.generated.resolver.BookQueryResolver
 import example.generated.resolver.BooksQueryResolver
 import example.generated.resolver.CitationsQueryResolver
@@ -30,6 +31,7 @@ import example.generated.resolver.NotesQueryResolver
 import example.generated.resolver.SearchQueryResolver
 import example.generated.resolver.ShelfQueryResolver
 import example.generated.resolver.StartedQueryResolver
+import example.generated.resolver.TitledQueryResolver
 import jakarta.inject.Singleton
 import java.time.Instant
 
@@ -78,4 +80,9 @@ class StartedQuery : StartedQueryResolver {
 @Singleton
 class ShelfQuery : ShelfQueryResolver {
     override suspend fun shelf(id: String): Shelf? = if (id == "s1") Shelf("s1", true, "Atlas") else null
+}
+
+@Singleton
+class TitledQuery : TitledQueryResolver {
+    override suspend fun titled(id: String): Titled? = if (id == "e1") EntryEntity("e1", "Appendix", 12) else null
 }

@@ -146,7 +146,7 @@ class GeneratedBindingTest {
 
     @Test
     void anOpenInterfaceThatImplementsASealedInterfaceBindsInStrictMode() {
-        assertEquals(Map.of("node", Map.of("__typename", "Entry", "id", "e1", "title", "Appendix", "pages", 12)),
-                data("{ node(id: \"e1\") { __typename id ... on Titled { title } ... on Entry { pages } } }"));
+        assertEquals(Map.of("titled", Map.of("__typename", "Entry", "id", "e1", "title", "Appendix", "pages", 12)),
+                data("{ titled(id: \"e1\") { __typename id title ... on Entry { pages } } }"));
     }
 }

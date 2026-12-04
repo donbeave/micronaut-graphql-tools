@@ -22,6 +22,7 @@ import example.generated.model.Node;
 import example.generated.model.Note;
 import example.generated.model.SearchResult;
 import example.generated.model.Shelf;
+import example.generated.model.Titled;
 import example.generated.model.BookFilter;
 import example.generated.resolver.QueryContract;
 import io.micronaut.core.annotation.Nullable;
@@ -86,6 +87,11 @@ public final class QueryResolvers {
         @Override
         public Instant started() {
             return Library.STARTED;
+        }
+
+        @Override
+        public @Nullable Titled titled(String id) {
+            return "e1".equals(id) ? new EntryEntity("e1", "Appendix", 12) : null;
         }
 
         @Override
