@@ -1,0 +1,5 @@
+type Query { version: String }
+
+type Mutation { save(title: String!): Book }
+
+type Book { id: ID! title: String }
