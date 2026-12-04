@@ -220,7 +220,7 @@ final class ResultTypes {
             }
             return;
         }
-        if (!ScalarCatalog.acceptsClassName(name, javaType)) {
+        if (!ScalarCatalog.acceptsReadClassName(name, javaType)) {
             add(at, "the type of " + describe(path) + " is " + JavaTypes.simple(value.rawName()) + ", and the GraphQL type is the scalar "
                     + name + ", which the catalog maps to " + ScalarCatalog.acceptedClassNames(name),
                     "declare " + ScalarCatalog.acceptedClassNames(name) + ", or change the type of the field");
