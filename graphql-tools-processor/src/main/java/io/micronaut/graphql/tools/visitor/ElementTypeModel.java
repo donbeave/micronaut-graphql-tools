@@ -535,7 +535,8 @@ final class ElementTypeModel implements TypeModel {
 
         @Override
         public boolean isAssignableTo(String binaryName) {
-            return element.getName().equals(binaryName) || element.isAssignable(binaryName);
+            return element.getName().equals(binaryName) || element.isAssignable(binaryName)
+                    || binaryName.indexOf('$') >= 0 && element.isAssignable(binaryName.replace('$', '.'));
         }
 
         @Override
