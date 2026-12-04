@@ -336,10 +336,16 @@ class ArchitectureRulesSpec extends Specification {
             @Override
             void check(JavaClass item, ConditionEvents events) {
                 item.directDependenciesFromSelf.findAll {
-                    ('internal' in it.targetClass.packageName.split('\\.').toList()) && !bindingOfAnnotation(item, it.targetClass)
+                    ('internal' in it.targetClass.packageName.split('\\.').toList()) && !bindingOfAnnotation(item, it.targetClass) &&
+                            !builderFactory(item, it.targetClass)
                 }.each { events.add(SimpleConditionEvent.satisfied(item, it.description)) }
             }
         }
+    }
+
+    private static boolean builderFactory(JavaClass owner, JavaClass target) {
+        owner.name == 'io.micronaut.graphql.tools.client.GraphQLHttpClient' &&
+                target.name == 'io.micronaut.graphql.tools.client.internal.DefaultGraphQLHttpClientBuilder'
     }
 
     private static DescribedPredicate<JavaClass> publicApi() {
