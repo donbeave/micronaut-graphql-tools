@@ -146,7 +146,7 @@ final class ResultTypes {
      */
     void matchObject(TypeRef declared, GraphQLFieldsContainer type, Map<String, List<ClientSelections.SelectedField>> byKey,
                      String path, @Nullable DocumentLocation at) {
-        JClass target = resolve(declared);
+        JClass target = resolveParameterized(declared);
         if (target == null || JavaTypes.OBJECT.equals(declared.rawName()) || target.isAssignableTo(JavaTypes.MAP)) {
             return;
         }
@@ -183,7 +183,7 @@ final class ResultTypes {
                         + "@JsonProperty, or remove the field from the selection");
                 continue;
             }
-            GraphQLFieldDefinition definition = definition(fields.get(0));
+            GraphQLFieldDefinition definition = definition(type, fields.get(0));
             if (definition != null) {
                 match(property.type(), definition.getType(), fields, child(path, key), absent(fields));
             }
@@ -206,15 +206,19 @@ final class ResultTypes {
         TypeRef element;
         DocumentLocation at = location(fields);
         if (value.array()) {
-            element = new TypeRef(value.rawName(), value.typeArguments(), Nullability.UNKNOWN, value.primitive(), false, value.kotlin());
+            element = value.componentType();
         } else {
-            JClass declared = resolve(value);
+            JClass declared = resolveParameterized(value);
             if (declared == null || !declared.isAssignableTo(JavaTypes.ITERABLE)) {
                 add(at, "the type of " + describe(path) + " is " + JavaTypes.simple(value.rawName()) + ", and the GraphQL type "
                         + GraphQLTypeUtil.simplePrint(list) + " is a list", "declare a List, a Set, another Collection or an array");
                 return;
             }
-            element = value.typeArguments().isEmpty() ? null : value.typeArguments().get(0);
+            List<TypeRef> arguments = declared.typeArgumentsOf(JavaTypes.ITERABLE);
+            if (arguments.isEmpty() && JavaTypes.ITERABLE.equals(value.rawName())) {
+                arguments = value.typeArguments();
+            }
+            element = arguments.isEmpty() ? null : arguments.get(0);
         }
         if (element != null) {
             // a directive can leave the list out, it cannot make an element of a present list null
@@ -464,6 +468,16 @@ final class ResultTypes {
         return selected.scope() == null ? null : selected.scope().getFieldDefinition(selected.field().getName());
     }
 
+    private @Nullable GraphQLFieldDefinition definition(GraphQLFieldsContainer type, ClientSelections.SelectedField selected) {
+        if (type instanceof GraphQLObjectType object) {
+            GraphQLFieldDefinition concrete = object.getFieldDefinition(selected.field().getName());
+            if (concrete != null) {
+                return concrete;
+            }
+        }
+        return definition(selected);
+    }
+
     private static boolean absent(List<ClientSelections.SelectedField> fields) {
         return fields.stream().allMatch(ClientSelections.SelectedField::conditional);
     }
@@ -489,7 +503,15 @@ final class ResultTypes {
 
     private @Nullable JClass resolve(TypeRef value) {
         try {
-            return model.resolve(value);
+            return model.resolveClientResult(value);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private @Nullable JClass resolveParameterized(TypeRef value) {
+        try {
+            return model.resolveClientResult(value);
         } catch (IllegalArgumentException e) {
             return null;
         }

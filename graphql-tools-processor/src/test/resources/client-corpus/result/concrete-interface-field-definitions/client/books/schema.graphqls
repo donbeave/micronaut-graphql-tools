@@ -1,0 +1,27 @@
+type Query {
+  ship: Ship!
+}
+
+interface Vessel {
+  count: Int
+  target: Character
+}
+
+type Ship implements Vessel {
+  count: Int!
+  target: Person!
+}
+
+interface Character {
+  id: ID!
+}
+
+type Person implements Character {
+  id: ID!
+  name: String!
+}
+
+type Company implements Character {
+  id: ID!
+  company: String!
+}
