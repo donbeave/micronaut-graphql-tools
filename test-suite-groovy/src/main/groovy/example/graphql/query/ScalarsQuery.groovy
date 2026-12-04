@@ -41,6 +41,10 @@ class ScalarsQuery {
         tag
     }
 
+    List<Locale> echoLocales(@GraphQLArgument("tags") List<Locale> tags) {
+        tags
+    }
+
     long echoLong(long value) {
         value
     }
