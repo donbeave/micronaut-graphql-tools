@@ -679,6 +679,7 @@ final class Lowering {
         if (!names.containsKey(type.name)) {
             return;
         }
+        checkLegacyBuilder("enum type", type);
         List<EnumValue> values = new ArrayList<>(type.values.size());
         for (EnumValueDefinition value : type.values) {
             Origin origin = SchemaLoader.origin(value);
@@ -691,6 +692,14 @@ final class Lowering {
                 text.directives(type.directives), type.origin));
     }
 
+    private void checkLegacyBuilder(String kind, MergedType type) {
+        if (options.mode() == Mode.CLIENT && options.clientStyle() == ClientStyle.APOLLO_LEGACY
+                && "Builder".equals(names.get(type.name).simpleName())) {
+            error(Diagnostic.CLIENT_NAME_COLLISION, "The " + kind + " '" + type.name + "' (" + type.origin + ") generates the class Builder,"
+                    + " which the nested Builder of every input record and request class hides. Rename the type in the schema.", type.origin);
+        }
+    }
+
     private void inputType(MergedType type, List<InputType> inputs) {
         if (!names.containsKey(type.name)) {
             return;
@@ -699,6 +708,7 @@ final class Lowering {
         if (options.mode() == Mode.CLIENT) {
             checkClientNames("fields", type.name, type.inputFields.stream().map(InputValueDefinition::getName).toList(), type.origin);
         }
+        checkLegacyBuilder("input type", type);
         for (InputValueDefinition field : type.inputFields) {
             Origin origin = SchemaLoader.origin(field);
             checkField("field", type.name, field.getName(), origin);
