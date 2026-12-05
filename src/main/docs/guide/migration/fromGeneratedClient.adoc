@@ -135,7 +135,7 @@ The build sets the mode `CLIENT`, the style `APOLLO_LEGACY`, the package layout 
 include::{samples}/client-layouts/probe/build.gradle.kts[tags=imports;probe]
 ----
 
-The generator then emits the codec `ProbeScalarWire` next to the models, and `ReadProbeQuery` reads the value as a `LocalDate`, as this caller does (the sample build compiles it):
+The generator then emits the codec `ProbeScalarWire` in the type package (`example.probe.type`; the layout `FLAT` puts it in the model package), and the model `ReadProbeQuery` in `example.probe`. `ReadProbeQuery` reads the value as a `LocalDate`, as this caller does (the sample build compiles it):
 
 [source,java]
 ----
