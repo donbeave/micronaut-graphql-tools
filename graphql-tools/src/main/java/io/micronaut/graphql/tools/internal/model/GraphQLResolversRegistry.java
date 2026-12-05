@@ -150,12 +150,12 @@ public final class GraphQLResolversRegistry {
     }
 
     // the class that @GraphQLTypeResolver names on the bean, or null when the annotation names none (the marker
-    // interface TypeResolver<T> names it by its type argument)
+    // interface TypeResolver<T> names it by its type argument); KSP records the unset default as kotlin.Unit
     @Nullable
     private static Class<?> declaredModel(BeanDefinition<?> beanDefinition) {
         return beanDefinition.getValue(GraphQLTypeResolver.class, AnnotationMetadata.VALUE_MEMBER)
                 .map(it -> ((AnnotationClassValue<?>) it).getType().orElse(null))
-                .filter(it -> it != void.class)
+                .filter(it -> it != void.class && !"kotlin.Unit".equals(it.getName()))
                 .orElse(null);
     }
 

@@ -123,6 +123,7 @@ class EagerBindingTest {
         SchemaBindingException failure = (SchemaBindingException) cause;
         assertEquals(BindingCode.INCORRECT_CLASS_MAPPING, failure.getCode());
         assertEquals(coordinate, failure.getCoordinate());
+        assertTrue(failure.getMessage().contains("GraphQL coordinate: " + coordinate), failure.getMessage());
         assertTrue(failure.getMessage().contains("Mapped method: "), failure.getMessage());
         assertTrue(failure.getMessage().contains("Mapped method: " + method + "()"), failure.getMessage());
     }
