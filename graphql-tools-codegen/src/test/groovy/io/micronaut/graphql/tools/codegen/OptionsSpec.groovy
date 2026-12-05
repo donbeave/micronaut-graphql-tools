@@ -69,8 +69,8 @@ class OptionsSpec extends Specification {
 
     def "a generated binding index is a server-only opt-in"() {
         expect:
-        Options.builder().packageName('com.example').generateBindingIndex(true).validate().empty
-        Options.builder().packageName('com.example').mode(Mode.CLIENT).generateBindingIndex(true).validate()*.optionName() ==
+        Options.builder().packageName('com.example').generateBindingIndex(true).build().validate().empty
+        Options.builder().packageName('com.example').mode(Mode.CLIENT).generateBindingIndex(true).build().validate()*.optionName() ==
                 ['generateBindingIndex']
     }
 
