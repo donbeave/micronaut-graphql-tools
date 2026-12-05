@@ -120,8 +120,8 @@ final class DirectiveAnnotationCheck {
                 diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNENFORCED_INPUT_GUARD,
                         "The directive @" + directive.name() + " on the input field " + owner + "." + field.sdlName() + " ("
                         + field.origin() + ") is mapped by directiveAnnotations." + directive.name() + " to the security annotation "
-                        + annotation + ", but input fields are not guarded: nothing checks the annotation when the input is bound, so an"
-                        + " anonymous caller can set the field. Guard the field that takes the input, or check the value in the resolver.",
+                        + annotation + ", but input fields are not guarded: nothing checks the annotation when the input is bound."
+                        + " Guard the field that takes the input, or check the value in the resolver.",
                         "directiveAnnotations." + directive.name(), field.origin()));
             }
         }

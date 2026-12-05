@@ -250,8 +250,8 @@ class DirectiveAnnotationsSpec extends Specification {
         !result.diagnostics().any { it.code() == Diagnostic.UNENFORCED_INPUT_GUARD }
 
         where:
-        name                       | schema                                                      | annotation
-        'a non-security annotation' | INPUT_GUARD_SCHEMA                                          | 'com.example.Audited'
+        name                                       | schema                                                                         | annotation
+        'a non-security annotation'                | INPUT_GUARD_SCHEMA                                                             | 'com.example.Audited'
         'a security annotation on an object field' | 'directive @admin on FIELD_DEFINITION\ntype Query { probe: String @admin }\n' | 'io.micronaut.security.annotation.Secured("ADMIN")'
     }
 
