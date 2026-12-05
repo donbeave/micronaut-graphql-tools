@@ -313,7 +313,16 @@ public final class GeneratedBindingsIndex implements GraphQLGeneratedBindings.Re
         projection(binding, typeName, "scalar-assumption", javaType.getName(), "runtime-authoritative", sourceLocation);
     }
 
-    /** A generated resolver method that is still checked against the selected method and its argument plan. */
+    /**
+     * A generated resolver method that is still checked against the selected method and its argument plan.
+     *
+     * @param contractType the resolver contract class
+     * @param methodName the contract method name
+     * @param parameterTypes the parameter classes
+     * @param parameterPlan the argument plan
+     * @param sourceLocation the schema source location
+     * @param call the direct call
+     */
     public record ResolverBinding(Class<?> contractType, String methodName, List<Class<?>> parameterTypes,
                                   List<String> parameterPlan, String sourceLocation,
                                   GraphQLGeneratedBindings.ResolverCall<?> call) {
@@ -365,7 +374,15 @@ public final class GeneratedBindingsIndex implements GraphQLGeneratedBindings.Re
         }
     }
 
-    /** A generated model accessor. */
+    /**
+     * A generated model accessor.
+     *
+     * @param ownerType the class that owns the member
+     * @param memberName the accessor or component name
+     * @param trivial whether the accessor is a plain read
+     * @param sourceLocation the schema source location
+     * @param read the direct read
+     */
     public record PropertyBinding(Class<?> ownerType, String memberName, boolean trivial, String sourceLocation,
                                   GraphQLGeneratedBindings.PropertyReader<?> read) {
 
@@ -388,7 +405,14 @@ public final class GeneratedBindingsIndex implements GraphQLGeneratedBindings.Re
         }
     }
 
-    /** A generated input constructor. */
+    /**
+     * A generated input constructor.
+     *
+     * @param inputType the input class
+     * @param fieldOrder the constructor field order
+     * @param sourceLocation the schema source location
+     * @param construct the direct construction
+     */
     public record InputBinding(Class<?> inputType, List<String> fieldOrder, String sourceLocation,
                                GraphQLGeneratedBindings.InputConstructor<?> construct) {
 
@@ -411,7 +435,13 @@ public final class GeneratedBindingsIndex implements GraphQLGeneratedBindings.Re
         }
     }
 
-    /** The generated constants of an enum. */
+    /**
+     * The generated constants of an enum.
+     *
+     * @param enumType the enum class
+     * @param values the constants by schema name
+     * @param sourceLocation the schema source location
+     */
     public record EnumBinding(Class<?> enumType, Map<String, ?> values, String sourceLocation) {
 
         public EnumBinding {
@@ -421,7 +451,14 @@ public final class GeneratedBindingsIndex implements GraphQLGeneratedBindings.Re
         }
     }
 
-    /** Generated object classes of one union or interface. */
+    /**
+     * Generated object classes of one union or interface.
+     *
+     * @param kind union or interface
+     * @param abstractType the abstract type class
+     * @param members the member classes by type name
+     * @param sourceLocation the schema source location
+     */
     public record AbstractTypeBinding(String kind, Class<?> abstractType, Map<String, Class<?>> members, String sourceLocation) {
 
         public AbstractTypeBinding {
@@ -432,7 +469,12 @@ public final class GeneratedBindingsIndex implements GraphQLGeneratedBindings.Re
         }
     }
 
-    /** A generated assumption about one scalar class. */
+    /**
+     * A generated assumption about one scalar class.
+     *
+     * @param javaType the scalar class
+     * @param sourceLocation the schema source location
+     */
     public record ScalarBinding(Class<?> javaType, String sourceLocation) {
 
         public ScalarBinding {

@@ -90,6 +90,7 @@ public final class GraphQLRuntimeWiringGenerator {
      * @param schemaMappingDictionary the type dictionary
      * @param configuration           the library configuration
      * @param extensionFields         the coordinates of the fields that a type extension adds
+     * @param generatedBindings       the generated binding index, or an empty index
      */
     public GraphQLRuntimeWiringGenerator(BeanContext context,
                                          WiringComponents components,

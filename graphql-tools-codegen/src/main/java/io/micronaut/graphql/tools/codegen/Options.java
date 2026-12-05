@@ -245,6 +245,39 @@ public record Options(
         DeprecatedRequiredInputs deprecatedRequiredInputs,
         boolean generateBindingIndex) {
 
+    /** The default of {@code generatedAnnotation}. */
+    public static final String DEFAULT_GENERATED_ANNOTATION = "javax.annotation.processing.Generated";
+
+    /** The default of {@code nullableAnnotation} in server mode. */
+    public static final String DEFAULT_SERVER_NULLABLE_ANNOTATION = "io.micronaut.core.annotation.Nullable";
+
+    /** The default of {@code nullableAnnotation} in client mode. */
+    public static final String DEFAULT_CLIENT_NULLABLE_ANNOTATION = "org.jspecify.annotations.Nullable";
+
+    /** The default of {@code contractNameTemplate}. */
+    public static final String DEFAULT_CONTRACT_NAME_TEMPLATE = "{Field}{Operation}Resolver";
+
+    /** The default of {@code subscriptionReturnType}. */
+    public static final String DEFAULT_SUBSCRIPTION_RETURN_TYPE = "org.reactivestreams.Publisher";
+
+    /** The value of {@code resolverReturnType} that returns the value itself, and its default. */
+    public static final String RESOLVER_RETURN_PLAIN = "PLAIN";
+
+    /** The value of {@code resolverReturnType} that returns a {@code java.util.concurrent.CompletionStage}. */
+    public static final String RESOLVER_RETURN_COMPLETION_STAGE = "COMPLETION_STAGE";
+
+    /** The default of {@code includes}. */
+    public static final List<String> DEFAULT_INCLUDES = List.of("**/*.graphqls", "**/*.graphql");
+
+    /** The default of {@code clientInterface}. */
+    public static final String DEFAULT_CLIENT_INTERFACE = "Client";
+
+    /** The default of {@code operationIncludes}. */
+    public static final List<String> DEFAULT_OPERATION_INCLUDES = List.of("**/*.graphql");
+
+    /** The {@code subscriptionReturnType} of a Kotlin subscription that returns a coroutine flow. */
+    static final String KOTLIN_FLOW = "kotlinx.coroutines.flow.Flow";
+
     /**
      * Creates options with the original component set, leaving compiled binding generation off.
      *
@@ -335,39 +368,6 @@ public record Options(
                 operationPackages, typePackage, fragmentPackage, clientInterface, clientId, clientSchema, duplicateTypes,
                 duplicateOperations, deprecatedRequiredInputs, false);
     }
-
-    /** The default of {@code generatedAnnotation}. */
-    public static final String DEFAULT_GENERATED_ANNOTATION = "javax.annotation.processing.Generated";
-
-    /** The default of {@code nullableAnnotation} in server mode. */
-    public static final String DEFAULT_SERVER_NULLABLE_ANNOTATION = "io.micronaut.core.annotation.Nullable";
-
-    /** The default of {@code nullableAnnotation} in client mode. */
-    public static final String DEFAULT_CLIENT_NULLABLE_ANNOTATION = "org.jspecify.annotations.Nullable";
-
-    /** The default of {@code contractNameTemplate}. */
-    public static final String DEFAULT_CONTRACT_NAME_TEMPLATE = "{Field}{Operation}Resolver";
-
-    /** The default of {@code subscriptionReturnType}. */
-    public static final String DEFAULT_SUBSCRIPTION_RETURN_TYPE = "org.reactivestreams.Publisher";
-
-    /** The value of {@code resolverReturnType} that returns the value itself, and its default. */
-    public static final String RESOLVER_RETURN_PLAIN = "PLAIN";
-
-    /** The value of {@code resolverReturnType} that returns a {@code java.util.concurrent.CompletionStage}. */
-    public static final String RESOLVER_RETURN_COMPLETION_STAGE = "COMPLETION_STAGE";
-
-    /** The default of {@code includes}. */
-    public static final List<String> DEFAULT_INCLUDES = List.of("**/*.graphqls", "**/*.graphql");
-
-    /** The default of {@code clientInterface}. */
-    public static final String DEFAULT_CLIENT_INTERFACE = "Client";
-
-    /** The default of {@code operationIncludes}. */
-    public static final List<String> DEFAULT_OPERATION_INCLUDES = List.of("**/*.graphql");
-
-    /** The {@code subscriptionReturnType} of a Kotlin subscription that returns a coroutine flow. */
-    static final String KOTLIN_FLOW = "kotlinx.coroutines.flow.Flow";
 
     /**
      * Creates the options, keeping immutable copies of the lists and the map.

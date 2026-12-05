@@ -38,8 +38,8 @@ import java.util.stream.Collectors;
 /** Writes the optional expected projection of the generated binding candidates. */
 final class BindingIndexManifestEmitter {
 
-    private static final String PATH = "META-INF/micronaut-graphql-tools/binding-index/";
     static final String FORMAT = "# graphql-binding-index-candidates 1";
+    private static final String PATH = "META-INF/micronaut-graphql-tools/binding-index/";
 
     private BindingIndexManifestEmitter() {
     }
