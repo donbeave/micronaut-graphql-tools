@@ -182,7 +182,7 @@ In `graphql-tools/src/test/groovy/io/micronaut/graphql/tools/`, `SchemaDiscovery
 
 In that same directory, `AggregatedFindingsSpec.groovy`, `BindingFailuresSpec.groovy`, `BindingVisitOrderSpec.groovy`, `CheckSeveritySpec.groovy`, and `ErrorCodesSpec.groovy` map to #813's binding-failure cases. `GraphQLSpecifiedDirectivesSpec.groovy` tests the internal wiring helper listed above and remains in Groovy.
 
-PR #802 removed the original `FieldRenameSpec` and added rename cases to the binding corpus. The three language suites retain their rename examples. The Groovy class is `RenameSpec`, with Java and Kotlin counterparts. The corpus runner work in #804 adds expected execution results and full startup message checks for those cases. The area migrations depend on #804. Do not use historical issue counts as the current inventory.
+PR #802 removed the original `FieldRenameSpec` and added rename cases to the binding corpus. The three language suites retain their rename examples. The Groovy class is `RenameSpec`, with Java and Kotlin counterparts. The corpus runner work in #804 is completed and on master, so the area migrations no longer depend on it. Do not use historical issue counts as the current inventory.
 
 ## Dependencies
 
