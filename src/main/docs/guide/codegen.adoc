@@ -202,6 +202,8 @@ The models are not Groovy records. The test of `micronaut-inject-groovy` (`test-
 * An interface declares getters (`String getId()`), which a Groovy property implements, and a hand-written Groovy class that implements it declares a property `id`. A union or an interface is `sealed ... permits`, and a member that `interfaceTypes` selects is `non-sealed`, as in Java: groovyc 4 accepts both natively.
 * Resolver contracts and name constants are the Java ones. The nullability annotations, the Javadoc of a field (on its property) and `@Deprecated` are the same.
 
+* A mapped directive annotation that targets methods (a security guard) goes on an explicit getter, as Groovy copies none from a property's field to its accessor. Micronaut names the introspected property after the getter, so a guarded field whose name is not the one its getter gives (`Upper`, `X`, `aB`, `xURL`) is written as the property of the getter's name (`upper`, `x`, `AB`, `XURL`) with `@GraphQLField` that names the schema field. The accessor `getUpper()` and the binding by the schema name are unchanged, and no unguarded twin of the guarded property exists. A guarded input field keeps its own name, as the library writes an input and never reads it back. A guard that an interface field declares is added to the property in the same way.
+
 [source,groovy]
 ----
 include::{golden}/groovy-server/com/example/model/Book.groovy[]

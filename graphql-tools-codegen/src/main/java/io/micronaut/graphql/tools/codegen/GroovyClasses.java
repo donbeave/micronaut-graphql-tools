@@ -47,11 +47,15 @@ import java.util.Set;
  * The annotations that the directives map to, except the one of {@code @deprecated}, go on an explicit getter, not on the field: an annotation such as a security guard
  * targets methods, which Groovy does not copy from a property's field to its accessor, and Micronaut reads the getter's
  * annotations as those of the property. A property inherits the mapped annotations of the same-named fields of the interfaces that
- * its type implements, because the accessor that Groovy writes does not inherit them from the interface getter.
+ * its type implements, because the accessor that Groovy writes does not inherit them from the interface getter. A model field whose name is not the one that the
+ * getter gives the introspected property ({@code Upper}, {@code X}, {@code aB}) is written under that name with {@code @GraphQLField},
+ * so that the property the field binds to is the guarded one, never an unguarded twin.
  */
 final class GroovyClasses {
 
     private static final ClassName CANONICAL = ClassName.get("groovy.transform", "Canonical");
+
+    private static final ClassName GRAPHQL_FIELD = ClassName.get("io.micronaut.graphql.tools.annotation", "GraphQLField");
 
     private static final String DEPRECATED_DIRECTIVE = "deprecated";
 
@@ -79,7 +83,7 @@ final class GroovyClasses {
         for (Field field : type.fields()) {
             if (field.arguments().isEmpty()) {
                 List<AppliedDirective> inherited = interfaceDirectives(field.name(), type.implemented(), abstractsByName, new HashSet<>());
-                property(spec, field.name(), types.component(field), mutable, field.docs(), field.directives(), inherited, options);
+                property(spec, field.name(), types.component(field), mutable, field.docs(), field.directives(), inherited, options, true);
             }
         }
         return spec;
@@ -96,14 +100,36 @@ final class GroovyClasses {
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
         for (InputField field : type.fields()) {
             TypeName propertyType = field.omission() ? JavaEmitter.omissionValue(types, field.type()) : types.component(field.type(), false);
-            property(spec, field.name(), propertyType, true, field.docs(), field.directives(), List.of(), options);
+            property(spec, field.name(), propertyType, true, field.docs(), field.directives(), List.of(), options, false);
         }
         return spec;
     }
 
     private static void property(TypeSpec.Builder spec, String name, TypeName type, boolean mutable, Docs docs,
-                                 List<AppliedDirective> directives, List<AppliedDirective> inherited, Options options) {
-        FieldSpec.Builder property = mutable ? FieldSpec.builder(type, name) : FieldSpec.builder(type, name, Modifier.FINAL);
+                                 List<AppliedDirective> directives, List<AppliedDirective> inherited, Options options, boolean bindByName) {
+        List<AppliedDirective> mapped = new ArrayList<>(directives);
+        inherited.stream().filter(directive -> !directive.name().equals(DEPRECATED_DIRECTIVE)).forEach(mapped::add);
+        Set<String> written = new HashSet<>();
+        List<AnnotationSpec> guards = new ArrayList<>();
+        List<AnnotationSpec> onField = new ArrayList<>();
+        for (AppliedDirective directive : mapped) {
+            for (AnnotationSpec annotation : JavaEmitter.directiveAnnotations(List.of(directive), options)) {
+                if (!written.add(annotation.toString())) {
+                    continue;
+                }
+                if (directive.name().equals(DEPRECATED_DIRECTIVE)) {
+                    onField.add(annotation);
+                } else {
+                    guards.add(annotation);
+                }
+            }
+        }
+        String accessor = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+        String propertyName = bindByName && !guards.isEmpty() ? introspectedName(accessor) : name;
+        FieldSpec.Builder property = mutable ? FieldSpec.builder(type, propertyName) : FieldSpec.builder(type, propertyName, Modifier.FINAL);
+        if (!propertyName.equals(name)) {
+            property.addAnnotation(AnnotationSpec.builder(GRAPHQL_FIELD).addMember("value", "$S", name).build());
+        }
         if (docs.description() != null) {
             property.addJavadoc(CodeBlock.of("$L\n", docs.description()));
         }
@@ -116,29 +142,31 @@ final class GroovyClasses {
             }
             property.addJavadoc(CodeBlock.of("@deprecated $L\n", docs.deprecation().reason()));
         }
-        List<AppliedDirective> mapped = new ArrayList<>(directives);
-        inherited.stream().filter(directive -> !directive.name().equals(DEPRECATED_DIRECTIVE)).forEach(mapped::add);
-        Set<String> written = new HashSet<>();
-        List<AnnotationSpec> guards = new ArrayList<>();
-        for (AppliedDirective directive : mapped) {
-            for (AnnotationSpec annotation : JavaEmitter.directiveAnnotations(List.of(directive), options)) {
-                if (!written.add(annotation.toString())) {
-                    continue;
-                }
-                if (directive.name().equals(DEPRECATED_DIRECTIVE)) {
-                    property.addAnnotation(annotation);
-                } else {
-                    guards.add(annotation);
-                }
-            }
-        }
+        onField.forEach(property::addAnnotation);
         spec.addField(property.build());
         if (!guards.isEmpty()) {
-            MethodSpec.Builder getter = MethodSpec.methodBuilder("get" + Character.toUpperCase(name.charAt(0)) + name.substring(1))
-                    .addModifiers(Modifier.PUBLIC).returns(type).addStatement("return $L", name);
+            MethodSpec.Builder getter = MethodSpec.methodBuilder("get" + accessor)
+                    .addModifiers(Modifier.PUBLIC).returns(type).addStatement("return $L", propertyName);
             guards.forEach(getter::addAnnotation);
             spec.addMethod(getter.build());
         }
+    }
+
+    /**
+     * The name of the introspected property that the getter {@code get<accessor>} makes: Micronaut names it from the getter, with the
+     * rule of its Groovy reader (the first letter lower-cased, unless an acronym of capitals starts the name), and a field of another
+     * name is a second property that the getter's annotations do not reach. A guarded field carries this name, with {@code @GraphQLField} for the schema name, so that the
+     * one property that binds the field is the guarded one.
+     *
+     * @param accessor the name of the getter without {@code get}
+     * @return the name of the property
+     */
+    static String introspectedName(String accessor) {
+        if (accessor.length() > 1 && Character.isUpperCase(accessor.charAt(1))
+                && (accessor.length() == 2 || !Character.isLowerCase(accessor.charAt(2)))) {
+            return accessor;
+        }
+        return Character.toLowerCase(accessor.charAt(0)) + accessor.substring(1);
     }
 
     /**

@@ -3,6 +3,7 @@ directive @staff on FIELD_DEFINITION
 
 interface Guarded {
   token: String @admin
+  Shout: String @admin
 }
 
 interface Audited {
@@ -19,11 +20,22 @@ interface Mid implements Base {
 
 type Impl implements Guarded {
   token: String
+  Shout: String
 }
 
 type Direct {
   token: String @admin
   xAxis: String @admin
+  Upper: String @admin
+  URL: String @admin
+  X: String @admin
+  isFoo: String @admin
+  aB: String @admin
+  a: String @admin
+  aBc: String @admin
+  Abc: String @admin
+  xURL: String @admin
+  a1: String @admin
 }
 
 type Plain {
@@ -32,6 +44,7 @@ type Plain {
 
 type Both implements Guarded & Audited {
   token: String
+  Shout: String
   owner: String
 }
 
