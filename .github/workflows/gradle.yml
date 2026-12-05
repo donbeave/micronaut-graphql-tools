@@ -423,6 +423,9 @@ jobs:
       - name: Test the gate check
         if: (github.event.action != 'edited' || github.event.changes.base != null)
         run: python3 .github/scripts/test-check-gate.py
+      - name: Test the title or body edit mirror
+        if: (github.event.action != 'edited' || github.event.changes.base != null)
+        run: python3 .github/scripts/test-mirror-real-run.py
 
   # The guide build (#57). The `snippet::` macro prints a warning and still succeeds when a snippet file or tag is missing in
   # one of the three suites, so the log is checked. The built guide is uploaded for reviewers; it is not published.
@@ -546,27 +549,25 @@ jobs:
       contents: read
       actions: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event.action == 'edited' && github.event.changes.base == null
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
       - name: Mirror the real run on a title or body edit
         if: github.event.action == 'edited' && github.event.changes.base == null
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          # The skipped steps prove nothing about the code, so this run may be green only when the newest real run of the same commit is.
-          # It polls every 30 seconds for up to 85 minutes (the matrix is far shorter; the job timeout is 90) while a real run is still going;
-          # it never goes green without a green real run, and on timeout it fails, so a re-run of this job after the real run ends fixes it.
-          for _ in $(seq 1 170); do
-            real=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100" \
-              --jq '[.workflow_runs[] | select((.path | startswith(".github/workflows/gradle.yml")) and .display_title == "Java CI")] | sort_by(.run_number) | last | "\(.status):\(.conclusion)"')
-            echo "newest real run of this commit: $real"
-            case "$real" in
-              completed:success) exit 0 ;;
-              completed:*) echo "The real run of this commit did not succeed." >&2; exit 1 ;;
-            esac
-            sleep 30
-          done
-          echo "No finished real run of this commit yet: re-run this job after it ends." >&2
-          exit 1
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        # The skipped steps prove nothing about the code, so this run is green only when the newest real run of THIS pull request (number and
+        # base; for a fork, repository and branch) on this commit has every gated job green. The consumer-name guard is the one job this run
+        # still runs, so its verdict is the `needs` check below, and a real run that failed only in the guard recovers. It waits up to 85
+        # minutes (job timeout 90) while that run is going, and fails on anything else: see .github/scripts/mirror-real-run.sh.
+        run: .github/scripts/mirror-real-run.sh
       - name: Fail unless every gated job succeeded
         env:
           NEEDS: ${{ toJSON(needs) }}
