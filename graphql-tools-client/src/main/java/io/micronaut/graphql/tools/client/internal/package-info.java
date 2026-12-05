@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 /**
- * The implementation of the GraphQL client that is not part of its API: the call path and the wiring of the client beans.
+ * The implementation of the GraphQL client that is not part of its API: the call path, its optional observer wiring and the
+ * client beans.
  *
  * <p><b>Audience.</b> Internal. Not API.</p>
  */

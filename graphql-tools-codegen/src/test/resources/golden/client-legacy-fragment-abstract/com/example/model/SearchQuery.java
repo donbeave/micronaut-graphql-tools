@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.OperationType;
+import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -246,8 +247,12 @@ public final class SearchQuery implements OperationDescriptor<SearchQuery.Variab
             @Override
             public AsBook deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsBook> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, scope -> read(node, scope));
+            }
+
+            private AsBook read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                SearchDetails fragment0 = mapper.readValueFromTree(node, Argument.of(SearchDetails.class));
+                SearchDetails fragment0 = scope.spread(SearchDetails.class, () -> mapper.readValueFromTree(node, Argument.of(SearchDetails.class)));
                 return new AsBook(wire.__typename(), wire.title(), new Fragments(fragment0));
             }
         }
@@ -294,8 +299,12 @@ public final class SearchQuery implements OperationDescriptor<SearchQuery.Variab
             public AsSearchResult deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsSearchResult> type) throws
                     IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, scope -> read(node, scope));
+            }
+
+            private AsSearchResult read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                SearchDetails fragment0 = mapper.readValueFromTree(node, Argument.of(SearchDetails.class));
+                SearchDetails fragment0 = scope.spread(SearchDetails.class, () -> mapper.readValueFromTree(node, Argument.of(SearchDetails.class)));
                 return new AsSearchResult(wire.__typename(), new Fragments(fragment0));
             }
         }

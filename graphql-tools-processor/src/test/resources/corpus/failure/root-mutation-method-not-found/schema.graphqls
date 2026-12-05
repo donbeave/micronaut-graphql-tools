@@ -1,0 +1,7 @@
+schema {
+  mutation: Mutation
+}
+
+type Mutation {
+  hello: String
+}

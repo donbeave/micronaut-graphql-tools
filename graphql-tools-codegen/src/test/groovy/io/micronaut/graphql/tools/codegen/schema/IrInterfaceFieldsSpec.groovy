@@ -16,8 +16,10 @@
 package io.micronaut.graphql.tools.codegen.schema
 
 import io.micronaut.graphql.tools.codegen.Diagnostic
+import io.micronaut.graphql.tools.codegen.Language
 import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.codegen.Origin
+import io.micronaut.graphql.tools.codegen.TypeContracts
 import io.micronaut.graphql.tools.codegen.ir.IrSnapshot
 import io.micronaut.graphql.tools.codegen.ir.shared.TypeRef
 import spock.lang.Specification
@@ -25,8 +27,8 @@ import spock.lang.Unroll
 
 /**
  * The rules for the fields that implement an interface field: a list that an object narrows keeps the element type of the
- * interface (Java generics are invariant), and a non-null {@code Int}, {@code Float} or {@code Boolean} that implements a nullable
- * one stays boxed (a primitive return cannot override a boxed one).
+ * interface (Java generics are invariant), and a non-null {@code Int}, {@code Float} or {@code Boolean} that implements a reference
+ * return type it can satisfy stays boxed (a primitive return cannot override a reference type).
  */
 class IrInterfaceFieldsSpec extends Specification {
 
@@ -107,6 +109,21 @@ type C implements A & B { items: [C!]! }
         result.diagnostics()*.code() == [Diagnostic.NARROWED_LIST_FIELD, Diagnostic.NARROWED_LIST_FIELD]
     }
 
+    def "an interface mapped to an external class is not a generated field parent"() {
+        when:
+        def result = build('''
+type Query { value: Generated }
+interface Mapped { items: [Mapped!]! }
+interface Generated implements Mapped { items: [Generated!]! }
+''', OPTIONS.toBuilder().typeMappings([Mapped: 'org.example.ExternalMapped']).build())
+
+        then:
+        !result.hasErrors()
+        result.diagnostics().empty
+        result.ir().abstractTypes().find { it.names().sdlName() == 'Generated' }.implemented().empty
+        text(field(result, 'Generated', 'items').type()) == '[Generated!]!'
+    }
+
     def "an object type that interfaceTypes selects is widened like a model"() {
         when:
         def result = build(NODES, OPTIONS.toBuilder().interfaceTypes(['Folder']).build())
@@ -132,9 +149,248 @@ type C implements A & B { items: [C!]! }
         with(result.diagnostics()[0]) {
             origin() == new Origin('schema.graphqls', 5, 27)
             message() == "The field 'C.items' (schema.graphqls:5:27) implements the field 'A.items' and the field 'B.items', which " +
-                    "differ in a list element type or in a primitive against a nullable scalar. No single Java type implements both. " +
-                    "Give the two interface fields the same list element type and nullability."
+                    "differ in a list element type. No single Java generic list type implements both. Give the two interface fields the " +
+                    "same list element type."
         }
+    }
+
+    def "equivalent mapped list element types do not conflict, but different mapped classes do"() {
+        given:
+        String schema = '''
+type Query { value: Item }
+interface A { items: [Int!]! }
+interface B { items: [Int!]! }
+type Item implements A & B { items: [Int!]! }
+'''
+
+        when:
+        def equivalent = build(schema, OPTIONS.toBuilder().typeMappings(['B.items': 'java.lang.Integer']).build())
+        def different = build(schema, OPTIONS.toBuilder().typeMappings(['B.items': 'java.lang.Long']).build())
+
+        then:
+        !equivalent.hasErrors()
+        equivalent.diagnostics().empty
+        different.diagnostics()*.code() == [Diagnostic.INTERFACE_FIELD_CONFLICT]
+    }
+
+    @Unroll
+    def "mapped list scalar types stay invariant in #language for #coordinate"() {
+        when:
+        def result = build('''
+type Query { item: Item }
+interface Node { items: [Int] }
+type Item implements Node { items: [Int] }
+''', OPTIONS.toBuilder().language(language).typeMappings([(coordinate): mappedClass]).build())
+
+        then:
+        result.hasErrors() == conflict
+        result.diagnostics()*.code() == (conflict ? [Diagnostic.INTERFACE_FIELD_CONFLICT] : [])
+
+        where:
+        language        | coordinate   | mappedClass         | conflict
+        Language.JAVA   | 'Item.items' | 'java.lang.Long'    | true
+        Language.JAVA   | 'Node.items' | 'java.lang.Long'    | true
+        Language.JAVA   | 'Item.items' | 'java.lang.Integer' | false
+        Language.JAVA   | 'Node.items' | 'java.lang.Integer' | false
+        Language.KOTLIN | 'Item.items' | 'java.lang.Long'    | true
+        Language.KOTLIN | 'Node.items' | 'java.lang.Long'    | true
+        Language.KOTLIN | 'Item.items' | 'java.lang.Integer' | false
+        Language.KOTLIN | 'Node.items' | 'java.lang.Integer' | false
+        Language.GROOVY | 'Item.items' | 'java.lang.Long'    | true
+        Language.GROOVY | 'Node.items' | 'java.lang.Long'    | true
+        Language.GROOVY | 'Item.items' | 'java.lang.Integer' | false
+        Language.GROOVY | 'Node.items' | 'java.lang.Integer' | false
+    }
+
+    def "a String field can covariantly implement an interface field mapped to CharSequence"() {
+        when:
+        def result = build('''
+type Query { item: Item }
+interface Node { value: String }
+type Item implements Node { value: String! }
+''', OPTIONS.toBuilder().typeMappings(['Node.value': 'java.lang.CharSequence']).build())
+
+        then:
+        !result.hasErrors()
+        result.diagnostics().empty
+        text(field(result, 'Item', 'value').type()) == 'String!'
+    }
+
+    def "a String field cannot implement an unrelated mapped final class"() {
+        when:
+        def result = build('type Query { item: Item }\ninterface Node { value: String }\ntype Item implements Node { value: String! }',
+                OPTIONS.toBuilder().typeMappings(['Node.value': 'java.util.UUID']).build())
+
+        then:
+        result.hasErrors()
+        result.diagnostics()*.code() == [Diagnostic.INTERFACE_FIELD_CONFLICT]
+    }
+
+    @Unroll
+    def "incompatible platform mappings are diagnosed in #language"() {
+        when:
+        def result = build('type Query { item: Item }\ninterface Node { value: String }\ntype Item implements Node { value: String }',
+                OPTIONS.toBuilder().language(language).typeMappings(['Node.value': 'java.util.Date', 'Item.value': 'java.util.UUID']).build())
+
+        then:
+        result.hasErrors()
+        result.diagnostics()*.code() == [Diagnostic.INTERFACE_FIELD_CONFLICT]
+        result.diagnostics()[0].message().contains('Item.value')
+
+        where:
+        language << [Language.JAVA, Language.KOTLIN, Language.GROOVY]
+    }
+
+    def "Kotlin wrapper mappings use Kotlin property types"() {
+        when:
+        def result = build('type Query { item: Item }\ninterface Node { value: Int! }\ntype Item implements Node { value: Int! }',
+                OPTIONS.toBuilder().language(Language.KOTLIN).typeMappings(['Item.value': 'java.lang.Integer']).build())
+
+        then:
+        !result.hasErrors()
+        result.diagnostics().empty
+    }
+
+    @Unroll
+    def "Kotlin mapped aliases remain compatible when #coordinate is mapped"() {
+        when:
+        def result = build('type Query { item: Item }\ninterface Node { value: String }\ntype Item implements Node { value: String! }',
+                OPTIONS.toBuilder().language(Language.KOTLIN).typeMappings([(coordinate): 'example.Text']).build())
+
+        then:
+        !result.hasErrors()
+        result.diagnostics().empty
+
+        where:
+        coordinate << ['Node.value', 'Item.value']
+    }
+
+    def "Kotlin's emitted String type matches a built-in String in list elements"() {
+        when:
+        def result = build('type Query { item: Item }\ninterface Node { items: [String!] }\ntype Item implements Node { items: [String!]! }',
+                OPTIONS.toBuilder().language(Language.KOTLIN).typeMappings(['Node.items': 'kotlin.String']).build())
+
+        then:
+        !result.hasErrors()
+        result.diagnostics().empty
+    }
+
+    @Unroll
+    def "known Kotlin parent return conflicts are not hidden by an unknown child alias: #parents"() {
+        when:
+        def result = build("""
+type Query { item: Item }
+interface IntegerParent { value: Int }
+interface LongParent { value: Int }
+type Item implements $parents { value: Int }
+""", OPTIONS.toBuilder().language(Language.KOTLIN).typeMappings([
+                'IntegerParent.value': 'java.lang.Integer', 'LongParent.value': 'java.lang.Long',
+                'Item.value': 'example.Alias']).build())
+
+        then:
+        result.hasErrors()
+        result.diagnostics()*.code() == [Diagnostic.INTERFACE_FIELD_CONFLICT]
+
+        where:
+        parents << ['IntegerParent & LongParent', 'LongParent & IntegerParent']
+    }
+
+    @Unroll
+    def "known Kotlin list conflicts are checked alongside unknown aliases: #parents"() {
+        when:
+        def result = build("""
+type Query { item: Item }
+interface AliasParent { items: [Int] }
+interface BoxedParent { items: [Int] }
+interface LongParent { items: [Int] }
+type Item implements $parents { items: [Int] }
+""", OPTIONS.toBuilder().language(Language.KOTLIN).typeMappings([
+                'AliasParent.items': 'example.Alias', 'BoxedParent.items': 'java.lang.Integer',
+                'LongParent.items': 'java.lang.Long', 'Item.items': 'example.Alias']).build())
+
+        then:
+        result.hasErrors()
+        result.diagnostics()*.code() == [Diagnostic.INTERFACE_FIELD_CONFLICT]
+
+        where:
+        parents << ['AliasParent & BoxedParent & LongParent', 'BoxedParent & LongParent & AliasParent']
+    }
+
+    def "a Java wrapper mapping cannot implement a primitive interface accessor"() {
+        when:
+        def result = build('type Query { item: Item }\ninterface Node { value: Int! }\ntype Item implements Node { value: Int! }',
+                OPTIONS.toBuilder().typeMappings(['Item.value': 'java.lang.Integer']).build())
+
+        then:
+        result.hasErrors()
+        result.diagnostics()*.code() == [Diagnostic.INTERFACE_FIELD_CONFLICT]
+    }
+
+    def "argument fields do not participate in accessor compatibility"() {
+        when:
+        def result = build('''
+type Query { item: Item }
+interface Node { value(flag: Boolean): String }
+type Item implements Node { value(flag: Boolean): String }
+''', OPTIONS.toBuilder().typeMappings(['Node.value': 'java.util.UUID']).build())
+
+        then:
+        !result.hasErrors()
+        result.diagnostics().empty
+        text(field(result, 'Item', 'value').type()) == 'String'
+    }
+
+    def "an interface resolver field moved to a contract is not treated as an accessor"() {
+        when:
+        def result = build('''
+type Query { item: Item }
+interface Node { value: String }
+type Item implements Node { value: String }
+''', OPTIONS.toBuilder().interfaceContracts(true).typeContracts(TypeContracts.PER_TYPE).resolverFields(['Node.value'])
+                .typeMappings(['Node.value': 'java.util.UUID']).build())
+
+        then:
+        !result.hasErrors()
+        result.diagnostics().empty
+        result.ir().abstractTypes().find { it.names().sdlName() == 'Node' }.fields().empty
+        result.ir().models().find { it.names().sdlName() == 'Item' }.fields().empty
+    }
+
+    @Unroll
+    def "an incompatible mapped accessor is diagnosed for either parent order: #parents"() {
+        when:
+        def result = build("""
+type Query { item: Item }
+interface A { value: Int }
+interface B { value: Int }
+type Item implements $parents { value: Int }
+""", OPTIONS.toBuilder().typeMappings(['A.value': 'java.lang.Integer', 'Item.value': 'java.lang.Long']).build())
+
+        then:
+        result.hasErrors()
+        result.diagnostics()*.code() == [Diagnostic.INTERFACE_FIELD_CONFLICT]
+        result.diagnostics()[0].message().contains('Item.value')
+
+        where:
+        parents << ['A & B', 'B & A']
+    }
+
+    @Unroll
+    def "a mapped accessor compatible with both parent orders is accepted: #parents"() {
+        when:
+        def result = build("""
+type Query { item: Item }
+interface A { value: Int }
+interface B { value: Int }
+type Item implements $parents { value: Int }
+""", OPTIONS.toBuilder().typeMappings(['A.value': 'java.lang.Integer', 'Item.value': 'java.lang.Integer']).build())
+
+        then:
+        !result.hasErrors()
+        result.diagnostics().empty
+
+        where:
+        parents << ['A & B', 'B & A']
     }
 
     @Unroll
@@ -150,6 +406,43 @@ type C implements A & B { items: [C!]! }
 
         where:
         scalar << ['Int', 'Float', 'Boolean']
+    }
+
+    @Unroll
+    def "an interface #interfaceType mapped to #wrapper boxes non-null #scalar"() {
+        when:
+        def result = build("type Query { n: Node }\ninterface Node { value: $interfaceType }\ntype Item implements Node { value: $scalar! }",
+                OPTIONS.toBuilder().typeMappings(['Node.value': wrapper]).build())
+
+        then:
+        !result.hasErrors()
+        result.diagnostics().empty
+        field(result, 'Item', 'value').boxed()
+        text(field(result, 'Item', 'value').type()) == "$scalar!"
+
+        where:
+        scalar    | wrapper             | interfaceType
+        'Int'     | 'java.lang.Integer'  | 'Int'
+        'Int'     | 'java.lang.Integer'  | 'Int!'
+        'Float'   | 'java.lang.Double'   | 'Float'
+        'Float'   | 'java.lang.Double'   | 'Float!'
+        'Boolean' | 'java.lang.Boolean'  | 'Boolean'
+        'Boolean' | 'java.lang.Boolean'  | 'Boolean!'
+    }
+
+    def "an incompatible mapped interface scalar reports a field conflict"() {
+        when:
+        def result = build('type Query { n: Node }\ninterface Node { value: Int }\ntype Item implements Node { value: Int! }',
+                OPTIONS.toBuilder().typeMappings(['Node.value': 'java.lang.Long']).build())
+
+        then:
+        result.hasErrors()
+        result.diagnostics()*.code() == [Diagnostic.INTERFACE_FIELD_CONFLICT]
+        result.diagnostics()[0].origin() == new Origin('schema.graphqls', 3, 29)
+        result.diagnostics()[0].message().contains('Item.value')
+        result.diagnostics()[0].message().contains("emits 'int'")
+        result.diagnostics()[0].message().contains("emitted as 'java.lang.Long'")
+        result.diagnostics()[0].message().contains('typeMappings.Node.value')
     }
 
     def "a scalar is boxed only when an implemented interface declares it nullable"() {
@@ -194,6 +487,7 @@ type C implements A & B { n: Int! }
 
         then:
         result.diagnostics()*.code() == [Diagnostic.INTERFACE_FIELD_CONFLICT]
+        result.diagnostics()[0].message().contains('The emitted return types must be compatible.')
     }
 
     def "the IR text marks a boxed field and prints no mark for any other"() {

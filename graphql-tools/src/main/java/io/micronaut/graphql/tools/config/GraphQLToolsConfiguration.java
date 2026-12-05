@@ -600,7 +600,7 @@ public class GraphQLToolsConfiguration {
         }
 
         /**
-         * @return the file the binding manifest is written to at startup, or {@code null} to write none
+         * @return the file the binding manifest is written to at startup, or {@code null} or blank to write none
          */
         @Nullable
         public String getPath() {
@@ -611,7 +611,7 @@ public class GraphQLToolsConfiguration {
          * Sets the file the binding manifest is written to at startup; its directories are created. Default: none,
          * nothing is written. It has an effect only with {@link #isEnabled()}.
          *
-         * @param path the file
+         * @param path the file, or {@code null} or blank to write none
          */
         public void setPath(@Nullable String path) {
             this.path = path;

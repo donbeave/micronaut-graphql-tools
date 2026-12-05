@@ -1,3 +1,6 @@
 {
-  primitiveCount primitiveAbsentCount primitiveRatio primitiveCounts
+  primitiveCount primitiveAbsentCount
+  primitiveRatio primitiveAbsentRatio
+  primitiveLong primitiveAbsentLong
+  primitiveCounts
 }

@@ -1,0 +1,15 @@
+schema {
+  query: Query
+}
+
+type Query {
+  profile: Profile
+}
+
+type Profile {
+  alias(unmasked: Boolean): String
+  displayName(unmasked: Boolean): String
+  handle: String
+  label: String
+  nickname(unmasked: Boolean): String
+}

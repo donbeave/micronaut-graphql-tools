@@ -17,6 +17,7 @@ package io.micronaut.graphql.tools.mapping.resolver.inherited;
 
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
 
+/** An abstract root resolver that declares the hello field. */
 @GraphQLRootResolver
 public abstract class JavaAbstractRootResolver {
 

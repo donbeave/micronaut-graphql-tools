@@ -29,11 +29,13 @@ import io.micronaut.graphql.tools.mapping.SchemaMappingDictionary;
 import java.util.List;
 
 /**
- * The Java class of an object type that a union or an interface needs: the entry of the dictionary, else the class that
- * {@link TypeClassDerivation} derives from {@code @GraphQLType(name)} or the naming convention. An explicit entry always
- * wins, and two derived classes fail the startup. Where nothing else names a class and the declared Java type is sealed,
- * the permitted subclass of that name is the class. It runs once for each type at startup, from the compile-time
- * introspection metadata; a request resolves the class of an object through the cache of the type resolver.
+ * The class or interface that stands for a GraphQL object type required by a union or interface. Lookup first checks the
+ * dictionary; if there is no entry, {@link TypeClassDerivation} matches {@code @GraphQLType(name)} or the naming
+ * convention. An explicit dictionary entry wins, and multiple derived matches fail startup. If these lookups find
+ * nothing and the declared Java type or one of its ancestors is sealed, a candidate that implements or extends the
+ * declared type is matched by its {@code @GraphQLType(name)} value or simple name. Without a sealed ancestor, no
+ * sealed-hierarchy fallback applies. Lookup runs once for each type at startup using compile-time introspection
+ * metadata; requests use the cached type resolver.
  */
 @Internal
 final class TypeClasses {
@@ -73,14 +75,14 @@ final class TypeClasses {
      * @param type           an object type of a union or interface
      * @param declaredClass  the Java type that the field declares for the union or interface
      * @param mappingContext where the failure is reported
-     * @return its class: the dictionary entry, else the derived class, else the permitted subclass of a sealed
-     * {@code declaredClass}, else {@code null}
+     * @return the dictionary or derived type, else a name-matched introspected candidate assignable to
+     * {@code declaredClass} when it or an ancestor is sealed, else {@code null}
      * @throws AmbiguousTypeClassException if no dictionary entry exists and several classes match
      */
     @Nullable
     Class<?> find(TypeDefinition<?> type, Class<?> declaredClass, MappingContext mappingContext) {
         Class<?> found = find(type, mappingContext);
-        if (found != null || !declaredClass.isSealed()) {
+        if (found != null || !hasSealedAncestor(declaredClass)) {
             return found;
         }
         return findPermitted(type, declaredClass, mappingContext);
@@ -121,7 +123,7 @@ final class TypeClasses {
         if (derived != null) {
             return derived;
         }
-        if (declaredClass != null && declaredClass.isSealed()) {
+        if (declaredClass != null && hasSealedAncestor(declaredClass)) {
             Class<?> permitted = findPermitted(type, declaredClass, mappingContext);
             if (permitted != null) {
                 return permitted;
@@ -140,6 +142,23 @@ final class TypeClasses {
         return matches.isEmpty() ? null : registry.getCandidateClass(matches.get(0));
     }
 
+    // An open type that extends a sealed type is a member of the sealed hierarchy: its implementations are the introspected
+    // classes it is assignable from, as for the sealed type itself
+    private static boolean hasSealedAncestor(Class<?> type) {
+        if (type.isSealed()) {
+            return true;
+        }
+        for (Class<?> parent : type.getInterfaces()) {
+            if (hasSealedAncestor(parent)) {
+                return true;
+            }
+        }
+        Class<?> superclass = type.getSuperclass();
+        return superclass != null && hasSealedAncestor(superclass);
+    }
+
+    // The sealed-ancestor check in find gates this fallback. Consider only introspected types assignable to the declared
+    // type; matching is by name and does not inspect the permits clause.
     @Nullable
     private Class<?> findPermitted(TypeDefinition<?> objectType, Class<?> sealedClass, MappingContext mappingContext) {
         List<TypeClassDerivation.Candidate> permitted = registry.getAssignableTypeClassCandidates(sealedClass);

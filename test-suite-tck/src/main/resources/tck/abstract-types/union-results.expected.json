@@ -1,7 +1,7 @@
 {
   "data": {
-    "song": { "__typename": "Song", "title": "Aria", "artist": "Ada" },
-    "podcast": { "__typename": "Podcast", "title": "Weekly", "host": "Grace" },
+    "song": { "__typename": "Song", "title": "Aria", "artist": "Ada", "songCode": "song-Aria" },
+    "podcast": { "__typename": "Podcast", "title": "Weekly", "host": "Grace", "podcastCode": 1800 },
     "nothing": { "__typename": "Missing", "reason": "no media titled Silence" }
   }
 }

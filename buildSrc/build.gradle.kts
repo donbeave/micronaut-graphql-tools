@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     `kotlin-dsl`
 }
@@ -18,9 +20,13 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+val testTimeoutSeconds = providers.gradleProperty("testTimeoutSeconds").orElse("300")
+
 tasks.test {
     useJUnitPlatform()
     testLogging {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
+    timeout = Duration.ofMinutes(55)
+    systemProperty("junit.jupiter.execution.timeout.default", "${testTimeoutSeconds.get()}s")
 }

@@ -1,0 +1,27 @@
+{
+  resolverClassSubject {
+    testString
+    testBoolean1
+    testBoolean2
+    testInt1
+    testInt2
+    testFloat1
+    testFloat2
+    testID
+      asyncTestString
+      asyncTestBoolean
+      asyncTestInt
+      asyncTestFloat
+      asyncTestID
+      extendedLong1
+      extendedLong2
+      extendedShort1
+      extendedShort2
+      extendedBigDecimal
+      extendedBigInteger
+      extendedAsyncLong
+      extendedAsyncShort
+      extendedAsyncBigDecimal
+      extendedAsyncBigInteger
+  }
+}

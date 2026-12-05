@@ -63,7 +63,9 @@ public class LibraryController {
                 json = "{\"data\":{\"addBook\":{\"id\":\"7\",\"title\":\"" + input.get("title") + "\",\"genre\":\"" + input.get("genre")
                         + "\",\"tags\":null}},\"extensions\":{\"cost\":2,\"dryRun\":" + variables.containsKey("dryRun") + "}}";
             }
-            case "ShelfSummary" -> json = "{\"data\":{\"books\":3,\"latest\":null}}";
+            case "ShelfSummary" -> {
+                json = "{\"data\":{\"books\":3,\"latest\":null}}";
+            }
             default -> {
                 status = 400;
                 json = "{\"errors\":[{\"message\":\"Unknown operation\"}]}";

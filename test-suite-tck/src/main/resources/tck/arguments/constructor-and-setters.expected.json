@@ -1,0 +1,7 @@
+{
+  "data": {
+    "omitted": "l 2 note=null tag=omitted",
+    "given": "l 2 note=n tag=value(t)",
+    "explicitNull": "l 2 note=null tag=null"
+  }
+}

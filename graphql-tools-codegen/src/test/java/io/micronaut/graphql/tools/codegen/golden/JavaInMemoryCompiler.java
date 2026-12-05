@@ -86,17 +86,20 @@ public final class JavaInMemoryCompiler implements InMemoryCompiler {
     }
 
     private List<String> compile(List<GeneratedFile> files, Map<String, byte[]> classes) {
-        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-        if (compiler == null) {
-            throw new IllegalStateException("No system Java compiler: run the tests on a JDK");
-        }
-        DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
         List<JavaFileObject> sources = new ArrayList<>();
         for (GeneratedFile file : files) {
             if (file.path().endsWith(".java")) {
                 sources.add(new Source(file));
             }
         }
+        if (sources.isEmpty()) {
+            return List.of();
+        }
+        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        if (compiler == null) {
+            throw new IllegalStateException("No system Java compiler: run the tests on a JDK");
+        }
+        DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
         try (StandardJavaFileManager standard = compiler.getStandardFileManager(diagnostics, null, null);
              Collecting manager = new Collecting(standard, classes)) {
             Boolean ok = compiler.getTask(null, manager, diagnostics, List.of("--release", Integer.toString(release), "-proc:none", "-Xlint:none"), null, sources).call();

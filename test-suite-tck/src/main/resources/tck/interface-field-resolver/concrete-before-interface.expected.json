@@ -1,0 +1,9 @@
+{
+  "data": {
+    "text": { "summary": "Summary of Notes", "text": "Some text" },
+    "sections": [
+      { "__typename": "InterfaceResolverAfterText", "id": "notes", "summary": "Summary of Notes" },
+      { "__typename": "InterfaceResolverAfterMedia", "id": "cover", "summary": "Summary of Cover" }
+    ]
+  }
+}

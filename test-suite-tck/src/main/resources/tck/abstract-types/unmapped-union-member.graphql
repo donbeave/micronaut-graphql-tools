@@ -1,0 +1,5 @@
+{
+  unknown: abstractTypesShelfPayload(unknown: true) {
+    error { ... on AbstractTypesPlainServerError { message } }
+  }
+}

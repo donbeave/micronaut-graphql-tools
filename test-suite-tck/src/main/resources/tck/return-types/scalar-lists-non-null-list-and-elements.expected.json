@@ -1,0 +1,9 @@
+{
+  "data": {
+    "testStringNonNullListAndElements": ["test1", "test2"],
+    "testBooleanNonNullListAndElements": [false, true],
+    "testIntNonNullListAndElements": [-2147483648, 2147483647],
+    "testFloatNonNullListAndElements": [1.4e-45, 3.4028235e38],
+    "testIdNonNullListAndElements": ["id1", "id2"]
+  }
+}

@@ -1,0 +1,4 @@
+required-scalars
+source-argument
+data-fetching-environment
+introspected-entity

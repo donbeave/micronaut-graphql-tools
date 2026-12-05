@@ -1,0 +1,6 @@
+{
+  resolverCallCounts {
+    rootCalls
+    typeCalls
+  }
+}

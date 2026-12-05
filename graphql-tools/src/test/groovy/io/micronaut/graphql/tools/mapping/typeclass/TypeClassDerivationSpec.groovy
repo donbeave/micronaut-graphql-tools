@@ -197,6 +197,70 @@ type Nu implements SealedNode {
         result.data.results*.__typename == ['Mu', 'Nu']
     }
 
+    void "an open interface that implements a sealed interface binds its implementations"() {
+        given:
+        startContext("""
+schema {
+  query: Query
+}
+
+type Query {
+  results: [OpenLayerNode!]!
+}
+
+interface OpenLayerNode {
+  title: String!
+}
+
+interface OpenLayerEntity implements OpenLayerNode {
+  title: String!
+}
+
+type Sigma implements OpenLayerEntity & OpenLayerNode {
+  title: String!
+}
+""", SPEC_NAME, ['spec.scenario': 'open-layer'])
+
+        when:
+        def result = executeQuery("{ results { __typename title } }")
+
+        then:
+        result.errors.isEmpty()
+        result.data.results*.__typename == ['Sigma']
+    }
+
+    void "an open interface that implements a sealed interface binds when a field returns it"() {
+        given:
+        startContext("""
+schema {
+  query: Query
+}
+
+type Query {
+  results: [OpenLayerEntity!]!
+}
+
+interface OpenLayerNode {
+  title: String!
+}
+
+interface OpenLayerEntity implements OpenLayerNode {
+  title: String!
+}
+
+type Sigma implements OpenLayerEntity & OpenLayerNode {
+  title: String!
+}
+""", SPEC_NAME, ['spec.scenario': 'open-layer-entity'])
+
+        when:
+        def result = executeQuery("{ results { __typename title } }")
+
+        then:
+        result.errors.isEmpty()
+        result.data.results*.__typename == ['Sigma']
+    }
+
     void "a union whose Java type is not sealed is not derived from its subclasses"() {
         given:
         startContext(schema('OpenResult', 'Xi', 'Omicron'), SPEC_NAME, ['spec.scenario': 'open'])
@@ -342,6 +406,37 @@ type Nu implements SealedNode {
     @GraphQLType
     static final class Rho implements SealedOverrideResult {
         String title = 'rho'
+    }
+
+    sealed interface OpenLayerNode permits OpenLayerEntity {
+        String getTitle()
+    }
+
+    @groovy.transform.NonSealed
+    interface OpenLayerEntity extends OpenLayerNode {
+    }
+
+    @GraphQLType
+    static final class Sigma implements OpenLayerEntity {
+        String title = 'sigma'
+    }
+
+    @Requires(property = 'spec.scenario', value = 'open-layer')
+    @Singleton
+    @GraphQLRootResolver
+    static class OpenLayerQuery {
+        List<OpenLayerNode> results() {
+            [new Sigma()]
+        }
+    }
+
+    @Requires(property = 'spec.scenario', value = 'open-layer-entity')
+    @Singleton
+    @GraphQLRootResolver
+    static class OpenLayerEntityQuery {
+        List<OpenLayerEntity> results() {
+            [new Sigma()]
+        }
     }
 
     @Requires(property = 'spec.scenario', value = 'sealed')

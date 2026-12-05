@@ -3,6 +3,9 @@
     "primitiveCount": 7,
     "primitiveAbsentCount": null,
     "primitiveRatio": 0.5,
+    "primitiveAbsentRatio": null,
+    "primitiveLong": 9000000000,
+    "primitiveAbsentLong": null,
     "primitiveCounts": [1, null, 3]
   }
 }

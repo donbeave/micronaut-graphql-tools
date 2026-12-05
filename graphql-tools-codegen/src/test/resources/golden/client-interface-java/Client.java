@@ -15,6 +15,7 @@ import com.example.model.GetBookBook;
 import com.example.model.GetUser;
 import com.example.model.GetUserUser;
 import com.example.model.Matrix;
+import com.example.model.NullableTitles;
 import com.example.model.PostAdded;
 import com.example.model.PostAddedPostAdded;
 import com.example.model.PostFilter;
@@ -98,6 +99,12 @@ public interface Client {
      */
     @GraphQLOperation(Titles.DOCUMENT)
     List<String> titles();
+
+    /**
+     * Runs the query {@code NullableTitles}.
+     */
+    @GraphQLOperation(NullableTitles.DOCUMENT)
+    List<@Nullable String> nullableTitles();
 
     /**
      * Runs the query {@code Matrix}.

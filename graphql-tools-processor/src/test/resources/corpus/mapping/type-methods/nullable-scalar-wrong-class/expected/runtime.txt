@@ -1,0 +1,1 @@
+incorrect-class-mapping Profile.displayName schema.graphqls:10:3

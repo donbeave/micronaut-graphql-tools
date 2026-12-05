@@ -16,54 +16,22 @@
 package io.micronaut.graphql.tools.mapping.input
 
 import jakarta.inject.Singleton
-import graphql.schema.DataFetchingEnvironment
 import io.micronaut.context.annotation.Requires
 import io.micronaut.context.exceptions.BeanInstantiationException
 import io.micronaut.graphql.tools.AbstractSpec
 import io.micronaut.graphql.tools.annotation.GraphQLArgument
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
-import io.micronaut.graphql.tools.annotation.GraphQLType
-import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver
 import org.intellij.lang.annotations.Language
 import io.micronaut.graphql.tools.exceptions.SchemaBindingException
 import io.micronaut.graphql.tools.binding.BindingCode
 
 class ArgumentBindingSpec extends AbstractSpec {
 
-    static final String SPEC_REORDERED = "ArgumentBindingSpecReordered"
-    static final String SPEC_SDL_REORDERED = "ArgumentBindingSpecSdlReordered"
-    static final String SPEC_RENAMED = "ArgumentBindingSpecRenamed"
-    static final String SPEC_JAVA = "ArgumentBindingSpecJava"
     static final String SPEC_MISNAMED = "ArgumentBindingSpecMisnamed"
     static final String SPEC_DUPLICATE = "ArgumentBindingSpecDuplicate"
     static final String SPEC_EXTRA = "ArgumentBindingSpecExtra"
     static final String SPEC_MISSING = "ArgumentBindingSpecMissing"
-    static final String SPEC_SOURCE = "ArgumentBindingSpecSource"
     static final String SPEC_BAD_OVERRIDE = "ArgumentBindingSpecBadOverride"
-    static final String SPEC_CONTRACT = "ArgumentBindingSpecContract"
-
-    @Language("GraphQL")
-    static final String SCHEMA = """
-schema {
-  query: Query
-}
-
-type Query {
-  page(first: Int!, offset: Int!): String!
-  renamed(long: Int!, short: Int!): String!
-}
-"""
-
-    @Language("GraphQL")
-    static final String SCHEMA_SDL_REORDERED = """
-schema {
-  query: Query
-}
-
-type Query {
-  page(offset: Int!, first: Int!): String!
-}
-"""
 
     @Language("GraphQL")
     static final String SCHEMA_PAGE = """
@@ -75,51 +43,6 @@ type Query {
   page(first: Int!, offset: Int!): String!
 }
 """
-
-    void "parameters declared in another order than the SDL arguments are bound by name"() {
-        given:
-        startContext(SCHEMA, SPEC_REORDERED)
-
-        expect:
-        page() == 'first=10 offset=200'
-    }
-
-    void "the same bindings for a Java resolver"() {
-        given:
-        startContext(SCHEMA, SPEC_JAVA)
-
-        expect:
-        page() == 'first=10 offset=200'
-        executeQuery('{ renamed(long: 7, short: 3) }').data.renamed == 'long=7 short=3'
-    }
-
-    void "reordering two same-typed SDL arguments keeps the responses unchanged"() {
-        given:
-        startContext(SCHEMA_SDL_REORDERED, SPEC_SDL_REORDERED)
-
-        expect:
-        page() == 'first=10 offset=200'
-    }
-
-    void "@GraphQLArgument binds a parameter whose name cannot match"() {
-        given:
-        startContext(SCHEMA, SPEC_RENAMED)
-
-        expect:
-        executeQuery('{ renamed(long: 7, short: 3) }').data.renamed == 'long=7 short=3'
-    }
-
-    void "a source argument and a trailing DataFetchingEnvironment keep their places"() {
-        given:
-        startContext("""
-schema { query: Query }
-type Query { user: User! }
-type User { name(prefix: String!, suffix: String!): String! }
-""", SPEC_SOURCE)
-
-        expect:
-        executeQuery('{ user { name(prefix: "a", suffix: "b") } }').data.user.name == 'user:a-b'
-    }
 
     void "a misnamed parameter fails the startup and names the coordinate and the parameter"() {
         given:
@@ -200,45 +123,6 @@ type User { name(prefix: String!, suffix: String!): String! }
         e.cause.message.contains('GraphQL coordinate: Query.page')
     }
 
-    void "@GraphQLArgument declared on a resolver contract applies to its implementation"() {
-        given:
-        startContext(SCHEMA, SPEC_CONTRACT)
-
-        expect:
-        executeQuery('{ renamed(long: 7, short: 3) }').data.renamed == 'long=7 short=3'
-    }
-
-    private String page() {
-        def result = executeQuery('{ page(first: 10, offset: 200) }')
-        assert result.errors.isEmpty()
-        return result.data.page
-    }
-
-    @Requires(property = 'spec.name', value = SPEC_REORDERED)
-    @Singleton
-    @GraphQLRootResolver
-    static class ReorderedQuery {
-        String page(Integer offset, Integer first) { "first=$first offset=$offset" }
-        String renamed(@GraphQLArgument('long') Integer length, @GraphQLArgument('short') Integer width) { null }
-    }
-
-    @Requires(property = 'spec.name', value = SPEC_SDL_REORDERED)
-    @Singleton
-    @GraphQLRootResolver
-    static class SdlReorderedQuery {
-        String page(Integer offset, Integer first) { "first=$first offset=$offset" }
-    }
-
-    @Requires(property = 'spec.name', value = SPEC_RENAMED)
-    @Singleton
-    @GraphQLRootResolver
-    static class RenamedQuery {
-        String page(Integer first, Integer offset) { null }
-        String renamed(@GraphQLArgument('long') Integer length, @GraphQLArgument('short') Integer width) {
-            "long=$length short=$width"
-        }
-    }
-
     @Requires(property = 'spec.name', value = SPEC_MISNAMED)
     @Singleton
     @GraphQLRootResolver
@@ -267,47 +151,11 @@ type User { name(prefix: String!, suffix: String!): String! }
         String page(Integer first) { null }
     }
 
-    @Requires(property = 'spec.name', value = SPEC_SOURCE)
-    @Singleton
-    @GraphQLRootResolver
-    static class SourceQuery {
-        User user() { new User() }
-    }
-
-    @GraphQLType
-    static class User {
-    }
-
-    @Requires(property = 'spec.name', value = SPEC_SOURCE)
-    @Singleton
-    @GraphQLTypeResolver(User)
-    static class UserResolver {
-        String name(User user, String suffix, String prefix, DataFetchingEnvironment env) {
-            "user:$prefix-$suffix"
-        }
-    }
-
     @Requires(property = 'spec.name', value = SPEC_BAD_OVERRIDE)
     @Singleton
     @GraphQLRootResolver
     static class BadOverrideQuery {
         String page(@GraphQLArgument('frist') Integer first, Integer offset) { null }
-    }
-
-    interface RenamedContract {
-        String page(Integer first, Integer offset)
-        String renamed(@GraphQLArgument('long') Integer length, @GraphQLArgument('short') Integer width)
-    }
-
-    @Requires(property = 'spec.name', value = SPEC_CONTRACT)
-    @Singleton
-    @GraphQLRootResolver
-    static class ContractQuery implements RenamedContract {
-        @Override
-        String page(Integer first, Integer offset) { null }
-
-        @Override
-        String renamed(Integer length, Integer width) { "long=$length short=$width" }
     }
 
 }

@@ -1,0 +1,14 @@
+{
+  "data": {
+    "login": "user=omitted password stored=true",
+    "omitted": "nickname=omitted",
+    "explicitNull": "nickname=null",
+    "given": "nickname=value(n)",
+    "nestedOmitted": "city=omitted zip=1",
+    "nestedGiven": "city=value(c) zip=1",
+    "nestedAddressOmitted": "address=null",
+    "nestedAddressNull": "address=null",
+    "nestedZipOmitted": "city=omitted zip=null",
+    "nestedZipNull": "city=omitted zip=null"
+  }
+}

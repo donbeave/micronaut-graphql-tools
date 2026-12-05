@@ -20,6 +20,7 @@ import com.sun.net.httpserver.HttpServer
 import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.TempDir
+import spock.lang.Unroll
 
 import java.nio.file.Files
 import java.nio.file.Path
@@ -34,8 +35,10 @@ import java.time.YearMonth
 class ClientScalarWireSpec extends Specification {
 
     static final Path FIXTURE = Paths.get(ClientScalarWireSpec.getResource('/schema/client-scalars').toURI())
+    static final Path SHADOW_FIXTURE = Paths.get(ClientScalarWireSpec.getResource('/schema/client-scalar-shadow').toURI())
 
     static final long BIG = 9007199254740993L
+    static final int MAX_BIG_NUMBER_DIGITS = 512
 
     @TempDir Path dir
 
@@ -294,6 +297,173 @@ class ClientScalarWireSpec extends Specification {
         then:
         def e = thrown(Exception)
         generateMessage(e).contains('java.time.YearMonth')
+    }
+
+    @Unroll
+    def "a generated #className codec accepts #tokenForm #notation input at the digit limit and rejects one more digit"() {
+        given:
+        def loader = compilation('second').isolated()
+        def responseType = loader.loadClass('com.example.second.model.EchoEcho')
+        def field = className == 'java.math.BigDecimal' ? 'amount' : 'big'
+        def withinLimit
+        def overLimit
+        if (className == 'java.math.BigDecimal') {
+            withinLimit = notation == 'exponent' ? '1e' + ('0' * (MAX_BIG_NUMBER_DIGITS - 1)) : '-1.' + ('0' * (MAX_BIG_NUMBER_DIGITS - 1))
+            overLimit = notation == 'exponent' ? '1e' + ('0' * MAX_BIG_NUMBER_DIGITS) : '-1.' + ('0' * MAX_BIG_NUMBER_DIGITS)
+        } else if (notation == 'unicode') {
+            withinLimit = '９' * MAX_BIG_NUMBER_DIGITS
+            overLimit = '９' * (MAX_BIG_NUMBER_DIGITS + 1)
+        } else {
+            withinLimit = '-' + ('9' * MAX_BIG_NUMBER_DIGITS)
+            overLimit = '-' + ('9' * (MAX_BIG_NUMBER_DIGITS + 1))
+        }
+        def encoded = { String value -> tokenForm == 'string' ? '"' + value + '"' : value }
+        def response = { String value ->
+            String amount = field == 'amount' ? encoded(value) : '1.0'
+            String big = field == 'big' ? encoded(value) : '1'
+            '{"month":"2020-02","amount":' + amount + ',"big":' + big +
+                    ',"moment":0,"months":[]}'
+        }
+
+        when:
+        def result = withMapper(loader) { mapper ->
+            def withinLimitValue = mapper.readValue(response(withinLimit), responseType)
+            def failure
+            try {
+                mapper.readValue(response(overLimit), responseType)
+            } catch (Exception e) {
+                failure = e
+            }
+            [withinLimitValue: withinLimitValue, failure: failure,
+             failureMessage: failure == null ? '' : generateMessage(failure)]
+        }
+
+        then:
+        result.withinLimitValue.class.getMethod(field).invoke(result.withinLimitValue) ==
+                (className == 'java.math.BigDecimal' ? new BigDecimal(withinLimit) : new BigInteger(withinLimit))
+        result.failure != null
+        result.failure?.class?.name == 'io.micronaut.serde.exceptions.SerdeException'
+        result.failureMessage.contains(className)
+        result.failureMessage.contains('512 decimal digits')
+
+        where:
+        className              | tokenForm | notation
+        'java.math.BigDecimal' | 'number'  | 'fraction'
+        'java.math.BigDecimal' | 'string'  | 'fraction'
+        'java.math.BigDecimal' | 'string'  | 'exponent'
+        'java.math.BigInteger' | 'number'  | 'integer'
+        'java.math.BigInteger' | 'string'  | 'integer'
+        'java.math.BigInteger' | 'string'  | 'unicode'
+    }
+
+    def "a generated big number codec compiles beside model enums named Character and java"() {
+        given:
+        def generated = GraphQLCodeGenerator.builder().withOutputDirectory(dir.resolve('unused')).withSchemaDirectory(SHADOW_FIXTURE)
+                .withOptions(Options.builder().mode(Mode.CLIENT).packageName('com.example.shadow')
+                        .typeMappings([Big: 'java.math.BigInteger']).build())
+                .build().generate()
+        assert generated.files().any { it.path() == 'com/example/shadow/model/Character.java' }
+
+        when:
+        def compiled = ClientCompilation.checked(dir, generated.files(), [:], SHADOW_FIXTURE)
+
+        then:
+        compiled.success
+        compiled.errors.empty
+    }
+
+    @Unroll
+    def "the default STRING codec rejects compact #sign exponents read from a #tokenForm token"() {
+        given:
+        def loader = compilation('first').isolated()
+        def responseType = loader.loadClass('com.example.first.model.EchoEcho')
+        def encodedAmount = tokenForm == 'quoted' ? '"' + exponent + '"' : exponent
+        def response = '{"month":"2020-02","amount":' + encodedAmount +
+                ',"big":1,"moment":"1970-01-01T00:00:00Z","months":[]}'
+
+        when:
+        def result = withMapper(loader) { mapper ->
+            try {
+                mapper.readValue(response, responseType)
+            } catch (Exception e) {
+                return [failure: e, failureMessage: generateMessage(e)]
+            }
+            [failure: null, failureMessage: '']
+        }
+
+        then:
+        result.failure?.class?.name == 'io.micronaut.serde.exceptions.SerdeException'
+        result.failureMessage.contains('java.math.BigDecimal')
+        result.failureMessage.contains('512')
+
+        where:
+        tokenForm | sign       | exponent
+        'quoted'  | 'positive' | '1e+1024'
+        'number'  | 'positive' | '1e+1024'
+        'quoted'  | 'negative' | '1e-1024'
+        'number'  | 'negative' | '1e-1024'
+    }
+
+    @Unroll
+    def "the default STRING codec handles the #boundary expanded BigDecimal digit count"() {
+        given:
+        def loader = compilation('first').isolated()
+        def echo = loader.loadClass('com.example.first.model.Echo')
+        def variables = loader.loadClass('com.example.first.model.EchoVariables')
+        def inputValue = loader.loadClass('io.micronaut.graphql.tools.client.InputValue')
+        def value = new BigDecimal(valueText)
+        def requestVariables = variables.constructors[0].newInstance(YearMonth.of(2020, 2), value, 1L, Instant.EPOCH, inputValue.omitted())
+        def request = echo.getConstructor(variables).newInstance(requestVariables)
+
+        when:
+        def result = withMapper(loader) { mapper ->
+            try {
+                byte[] bytes = request.encodeRequest(mapper)
+                String json = new String(bytes, java.nio.charset.StandardCharsets.UTF_8)
+                String variableJson = SyntheticServer.raw(json, 'variables')
+                String token = SyntheticServer.raw(variableJson, 'amount')
+                String plain = token != null && token.length() >= 2 ? token.substring(1, token.length() - 1) : null
+                String exactPlain = value.toPlainString()
+                [failure: null,
+                 failureMessage: '',
+                 failureTypes: [],
+                 quoted: token != null && token.startsWith('"') && token.endsWith('"'),
+                 exactPlainOutput: plain != null && plain == exactPlain,
+                 digitCount: plain == null ? -1 : plain.replaceAll('[^0-9]', '').length()]
+            } catch (Exception e) {
+                def failureTypes = []
+                for (Throwable cause = e; cause != null; cause = cause.cause) {
+                    failureTypes << cause.class.name
+                }
+                [failure: e, failureMessage: generateMessage(e), failureTypes: failureTypes, quoted: false,
+                 exactPlainOutput: false, digitCount: -1]
+            }
+        }
+
+        then:
+        if (accepted) {
+            assert result.failure == null
+            assert result.quoted
+            assert result.exactPlainOutput
+            assert result.digitCount == expectedDigits
+        } else {
+            assert result.failure?.class?.name == 'io.micronaut.graphql.tools.client.exceptions.GraphQLClientException'
+            assert result.failureTypes.contains('io.micronaut.serde.exceptions.SerdeException')
+            assert result.failureMessage.contains('java.math.BigDecimal')
+            assert result.failureMessage.contains('512')
+        }
+
+        where:
+        boundary                     | valueText | accepted | expectedDigits
+        'positive boundary'          | '1e+511'  | true     | 512
+        'negative boundary'          | '1e-511'  | true     | 512
+        'positive overflow'          | '1e+512'  | false    | 513
+        'negative overflow'          | '1e-512'  | false    | 513
+        'large positive overflow'    | '1e+1024' | false    | 1025
+        'large negative overflow'    | '1e-1024' | false    | 1025
+        'negative scale zero'        | '0e+600'  | true     | 1
+        'positive scale zero boundary' | '0e-511' | true     | 512
+        'positive scale zero overflow' | '0e-512' | false    | 513
     }
 
     private static String generateMessage(Throwable e) {

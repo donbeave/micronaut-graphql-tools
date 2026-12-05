@@ -21,6 +21,9 @@ public record ItemParts(
 ) {
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Next(
             String __typename,
             String id
@@ -29,6 +32,9 @@ public record ItemParts(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Tag(
             String __typename,
             String label

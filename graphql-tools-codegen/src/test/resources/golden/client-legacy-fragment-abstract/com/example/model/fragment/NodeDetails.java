@@ -41,6 +41,9 @@ public sealed interface NodeDetails permits NodeDetails.AsBook, NodeDetails.AsAu
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     record Author(
             String __typename,
             String name

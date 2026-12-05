@@ -19,6 +19,7 @@ import jakarta.inject.Singleton;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.graphql.tools.annotation.GraphQLTypeResolver;
 
+/** A type resolver for JavaIgnoreItem with a name field. */
 @Requires(property = "spec.name", value = "IgnoreSpec")
 @Singleton
 @GraphQLTypeResolver(JavaIgnoreItem.class)

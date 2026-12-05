@@ -8,12 +8,14 @@ type Song implements Media {
   title: String!
   seconds: Int!
   artist: String!
+  code: String!
 }
 
 type Podcast implements Media {
   title: String!
   seconds: Int!
   host: String!
+  code: Int!
 }
 
 type Missing {
@@ -22,8 +24,59 @@ type Missing {
 
 union Lookup = Song | Podcast | Missing
 
+interface AbstractTypesError {
+  message: String!
+}
+
+type AbstractTypesServerError implements AbstractTypesError {
+  code: AbstractTypesServerErrorCode!
+  message: String!
+}
+
+type AbstractTypesAccessError implements AbstractTypesError {
+  code: AbstractTypesAccessErrorCode!
+  message: String!
+}
+
+enum AbstractTypesServerErrorCode { INTERNAL }
+enum AbstractTypesAccessErrorCode { DENIED }
+
+union AbstractTypesAuthorError = AbstractTypesServerError | AbstractTypesAccessError
+
+union AbstractTypesShelfError = AbstractTypesPlainServerError
+union AbstractTypesPlainAuthorError = AbstractTypesPlainServerError | AbstractTypesPlainAccessError
+
+union AbstractTypesChoice = AbstractTypesMarked | AbstractTypesStamped
+
+type AbstractTypesMarked {
+  label: String!
+}
+
+type AbstractTypesStamped {
+  label: String!
+}
+
+type AbstractTypesPlainServerError {
+  code: AbstractTypesServerErrorCode!
+  message: String!
+}
+
+type AbstractTypesPlainAccessError {
+  code: AbstractTypesAccessErrorCode!
+  message: String!
+}
+
+type AbstractTypesShelfPayload {
+  error: AbstractTypesShelfError
+}
+
 extend type Query {
   library: [Media!]!
 
   find(title: String!): Lookup!
+  abstractTypesSubclassedLookup(kind: String!): Lookup!
+  abstractTypesAuthorError(access: Boolean!): AbstractTypesAuthorError
+  abstractTypesPlainAuthorError(access: Boolean!): AbstractTypesPlainAuthorError
+  abstractTypesShelfPayload(unknown: Boolean!): AbstractTypesShelfPayload
+  abstractTypesChoice: AbstractTypesChoice!
 }

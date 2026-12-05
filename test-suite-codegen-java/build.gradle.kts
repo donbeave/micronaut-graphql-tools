@@ -12,6 +12,11 @@ repositories {
 // One schema for every language suite (#188); the suites differ only in the language, the model style and the generator options.
 val sharedSchemaRoot = rootProject.layout.projectDirectory.dir("config/codegen-suites/resources")
 val sharedSchema = sharedSchemaRoot.dir("graphql")
+val guideInputProcessor = providers.gradleProperty("codegen.kotlin.processor").getOrElse("ksp")
+if (guideInputProcessor !in setOf("ksp", "kapt")) {
+    throw GradleException("Unsupported -Pcodegen.kotlin.processor=$guideInputProcessor. Supported processors: ksp, kapt.")
+}
+val guideInputOutput = layout.projectDirectory.dir("build-guide-inputs/$guideInputProcessor")
 
 // The proof that generated code binds with no hand-written glue (#213): the sources of the application's contracts and models are the
 // output of the code generator, written by an internal build task (the way the generator test suites of Micronaut run their generators,
@@ -73,8 +78,34 @@ val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode"
     resourcesDirectory.set(layout.buildDirectory.dir("generated/serverCode/resources"))
     doFirst { cleanOutputs() }
 }
+val generateGuideInputs = tasks.register<GenerateServerCode>("generateGuideInputs") {
+    description = "Generates the input examples shown in the guide."
+    schemaDirectory.set(rootProject.layout.projectDirectory.dir("config/codegen-suites/guide-inputs"))
+    generatorOptions.set(listOf(
+        "packageName=example.guide.inputs",
+        "inputOmission=ARGUMENT_VALUE",
+        "omissionFields.size=2", "omissionFields.0=ContactPatch.*", "omissionFields.1=Address.city"))
+    launcher.set(rootProject.layout.projectDirectory.file("config/server-codegen/GenerateServerCode.java"))
+    generatorClasspath.from(serverCodegen)
+    sourcesDirectory.set(guideInputOutput.dir("java"))
+    resourcesDirectory.set(guideInputOutput.dir("resources"))
+    doFirst { cleanOutputs() }
+    doLast {
+        listOf("Contact", "ContactPatch").forEach { name ->
+            val source = sourcesDirectory.get().file("example/guide/inputs/model/$name.java").asFile
+            val generated = source.readText()
+            if (!generated.contains("// tag::input[]")) {
+                source.writeText("// tag::input[]\n$generated\n// end::input[]\n")
+            }
+        }
+    }
+}
+tasks.named<Delete>("clean") {
+    delete(guideInputOutput)
+}
 sourceSets.main {
     java.srcDir(generateServerCode.flatMap { it.sourcesDirectory })
+    java.srcDir(generateGuideInputs.flatMap { it.sourcesDirectory })
     resources.srcDir(generateServerCode.flatMap { it.resourcesDirectory })
     resources.srcDir(sharedSchemaRoot)
 }

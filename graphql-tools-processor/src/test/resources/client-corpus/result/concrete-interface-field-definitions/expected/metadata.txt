@@ -1,0 +1,1 @@
+BookClient#ship type=query name=- payload=field variables=- document={ship{...onVessel{__typenamecounttarget{__typename...onPerson{name}}}}}

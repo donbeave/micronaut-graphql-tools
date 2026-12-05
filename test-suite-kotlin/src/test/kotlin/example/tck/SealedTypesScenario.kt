@@ -58,6 +58,16 @@ class SealedCat : SealedPet {
     val lives: Int = 9
 }
 
+interface SealedLivestock : SealedPet {
+    val weight: Int
+}
+
+@GraphQLType
+class SealedCow : SealedLivestock {
+    override val name: String = "Daisy"
+    override val weight: Int = 600
+}
+
 @Singleton
 @Requires(property = "tck.scenario", value = "sealed-types")
 class SealedTypesMappings : TckTypeMappings {
@@ -75,4 +85,6 @@ class SealedTypesQueries {
     fun sealedShapes(): List<SealedShape> = listOf(SealedCircle(), SealedSquare(), ThreeSidedShape())
 
     fun sealedPets(): List<SealedPet> = listOf(SealedDog(), SealedCat())
+
+    fun sealedLivestock(): List<SealedLivestock> = listOf(SealedCow())
 }

@@ -33,6 +33,8 @@ class ScalarsQuery {
 
     fun echoLocale(@GraphQLArgument("tag") tag: Locale): Locale = tag
 
+    fun echoLocales(@GraphQLArgument("tags") tags: List<Locale>): List<Locale> = tags
+
     fun echoLong(value: Long): Long = value
 
     fun echoBookFormat(input: BookFormatInput): BookFormat = BookFormat.valueOf(input.format)

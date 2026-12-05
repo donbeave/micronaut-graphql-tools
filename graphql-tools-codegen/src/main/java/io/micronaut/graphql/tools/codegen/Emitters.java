@@ -30,10 +30,14 @@ final class Emitters {
      * @return the emitter, or {@code null} when the language has none yet
      */
     static Emitter forLanguage(Language language) {
+        return forLanguage(language, null);
+    }
+
+    static Emitter forLanguage(Language language, JavaLangCollisions collisions) {
         return switch (language) {
-            case JAVA -> new JavaEmitter();
+            case JAVA -> new JavaEmitter(false, collisions);
             case KOTLIN -> new KotlinEmitter();
-            case GROOVY -> new JavaEmitter(true);
+            case GROOVY -> new JavaEmitter(true, collisions);
             default -> null;
         };
     }

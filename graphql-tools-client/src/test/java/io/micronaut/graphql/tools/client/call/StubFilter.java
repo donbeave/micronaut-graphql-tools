@@ -16,7 +16,6 @@
 package io.micronaut.graphql.tools.client.call;
 
 import io.micronaut.graphql.tools.client.GraphQLClientAttributes;
-import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MutableHttpRequest;
 import io.micronaut.http.annotation.RequestFilter;
 import io.micronaut.http.annotation.ClientFilter;

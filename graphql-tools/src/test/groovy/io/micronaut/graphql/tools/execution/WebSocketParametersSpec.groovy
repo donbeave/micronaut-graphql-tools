@@ -37,7 +37,7 @@ import java.security.Principal
 
 /**
  * What the request, response and principal parameters get on a WebSocket operation: the upgrade request of the connection
- * and its principal, no response (a plain response parameter fails with HTTP_RESPONSE_UNAVAILABLE, see ResolverParametersSpec).
+ * and its principal, with no response.
  */
 class WebSocketParametersSpec extends AbstractSpec {
 

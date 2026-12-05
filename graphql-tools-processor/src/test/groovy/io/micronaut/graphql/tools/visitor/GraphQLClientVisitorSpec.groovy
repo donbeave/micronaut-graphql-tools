@@ -167,6 +167,47 @@ public interface BookClient {
         message =~ /\n\s+fix: correct the document/
     }
 
+    def "the enum result diagnostic explains that a fallback depends on its deserializer"() {
+        when:
+        def result = new JavaParserCompilation()
+                .clientFile('books/schema.graphqls', 'type Query { genre: Genre }\nenum Genre { FICTION SCIENCE }\n')
+                .source('example.BookClient', HEADER + '''
+@GraphQLClient(schema = "books")
+public interface BookClient {
+    @GraphQLOperation("{ genre }")
+    Genre genre();
+}
+enum Genre { FICTION }
+''').compile()
+
+        then:
+        !result.success
+        result.findings == ['[client-result-shape] example.BookClient#genre()']
+        result.errors[0].contains('so the checker cannot confirm that responses containing one of those values can be read')
+        result.errors[0].contains('fix: add the missing constants or declare a String. With Micronaut Serialization, pair @JsonEnumDefaultValue with a deserializer')
+    }
+
+    def "a marked fallback constant covers result enum values absent from the client enum"() {
+        when:
+        def result = new JavaParserCompilation()
+                .clientFile('books/schema.graphqls', 'type Query { genre: Genre }\nenum Genre { FICTION SCIENCE }\n')
+                .source('example.BookClient', HEADER + '''
+@GraphQLClient(schema = "books")
+public interface BookClient {
+    @GraphQLOperation("{ genre }")
+    Genre genre();
+}
+enum Genre {
+    FICTION,
+    @com.fasterxml.jackson.annotation.JsonEnumDefaultValue UNKNOWN
+}
+''').compile()
+
+        then:
+        result.success
+        result.findings == []
+    }
+
     def "every operation of an interface is judged, and each failure is reported on its own method"() {
         when:
         def result = compilation('''

@@ -1,3 +1,6 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+
 plugins {
     id("io.micronaut.build.internal.graphql-tools-module")
 }
@@ -10,10 +13,13 @@ dependencies {
     compileOnly(mn.micronaut.core.processor)
     // the javac elements, for the one question that only they answer (JavacElements); loaded only under javac
     compileOnly(mn.micronaut.inject.java)
+    // source-level Kotlin result types, loaded only under KSP
     compileOnly(mn.micronaut.inject.kotlin)
     compileOnly("com.google.devtools.ksp:symbol-processing-api:${pluginPin("com.google.devtools.ksp")}")
 
     testImplementation(projects.micronautGraphqlTools)
+    // standard scalar mappings exercised by the binding corpus
+    testRuntimeOnly(projects.micronautGraphqlToolsScalars)
     // the annotations of the client that the client visitor reads by name, and the metadata annotation it writes
     testImplementation(projects.micronautGraphqlToolsClient)
     // the type-level retry annotation that the client visitor reads by name (client-retry-mutation)
@@ -27,6 +33,8 @@ dependencies {
     // the single-value return types of the binding corpus (#428)
     testImplementation(mnRxjava3.rxjava3)
     testImplementation(mnRxjava2.rxjava2)
+    // the runtime converter registrar used when the corpus executes RxJava 3 publishers
+    testRuntimeOnly(mnRxjava3.micronaut.rxjava3)
     // the corpus compiles Groovy cases in process, and Micronaut's AST transformation writes their bean definitions
     testImplementation(mn.micronaut.inject.groovy)
     // the Kotlin side of the corpus compiles its cases in a batched TestKit build
@@ -117,6 +125,7 @@ tasks.named<Test>("test") {
     exclude("**/KotlinCorpusSpec*")
     exclude("**/KotlinErrorReferenceSpec*")
     exclude("**/KotlinClientCorpusSpec*")
+    exclude("**/PostCompileCorpusSpec*")
     if (!corpusOnThisLeg && !project.hasProperty("client.corpus.update")) {
         // the positions of a syntax error come from the parser of graphql-java, which differs between releases
         exclude("**/ClientCorpusSpec*")
@@ -129,6 +138,23 @@ tasks.named<Test>("test") {
             logger.lifecycle("BindingCorpusSpec skipped: the binding corpus runs on the default graphql-java leg only (-PgraphqlJavaLeg=default).")
         }
     }
+}
+// The post-compile parity run recompiles every corpus unit (about 460 Java and Groovy units, a fresh compiler and class loader each, about
+// 2 s per unit), which is longer than the rest of `test` together. It is its own task, part of `check`, and runs in its own CI job on
+// JDK 21 only (the verdicts do not depend on the JDK or the graphql-java leg); the jobs that run `check` or `build` pass
+// `-x :micronaut-graphql-tools-processor:postCompileCorpusTest`.
+tasks.register<Test>("postCompileCorpusTest") {
+    description = "Recompiles every Java and Groovy corpus unit and compares the post-compile verification with the startup result."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    filter.includeTestsMatching("*PostCompileCorpusSpec")
+    if (!corpusOnThisLeg) {
+        enabled = false
+    }
+}
+tasks.named("check") {
+    dependsOn("postCompileCorpusTest")
 }
 // The Kotlin corpus (#143): one batched Gradle TestKit build with the production toolchain, run on the checked and the unchecked
 // variant of every case. Not part of `check` or `build`: it needs the network and builds real projects, so the CI job `build tools`
@@ -181,18 +207,26 @@ tasks.named<Test>("test") {
 
 // The processor runs inside a compiler and must never put the runtime on its path: the main classpaths hold no
 // `graphql-tools` project and no `micronaut-graphql-tools` artifact. The test classpath may, for the dual-binder corpus.
+// Read resolved components by their identifier: the core project's standardized path is `:micronaut-graphql-tools`, and its
+// published artifact is `io.micronaut.graphql.tools:micronaut-graphql-tools`.
 val checkNoRuntimeDependency by tasks.registering {
     description = "Fails when a main classpath of this module contains the graphql-tools runtime."
     group = "verification"
     val components = listOf("compileClasspath", "runtimeClasspath").map { name ->
         configurations.named(name).map { configuration ->
-            configuration.incoming.resolutionResult.allComponents.map { it.id.displayName }
+            configuration.incoming.resolutionResult.allComponents.map { component ->
+                when (val id = component.id) {
+                    is ProjectComponentIdentifier -> "project ${id.projectPath}"
+                    is ModuleComponentIdentifier -> "${id.group}:${id.module}"
+                    else -> id.displayName
+                }
+            }
         }
     }
     inputs.property("components", providers.provider { components.flatMap { it.get() } })
     doLast {
         val runtime = components.flatMap { it.get() }.filter {
-            it == "project :graphql-tools" || it.startsWith("io.micronaut.graphql.tools:micronaut-graphql-tools:")
+            it == "project :micronaut-graphql-tools" || it == "io.micronaut.graphql.tools:micronaut-graphql-tools"
         }
         check(runtime.isEmpty()) { "graphql-tools-processor must not depend on the runtime, found: $runtime" }
     }

@@ -1,0 +1,5 @@
+{
+  first: customizerFind(first: true) { __typename ... on First { name } }
+  second: customizerFind(first: false) { __typename ... on Second { name } }
+  dictionaryCustomizerOrder
+}

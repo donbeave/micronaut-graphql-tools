@@ -112,6 +112,11 @@ final class OptionsValidator {
             found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "scalarWireForms",
                     "The option scalarWireForms is the wire form of a client, so it needs mode CLIENT, not " + options.mode() + "."));
         }
+        if (options.mode() == Mode.CLIENT && !options.dataFetcherResultFields().isEmpty()) {
+            found.add(Diagnostic.optionError(Diagnostic.INVALID_OPTION_COMBINATION, "dataFetcherResultFields",
+                    "The option dataFetcherResultFields wraps the methods of resolver contracts and the properties of generated object types,"
+                    + " so it needs mode SERVER, not CLIENT: a client model never holds a DataFetcherResult."));
+        }
         for (Map.Entry<String, String> codec : options.scalarCodecs().entrySet()) {
             scalarCodec(codec.getKey(), codec.getValue());
         }

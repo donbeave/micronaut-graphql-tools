@@ -58,6 +58,15 @@ class ClientEmitterSpec extends Specification {
         new GoldenFiles().assertMatches('client-java', files)
     }
 
+    def "RESULT and DATA retain nullable list element annotations"() {
+        given:
+        def request = files.find { it.path() == 'com/example/model/NullableTitles.java' }.content()
+
+        expect:
+        request.contains('public static final Argument<List<@Nullable String>> RESULT = Argument.listOf(String.class);')
+        request.contains('public static final Argument<Map<String, List<@Nullable String>>> DATA = Argument.mapOf(Argument.STRING, RESULT);')
+    }
+
     def "the output is identical for every order of the files and has no timestamp or dated @Generated"() {
         given:
         def all = []
@@ -446,7 +455,10 @@ class ClientEmitterSpec extends Specification {
         expect:
         plain.any { it.path() == 'com/example/model/GetUserModel.java' }
         plain.any { it.path() == 'com/example/model/GetUserUserModel.java' }
-        plain.findAll { it.path().endsWith('.java') }.every { !it.content().contains('Nullable') && !it.content().contains('@Generated') }
+        plain.findAll { it.path().endsWith('.java') }.every {
+            !it.content().contains('@Nullable') && !it.content().contains('import org.jspecify.annotations.Nullable;')
+                    && !it.content().contains('@Generated')
+        }
         plain.find { it.path() == 'com/example/model/package-info.java' }.content() == 'package com.example.model;\n'
         ClientCompilation.plain(dir, plain).success
     }

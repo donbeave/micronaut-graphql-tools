@@ -1,0 +1,3 @@
+query ($profile: PresenceProfile) {
+  profile(profile: $profile)
+}

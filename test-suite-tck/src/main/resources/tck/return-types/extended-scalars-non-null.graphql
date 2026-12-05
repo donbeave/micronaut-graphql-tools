@@ -1,0 +1,8 @@
+{
+  testLong1NonNull
+  testLong2NonNull
+  testShort1NonNull
+  testShort2NonNull
+  testBigDecimalNonNull
+  testBigIntegerNonNull
+}

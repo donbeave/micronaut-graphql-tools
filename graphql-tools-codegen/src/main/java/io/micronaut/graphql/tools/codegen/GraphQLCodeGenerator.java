@@ -109,8 +109,9 @@ public final class GraphQLCodeGenerator {
     public GenerationResult generate() {
         IrResult result = toIr();
         List<GeneratedFile> files = new ArrayList<>();
+        JavaLangCollisions collisions = new JavaLangCollisions(result.ir(), options);
         if (!result.hasErrors()) {
-            Emitter emitter = Emitters.forLanguage(options.language());
+            Emitter emitter = Emitters.forLanguage(options.language(), collisions);
             if (emitter != null) {
                 List<GeneratedFile> generated = new ArrayList<>(emitter.emit(result.ir(), options));
                 if (options.generateBindingIndex()) {
@@ -126,7 +127,9 @@ public final class GraphQLCodeGenerator {
             }
             files.add(CodegenVersionFile.of());
         }
-        return new GenerationResult(files, result.diagnostics());
+        List<Diagnostic> diagnostics = new ArrayList<>(result.diagnostics());
+        diagnostics.addAll(collisions.diagnostics());
+        return new GenerationResult(files, diagnostics);
     }
 
     /**

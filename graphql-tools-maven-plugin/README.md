@@ -5,10 +5,34 @@ Gradle project `:micronaut-graphql-tools-maven-plugin`, folder `graphql-tools-ma
 
 ## Purpose
 
-The Maven plugin of the code generator: the goal `graphql-tools:generate` maps a `<configuration>` one to one onto the options of
-`graphql-tools-codegen`, writes the generated sources, and adds the source directory of the language to the project. The generator
-emits the enums, the object models as records, the unions and interfaces as sealed interfaces and the name constants of the Java language
-and no other source file yet, so the plugin writes what the generator returns and the build wiring is already final.
+The Maven plugin for GraphQL code generation and bound-schema export. The goal `graphql-tools:generate` maps a `<configuration>` one
+to one onto the options of `graphql-tools-codegen`, writes the generated sources, and adds the source directory of the language
+to the project. The `graphql-tools:export-schema` goal starts the application with its runtime class path after classes are compiled and writes the
+bound schema as SDL and introspection JSON.
+
+## Export the bound schema
+
+Add the goal to the plugin execution to run it during `process-classes`:
+
+```xml
+<plugin>
+  <groupId>io.micronaut.graphql.tools</groupId>
+  <artifactId>micronaut-graphql-tools-maven-plugin</artifactId>
+  <version>${micronaut.graphql.tools.version}</version>
+  <executions>
+    <execution>
+      <goals><goal>export-schema</goal></goals>
+    </execution>
+  </executions>
+</plugin>
+```
+
+The goal writes `target/graphql-schema/schema.graphqls` and `target/graphql-schema/introspection.json`. Configure
+`<outputDirectory>` inside the execution to change the output directory, or set
+`micronaut.graphql.tools.schema.export.output.directory`. Set
+`micronaut.graphql.tools.schema.export.skip=true` to skip the export. By default, the goal uses the active Maven JDK toolchain,
+then falls back to the JVM running Maven. Set `micronaut.graphql.tools.schema.export.java.executable` to select a Java
+executable when a compiler-local toolchain chooses a different JDK.
 
 ## Responsibility
 
@@ -22,15 +46,20 @@ and no other source file yet, so the plugin writes what the generator returns an
 - The generated files are written under `<outputDirectory>/<language>` (`java`, `kotlin` or `groovy`) and that directory is added
   with `project.addCompileSourceRoot`. The Kotlin compiler plugin lists the directory in `sourceDirs`, and GMavenPlus lists it in
   `sources` (the guide shows both).
-- Type mappings of dependencies: `@Mojo(requiresDependencyResolution = COMPILE)` and the same value in the hand-written `plugin.xml`
-  (`PluginDescriptorSpec` compares them). The goal gives the generator `project.getCompileClasspathElements()` without
-  `project.getBuild().getOutputDirectory()` (the classes of the project itself, which may hold a mappings file of an earlier build
-  and would map the module's own types to external classes), so a type that a dependency maps needs no `typeMappings` entry. With
-  `typeMappingsFromDependencies` off the generator reads none of them. The mappings file of the module is written to
-  `<outputDirectory>/resources` (a file of the manifest), together with the version stamp `META-INF/micronaut-graphql-tools/codegen.properties`; `publishTypeMappings` controls both files and the directory is added with `project.addResource` when enabled. Server mode with `generateBindingIndex` also writes its expected candidate manifest there under
+- Type mappings of dependencies: `MavenDependencies` resolves compile-scope artifacts and uses the generated resource root registered
+  by a producer in the same Maven reactor while that root has a mapping file. Maven only exposes an uncompiled reactor module's artifact
+  after it reaches `compile`, while this goal runs at `generate-sources`; the registered root makes generated mappings available before
+  then. Run `mvn clean` after removing a mapping because Maven's resources goal can leave a stale copy in `target/classes`. With
+  `typeMappingsFromDependencies` off the generator reads none of
+  them. The mappings file of the module is written to
+  `<outputDirectory>/resources` (a file of the manifest), together with the version stamp `META-INF/micronaut-graphql-tools/codegen.properties` and that directory is added with `project.addResource`. Server mode with `generateBindingIndex` also writes its expected candidate manifest there under
   `META-INF/micronaut-graphql-tools/binding-index/<resolver-package path>/binding-index.expected`, where `/` replaces `.` in the effective resolver package. The manifest remains publishable when `publishTypeMappings` is false, using a resource include for only that file pattern.
 - The fingerprint of a run also holds the path of each dependency on the class path and the bytes of its mappings file (none when the
   option is off), so a dependency whose mappings change regenerates and one whose other content changes does not.
+- `ExportSchemaMojo`: `@Mojo(name = "export-schema", defaultPhase = PROCESS_CLASSES, requiresDependencyResolution = RUNTIME)`. It starts a
+  separate JVM with the project's runtime class path so Micronaut discovers the same compiled beans and runtime dependencies as the
+  application, then writes both schema documents. `skip`, `outputDirectory` and `javaExecutable` are its parameters. The executable
+  override takes precedence over the active Maven JDK toolchain, which takes precedence over the JVM running Maven.
 - Client mode: the goal gives the generator the operation directories by label (`withOperationDirectories`; the label is the path of the
   directory relative to the project, so the diagnostic of two operations of one name shows `src/main/graphql/Books.graphql` and
   `../shared-operations/Books.graphql`), and the fingerprint also holds the path and content of each selected document. Two executions
@@ -53,16 +82,16 @@ Each package has a `package-info.java`. See the [API map](../CONTRIBUTING.md#api
 
 | Package | Audience | Holds |
 | --- | --- | --- |
-| `io.micronaut.graphql.tools.maven` | Public API | `GenerateMojo`; the other types are package-private |
+| `io.micronaut.graphql.tools.maven` | Public API | `GenerateMojo`, `ExportSchemaMojo`; the other types are package-private |
 
 ## Who uses it
 
-A Maven build that generates sources from a schema. The plugin is a build tool: an application does not depend on it.
+A Maven build that generates sources from a schema or exports its bound runtime schema. The plugin is a build tool: an application does not depend on it.
 
 ## Public and internal
 
-- `GenerateMojo` is the only public type; its parameters are the configuration of the plugin, and `api/micronaut-graphql-tools-maven-plugin.api`
-  is the reviewed snapshot (`apiCheck`).
+- `GenerateMojo` and `ExportSchemaMojo` are the public goal types; their parameters are the configuration of the plugin, and
+  `api/micronaut-graphql-tools-maven-plugin.api` is the reviewed snapshot (`apiCheck`).
 - The Maven API (`maven-plugin-api`, `maven-core`, the annotations) is compile-only: the running Maven provides it, so the published
   POM names only `graphql-tools-codegen`. The plugin is compiled against Maven 3.9.11 and runs on Maven 3.9 and later.
 
@@ -78,14 +107,14 @@ Run from the repository root:
 
 ```
 ./gradlew :micronaut-graphql-tools-maven-plugin:check
-./gradlew :test-suite-build:buildToolsTest --tests '*MavenPluginSampleTest' --tests '*MavenPluginClientSampleTest'
+./gradlew :test-suite-build:buildToolsTest --tests '*MavenPluginSampleTest' --tests '*MavenPluginClientSampleTest' --tests '*MavenSchemaExportSampleTest' --tests '*MavenReactorMappingsSampleTest'
 ```
 
 The first command compiles with `--release 17`, so it also runs on JDK 17. `GenerateMojoSpec` binds a pom `<configuration>` to the mojo
 with the Maven plugin testing harness (so it reads the hand-written `plugin.xml`) and asserts the options, the defaults and the source
-root of each language; `IncrementalRunSpec` and `GeneratedSourcesSpec` cover the skip, the regeneration and the
+root of each language; `ExportSchemaMojoSpec` checks skip behavior, toolchain selection, failure cleanup and descriptor metadata; the schema export sample checks default output binding; `IncrementalRunSpec` and `GeneratedSourcesSpec` cover the skip, the regeneration and the
 deletion of a stale file, and `SchemaFileSelectorSpec` of the code generator covers the file selection; `PluginDescriptorSpec` is the parity of the descriptor. `GenerateMojoSpec` also covers the dependency mappings (a jar of the compile class path, the option off, the project's own classes left out) and the
-resource root. The second command needs `mvn` and the network: it
+resource root, and `MavenReactorMappingsSampleTest` uses a multi-module Maven build to verify reactor mappings at `generate-sources`, hand-authored mappings, compilation and mapping removal after `clean`. The second command needs `mvn` and the network: it
 builds the samples `maven-plugin-java`, `maven-plugin-kotlin` and `maven-plugin-groovy` of `test-suite-build` with the published plugin;
 the Java sample compiles the enum, the records, the sealed interfaces and the name constants that the goal generated from a small schema of two files
 (`JavaMavenPluginSampleTest` asserts the generated sources and classes, and that a type that leaves the schema leaves no stale record); the Kotlin sample does the same with the data classes

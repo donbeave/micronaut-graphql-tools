@@ -22,6 +22,9 @@ public record RepeatedOwners(
 ) {
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Owner(
             String __typename,
             String name
@@ -30,6 +33,9 @@ public record RepeatedOwners(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Item(
             String __typename,
             @Nullable Owner1 owner,
@@ -39,6 +45,9 @@ public record RepeatedOwners(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Owner1(
             String __typename,
             String name
@@ -47,6 +56,9 @@ public record RepeatedOwners(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Tag(
             String __typename,
             String label,
@@ -56,6 +68,9 @@ public record RepeatedOwners(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Owner2(
             String __typename,
             String name
@@ -64,6 +79,9 @@ public record RepeatedOwners(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Node(
             String __typename,
             @Nullable Owner3 owner
@@ -72,6 +90,9 @@ public record RepeatedOwners(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Owner3(
             String __typename,
             String name
@@ -80,6 +101,9 @@ public record RepeatedOwners(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Lead(
             String __typename,
             String name

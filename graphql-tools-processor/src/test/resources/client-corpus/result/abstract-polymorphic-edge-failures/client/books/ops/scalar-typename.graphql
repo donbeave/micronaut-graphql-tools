@@ -1,0 +1,5 @@
+query ScalarTypename {
+  search {
+    __typename
+  }
+}

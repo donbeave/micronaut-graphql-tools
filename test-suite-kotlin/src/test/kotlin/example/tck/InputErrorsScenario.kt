@@ -87,6 +87,8 @@ class InputErrorsQueries {
 
     fun ticketNonNull(id: UUID): String = id.toString()
 
+    fun tickets(ids: List<UUID>): String = ids.toString()
+
     fun blob(data: Map<String, Any>): String = data.toString()
 
     fun basket(basket: Basket): String = basket.lines[0].ticket.toString()

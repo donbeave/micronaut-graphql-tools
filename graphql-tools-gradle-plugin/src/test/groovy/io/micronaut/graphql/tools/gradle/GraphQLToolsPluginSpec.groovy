@@ -19,6 +19,9 @@ import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.gradle.options.Language
 import io.micronaut.graphql.tools.gradle.options.Mode
 import org.gradle.api.plugins.JavaPluginExtension
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+import org.gradle.jvm.toolchain.JvmImplementation
+import org.gradle.jvm.toolchain.JvmVendorSpec
 import org.gradle.testfixtures.ProjectBuilder
 import spock.lang.Specification
 
@@ -50,6 +53,51 @@ class GraphQLToolsPluginSpec extends Specification {
         project.configurations.graphqlToolsCodegenClasspath.extendsFrom == [project.configurations.graphqlToolsCodegen] as Set
     }
 
+    def "post-compile verification uses the main runtime classpath and follows classes"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.pluginManager.apply('io.micronaut.graphql.tools')
+
+        expect:
+        project.tasks.findByName('verifyGraphQL') == null
+
+        when:
+        project.pluginManager.apply('java')
+        def java = project.extensions.getByType(JavaPluginExtension)
+        int javaVersion = Runtime.version().feature()
+        java.toolchain.languageVersion.set(JavaLanguageVersion.of(javaVersion))
+
+        then:
+        def task = project.tasks.getByName('verifyGraphQL') as VerifyGraphQLTask
+        task.group == 'verification'
+        task.dependsOn.contains('classes')
+        task.javaLanguageVersion.present
+        task.runtimeClasspath.files == java.sourceSets.main.runtimeClasspath.files
+        task.javaLanguageVersion.get() == javaVersion
+        task.manifestFile.get().asFile == project.layout.buildDirectory.file('reports/graphql-tools/binding.manifest').get().asFile
+    }
+
+    def "post-compile verification observes toolchain constraints configured after the plugin"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.pluginManager.apply('io.micronaut.graphql.tools')
+        project.pluginManager.apply('java')
+        def java = project.extensions.getByType(JavaPluginExtension)
+        def task = project.tasks.getByName('verifyGraphQL') as VerifyGraphQLTask
+        int javaVersion = Runtime.version().feature()
+        JvmVendorSpec vendor = JvmVendorSpec.matching('unavailable-late-toolchain-vendor')
+        java.toolchain.languageVersion.set(JavaLanguageVersion.of(javaVersion))
+        java.toolchain.vendor.set(vendor)
+        java.toolchain.implementation.set(JvmImplementation.J9)
+        java.toolchain.nativeImageCapable.set(false)
+
+        expect:
+        task.javaLanguageVersion.get() == javaVersion
+        task.javaVendor.get() == vendor
+        task.javaImplementationJ9.get()
+        !task.javaNativeImageCapable.get()
+    }
+
     def "codegen configures the main spec and a name creates another spec with its own task"() {
         given:
         def project = ProjectBuilder.builder().build()
@@ -77,6 +125,7 @@ class GraphQLToolsPluginSpec extends Specification {
 
         expect:
         extension.codegenSpecs.isEmpty()
+        project.tasks.findByName('mergeGraphQLResources') == null
         project.tasks.findByName('generateGraphQL') == null
         project.configurations.implementation.dependencies.isEmpty()
 
@@ -86,6 +135,7 @@ class GraphQLToolsPluginSpec extends Specification {
         then:
         extension.codegenSpecs.names == ['main'] as SortedSet
         project.tasks.findByName('generateGraphQL') instanceof GenerateGraphQLTask
+        project.tasks.findByName('mergeGraphQLResources') != null
     }
 
     def "the language is Java, also when the Groovy plugin is applied"() {
@@ -153,7 +203,7 @@ class GraphQLToolsPluginSpec extends Specification {
                 [operations, project.file('../shared-operations')] as Set
     }
 
-    def "a disabled spec adds no source directory, no resource and no dependency, and skips its task"() {
+    def "a disabled spec adds no source directory or dependency and skips its task"() {
         given:
         def project = ProjectBuilder.builder().build()
         project.pluginManager.apply('java')
@@ -169,13 +219,13 @@ class GraphQLToolsPluginSpec extends Specification {
         then:
         !java.java.srcDirs.contains(project.file('build/generated/sources/graphqlTools/main'))
         java.java.srcDirs.contains(project.file('build/generated/sources/graphqlTools/client'))
-        !java.resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/main'))
+        java.resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools-module'))
         project.configurations.implementation.dependencies*.name == ['micronaut-graphql-tools-client']
         !project.tasks.getByName('generateGraphQL').onlyIf.isSatisfiedBy(project.tasks.getByName('generateGraphQL'))
         project.tasks.getByName('generateClientGraphQL').onlyIf.isSatisfiedBy(project.tasks.getByName('generateClientGraphQL'))
     }
 
-    def "two enabled specs that publish the type mappings fail with their names, and publishTypeMappings off resolves it"() {
+    def "enabled specs contribute to one merged resource root, with publishTypeMappings selecting each spec"() {
         given:
         def project = ProjectBuilder.builder().build()
         project.pluginManager.apply('java')
@@ -184,23 +234,26 @@ class GraphQLToolsPluginSpec extends Specification {
         extension.codegen { it.packageName.set('example') }
         extension.codegen('second') { it.packageName.set('example.second') }
         def resources = project.extensions.getByType(JavaPluginExtension).sourceSets.getByName('main').resources
+        project.evaluate()
 
         when:
         resources.srcDirs
 
         then:
-        def e = thrown(Exception)
-        messagesOf(e).any { it.contains("[second] and 'main' all publish a type mappings file") || it.contains("[main] and 'second' all publish") }
+        resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools-module'))
+        !resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/main'))
+        !resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/second'))
+        project.tasks.getByName('mergeGraphQLResources').specs.get().values()*.publishes*.get() == [true, true]
 
         when:
         extension.codegen('second') { it.publishTypeMappings.set(false) }
 
         then:
-        resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/main'))
-        !resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/second'))
+        resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools-module'))
+        project.tasks.getByName('mergeGraphQLResources').specs.get().values()*.publishes*.get() == [true, false]
     }
 
-    def "index-only resources from multiple specs are namespaced and do not filter project resources"() {
+    def "binding index resources are merged for specs that do not publish type mappings"() {
         given:
         def project = ProjectBuilder.builder().build()
         project.pluginManager.apply('java')
@@ -214,49 +267,19 @@ class GraphQLToolsPluginSpec extends Specification {
         extension.codegen('second') {
             it.packageName.set('example.second')
             it.publishTypeMappings.set(false)
-            it.generateBindingIndex.set(true)
         }
-        def ordinary = project.file('src/main/resources/ordinary.txt')
-        ordinary.parentFile.mkdirs()
-        ordinary.text = 'ordinary project resource'
-        def firstResources = project.file('build/generated/resources/graphqlTools/first')
-        def secondResources = project.file('build/generated/resources/graphqlTools/second')
-        def firstManifest = new File(firstResources,
-                'META-INF/micronaut-graphql-tools/binding-index/example/first/resolver/binding-index.expected')
-        def secondManifest = new File(secondResources,
-                'META-INF/micronaut-graphql-tools/binding-index/example/second/resolver/binding-index.expected')
-        [firstManifest, secondManifest].each { file ->
-            file.parentFile.mkdirs()
-            file.text = '# graphql-binding-index-candidates 1\n'
-        }
-        [firstResources, secondResources].each { resources ->
-            def mappings = new File(resources, 'META-INF/micronaut-graphql-tools/type-mappings.properties')
-            mappings.parentFile.mkdirs()
-            mappings.text = 'type=example.Type\n'
-        }
-        def resources = project.extensions.getByType(JavaPluginExtension).sourceSets.getByName('main').resources
+        project.evaluate()
 
         when:
-        project.evaluate()
-        def published = resources.files
-        def processResources = project.tasks.getByName('processResources')
-        def generated = processResources.taskDependencies.getDependencies(processResources)
+        def merge = project.tasks.getByName('mergeGraphQLResources')
+        def specs = merge.specs.get()
 
         then:
-        published.contains(ordinary)
-        published.contains(firstManifest)
-        published.contains(secondManifest)
-        !published.any { it.name == 'type-mappings.properties' }
-        generated.contains(project.tasks.getByName('generateFirstGraphQL'))
-        generated.contains(project.tasks.getByName('generateSecondGraphQL'))
-    }
-
-    private static List<String> messagesOf(Throwable throwable) {
-        def messages = []
-        for (Throwable t = throwable; t != null; t = t.cause) {
-            messages << String.valueOf(t.message)
-        }
-        messages
+        specs.first.publishes.get() == false
+        specs.first.generatesBindingIndex.get()
+        !specs.second.generatesBindingIndex.get()
+        merge.taskDependencies.getDependencies(merge).contains(project.tasks.getByName('generateFirstGraphQL'))
+        !merge.taskDependencies.getDependencies(merge).contains(project.tasks.getByName('generateSecondGraphQL'))
     }
 
     def "the Java source set has the output directory, and the compile and sources tasks depend on the generation without mustRunAfter"() {

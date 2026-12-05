@@ -50,7 +50,7 @@ import java.util.stream.Collectors;
 
 /**
  * The work that {@link GenerateGraphQLTask} submits. It runs in a class loader that holds the generator, reads the options from
- * their string form, runs the generator and writes each generated file whose content differs from what the file holds: the type mappings file into the resources directory, every other file into the sources directory.
+ * their string form, runs the generator and writes each generated file whose content differs from what the file holds: the type mappings and codegen version files into the resources directory, every other file into the sources directory.
  * An error diagnostic fails the build with every message.
  */
 public abstract class GenerateAction implements WorkAction<GenerateParameters> {

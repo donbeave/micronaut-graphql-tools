@@ -1,0 +1,9 @@
+{
+  "data": { "stockEmptyPath": null },
+  "errors": [{
+    "message": "Empty",
+    "locations": [{ "line": 2, "column": 3 }],
+    "path": ["stockEmptyPath"],
+    "extensions": { "service": "catalog", "classification": "DataFetchingException" }
+  }]
+}

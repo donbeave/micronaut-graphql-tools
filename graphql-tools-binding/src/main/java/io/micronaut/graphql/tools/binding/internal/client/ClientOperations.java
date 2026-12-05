@@ -119,22 +119,33 @@ public final class ClientOperations {
     private ClientOutcome resolve(ClientRequest request, String[] selectedType) {
         List<Finding> findings = new ArrayList<>();
         boolean inline = !request.value().isEmpty() && !NAME.matcher(request.value()).matches();
+        Selected selected = inline ? selectInline(request) : null;
+        if (selected != null && selected.operation != null) {
+            selectedType[0] = operationType(selected.operation);
+        }
         SchemaState state = null;
         // the schema validates and its directory holds the named documents; an inline document with checks off needs neither
         if (checks || !inline) {
             state = state(request, findings);
             if (state == null) {
+                if (selected != null && selected.operation != null) {
+                    addGetFinding(request, selected.operation, findings);
+                }
                 return ClientOutcome.failed(findings);
             }
         }
-        Selected selected = inline ? selectInline(request) : selectNamed(request, state, findings);
+        if (selected == null) {
+            selected = selectNamed(request, state, findings);
+        }
         if (selected.operation == null) {
             findings.addAll(selected.findings);
             return ClientOutcome.failed(findings);
         }
-        selectedType[0] = selected.operation.getOperation().name().toLowerCase(Locale.ROOT);
-        if (request.get() && selected.operation.getOperation() != OperationDefinition.Operation.QUERY) {
-            findings.add(ClientRules.getOnNonQuery(request.member(), selected.operation.getOperation().name().toLowerCase(Locale.ROOT)));
+        selectedType[0] = operationType(selected.operation);
+        findings.addAll(selected.findings);
+        addGetFinding(request, selected.operation, findings);
+        if (!selected.findings.isEmpty()) {
+            return ClientOutcome.failed(findings);
         }
         Map<String, FragmentDefinition> fragments = new TreeMap<>();
         if (!collectFragments(request, selected, fragments, state, findings)) {
@@ -151,11 +162,11 @@ public final class ClientOperations {
             for (ValidationError error : validator.validateDocument(schema, assembled, Locale.ENGLISH)) {
                 findings.add(ClientDocuments.invalid(request.member(), error.getMessage(), location(error)));
             }
+            ClientTypenames.Injected injected = ClientTypenames.inject(schema, operation, fragments);
+            injected.reserved().forEach(field -> findings.add(ClientDocuments.invalid(request.member(), "the alias " + ClientTypenames.TYPENAME
+                    + " is reserved: the selection of an interface or union gets the field " + ClientTypenames.TYPENAME + " for the type "
+                    + "name of its value, and this field has the same response key as the fields of such a selection", ClientDocuments.location(field.getSourceLocation()))));
             if (findings.isEmpty()) {
-                ClientTypenames.Injected injected = ClientTypenames.inject(schema, operation, fragments);
-                injected.reserved().forEach(field -> findings.add(ClientDocuments.invalid(request.member(), "the alias " + ClientTypenames.TYPENAME
-                        + " is reserved: the selection of an interface or union gets the field " + ClientTypenames.TYPENAME + " for the type "
-                        + "name of its value, and this field has the same response key as the fields of such a selection", ClientDocuments.location(field.getSourceLocation()))));
                 operation = injected.operation();
                 fragments = injected.fragments();
             }
@@ -177,6 +188,16 @@ public final class ClientOperations {
                 operation, fragments, schema));
     }
 
+    private static String operationType(OperationDefinition operation) {
+        return operation.getOperation().name().toLowerCase(Locale.ROOT);
+    }
+
+    private static void addGetFinding(ClientRequest request, OperationDefinition operation, List<Finding> findings) {
+        if (request.get() && operation.getOperation() != OperationDefinition.Operation.QUERY) {
+            findings.add(ClientRules.getOnNonQuery(request.member(), operationType(operation)));
+        }
+    }
+
     private Selected selectInline(ClientRequest request) {
         ClientDocuments.Parsed parsed = ClientDocuments.parse(request.value(), null);
         if (parsed.document() == null) {
@@ -185,15 +206,20 @@ public final class ClientOperations {
         List<OperationDefinition> defined = parsed.document().getDefinitionsOfType(OperationDefinition.class);
         List<OperationDefinition> candidates = request.name().isEmpty() ? defined
                 : defined.stream().filter(it -> request.name().equals(it.getName())).toList();
+        OperationDefinition candidate = candidates.size() == 1 ? candidates.get(0) : null;
         Map<String, FragmentDefinition> own = new HashMap<>();
+        Finding duplicate = null;
         for (FragmentDefinition fragment : parsed.document().getDefinitionsOfType(FragmentDefinition.class)) {
-            if (own.putIfAbsent(fragment.getName(), fragment) != null) {
-                return Selected.failed(ClientDocuments.invalid(request.member(), "the document defines the fragment "
-                        + fragment.getName() + " twice", ClientDocuments.location(fragment.getSourceLocation())));
+            if (own.putIfAbsent(fragment.getName(), fragment) != null && duplicate == null) {
+                duplicate = ClientDocuments.invalid(request.member(), "the document defines the fragment "
+                        + fragment.getName() + " twice", ClientDocuments.location(fragment.getSourceLocation()));
             }
         }
-        if (candidates.size() == 1) {
-            return Selected.of(candidates.get(0), own);
+        if (duplicate != null) {
+            return candidate == null ? Selected.failed(duplicate) : new Selected(candidate, own, List.of(duplicate));
+        }
+        if (candidate != null) {
+            return Selected.of(candidate, own);
         }
         List<String> names = defined.stream().map(it -> it.getName() == null ? "(anonymous)" : it.getName()).toList();
         if (candidates.isEmpty()) {

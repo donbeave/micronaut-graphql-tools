@@ -1,0 +1,1 @@
+incorrect-class-mapping Query.echo(value:) schema.graphqls:4:8

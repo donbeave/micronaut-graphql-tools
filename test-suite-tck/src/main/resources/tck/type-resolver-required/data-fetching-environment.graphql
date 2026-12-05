@@ -1,0 +1,8 @@
+{
+  resolverRequiredEnvironmentSubject {
+    username
+    paymentMethodList {
+      number
+    }
+  }
+}

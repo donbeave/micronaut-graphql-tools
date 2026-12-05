@@ -38,11 +38,13 @@ import io.micronaut.inject.ast.ParameterElement;
 import io.micronaut.inject.ast.PropertyElement;
 import io.micronaut.inject.ast.PropertyElementQuery;
 import io.micronaut.inject.ast.WildcardElement;
+import io.micronaut.inject.visitor.VisitorContext;
 
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -89,7 +91,12 @@ final class ElementTypeModel implements TypeModel {
     private final ModelCoverage coverage;
     private final Map<String, ClassElement> reachable = new HashMap<>();
     private final Map<String, ElementClass> classes = new HashMap<>();
+    private final Map<TypeRef, ElementClass> parameterized = new HashMap<>();
+    private final Map<TypeRef, ResultTypeCursor> resultCursors = new IdentityHashMap<>();
+    private final Map<TypeRef, ElementClass> resultClasses = new IdentityHashMap<>();
     private final Map<String, MethodElement> methods = new HashMap<>();
+    @Nullable
+    private ResultTypeCursor activeResultCursor;
 
     // looks a class up by name, for a class that an annotation names and no type of the visited class reaches (a subtype in
     // @JsonSubTypes); null for the resolver visitor, which never does
@@ -113,13 +120,30 @@ final class ElementTypeModel implements TypeModel {
         return new ElementMethod(method);
     }
 
+    // the client return type keeps its KSP use-site cursor only until this operation's result rules finish
+    TypeRef clientResultReturnType(VisitorContext context, ClassElement client, MethodElement method) {
+        clearClientResultTypes();
+        TypeRef declared = ref(method.getGenericReturnType(), method.getMethodAnnotationMetadata(),
+                !method.isSuspend() && kotlinStub(method.getDeclaringType()));
+        ResultTypeCursor cursor = isKsp(client) ? KspResultTypes.methodReturnType(context, client, method) : null;
+        activeResultCursor = cursor;
+        return resultType(declared, cursor);
+    }
+
+    // do not retain KSType instances after this operation
+    void clearClientResultTypes() {
+        resultCursors.clear();
+        resultClasses.clear();
+        activeResultCursor = null;
+    }
+
     /**
      * @param element a class element that the visitor was given
      * @return the class as the rules see it
      */
     ElementClass of(ClassElement element) {
         reachable.put(element.getName(), element);
-        return classes.computeIfAbsent(element.getName(), it -> new ElementClass(element));
+        return classes.computeIfAbsent(element.getName(), it -> new ElementClass(element, element));
     }
 
     /**
@@ -152,6 +176,49 @@ final class ElementTypeModel implements TypeModel {
             throw new IllegalArgumentException(ref.rawName() + " is not reachable from a class that was resolved here.");
         }
         return of(element);
+    }
+
+    @Override
+    public JClass resolveParameterized(TypeRef ref) {
+        ElementClass specialized = parameterized.get(ref);
+        return specialized == null ? resolve(ref) : specialized;
+    }
+
+    @Override
+    public JClass resolveClientResult(TypeRef ref) {
+        ElementClass resolved = resultClasses.get(ref);
+        if (resolved == null) {
+            resolved = (ElementClass) resolveParameterized(ref);
+        }
+        ResultTypeCursor cursor = resultCursors.get(ref);
+        if (cursor == null && activeResultCursor != null) {
+            cursor = KspResultTypes.classType(resolved.element, activeResultCursor);
+        }
+        return cursor == null ? resolved : new ElementClass(resolved.element, resolved.erasure, cursor);
+    }
+
+    private TypeRef resultType(TypeRef declared, @Nullable ResultTypeCursor cursor) {
+        if (cursor == null) {
+            return declared;
+        }
+        TypeRef component = declared.componentType() == null ? null : resultType(declared.componentType(), cursor.component());
+        List<TypeRef> arguments = new ArrayList<>();
+        if (component != null) {
+            arguments.addAll(component.typeArguments());
+        } else {
+            for (int i = 0; i < declared.typeArguments().size(); i++) {
+                arguments.add(resultType(declared.typeArguments().get(i), cursor.argument(i)));
+            }
+        }
+        Nullability nullability = cursor.nullability() == Nullability.UNKNOWN ? declared.nullability() : cursor.nullability();
+        boolean kotlin = declared.kotlin() || cursor.nullability() != Nullability.UNKNOWN;
+        TypeRef resolved = new TypeRef(declared.rawName(), arguments, nullability, declared.primitive(), kotlin, component);
+        resultCursors.put(resolved, cursor);
+        ElementClass specialized = parameterized.get(declared);
+        if (specialized != null) {
+            resultClasses.put(resolved, specialized);
+        }
+        return resolved;
     }
 
     /**
@@ -200,9 +267,20 @@ final class ElementTypeModel implements TypeModel {
     }
 
     private TypeRef ref(ClassElement type, AnnotationMetadata declaration, boolean stub, Set<String> variables) {
-        boolean array = type.isArray();
-        ClassElement raw = resolved(array ? type.fromArray() : type);
-        reachable.put(raw.getName(), erased(raw));
+        if (type.isArray()) {
+            TypeRef component = argument(type.fromArray(), variables);
+            String name = component.array() ? arrayName(component.rawName(), component.primitive()) : component.rawName();
+            boolean kotlin = isKsp(type);
+            // KSP exposes component nullability through ClassElement.fromArray(), so the array container stays unknown.
+            Nullability nullability = kotlin ? Nullability.UNKNOWN : declared(declaration);
+            return new TypeRef(name, component.typeArguments(), nullability, component.primitive() && !component.array(), kotlin, component);
+        }
+        ClassElement raw = resolved(type);
+        if (raw.isArray()) {
+            return ref(raw, declaration, stub, variables);
+        }
+        ClassElement erasure = erased(raw);
+        reachable.put(raw.getName(), erasure);
         Set<String> open = raw instanceof GenericPlaceholderElement placeholder
                 ? with(variables, placeholder.getVariableName()) : variables;
         List<TypeRef> arguments = new ArrayList<>();
@@ -214,8 +292,12 @@ final class ElementTypeModel implements TypeModel {
         // type argument, a type variable or an array, and a primitive is never compared, as under KSP
         boolean stubbed = stub && !kotlin && usable(type) && !type.isPrimitive();
         Nullability nullability = kotlin ? type.isNullable() ? Nullability.NULLABLE : Nullability.NON_NULL : declared(declaration);
-        return new TypeRef(raw.getName(), arguments, nullability, raw.isPrimitive(), array,
+        TypeRef ref = new TypeRef(raw.getName(), arguments, nullability, raw.isPrimitive(), false,
                 kotlin || stubbed && nullability != Nullability.UNKNOWN);
+        if (lookup != null && !arguments.isEmpty() && !(raw instanceof GenericPlaceholderElement || raw instanceof WildcardElement)) {
+            parameterized.computeIfAbsent(ref, ignored -> new ElementClass(raw, erasure));
+        }
+        return ref;
     }
 
     // only the KSP elements carry the nullability of a Kotlin type; under kapt a Kotlin class is read as Java stubs
@@ -250,6 +332,9 @@ final class ElementTypeModel implements TypeModel {
     // a wildcard or a type variable is read as its first bound, as the runtime reads the type argument; a variable that is
     // bound by itself (T extends Comparable<T>) is followed once and read as its bound without arguments the second time
     private TypeRef argument(ClassElement argument, Set<String> variables) {
+        if (argument.isArray()) {
+            return ref(argument, AnnotationMetadata.EMPTY_METADATA, false, variables);
+        }
         if (argument instanceof WildcardElement wildcard) {
             List<? extends ClassElement> bounds = wildcard.getUpperBounds();
             return bounds.isEmpty() ? ref(argument, AnnotationMetadata.EMPTY_METADATA, false, variables)
@@ -257,7 +342,11 @@ final class ElementTypeModel implements TypeModel {
         }
         if (argument instanceof GenericPlaceholderElement placeholder) {
             if (placeholder.getResolved().isPresent()) {
-                return argument(placeholder.getResolved().get(), variables);
+                ClassElement resolved = placeholder.getResolved().get();
+                while (resolved.isArray()) {
+                    resolved = resolved.fromArray();
+                }
+                return argument(resolved, variables);
             }
             List<? extends ClassElement> bounds = placeholder.getBounds();
             if (bounds.isEmpty()) {
@@ -302,8 +391,12 @@ final class ElementTypeModel implements TypeModel {
     }
 
     private static AnnotationView view(@Nullable AnnotationMetadata metadata) {
+        return view(metadata, false);
+    }
+
+    private static AnnotationView view(@Nullable AnnotationMetadata metadata, boolean declared) {
         return metadata == null || metadata == AnnotationMetadata.EMPTY_METADATA
-                ? AnnotationView.none() : new MetadataView(metadata);
+                ? AnnotationView.none() : new MetadataView(metadata, declared);
     }
 
     // the name that Class#getName gives, which the startup prints in a method signature
@@ -312,11 +405,14 @@ final class ElementTypeModel implements TypeModel {
             return type.getName();
         }
         ClassElement component = type.fromArray();
-        String name = typeName(component);
-        if (component.isArray()) {
+        return arrayName(typeName(component), component.isPrimitive());
+    }
+
+    private static String arrayName(String name, boolean primitive) {
+        if (name.startsWith("[")) {
             return "[" + name;
         }
-        if (component.isPrimitive()) {
+        if (primitive) {
             return "[" + switch (name) {
                 case "boolean" -> "Z";
                 case "byte" -> "B";
@@ -331,22 +427,26 @@ final class ElementTypeModel implements TypeModel {
         return "[L" + name + ";";
     }
 
-    private record MetadataView(AnnotationMetadata metadata) implements AnnotationView {
+    private record MetadataView(AnnotationMetadata metadata, boolean declared) implements AnnotationView {
+
+        private Optional<? extends AnnotationValue<?>> annotation(String name) {
+            return declared ? metadata.findDeclaredAnnotation(name) : metadata.findAnnotation(name);
+        }
 
         @Override
         public boolean has(String annotation) {
-            return metadata.hasStereotype(annotation);
+            return declared ? annotation(annotation).isPresent() : metadata.hasStereotype(annotation);
         }
 
         @Override
         public Optional<String> stringValue(String annotation, String member) {
-            return metadata.stringValue(annotation, member);
+            return declared ? annotation(annotation).flatMap(value -> value.stringValue(member)) : metadata.stringValue(annotation, member);
         }
 
         @Override
         public List<String> classValues(String annotation, String member) {
             List<String> names = new ArrayList<>();
-            metadata.findAnnotation(annotation).ifPresent(value -> {
+            annotation(annotation).ifPresent(value -> {
                 for (AnnotationClassValue<?> classValue : value.annotationClassValues(member)) {
                     names.add(classValue.getName());
                 }
@@ -357,10 +457,22 @@ final class ElementTypeModel implements TypeModel {
         @Override
         public List<NamedClass> namedClasses(String annotation, String member, String classMember, String nameMember) {
             List<NamedClass> result = new ArrayList<>();
-            metadata.findAnnotation(annotation).ifPresent(value -> {
+            annotation(annotation).ifPresent(value -> {
                 for (AnnotationValue<Annotation> nested : value.getAnnotations(member)) {
-                    nested.annotationClassValue(classMember).ifPresent(it -> result.add(new NamedClass(it.getName(),
-                            nested.stringValue(nameMember).orElse(""))));
+                    nested.annotationClassValue(classMember).ifPresent(it -> {
+                        List<String> names = new ArrayList<>();
+                        nested.stringValue(nameMember).filter(name -> !name.isEmpty()).ifPresent(names::add);
+                        for (String name : nested.stringValues("names")) {
+                            if (!name.isEmpty()) {
+                                names.add(name);
+                            }
+                        }
+                        if (names.isEmpty()) {
+                            result.add(new NamedClass(it.getName(), ""));
+                        } else {
+                            names.forEach(name -> result.add(new NamedClass(it.getName(), name)));
+                        }
+                    });
                 }
             });
             return result;
@@ -370,6 +482,9 @@ final class ElementTypeModel implements TypeModel {
     final class ElementClass implements JClass {
 
         private final ClassElement element;
+        private final ClassElement erasure;
+        @Nullable
+        private final ResultTypeCursor resultCursor;
         @Nullable
         private List<JMethod> bindable;
         @Nullable
@@ -377,8 +492,14 @@ final class ElementTypeModel implements TypeModel {
         @Nullable
         private List<PropertyElement> beanProperties;
 
-        ElementClass(ClassElement element) {
+        ElementClass(ClassElement element, ClassElement erasure) {
+            this(element, erasure, null);
+        }
+
+        ElementClass(ClassElement element, ClassElement erasure, @Nullable ResultTypeCursor resultCursor) {
             this.element = element;
+            this.erasure = erasure;
+            this.resultCursor = resultCursor;
         }
 
         ClassElement element() {
@@ -407,6 +528,11 @@ final class ElementTypeModel implements TypeModel {
         @Override
         public AnnotationView annotations() {
             return view(element.getAnnotationMetadata());
+        }
+
+        @Override
+        public AnnotationView declaredAnnotations() {
+            return view(element.getAnnotationMetadata(), true);
         }
 
         @Override
@@ -466,7 +592,8 @@ final class ElementTypeModel implements TypeModel {
 
         @Override
         public List<JProperty> readableProperties() {
-            return beanProperties().stream().filter(it -> !it.isWriteOnly()).<JProperty>map(ElementProperty::new).toList();
+            return beanProperties().stream().filter(it -> !it.isWriteOnly())
+                    .<JProperty>map(it -> new ElementProperty(it, resultCursor)).toList();
         }
 
         @Override
@@ -479,7 +606,7 @@ final class ElementTypeModel implements TypeModel {
                     .collect(Collectors.toSet());
             return beanProperties().stream()
                     .filter(it -> !it.isReadOnly() || constructorArguments.contains(it.getName()))
-                    .<JProperty>map(ElementProperty::new)
+                    .<JProperty>map(it -> new ElementProperty(it, resultCursor))
                     .toList();
         }
 
@@ -510,14 +637,25 @@ final class ElementTypeModel implements TypeModel {
 
         @Override
         public boolean isAssignableTo(String binaryName) {
-            return element.getName().equals(binaryName) || element.isAssignable(binaryName);
+            return element.getName().equals(binaryName) || erasure.isAssignable(binaryName)
+                    || binaryName.indexOf('$') >= 0 && erasure.isAssignable(binaryName.replace('$', '.'));
         }
 
         @Override
         public List<TypeRef> typeArgumentsOf(String supertypeBinaryName) {
-            return element.getTypeArguments(supertypeBinaryName).values().stream()
+            List<TypeRef> arguments = element.getTypeArguments(supertypeBinaryName).values().stream()
                     .map(it -> argument(it, Set.of()))
                     .toList();
+            if (resultCursor == null || !"java.lang.Iterable".equals(supertypeBinaryName) || arguments.isEmpty()) {
+                return arguments;
+            }
+            ResultTypeCursor elementCursor = resultCursor.iterableElement();
+            if (elementCursor == null) {
+                return arguments;
+            }
+            List<TypeRef> resolved = new ArrayList<>(arguments);
+            resolved.set(0, resultType(resolved.get(0), elementCursor));
+            return resolved;
         }
 
         @Override
@@ -626,9 +764,12 @@ final class ElementTypeModel implements TypeModel {
     private final class ElementProperty implements JProperty {
 
         private final PropertyElement property;
+        @Nullable
+        private final ResultTypeCursor resultCursor;
 
-        ElementProperty(PropertyElement property) {
+        ElementProperty(PropertyElement property, @Nullable ResultTypeCursor resultCursor) {
             this.property = property;
+            this.resultCursor = resultCursor;
         }
 
         @Override
@@ -638,7 +779,8 @@ final class ElementTypeModel implements TypeModel {
 
         @Override
         public TypeRef type() {
-            return ref(property.getGenericType(), property.getAnnotationMetadata(), kotlinStub(property.getDeclaringType()));
+            TypeRef declared = ref(property.getGenericType(), property.getAnnotationMetadata(), kotlinStub(property.getDeclaringType()));
+            return resultCursor == null ? declared : resultType(declared, resultCursor.property(property));
         }
 
         @Override

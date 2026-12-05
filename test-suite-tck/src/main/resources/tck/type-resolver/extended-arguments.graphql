@@ -1,0 +1,18 @@
+{
+  resolverClassSubject {
+    extendedScalarArguments(
+      testLong1: 123
+      testLong2: -123
+      testShort1: 1
+      testShort2: -1
+      testBigDecimal: 10.00
+      testBigInteger: 10
+      requiredTestLong1: 123
+      requiredTestLong2: -123
+      requiredTestShort1: 1
+      requiredTestShort2: -1
+      requiredTestBigDecimal: 10.00
+      requiredTestBigInteger: 10
+    )
+  }
+}

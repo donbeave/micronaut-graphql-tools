@@ -1,0 +1,11 @@
+schema {
+  query: Query
+}
+
+type Query {
+  testString(input: TestInput): String
+}
+
+input TestInput {
+  from: [String]
+}

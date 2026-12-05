@@ -1,0 +1,9 @@
+scalar Moment
+scalar MomentMillis
+
+type Query {
+  moment(value: Moment!): Moment!
+  moments(values: [Moment!]!): [Moment!]!
+  momentMillis(value: MomentMillis!): MomentMillis!
+  momentMillisList(values: [MomentMillis!]!): [MomentMillis!]!
+}

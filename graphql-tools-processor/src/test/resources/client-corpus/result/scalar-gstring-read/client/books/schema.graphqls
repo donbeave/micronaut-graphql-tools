@@ -1,0 +1,8 @@
+type Query {
+  book: Book!
+  text: String!
+}
+
+type Book {
+  title: String!
+}
