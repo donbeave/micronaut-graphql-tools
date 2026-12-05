@@ -167,7 +167,7 @@ final class KotlinEmitter implements Emitter {
                 property.addModifiers(KModifier.OVERRIDE);
             }
             documentation(property, field.docs());
-            directiveAnnotations(field.directives(), options, "get").forEach(property::addAnnotation);
+            getterAnnotations(field, type.implemented(), abstractTypes, options, true).forEach(property::addAnnotation);
             spec.addProperty(property.build());
         }
         return spec.build();
@@ -191,12 +191,13 @@ final class KotlinEmitter implements Emitter {
         FunSpec.Builder constructor = FunSpec.constructorBuilder();
         for (Field field : components) {
             ParameterSpec.Builder parameter = ParameterSpec.builder(field.name(), types.component(field));
-            directiveAnnotations(field.directives(), options, null).forEach(parameter::addAnnotation);
+            deprecatedDirectiveAnnotations(field.directives(), options).forEach(parameter::addAnnotation);
             constructor.addParameter(parameter.build());
             PropertySpec.Builder property = PropertySpec.builder(field.name(), types.component(field)).initializer("%N", field.name());
             if (inherited.contains(field.name())) {
                 property.addModifiers(KModifier.OVERRIDE);
             }
+            getterAnnotations(field, supertypes(type), abstractTypes, options, false).forEach(property::addAnnotation);
             if (field.docs().deprecation() != null && !DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
                     DeprecatedAnnotationMapping.KOTLIN_ANNOTATION)) {
                 property.addAnnotation(deprecated(field.docs()));
@@ -232,7 +233,7 @@ final class KotlinEmitter implements Emitter {
                 property.addModifiers(KModifier.LATEINIT);
             }
             documentation(property, field.docs());
-            directiveAnnotations(field.directives(), options, "get").forEach(property::addAnnotation);
+            getterAnnotations(field, supertypes(type), abstractTypes, options, true).forEach(property::addAnnotation);
             spec.addProperty(property.build());
         }
         ClassName self = KotlinTypes.className(names.packageName(), names.simpleName());
@@ -411,6 +412,37 @@ final class KotlinEmitter implements Emitter {
         return properties;
     }
 
+    // Introspection does not inherit annotations from an interface getter, so the property carries those of every same-named interface
+    // field. The nearest declaration wins per annotation type: an annotation that is already present is not repeated.
+    private static List<AnnotationSpec> getterAnnotations(Field field, List<Names> supertypes, Map<String, AbstractType> abstractTypes,
+            Options options, boolean deprecated) {
+        List<AnnotationSpec> annotations = new ArrayList<>(directiveAnnotations(field.directives(), options, "get", deprecated));
+        Set<String> taken = new HashSet<>();
+        annotations.forEach(spec -> taken.add(spec.getTypeName().toString()));
+        List<Names> pending = new ArrayList<>(supertypes);
+        Set<String> seen = new HashSet<>();
+        while (!pending.isEmpty()) {
+            Names next = pending.remove(0);
+            AbstractType found = abstractTypes.get(next.qualifiedName());
+            if (found != null && seen.add(next.qualifiedName())) {
+                Set<String> added = new HashSet<>();
+                for (Field declared : found.fields()) {
+                    if (declared.arguments().isEmpty() && declared.name().equals(field.name())) {
+                        for (AnnotationSpec spec : directiveAnnotations(declared.directives(), options, "get", deprecated)) {
+                            if (!taken.contains(spec.getTypeName().toString()) && !annotations.contains(spec)) {
+                                annotations.add(spec);
+                                added.add(spec.getTypeName().toString());
+                            }
+                        }
+                    }
+                }
+                taken.addAll(added);
+                pending.addAll(found.implemented());
+            }
+        }
+        return annotations;
+    }
+
     private static String primitiveDefault(TypeName type) {
         if (type instanceof ClassName className && className.getPackageName().equals("kotlin")) {
             return switch (className.getSimpleName()) {
@@ -438,8 +470,16 @@ final class KotlinEmitter implements Emitter {
     }
 
     private static List<AnnotationSpec> directiveAnnotations(List<AppliedDirective> directives, Options options, String target) {
+        return directiveAnnotations(directives, options, target, true);
+    }
+
+    private static List<AnnotationSpec> directiveAnnotations(List<AppliedDirective> directives, Options options, String target,
+            boolean deprecated) {
         List<AnnotationSpec> specs = new ArrayList<>();
         for (AppliedDirective directive : directives) {
+            if (!deprecated && directive.name().equals(DEPRECATED_DIRECTIVE)) {
+                continue;
+            }
             String text = options.directiveAnnotations().get(directive.name());
             if (text != null) {
                 specs.add(annotation(AnnotationTemplate.parse(text).resolve(directive.arguments()), target));

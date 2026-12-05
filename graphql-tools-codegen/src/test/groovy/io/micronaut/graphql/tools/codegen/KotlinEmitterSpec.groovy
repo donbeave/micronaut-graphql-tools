@@ -213,6 +213,43 @@ type Query {
 }
 '''
 
+    @Unroll
+    def "a mapped directive annotation of an interface field reaches the #style property of every implementer, at any depth"() {
+        given:
+        def schema = '''directive @admin on FIELD_DEFINITION
+directive @auditor on FIELD_DEFINITION
+
+interface Base { secret: String @admin }
+interface Mid implements Base { secret: String extra: String @auditor }
+interface Other { note: String @auditor }
+type Leaf implements Mid & Base & Other { secret: String extra: String note: String plain: String }
+type Direct { secret: String @admin plain: String }
+type Query { leaf: Leaf direct: Direct }
+'''
+        def options = contractOptions().modelStyle(style).directiveAnnotations([admin: 'com.example.Secured("ADMIN")', auditor: 'com.example.Secured("AUDITOR")']).build()
+        def generator = GraphQLCodeGenerator.builder().withSchemaFiles(write('schema.graphqls', schema))
+                .withOutputDirectory(dir.resolve('out')).withOptions(options).build()
+        def result = generator.toIr()
+        def files = Emitters.forLanguage(Language.KOTLIN).emit(result.ir(), options)
+        def leaf = files.find { it.path() == 'com/example/model/Leaf.kt' }.content()
+        def direct = files.find { it.path() == 'com/example/model/Direct.kt' }.content()
+        def mid = files.find { it.path() == 'com/example/model/Mid.kt' }.content()
+
+        expect:
+        !result.hasErrors()
+        leaf =~ /(?s)@get:Secured\("ADMIN"\)\s+override (val|var) secret/
+        leaf =~ /(?s)@get:Secured\("AUDITOR"\)\s+override (val|var) extra/
+        leaf =~ /(?s)@get:Secured\("AUDITOR"\)\s+override (val|var) note/
+        !(leaf =~ /Secured[^\n]*\s+(public )?(val|var) plain/)
+        direct =~ /(?s)@get:Secured\("ADMIN"\)\s+(public )?(val|var) secret/
+        !(direct =~ /(?s)Secured[^\n]*\s+(public )?(val|var) plain/)
+        mid =~ /(?s)@get:Secured\("ADMIN"\)\s+override val secret/
+        !leaf.contains('@Secured')
+
+        where:
+        style << [ModelStyle.RECORD, ModelStyle.BEAN]
+    }
+
     def "a model style of BEAN writes mutable classes with the properties of the interfaces overridden"() {
         given:
         def files = emit('kotlin-bean', options().toBuilder().modelStyle(ModelStyle.BEAN).build())
