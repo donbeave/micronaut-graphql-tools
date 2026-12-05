@@ -130,21 +130,32 @@ public final class ScalarCatalog {
     }
 
     /**
-     * The same question as {@link #acceptsReturnClass(String, Class)}, asked by name, for the compile-time checks, which hold the
-     * name of a class and never the class. A primitive and its wrapper are the same class here, and the scalar {@code JSON} takes
-     * any class.
+     * Whether a client variable can write the scalar from the Java class with this name. A primitive and its wrapper are the same
+     * class here, and the scalar {@code JSON} takes any class. The write-side check also accepts Groovy's {@code GString} for
+     * {@code String}.
      *
      * @param scalarName the name of a scalar of the catalog
      * @param className  the binary name of the Java class, or of a primitive
      * @return whether the scalar accepts the class
      */
     public static boolean acceptsClassName(@NonNull String scalarName, @NonNull String className) {
+        return acceptsReadClassName(scalarName, className) || "String".equals(scalarName) && GSTRING.equals(className);
+    }
+
+    /**
+     * Whether the class with this name can read a value of the scalar from a client response. A {@code GString} is accepted for
+     * writing a {@code String} value, but the response decoder needs a concrete {@code String} type.
+     *
+     * @param scalarName the name of a scalar of the catalog
+     * @param className  the binary name of the Java class, or of a primitive
+     * @return whether the class can read the scalar
+     */
+    public static boolean acceptsReadClassName(@NonNull String scalarName, @NonNull String className) {
         ArgumentUtils.requireNonNull("scalarName", scalarName);
         ArgumentUtils.requireNonNull("className", className);
         Set<Class<?>> supported = SYSTEM_TYPES.get(scalarName);
         if (supported != null) {
-            return supported.stream().anyMatch(it -> it.getName().equals(className))
-                    || "String".equals(scalarName) && GSTRING.equals(className);
+            return supported.stream().anyMatch(it -> it.getName().equals(className));
         }
         Class<?> standard = STANDARD_SCALARS.get(scalarName);
         return standard != null && (standard == Object.class || standard.getName().equals(BOXES.getOrDefault(className, className)));

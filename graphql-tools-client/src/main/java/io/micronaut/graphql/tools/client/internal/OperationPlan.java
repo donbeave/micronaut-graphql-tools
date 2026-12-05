@@ -31,6 +31,7 @@ import io.micronaut.graphql.tools.client.OperationType;
 import io.micronaut.graphql.tools.client.annotation.GraphQLOperation;
 import io.micronaut.graphql.tools.client.annotation.GraphQLVariable;
 import io.micronaut.graphql.tools.client.exceptions.GraphQLClientException;
+import io.micronaut.graphql.tools.client.internal.observer.ClientRequestObserver;
 import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec;
 import io.micronaut.graphql.tools.client.internal.serde.OperationRequest;
 import io.micronaut.http.HttpMethod;
@@ -41,9 +42,11 @@ import io.micronaut.http.client.HttpClientRegistry;
 import io.micronaut.http.cookie.Cookie;
 import io.micronaut.inject.ExecutableMethod;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
@@ -75,7 +78,9 @@ final class OperationPlan {
         /** The result is a {@link org.reactivestreams.Publisher} or a type that the conversion service builds from one. */
         PUBLISHER,
         /** The result is the value of a Kotlin {@code suspend} function. */
-        SUSPEND
+        SUSPEND,
+        /** The result is a Kotlin {@code suspend} function handled by Micronaut Retryable. */
+        SUSPEND_RETRY
     }
 
     private final Shape shape;
@@ -217,7 +222,8 @@ final class OperationPlan {
             }
             case COMPLETION_STAGE -> {
                 if (method.isSuspend()) {
-                    this.shape = Shape.SUSPEND;
+                    this.shape = metadata.findAnnotation("io.micronaut.retry.annotation.Retryable").isPresent()
+                            ? Shape.SUSPEND_RETRY : Shape.SUSPEND;
                 } else if (method.getReturnType().getType().isAssignableFrom(CompletableFuture.class)) {
                     this.shape = Shape.FUTURE;
                 } else {
@@ -247,7 +253,7 @@ final class OperationPlan {
     }
 
     static OperationPlan of(MethodInvocationContext<Object, Object> context, HttpClientRegistry<?> registry, GraphQLCodec codec,
-                            ConversionService conversionService) {
+                            ConversionService conversionService, ClientRequestObserver[] observers) {
         AnnotationMetadata metadata = context.getAnnotationMetadata();
         if (!metadata.hasAnnotation(GraphQLOperation.class)) {
             return NOT_AN_OPERATION;
@@ -260,8 +266,9 @@ final class OperationPlan {
                     + "io.micronaut.graphql.tools:micronaut-graphql-tools-processor to the module that declares the client (annotationProcessor, ksp or kapt), "
                     + "and make sure that it ran on this interface.");
         }
-        DefaultGraphQLHttpClient client = new DefaultGraphQLHttpClient(registry.getClient(metadata), codec, GraphQLHttpClientFactory.endpoint(metadata),
-                GraphQLHttpClientFactory.path(metadata));
+        DefaultGraphQLHttpClient client = GraphQLHttpClientFactory.create(registry.getClient(metadata), codec,
+                GraphQLHttpClientFactory.endpoint(metadata), GraphQLHttpClientFactory.path(metadata), CookieJar.Limits.DEFAULT, observers,
+                Map.of(), Clock.systemUTC());
         return new OperationPlan(context, client, codec, conversionService, document);
     }
 

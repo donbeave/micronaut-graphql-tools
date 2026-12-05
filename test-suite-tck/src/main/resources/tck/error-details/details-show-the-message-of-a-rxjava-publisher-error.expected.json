@@ -1,0 +1,25 @@
+{
+  "data": {
+    "stock": "in stock",
+    "stockRx3PublisherBoom": null
+  },
+  "errors": [
+    {
+      "message": "RxJava 3 publisher detail",
+      "locations": [
+        {
+          "line": 3,
+          "column": 3
+        }
+      ],
+      "path": [
+        "stockRx3PublisherBoom"
+      ],
+      "extensions": {
+        "code": "INTERNAL_ERROR",
+        "exceptionClass": "java.lang.IllegalStateException",
+        "classification": "DataFetchingException"
+      }
+    }
+  ]
+}

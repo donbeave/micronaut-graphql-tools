@@ -1,6 +1,7 @@
 package example.type;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.micronaut.core.annotation.NonNull;
 import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.serde.annotation.Serdeable;
 import java.util.Objects;
@@ -11,8 +12,8 @@ import org.jspecify.annotations.Nullable;
 @Serdeable
 @JsonInclude(JsonInclude.Include.NON_ABSENT)
 public record BookFilter(
-        InputValue<Genre> genre,
-        InputValue<String> titleContains
+        @NonNull InputValue<Genre> genre,
+        @NonNull InputValue<String> titleContains
 ) {
     /**
      * Returns a new builder, which leaves every position that may be left out omitted.

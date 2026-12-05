@@ -15,6 +15,8 @@ dependencies {
     implementation(projects.micronautGraphqlToolsScalars)
     // the compile-time checks (#291): the Groovy compiler loads the visitor from its compile classpath
     compileOnly(projects.micronautGraphqlToolsProcessor)
+    // TCK fixtures use inherited resolver and marker contracts; their schemas are selected at runtime, so compile checks are off.
+    testCompileOnly(projects.micronautGraphqlToolsProcessor)
     // The JSON codec of the application. The library no longer brings Jackson (#36), so the default stack declares it here.
     runtimeOnly(mn.micronaut.jackson.databind)
     // The Groovy runtime of the application classes. Nothing else puts it on the runtime classpath: the tests got it from
@@ -24,6 +26,9 @@ dependencies {
     testImplementation(mnTest.micronaut.test.spock)
     testImplementation(mn.micronaut.http.client)
     testImplementation(projects.testSuiteTck) // the execution-behaviour TCK (#53)
+    // Supported RxJava 2 and 3 return wrappers, shared with the library's contract tests.
+    testImplementation(mnRxjava3.micronaut.rxjava3)
+    testImplementation(mnRxjava2.micronaut.rxjava2)
     // The metrics and tracing modules and the libraries their tests observe with: the Micrometer and OpenTelemetry integrations of
     // Micronaut, and an in-memory span exporter (#24). Test scope: the application itself does not depend on them.
     testImplementation(projects.micronautGraphqlToolsMicrometer)
@@ -115,6 +120,9 @@ fun GroovyCompile.checkSchema() {
     inputs.files(graphqlSchemaDirs).withPropertyName("graphqlSchemaDirs").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 tasks.named<GroovyCompile>("compileGroovy") { checkSchema() }
+tasks.named<GroovyCompile>("compileTestGroovy") {
+    options.forkOptions.jvmArgs!!.add("-Dmicronaut.graphql.tools.processor.checks=false")
+}
 
 // The Micronaut Serialization stack: the library's GraphQL client needs Micronaut Serialization, and micronaut-serde-jackson makes its
 // JsonMapper win over the Jackson databind of this application, so the two stacks cannot share a classpath (test-suite-serde has the
@@ -132,8 +140,13 @@ configurations {
 }
 dependencies {
     "serdeTestImplementation"(projects.micronautGraphqlToolsClient)
+    "serdeTestImplementation"(projects.micronautGraphqlToolsMicrometer)
+    "serdeTestImplementation"(mnMicrometer.micronaut.micrometer.core)
     "serdeTestImplementation"(mnSerde.micronaut.serde.jackson)
     "serdeTestImplementation"(mn.micronaut.http.client)
+    // the subscriptions of the client: the WebSocket client and the server of the synthetic subscription endpoint, and Reactor to consume a stream in a test
+    "serdeTestImplementation"(mn.micronaut.websocket)
+    "serdeTestImplementation"(mn.reactor)
     "serdeTestImplementation"(mn.micronaut.retry)
     "serdeTestImplementation"(mnTest.micronaut.test.spock)
     "serdeTestCompileOnly"(mnSerde.micronaut.serde.processor)
@@ -261,6 +274,12 @@ configurations {
 }
 dependencies {
     "clientSmokeImplementation"(projects.micronautGraphqlToolsClient)
+    "clientSmokeImplementation"(projects.micronautGraphqlToolsMicrometer)
+    "clientSmokeImplementation"(projects.micronautGraphqlToolsOpentelemetry)
+    "clientSmokeImplementation"(mnMicrometer.micronaut.micrometer.core)
+    "clientSmokeImplementation"(mnTracing.micronaut.tracing.opentelemetry)
+    "clientSmokeImplementation"(mnTracing.micronaut.tracing.opentelemetry.http)
+    "clientSmokeImplementation"("io.opentelemetry:opentelemetry-sdk-testing")
     "clientSmokeImplementation"(mnSerde.micronaut.serde.jackson)
     "clientSmokeImplementation"(mn.micronaut.http.client)
     "clientSmokeImplementation"(mn.micronaut.retry)

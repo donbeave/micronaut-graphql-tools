@@ -1,0 +1,22 @@
+schema {
+  query: Query
+}
+
+type Query {
+  items: [Item!]!
+  labelled: [Labelled!]!
+}
+
+interface Item {
+  id: ID!
+  label: String!
+}
+
+interface Labelled {
+  label: String!
+}
+
+type Tag implements Item & Labelled {
+  id: ID!
+  label: String!
+}

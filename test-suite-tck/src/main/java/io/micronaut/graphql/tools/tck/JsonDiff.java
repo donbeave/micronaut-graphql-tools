@@ -24,12 +24,14 @@ import java.util.TreeSet;
 /**
  * Compares two parsed JSON documents structurally: objects by key (order does not matter), arrays by position, numbers by
  * value (so {@code 1} equals {@code 1.0}, whatever number type the JSON stack parsed). The expected string
- * {@value #ANY_STRING} matches any string: for the message of an error whose wording is graphql-java's and changes between
- * its versions, while the path, locations and extensions around it are still compared.
+ * {@value #ANY_STRING} matches any string, and {@code @contains:<text>} matches a string that contains {@code <text>}:
+ * for the message of an error whose wording is graphql-java's and changes between its versions, while the path,
+ * locations and extensions around it are still compared.
  */
 final class JsonDiff {
 
     static final String ANY_STRING = "@any";
+    static final String CONTAINS_PREFIX = "@contains:";
 
     private JsonDiff() {
     }
@@ -83,6 +85,11 @@ final class JsonDiff {
         } else if (ANY_STRING.equals(expected)) {
             if (!(actual instanceof String)) {
                 out.add(path + ": expected a string, found " + describe(actual));
+            }
+        } else if (expected instanceof String expectedString && expectedString.startsWith(CONTAINS_PREFIX)) {
+            String fragment = expectedString.substring(CONTAINS_PREFIX.length());
+            if (!(actual instanceof String actualString) || !actualString.contains(fragment)) {
+                out.add(path + ": expected a string containing " + describe(fragment) + ", found " + describe(actual));
             }
         } else if (expected == null ? actual != null : !expected.equals(actual)) {
             out.add(path + ": expected " + describe(expected) + ", found " + describe(actual));

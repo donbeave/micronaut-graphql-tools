@@ -28,22 +28,50 @@ public final class Types {
     private Types() {
     }
 
+    /**
+     * A book with a title, a page count and an id.
+     *
+     * @param title the title
+     * @param pages the pages
+     * @param id the id
+     */
     @Serdeable
     public record Book(String title, int pages, Long id) {
     }
 
+    /**
+     * A pair of integers.
+     *
+     * @param a the a
+     * @param b the b
+     */
     @Serdeable
     public record Pair(int a, int b) {
     }
 
+    /**
+     * A filter with a name and a list of tags.
+     *
+     * @param name the name
+     * @param tags the tags
+     */
     @Serdeable
     public record Filter(String name, List<String> tags) {
     }
 
+    /**
+     * A patch whose fields are InputValue, so an omitted field differs from an explicit null.
+     *
+     * @param name the name
+     * @param pages the pages
+     * @param tags the tags
+     * @param nested the nested
+     */
     @Serdeable
     public record Patch(InputValue<String> name, InputValue<Integer> pages, InputValue<List<String>> tags, InputValue<Patch> nested) {
     }
 
+    /** The sort orders of a list query. */
     @Serdeable
     public enum Sort {
         TITLE, PAGES

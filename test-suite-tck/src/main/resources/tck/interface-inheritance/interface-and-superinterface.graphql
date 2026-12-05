@@ -1,0 +1,18 @@
+{
+  inheritanceMedia {
+    __typename
+    id
+    title
+    ... on InheritanceVideo { duration }
+    ... on InheritancePodcast { host }
+  }
+  video: inheritanceNode(id: "v1") {
+    __typename
+    id
+    ... on InheritedMedia { title }
+  }
+  podcast: inheritanceNode(id: "p1") {
+    __typename
+    id
+  }
+}

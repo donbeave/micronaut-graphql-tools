@@ -1,0 +1,29 @@
+schema {
+  query: Query
+}
+
+type Query {
+  book: Book!
+}
+
+type Book {
+  id: ID!
+  sellers: [Seller!]!
+  issue: Issue!
+}
+
+type Seller {
+  name: String!
+  price: Int!
+}
+
+union Issue = GoodIssue | OtherIssue
+
+type GoodIssue {
+  message: String!
+  code: String!
+}
+
+type OtherIssue {
+  message: String!
+}

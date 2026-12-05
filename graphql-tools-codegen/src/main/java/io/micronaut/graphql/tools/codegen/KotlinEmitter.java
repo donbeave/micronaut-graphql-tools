@@ -63,6 +63,7 @@ import java.util.Set;
  */
 final class KotlinEmitter implements Emitter {
 
+    private static final String DEPRECATED_DIRECTIVE = "deprecated";
     private static final String GENERATOR = "io.micronaut.graphql.tools.codegen";
     private static final ClassName DEPRECATED = new ClassName("kotlin", "Deprecated");
     private static final ClassName THROWS = new ClassName("kotlin.jvm", "Throws");
@@ -75,6 +76,7 @@ final class KotlinEmitter implements Emitter {
     private static final ClassName OBJECTS = new ClassName("java.util", "Objects");
     private static final String DEPRECATED_MESSAGE = "Deprecated in the schema.";
 
+    private static final TypeName CONFLICT = ClassName.bestGuess("kotlin.Nothing");
     private final KotlinTypes types = new KotlinTypes();
 
     @Override
@@ -125,13 +127,19 @@ final class KotlinEmitter implements Emitter {
 
     private static TypeSpec enumType(EnumType type, Options options) {
         TypeSpec.Builder spec = TypeSpec.enumBuilder(type.names().simpleName());
+        boolean mapDeprecated = options.directiveAnnotations().containsKey(DEPRECATED_DIRECTIVE);
         documentation(spec, type.docs());
         generated(spec, options);
         spec.addAnnotation(INTROSPECTED);
         annotateModel(spec, type.directives(), options);
         for (EnumValue value : type.values()) {
             TypeSpec.Builder constant = TypeSpec.anonymousClassBuilder();
-            documentation(constant, value.docs());
+            boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(value.directives(), options,
+                    DeprecatedAnnotationMapping.KOTLIN_ANNOTATION);
+            documentation(constant, value.docs(), mappedDeprecated);
+            if (mapDeprecated) {
+                deprecatedDirectiveAnnotations(value.directives(), options).forEach(constant::addAnnotation);
+            }
             spec.addEnumConstant(value.name(), constant.build());
         }
         return spec.build();
@@ -154,8 +162,12 @@ final class KotlinEmitter implements Emitter {
         for (Names implemented : type.implemented()) {
             extend(spec, KotlinTypes.className(implemented.packageName(), implemented.simpleName()));
         }
+        Map<String, TypeName> inheritedTypes = inheritedPropertyTypes(type.implemented(), abstractTypes);
         for (Field field : accessors) {
-            PropertySpec.Builder property = PropertySpec.builder(field.name(), types.component(field.type()));
+            if (redundant(field, inheritedTypes, options)) {
+                continue;
+            }
+            PropertySpec.Builder property = PropertySpec.builder(field.name(), types.component(field));
             if (inherited.contains(field.name())) {
                 property.addModifiers(KModifier.OVERRIDE);
             }
@@ -164,6 +176,33 @@ final class KotlinEmitter implements Emitter {
             spec.addProperty(property.build());
         }
         return spec.build();
+    }
+
+    /**
+     * Whether an interface property only repeats a property that a super-interface already declares with the same type, and
+     * carries nothing of its own. Repeating it gives an implementing class several overridden declarations of one property,
+     * which Micronaut's introspection of a hand-written class writes twice.
+     */
+    private boolean redundant(Field field, Map<String, TypeName> inheritedTypes, Options options) {
+        return types.component(field).equals(inheritedTypes.get(field.name()))
+                && field.docs().description() == null && field.docs().deprecation() == null
+                && directiveAnnotations(field.directives(), options, "get").isEmpty();
+    }
+
+    private Map<String, TypeName> inheritedPropertyTypes(List<Names> supertypes, Map<String, AbstractType> abstractTypes) {
+        Map<String, TypeName> found = new HashMap<>();
+        List<Names> pending = new ArrayList<>(supertypes);
+        Set<String> seen = new HashSet<>();
+        while (!pending.isEmpty()) {
+            Names next = pending.remove(pending.size() - 1);
+            AbstractType abstractType = abstractTypes.get(next.qualifiedName());
+            if (abstractType != null && seen.add(next.qualifiedName())) {
+                abstractType.fields().stream().filter(field -> field.arguments().isEmpty())
+                        .forEach(field -> found.merge(field.name(), types.component(field), (first, second) -> first.equals(second) ? first : CONFLICT));
+                pending.addAll(abstractType.implemented());
+            }
+        }
+        return found;
     }
 
     private TypeSpec dataClass(ModelType type, Map<String, AbstractType> abstractTypes, Options options) {
@@ -183,14 +222,15 @@ final class KotlinEmitter implements Emitter {
         spec.addModifiers(KModifier.DATA);
         FunSpec.Builder constructor = FunSpec.constructorBuilder();
         for (Field field : components) {
-            ParameterSpec.Builder parameter = ParameterSpec.builder(field.name(), types.component(field.type()));
+            ParameterSpec.Builder parameter = ParameterSpec.builder(field.name(), types.component(field));
             directiveAnnotations(field.directives(), options, null).forEach(parameter::addAnnotation);
             constructor.addParameter(parameter.build());
-            PropertySpec.Builder property = PropertySpec.builder(field.name(), types.component(field.type())).initializer("%N", field.name());
+            PropertySpec.Builder property = PropertySpec.builder(field.name(), types.component(field)).initializer("%N", field.name());
             if (inherited.contains(field.name())) {
                 property.addModifiers(KModifier.OVERRIDE);
             }
-            if (field.docs().deprecation() != null) {
+            if (field.docs().deprecation() != null && !DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
+                    DeprecatedAnnotationMapping.KOTLIN_ANNOTATION)) {
                 property.addAnnotation(deprecated(field.docs()));
             }
             spec.addProperty(property.build());
@@ -211,7 +251,7 @@ final class KotlinEmitter implements Emitter {
         supertypes(type).forEach(supertype -> extend(spec, KotlinTypes.className(supertype.packageName(), supertype.simpleName())));
         List<Field> properties = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
         for (Field field : properties) {
-            TypeName propertyType = types.component(field.type());
+            TypeName propertyType = types.component(field);
             PropertySpec.Builder property = PropertySpec.builder(field.name(), propertyType).mutable(true);
             if (inherited.contains(field.name())) {
                 property.addModifiers(KModifier.OVERRIDE);
@@ -296,7 +336,8 @@ final class KotlinEmitter implements Emitter {
             directiveAnnotations(field.directives(), options, null).forEach(parameter::addAnnotation);
             constructor.addParameter(parameter.build());
             PropertySpec.Builder property = PropertySpec.builder(field.name(), componentType).initializer("%N", field.name());
-            if (field.docs().deprecation() != null) {
+            if (field.docs().deprecation() != null && !DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
+                    DeprecatedAnnotationMapping.KOTLIN_ANNOTATION)) {
                 property.addAnnotation(deprecated(field.docs()));
             }
             spec.addProperty(property.build());
@@ -319,6 +360,7 @@ final class KotlinEmitter implements Emitter {
         options.contractAnnotations().forEach(text -> spec.addAnnotation(annotation(AnnotationTemplate.parse(text), null)));
         ClassName marker = KotlinTypes.of(contract.marker());
         TypeName source = contract.source() == null ? null : KotlinTypes.of(contract.source());
+        boolean mapDeprecated = options.directiveAnnotations().containsKey(DEPRECATED_DIRECTIVE);
         extend(spec, source == null ? marker : ParameterizedTypeName.get(marker, source));
         for (ContractMethod method : contract.methods()) {
             boolean generic = method.wrapper().shape() == Wrapper.Shape.GENERIC;
@@ -335,14 +377,25 @@ final class KotlinEmitter implements Emitter {
             if (method.wrapper().shape() == Wrapper.Shape.SUSPEND) {
                 builder.addModifiers(KModifier.SUSPEND);
             }
-            documentation(builder, method.docs());
+            boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(method.directives(), options,
+                    DeprecatedAnnotationMapping.KOTLIN_ANNOTATION);
+            documentation(builder, method.docs(), mappedDeprecated);
             directiveAnnotations(method.directives(), options, null).forEach(builder::addAnnotation);
             String sourceName = source == null ? null : parameterName("source", method, null);
             if (source != null) {
                 builder.addParameter(sourceName, source);
             }
             for (Argument argument : method.arguments()) {
-                builder.addParameter(argument.name(), types.component(argument.type()));
+                ParameterSpec.Builder parameter = ParameterSpec.builder(argument.name(), types.component(argument.type()));
+                if (mapDeprecated) {
+                    if (DeprecatedAnnotationMapping.mapsTo(argument.directives(), options,
+                            DeprecatedAnnotationMapping.KOTLIN_ANNOTATION)) {
+                        builder.addKdoc("@param %L %L\n", argument.name(), argument.docs().deprecation().reason());
+                    } else {
+                        deprecatedDirectiveAnnotations(argument.directives(), options).forEach(parameter::addAnnotation);
+                    }
+                }
+                builder.addParameter(parameter.build());
             }
             if (method.environment()) {
                 builder.addParameter(parameterName("environment", method, sourceName), ENVIRONMENT);
@@ -427,6 +480,27 @@ final class KotlinEmitter implements Emitter {
         return specs;
     }
 
+    private static List<AnnotationSpec> deprecatedDirectiveAnnotations(List<AppliedDirective> directives, Options options) {
+        String text = options.directiveAnnotations().get(DEPRECATED_DIRECTIVE);
+        if (text == null) {
+            return List.of();
+        }
+        AnnotationTemplate template = null;
+        List<AnnotationSpec> specs = null;
+        for (AppliedDirective directive : directives) {
+            if (directive.name().equals(DEPRECATED_DIRECTIVE)) {
+                if (template == null) {
+                    template = AnnotationTemplate.parse(text);
+                }
+                if (specs == null) {
+                    specs = new ArrayList<>();
+                }
+                specs.add(annotation(template.resolve(directive.arguments()), null));
+            }
+        }
+        return specs == null ? List.of() : specs;
+    }
+
     private static AnnotationSpec annotation(AnnotationTemplate template, String target) {
         AnnotationSpec.Builder builder = AnnotationSpec.builder(KotlinTypes.of(template.getClassName()));
         if (target != null) {
@@ -462,17 +536,28 @@ final class KotlinEmitter implements Emitter {
 
     private static void generated(TypeSpec.Builder spec, Options options) {
         if (!options.generatedAnnotation().isEmpty()) {
-            spec.addAnnotation(AnnotationSpec.builder(ClassName.bestGuess(options.generatedAnnotation()))
+            spec.addAnnotation(AnnotationSpec.builder(KotlinTypes.className(options.generatedAnnotation()))
                     .addMember("%S", GENERATOR).build());
         }
     }
 
     private static void documentation(TypeSpec.Builder builder, Docs docs) {
+        documentation(builder, docs, false);
+    }
+
+    private static void documentation(TypeSpec.Builder builder, Docs docs, boolean mappedDeprecated) {
         if (docs.description() != null) {
             builder.addKdoc("%L\n", docs.description());
         }
         if (docs.deprecation() != null) {
-            builder.addAnnotation(deprecated(docs));
+            if (mappedDeprecated) {
+                if (docs.description() != null) {
+                    builder.addKdoc("\n");
+                }
+                builder.addKdoc("@deprecated %L\n", docs.deprecation().reason());
+            } else {
+                builder.addAnnotation(deprecated(docs));
+            }
         }
     }
 
@@ -485,12 +570,19 @@ final class KotlinEmitter implements Emitter {
         }
     }
 
-    private static void documentation(FunSpec.Builder builder, Docs docs) {
+    private static void documentation(FunSpec.Builder builder, Docs docs, boolean mappedDeprecated) {
         if (docs.description() != null) {
             builder.addKdoc("%L\n", docs.description());
         }
         if (docs.deprecation() != null) {
-            builder.addAnnotation(deprecated(docs));
+            if (mappedDeprecated) {
+                if (docs.description() != null) {
+                    builder.addKdoc("\n");
+                }
+                builder.addKdoc("@deprecated %L\n", docs.deprecation().reason());
+            } else {
+                builder.addAnnotation(deprecated(docs));
+            }
         }
     }
 

@@ -1,0 +1,8 @@
+{
+  "data": {
+    "futureLongNonNull": -9223372036854775808,
+    "futureShortNonNull": -32768,
+    "futureBigDecimalNonNull": 0,
+    "futureBigIntegerNonNull": 1
+  }
+}

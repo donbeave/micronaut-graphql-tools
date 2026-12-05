@@ -20,6 +20,7 @@ import io.micronaut.core.annotation.Nullable
 import io.micronaut.graphql.tools.codegen.golden.Determinism
 import io.micronaut.graphql.tools.codegen.golden.GoldenFiles
 import io.micronaut.graphql.tools.codegen.golden.JavaInMemoryCompiler
+import io.micronaut.graphql.tools.codegen.golden.KotlinInMemoryCompiler
 import io.micronaut.graphql.tools.input.ArgumentValue
 import spock.lang.Specification
 import spock.lang.TempDir
@@ -369,6 +370,33 @@ type Query {
         !generateResult(over.replace('Float!', 'Float'), options()).diagnostics()*.code().contains(Diagnostic.INPUT_TOO_WIDE)
     }
 
+    def "Kotlin input data classes include copy masks and keep defaulted nullable fields as references"() {
+        given:
+        def fits = 'input Wide {\n' + (1..124).collect { "  f$it: Float!" }.join('\n') + '\n  label: String\n}\n'
+        def tooWide = 'input Wide {\n' + (1..125).collect { "  f$it: Float!" }.join('\n') + '\n}\n'
+
+        when:
+        def fitted = generateResult(fits, base().language(Language.KOTLIN).build())
+
+        then:
+        !fitted.diagnostics()*.code().contains(Diagnostic.INPUT_TOO_WIDE)
+        fitted.files().find { it.path() == 'com/example/model/Wide.kt' }.content().contains('label: String? = null')
+        new KotlinInMemoryCompiler().assertLoads(fitted.files(), 'com.example.model.Wide')
+
+        and: "the omission wrapper keeps the nullable component at one slot too"
+        def omitted = generateResult(fits, base().language(Language.KOTLIN).inputOmission(InputOmission.ARGUMENT_VALUE).build())
+        !omitted.diagnostics()*.code().contains(Diagnostic.INPUT_TOO_WIDE)
+        omitted.files().find { it.path() == 'com/example/model/Wide.kt' }.content().contains('ArgumentValue<String>')
+        new KotlinInMemoryCompiler().assertLoads(omitted.files(), 'com.example.model.Wide')
+
+        when:
+        def oversized = generateResult(tooWide, base().language(Language.KOTLIN).build())
+
+        then:
+        oversized.files().isEmpty()
+        oversized.diagnostics()*.code().contains(Diagnostic.INPUT_TOO_WIDE)
+    }
+
     def "a client counts a non-null Float with a default as one slot, because the record boxes it so a caller can leave it out"() {
         given:
         def schema = write('client.graphqls', 'input Wide {\n' + (1..128).collect { "  f$it: Float! = 1.5" }.join('\n') + '\n}\ntype Query { f(i: Wide): Int }\n')
@@ -389,6 +417,35 @@ type Query {
         expect:
         !generateResult(wide, base().typeMappings(['Wide': 'com.example.hand.Wide']).build()).diagnostics()*.code()
                 .contains(Diagnostic.INPUT_TOO_WIDE)
+    }
+
+    def "an object type of 254 parameter slots compiles and one more field is an error"() {
+        given:
+        def narrow = 'type Wide {\n' + (1..254).collect { "  f$it: String" }.join('\n') + '\n}\n'
+        def wide = 'type Wide {\n' + (1..255).collect { "  f$it: String" }.join('\n') + '\n}\n'
+
+        expect:
+        new JavaInMemoryCompiler().assertCompiles(generate(narrow))
+        def result = generateResult(wide, options())
+        result.files().isEmpty()
+        result.diagnostics().find { it.code() == Diagnostic.MODEL_TOO_WIDE }.with {
+            assert it.isError()
+            assert it.message().contains("'Wide'")
+            assert it.message().contains('typeMappings.Wide')
+            true
+        }
+    }
+
+    def "a non-null Float of an object type takes two slots, and a bean or a mapped type is not measured"() {
+        given:
+        def over = 'type Wide {\n' + (1..127).collect { "  f$it: Float!" }.join('\n') + '\n  g: Int!\n}\n'
+        def codes = { Options o -> generateResult(over, o).diagnostics()*.code() }
+
+        expect:
+        codes(options()).contains(Diagnostic.MODEL_TOO_WIDE)
+        !generateResult(over.replace('Float!', 'Float'), options()).diagnostics()*.code().contains(Diagnostic.MODEL_TOO_WIDE)
+        !codes(base().modelStyle(ModelStyle.BEAN).build()).contains(Diagnostic.MODEL_TOO_WIDE)
+        !codes(base().typeMappings(['Wide': 'com.example.hand.Wide']).build()).contains(Diagnostic.MODEL_TOO_WIDE)
     }
 
     private ClassLoader load(List<GeneratedFile> files = generate(SCHEMA)) {

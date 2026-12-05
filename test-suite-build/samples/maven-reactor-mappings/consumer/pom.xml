@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>example</groupId>
+    <artifactId>maven-reactor-mappings</artifactId>
+    <version>0.1</version>
+  </parent>
+
+  <artifactId>mapping-consumer</artifactId>
+
+  <dependencies>
+    <dependency>
+      <groupId>example</groupId>
+      <artifactId>manual-mapping-producer</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>example</groupId>
+      <artifactId>common-library</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>example</groupId>
+      <artifactId>mapping-producer</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.micronaut</groupId>
+      <artifactId>micronaut-inject</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.micronaut.graphql.tools</groupId>
+      <artifactId>micronaut-graphql-tools</artifactId>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>io.micronaut.graphql.tools</groupId>
+        <artifactId>micronaut-graphql-tools-maven-plugin</artifactId>
+        <version>${micronaut.graphql.tools.version}</version>
+        <executions>
+          <execution>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+          </execution>
+        </executions>
+        <configuration>
+          <packageName>example.consumer</packageName>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

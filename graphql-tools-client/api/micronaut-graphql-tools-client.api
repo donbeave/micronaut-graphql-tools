@@ -8,10 +8,14 @@ public final class io.micronaut.graphql.tools.client.GraphQLError extends java.l
   public final int hashCode();
   public final java.lang.String toString();
   public io.micronaut.graphql.tools.client.GraphQLError(java.lang.String, java.util.List<io.micronaut.graphql.tools.client.GraphQLError$Location>, java.util.List<java.lang.Object>, java.util.Map<java.lang.String, java.lang.Object>);
+  public java.lang.String getMessage();
   public java.lang.String message();
+  public java.util.List<io.micronaut.graphql.tools.client.GraphQLError$Location> getLocations();
   public java.util.List<io.micronaut.graphql.tools.client.GraphQLError$Location> locations();
+  public java.util.List<java.lang.Object> getPath();
   public java.util.List<java.lang.Object> path();
   public java.util.Map<java.lang.String, java.lang.Object> extensions();
+  public java.util.Map<java.lang.String, java.lang.Object> getExtensions();
   public static io.micronaut.graphql.tools.client.GraphQLError of(java.lang.String);
 }
 
@@ -20,6 +24,8 @@ public static final class io.micronaut.graphql.tools.client.GraphQLError$Locatio
   public final int hashCode();
   public final java.lang.String toString();
   public int column();
+  public int getColumn();
+  public int getLine();
   public int line();
   public io.micronaut.graphql.tools.client.GraphQLError$Location(int, int);
 }
@@ -41,6 +47,20 @@ public interface io.micronaut.graphql.tools.client.GraphQLHttpClient {
   public abstract io.micronaut.graphql.tools.client.GraphQLSession newSession(java.util.List<io.micronaut.graphql.tools.client.GraphQLSession$Cookie>);
   public abstract io.micronaut.graphql.tools.client.GraphQLSession newSession(java.util.Map<java.lang.String, java.lang.String>);
   public abstract io.micronaut.graphql.tools.client.GraphQLSession newSession(java.util.Map<java.lang.String, java.lang.String>, java.util.List<io.micronaut.graphql.tools.client.GraphQLSession$Cookie>);
+  public static io.micronaut.graphql.tools.client.GraphQLHttpClient$Builder builder();
+}
+
+public static interface io.micronaut.graphql.tools.client.GraphQLHttpClient$Builder {
+  public abstract io.micronaut.graphql.tools.client.GraphQLHttpClient$Builder endpoint(java.net.URI);
+  public abstract io.micronaut.graphql.tools.client.GraphQLHttpClient$Builder httpClient(io.micronaut.http.client.HttpClient);
+  public abstract io.micronaut.graphql.tools.client.GraphQLHttpClient$Builder objectMapper(io.micronaut.serde.ObjectMapper);
+  public abstract io.micronaut.graphql.tools.client.GraphQLHttpClient$Builder sessionClock(java.time.Clock);
+  public abstract io.micronaut.graphql.tools.client.GraphQLHttpClient$Builder sessionHeaders(java.util.Map<java.lang.String, java.lang.String>);
+  public abstract io.micronaut.graphql.tools.client.GraphQLHttpClient$Managed build();
+}
+
+public static interface io.micronaut.graphql.tools.client.GraphQLHttpClient$Managed extends io.micronaut.graphql.tools.client.GraphQLHttpClient,java.lang.AutoCloseable {
+  public abstract void close();
 }
 
 public final class io.micronaut.graphql.tools.client.GraphQLMediaTypes {
@@ -109,6 +129,15 @@ public static final class io.micronaut.graphql.tools.client.GraphQLSession$Cooki
   public static io.micronaut.graphql.tools.client.GraphQLSession$Cookie of(java.lang.String, java.lang.String, java.lang.String);
 }
 
+public interface io.micronaut.graphql.tools.client.GraphQLWebSocketClient {
+  public abstract <D> org.reactivestreams.Publisher<io.micronaut.graphql.tools.client.GraphQLResponse<D>> subscribe(io.micronaut.graphql.tools.client.GraphQLRequest<D>);
+  public abstract <D> org.reactivestreams.Publisher<io.micronaut.graphql.tools.client.GraphQLResponse<D>> subscribe(io.micronaut.graphql.tools.client.GraphQLRequest<D>, java.lang.Object);
+  public abstract <D> org.reactivestreams.Publisher<io.micronaut.graphql.tools.client.GraphQLResponse<D>> subscribe(io.micronaut.graphql.tools.client.GraphQLRequest<D>, java.lang.Object, java.util.function.Consumer<io.micronaut.http.MutableHttpRequest<?>>);
+  public abstract <V, R> org.reactivestreams.Publisher<io.micronaut.graphql.tools.client.GraphQLResponse<R>> subscribe(io.micronaut.graphql.tools.client.OperationDescriptor<V, R>);
+  public abstract <V, R> org.reactivestreams.Publisher<io.micronaut.graphql.tools.client.GraphQLResponse<R>> subscribe(io.micronaut.graphql.tools.client.OperationDescriptor<V, R>, java.lang.Object);
+  public abstract <V, R> org.reactivestreams.Publisher<io.micronaut.graphql.tools.client.GraphQLResponse<R>> subscribe(io.micronaut.graphql.tools.client.OperationDescriptor<V, R>, java.lang.Object, java.util.function.Consumer<io.micronaut.http.MutableHttpRequest<?>>);
+}
+
 public final class io.micronaut.graphql.tools.client.InputValue<T> {
   public T getRequired();
   public T getValue();
@@ -157,6 +186,9 @@ public abstract class io.micronaut.graphql.tools.client.ScalarCodec<T> implement
   public final boolean isEmpty(io.micronaut.serde.Serializer$EncoderContext, java.lang.Object);
   public final java.lang.Object deserialize(io.micronaut.serde.Decoder, io.micronaut.serde.Deserializer$DecoderContext, io.micronaut.core.type.Argument<? super java.lang.Object>) throws java.io.IOException;
   public final void serialize(io.micronaut.serde.Encoder, io.micronaut.serde.Serializer$EncoderContext, io.micronaut.core.type.Argument<?>, java.lang.Object) throws java.io.IOException;
+  public java.lang.Object deserializeNullable(io.micronaut.serde.Decoder, io.micronaut.serde.Deserializer$DecoderContext, io.micronaut.core.type.Argument<? super java.lang.Object>) throws java.io.IOException;
+  public java.lang.Object getDefaultValue(io.micronaut.serde.Deserializer$DecoderContext, io.micronaut.core.type.Argument<? super java.lang.Object>);
+  public static <T> io.micronaut.core.type.Argument<T> using(io.micronaut.core.type.Argument<T>, java.lang.Class<? extends io.micronaut.graphql.tools.client.ScalarCodec<?>>);
 }
 
 public interface io.micronaut.graphql.tools.client.annotation.GraphQLClient extends java.lang.annotation.Annotation {
@@ -204,11 +236,45 @@ public class io.micronaut.graphql.tools.client.exceptions.GraphQLClientException
   public static final java.lang.String UNSUPPORTED_SIGNATURE = "unsupported-signature";
 }
 
+public class io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionRejectedException extends io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException {
+  public io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionRejectedException(java.lang.String);
+  public static final int CLOSE_CODE = 4403;
+  public static final java.lang.String CODE = "connection-rejected";
+}
+
+public class io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionTimeoutException extends io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException {
+  public io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionTimeoutException(java.time.Duration);
+  public java.time.Duration getTimeout();
+  public static final java.lang.String CODE = "connection-ack-timeout";
+}
+
 public class io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException extends io.micronaut.graphql.tools.client.exceptions.GraphQLClientException {
   public io.micronaut.graphql.tools.client.GraphQLResponse<?> getResponse();
   public io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException(java.util.List<io.micronaut.graphql.tools.client.GraphQLError>, io.micronaut.graphql.tools.client.GraphQLResponse<?>);
   public java.util.List<io.micronaut.graphql.tools.client.GraphQLError> getErrors();
   public static final java.lang.String CODE = "graphql-errors";
+}
+
+public class io.micronaut.graphql.tools.client.exceptions.GraphQLSubprotocolException extends io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException {
+  public io.micronaut.graphql.tools.client.exceptions.GraphQLSubprotocolException(java.lang.String, java.lang.String, java.lang.Throwable);
+  public java.lang.String getNegotiated();
+  public java.lang.String getOffered();
+  public static final java.lang.String CODE = "subprotocol-mismatch";
+}
+
+public class io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException extends io.micronaut.graphql.tools.client.exceptions.GraphQLClientException {
+  protected io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException(java.lang.String, java.lang.String, int, java.lang.String, java.lang.Throwable);
+  public int getCloseCode();
+  public io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException(java.lang.String, int, java.lang.String);
+  public java.lang.String getCloseReason();
+  public static final int NO_CLOSE_CODE = -1;
+  public static final java.lang.String CODE = "subscription-closed";
+}
+
+public final class io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException extends io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException {
+  public io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException(int);
+  public static final int CLOSE_CODE = 1008;
+  public static final java.lang.String CODE = "subscription-overflow";
 }
 
 public class io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException extends io.micronaut.graphql.tools.client.exceptions.GraphQLClientException {

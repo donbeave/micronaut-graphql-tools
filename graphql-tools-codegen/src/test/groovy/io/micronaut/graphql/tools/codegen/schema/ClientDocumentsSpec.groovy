@@ -237,6 +237,27 @@ class ClientDocumentsSpec extends Specification {
         sources([doc('query A { user { id } }'), doc('query A { user { id } }')]).diagnostics().empty
     }
 
+    def "conflicting operation documents are diagnosed in path order after shuffling"() {
+        given:
+        def documents = [
+                doc('query Z { users { id } }', 'z.graphql'),
+                doc('query A { users { id } }', 'a.graphql'),
+                doc('query Z { users { name } }', 'z.graphql'),
+                doc('query A { users { name } }', 'a.graphql')]
+        def shuffled = documents.toList()
+        Collections.shuffle(shuffled, new Random(1))
+
+        when:
+        def originalDiagnostics = sources(documents).diagnostics()
+        def shuffledDiagnostics = sources(shuffled).diagnostics()
+
+        then:
+        shuffled != documents
+        originalDiagnostics*.origin()*.path() == ['a.graphql', 'z.graphql']
+        shuffledDiagnostics*.origin()*.path() == ['a.graphql', 'z.graphql']
+        originalDiagnostics == shuffledDiagnostics
+    }
+
     def "operationIncludes must hold a glob"() {
         expect:
         client().operationIncludes([]).build().validate()*.optionName() == ['operationIncludes']

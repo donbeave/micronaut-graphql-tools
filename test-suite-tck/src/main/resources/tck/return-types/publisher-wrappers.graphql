@@ -1,0 +1,12 @@
+{
+  rx2Single
+  rx2Maybe
+  rx2Completable
+  rx3Single
+  rx3Maybe
+  rx3EmptyMaybe
+  rx3Completable
+  futurePublisher
+  singleResultPublisher
+  singleResultFlux
+}

@@ -1,0 +1,1 @@
+client-result-shape example.BookClient#search() <client>/books/ops/search.graphql:2:3

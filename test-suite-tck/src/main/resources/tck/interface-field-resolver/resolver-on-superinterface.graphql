@@ -1,0 +1,16 @@
+{
+  media: interfaceResolverMedia {
+    __typename
+    id
+    label
+    title
+    ... on InterfaceResolverVideo { duration }
+    ... on InterfaceResolverPodcast { host }
+  }
+  node: interfaceResolverNode(id: "v1") {
+    __typename
+    id
+    label
+    ... on InterfaceResolverMedia { title }
+  }
+}

@@ -1,0 +1,4 @@
+{
+  book: dictionaryMappingFirstBook { title }
+  latestBook: dictionaryMappingLatestBook { title }
+}

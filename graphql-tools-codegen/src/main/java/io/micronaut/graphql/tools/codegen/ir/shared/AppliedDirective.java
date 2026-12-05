@@ -22,7 +22,8 @@ import java.util.Objects;
 
 /**
  * A directive applied to a schema element, kept as its name and its arguments written as strings, because the selector
- * options of the generator name directives. The {@code @deprecated} directive is not listed: it is in {@link Docs}.
+ * options of the generator name directives. The built-in {@code @deprecated} directive is listed only when
+ * {@code directiveAnnotations.deprecated} is configured; its reason is also in {@link Docs}.
  *
  * @param name      the directive name, without the {@code @}
  * @param arguments the arguments in schema order. A string value is its content, any other value is written in GraphQL syntax

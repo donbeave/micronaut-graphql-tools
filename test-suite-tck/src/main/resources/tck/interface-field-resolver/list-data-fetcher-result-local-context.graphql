@@ -1,0 +1,16 @@
+{
+  shelf: interfaceResolverShelf {
+    hasNext
+    blocks {
+      __typename
+      id
+      kind
+      ... on InterfaceResolverBookListBlock {
+        title
+        subtitle
+        books { id title }
+      }
+      ... on InterfaceResolverBannerBlock { imageUrl }
+    }
+  }
+}

@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  * The request of the query {@code Updated}: its document, its variables and the types of its result. It sends nothing.
  */
 @Generated("io.micronaut.graphql.tools.codegen")
-public final class Updated implements OperationDescriptor<UpdatedVariables, OffsetDateTime> {
+public final class Updated implements OperationDescriptor<UpdatedVariables, @Nullable OffsetDateTime> {
     /**
      * The name of the operation.
      */
@@ -42,12 +42,12 @@ public final class Updated implements OperationDescriptor<UpdatedVariables, Offs
     /**
      * The type of the payload: the value of the root field when the operation selects one, and the {@code data} object otherwise.
      */
-    public static final Argument<OffsetDateTime> RESULT = Argument.of(OffsetDateTime.class);
+    public static final Argument<@Nullable OffsetDateTime> RESULT = Argument.of(OffsetDateTime.class);
 
     /**
      * The type that the {@code data} object of the response is read as: a map from the response key of the root field to its value.
      */
-    public static final Argument<Map<String, OffsetDateTime>> DATA = Argument.mapOf(Argument.STRING, RESULT);
+    public static final Argument<Map<String, @Nullable OffsetDateTime>> DATA = Argument.mapOf(Argument.STRING, RESULT);
 
     private final UpdatedVariables variables;
 
@@ -103,7 +103,7 @@ public final class Updated implements OperationDescriptor<UpdatedVariables, Offs
      * The type of the result.
      */
     @Override
-    public Argument<OffsetDateTime> getResultType() {
+    public Argument<@Nullable OffsetDateTime> getResultType() {
         return RESULT;
     }
 

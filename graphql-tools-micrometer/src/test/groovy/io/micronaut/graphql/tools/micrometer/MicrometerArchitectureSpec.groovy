@@ -38,6 +38,7 @@ class MicrometerArchitectureSpec extends Specification {
         expect:
         classes.contain('io.micronaut.graphql.tools.micrometer.GraphQLMetrics')
         classes.contain('io.micronaut.graphql.tools.micrometer.internal.MicrometerObserver')
+        classes.contain('io.micronaut.graphql.tools.micrometer.internal.MicrometerClientObserver')
     }
 
     void "no class depends on Jackson"() {

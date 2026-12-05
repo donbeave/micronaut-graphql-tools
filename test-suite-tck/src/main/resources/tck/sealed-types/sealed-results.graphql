@@ -11,4 +11,9 @@
     ... on SealedDog { barks }
     ... on SealedCat { lives }
   }
+  sealedLivestock {
+    __typename
+    name
+    weight
+  }
 }

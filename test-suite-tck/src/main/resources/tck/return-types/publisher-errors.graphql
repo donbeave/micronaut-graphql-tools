@@ -1,4 +1,5 @@
 {
   reactiveFailing { message }
   reactiveManyFailing { message }
+  plain { message }
 }

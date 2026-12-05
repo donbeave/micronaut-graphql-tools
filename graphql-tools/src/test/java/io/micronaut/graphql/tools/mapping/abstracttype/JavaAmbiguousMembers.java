@@ -18,23 +18,28 @@ package io.micronaut.graphql.tools.mapping.abstracttype;
 import io.micronaut.core.annotation.Introspected;
 import io.micronaut.graphql.tools.annotation.GraphQLType;
 
+/** Types whose members are ambiguous between GraphQL type markers. */
 public final class JavaAmbiguousMembers {
 
     private JavaAmbiguousMembers() {
     }
 
+    /** An interface with a label getter that the markers extend. */
     public interface Wrapped {
         String getLabel();
     }
 
+    /** A GraphQL type marker that extends Wrapped. */
     @GraphQLType
     public interface Boxed extends Wrapped {
     }
 
+    /** A second GraphQL type marker that extends Wrapped. */
     @GraphQLType
     public interface Bagged extends Wrapped {
     }
 
+    /** A class that implements both markers. */
     @Introspected
     public static class BoxedAndBagged implements Boxed, Bagged {
         @Override
@@ -43,6 +48,7 @@ public final class JavaAmbiguousMembers {
         }
     }
 
+    /** A class that implements only Boxed. */
     @Introspected
     public static class OnlyBoxed implements Boxed {
         @Override
@@ -51,14 +57,17 @@ public final class JavaAmbiguousMembers {
         }
     }
 
+    /** A GraphQL type marker that extends Wrapped and names the type of MarkedAndStamped. */
     @GraphQLType
     public interface Marked extends Wrapped {
     }
 
+    /** A second GraphQL type marker that extends Wrapped. */
     @GraphQLType
     public interface Stamped extends Wrapped {
     }
 
+    /** A class that implements Marked and Stamped, with its type set to Marked. */
     @GraphQLType(Marked.class)
     @Introspected
     public static class MarkedAndStamped implements Marked, Stamped {

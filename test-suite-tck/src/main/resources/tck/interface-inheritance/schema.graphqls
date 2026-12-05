@@ -1,0 +1,26 @@
+# Extends the suite's base schema with an interface and its superinterface.
+interface BaseNode {
+  id: ID!
+}
+
+interface InheritedMedia implements BaseNode {
+  id: ID!
+  title: String!
+}
+
+type InheritanceVideo implements InheritedMedia & BaseNode {
+  id: ID!
+  title: String!
+  duration: Int!
+}
+
+type InheritancePodcast implements InheritedMedia & BaseNode {
+  id: ID!
+  title: String!
+  host: String!
+}
+
+extend type Query {
+  inheritanceMedia: [InheritedMedia!]!
+  inheritanceNode(id: ID!): BaseNode
+}

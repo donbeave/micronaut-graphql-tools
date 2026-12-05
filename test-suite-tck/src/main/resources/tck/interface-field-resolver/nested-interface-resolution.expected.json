@@ -1,0 +1,11 @@
+{
+  "data": {
+    "interfaceResolverBook": {
+      "id": "1",
+      "sections": [
+        { "__typename": "InterfaceResolverBeforeText", "id": "notes", "title": "Notes", "text": "Some text" },
+        { "__typename": "InterfaceResolverBeforeMedia", "id": "cover", "title": "Cover", "url": "https://example.com/c.png" }
+      ]
+    }
+  }
+}

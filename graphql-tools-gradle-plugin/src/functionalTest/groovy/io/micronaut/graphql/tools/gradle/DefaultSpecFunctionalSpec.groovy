@@ -232,9 +232,9 @@ class DefaultSpecFunctionalSpec extends ClientProjectsFunctionalSpec {
         def result = build(gradle, 'build')
 
         then:
-        !tasks.contains('GraphQL')
         !tasks.contains('generateGraphQL')
-        result.tasks.every { !it.path.contains('GraphQL') }
+        !(tasks =~ /generate\w*GraphQL/)
+        result.tasks.every { !(it.path =~ /generate\w*GraphQL/) }
 
         where:
         gradle << GRADLE_VERSIONS

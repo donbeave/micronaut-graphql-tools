@@ -1,0 +1,63 @@
+{
+  resolverRequiredScalarSubject {
+    testString
+    testBoolean1
+    testBoolean2
+    testInt1
+    testInt2
+    testFloat1
+    testFloat2
+    testID
+    asyncTestString
+    asyncTestBoolean
+    asyncTestInt
+    asyncTestFloat
+    asyncTestID
+    extendedLong1
+    extendedLong2
+    extendedShort1
+    extendedShort2
+    extendedBigDecimal
+    extendedBigInteger
+    extendedAsyncLong
+    extendedAsyncShort
+    extendedAsyncBigDecimal
+    extendedAsyncBigInteger
+    standardScalarArguments(
+      testString: "test"
+      testBoolean1: true
+      testBoolean2: false
+      testInt1: 123
+      testInt2: -123
+      testFloat1: 1.23
+      testFloat2: -1.23
+      testID: "id"
+    )
+    standardScalarInputs(input: {
+      testString: "test"
+      testBoolean1: true
+      testBoolean2: false
+      testInt1: 123
+      testInt2: -123
+      testFloat1: 1.23
+      testFloat2: -1.23
+      testID: "id"
+    })
+    extendedScalarArguments(
+      testLong1: 123
+      testLong2: -123
+      testShort1: 1
+      testShort2: -1
+      testBigDecimal: 10.00
+      testBigInteger: 10
+    )
+    extendedScalarInputs(input: {
+      testLong1: 123
+      testLong2: -123
+      testShort1: 1
+      testShort2: -1
+      testBigDecimal: 10.00
+      testBigInteger: 10
+    })
+  }
+}

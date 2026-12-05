@@ -1,0 +1,35 @@
+{
+  contractNovel {
+    title
+    bookExtra
+    author {
+      name
+      authorExtra
+    }
+  }
+  abstractGreeting
+  inheritedGreeting
+  overriddenGreeting
+  replacedGreeting
+  hello
+  goodbye
+  inheritedBook {
+    title
+    inheritedLabel
+  }
+  replacedBook {
+    title
+    summary
+  }
+  markerBook {
+    title
+    summary
+  }
+  coordinateBook {
+    summary
+  }
+  coordinateNovel {
+    summary
+  }
+  stock
+}

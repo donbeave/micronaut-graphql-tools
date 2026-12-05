@@ -24,6 +24,7 @@ import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -78,12 +79,23 @@ public final class EnumsScenario {
     @Requires(property = "tck.scenario", value = "enums")
     public static class Queries {
 
+        private final AtomicInteger attemptCount = new AtomicInteger();
+
         public int rank(Level level) {
             return level.ordinal();
         }
 
         public Level next(Level level) {
             return Level.values()[(level.ordinal() + 1) % Level.values().length];
+        }
+
+        public Level attempt(Level level) {
+            attemptCount.incrementAndGet();
+            return level;
+        }
+
+        public int attemptCount() {
+            return attemptCount.get();
         }
 
         public List<Level> pick(List<Level> levels) {

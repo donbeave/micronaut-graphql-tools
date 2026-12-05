@@ -144,6 +144,7 @@ class MetricsSpec extends AbstractMicrometerSpec {
 
         then:
         !hasBean('MicrometerObserver')
+        !hasBean('MicrometerClientObserver')
         meters.meters.collect { it.id.name }.every { !it.startsWith('graphql.') }
     }
 
@@ -156,6 +157,7 @@ class MetricsSpec extends AbstractMicrometerSpec {
 
         then:
         !hasBean('MicrometerObserver')
+        !hasBean('MicrometerClientObserver')
         meters.meters.collect { it.id.name }.every { !it.startsWith('graphql.') }
     }
 

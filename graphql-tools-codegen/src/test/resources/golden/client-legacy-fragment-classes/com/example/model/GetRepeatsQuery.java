@@ -9,6 +9,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
 import io.micronaut.graphql.tools.client.OperationType;
+import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -225,13 +226,17 @@ public final class GetRepeatsQuery implements OperationDescriptor<GetRepeatsQuer
             @Override
             public Shelf deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Shelf> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, scope -> read(node, scope));
+            }
+
+            private Shelf read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                RepeatedOwners fragment0 = mapper.readValueFromTree(node, Argument.of(RepeatedOwners.class));
-                Aliased fragment1 = mapper.readValueFromTree(node, Argument.of(Aliased.class));
-                com.example.model.fragment.Owner fragment2 = mapper.readValueFromTree(node, Argument.of(com.example.model.fragment.Owner.class));
-                com.example.model.fragment.Item fragment3 = mapper.readValueFromTree(node, Argument.of(com.example.model.fragment.Item.class));
-                Wrapper fragment4 = mapper.readValueFromTree(node, Argument.of(Wrapper.class));
-                ShelfBasics fragment5 = mapper.readValueFromTree(node, Argument.of(ShelfBasics.class));
+                RepeatedOwners fragment0 = scope.value(RepeatedOwners.class, () -> mapper.readValueFromTree(node, Argument.of(RepeatedOwners.class)));
+                Aliased fragment1 = scope.value(Aliased.class, () -> mapper.readValueFromTree(node, Argument.of(Aliased.class)));
+                com.example.model.fragment.Owner fragment2 = scope.value(com.example.model.fragment.Owner.class, () -> mapper.readValueFromTree(node, Argument.of(com.example.model.fragment.Owner.class)));
+                com.example.model.fragment.Item fragment3 = scope.value(com.example.model.fragment.Item.class, () -> mapper.readValueFromTree(node, Argument.of(com.example.model.fragment.Item.class)));
+                Wrapper fragment4 = scope.spread(Wrapper.class, () -> mapper.readValueFromTree(node, Argument.of(Wrapper.class)));
+                ShelfBasics fragment5 = scope.value(ShelfBasics.class, () -> mapper.readValueFromTree(node, Argument.of(ShelfBasics.class)));
                 return new Shelf(wire.__typename(), wire.owner(), wire.items(), wire.nodes(), wire.lead(), wire.first(), wire.second(), wire.node(), wire.id(), new Fragments(fragment0, fragment1, fragment2, fragment3, fragment4, fragment5));
             }
         }

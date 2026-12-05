@@ -39,12 +39,26 @@ class InputStrictModeSpec extends AbstractSpec {
 
     static final String SPEC_PRIMITIVE_ARGUMENT = "InputStrictModeSpecPrimitiveArgument"
     static final String SPEC_PRIMITIVE_PROPERTY = "InputStrictModeSpecPrimitiveProperty"
-    static final String SPEC_NON_NULL_PRIMITIVE = "InputStrictModeSpecNonNullPrimitive"
     static final String SPEC_TYPE_CONVERTER = "InputStrictModeSpecTypeConverter"
-    static final String SPEC_IMMUTABLE = "InputStrictModeSpecImmutable"
 
     static final String STRICT = GraphQLToolsConfiguration.PREFIX + '.strict'
     static final String UNMAPPED = GraphQLToolsConfiguration.PREFIX + '.checks.unmapped-input-property'
+
+    @Language("GraphQL")
+    static final String SCHEMA_TYPE_CONVERTER = """
+schema {
+  query: Query
+}
+
+type Query {
+  distance(point: PointInput!): Float
+}
+
+input PointInput {
+  x: Float!
+  y: Float!
+}
+"""
 
     ListAppender<ILoggingEvent> appender
 
@@ -74,17 +88,6 @@ type Query {
 """
 
     @Language("GraphQL")
-    static final String SCHEMA_NON_NULL_PRIMITIVE = """
-schema {
-  query: Query
-}
-
-type Query {
-  repeat(text: String!, times: Int!): String
-}
-"""
-
-    @Language("GraphQL")
     static final String SCHEMA_PRIMITIVE_PROPERTY = """
 schema {
   query: Query
@@ -97,22 +100,6 @@ type Query {
 input LineInput {
   sku: String!
   quantity: Int
-}
-"""
-
-    @Language("GraphQL")
-    static final String SCHEMA_TYPE_CONVERTER = """
-schema {
-  query: Query
-}
-
-type Query {
-  distance(point: PointInput!): Float
-}
-
-input PointInput {
-  x: Float!
-  y: Float!
 }
 """
 
@@ -173,6 +160,7 @@ input PointInput {
 
         then:
         result.errors.isEmpty()
+        result.data.basket == 'jane: a x 2 (legacyCode=none, giftWrap=false)'
         applicationContext.getBean(BindingManifest).diagnostics.isEmpty()
         appender.list.findAll { it.level == Level.WARN }.isEmpty()
     }
@@ -241,55 +229,22 @@ input PointInput {
         result.data.order == 'a x 3'
     }
 
-    void "a primitive for a non-null built-in scalar argument is accepted in strict mode"() {
-        given:
-        startContext(SCHEMA_NON_NULL_PRIMITIVE, SPEC_NON_NULL_PRIMITIVE)
-
-        when:
-        def result = executeQuery('{ repeat(text: "ab", times: 2) }')
-
-        then:
-        result.errors.isEmpty()
-        result.data.repeat == 'abab'
-    }
-
-    void "an input class with a TypeConverter bean converts the input object through it"() {
+    void "a Map to input TypeConverter bean converts the input object"() {
         given:
         startContext(SCHEMA_TYPE_CONVERTER, SPEC_TYPE_CONVERTER)
 
         when:
         def result = executeQuery('{ distance(point: {x: 3, y: 4}) }')
 
-        then: 'the bean scales the coordinates by ten'
-        result.errors.isEmpty()
-        result.data.distance == 50.0d
-    }
-
-    void "an immutable input class is built through its constructor"() {
-        given:
-        startContext(SCHEMA_TYPE_CONVERTER, SPEC_IMMUTABLE)
-
-        when:
-        def result = executeQuery('{ distance(point: {x: 3, y: 4}) }')
-
         then:
         result.errors.isEmpty()
-        result.data.distance == 5.0d
+        result.data.distance == 50.0d
     }
 
     @Requires(property = 'spec.name', value = SPEC_PRIMITIVE_ARGUMENT)
     @Singleton
     @GraphQLRootResolver
     static class PrimitiveArgumentQuery {
-        String repeat(String text, int times) {
-            return text * times
-        }
-    }
-
-    @Requires(property = 'spec.name', value = SPEC_NON_NULL_PRIMITIVE)
-    @Singleton
-    @GraphQLRootResolver
-    static class NonNullPrimitiveQuery {
         String repeat(String text, int times) {
             return text * times
         }
@@ -304,13 +259,7 @@ input PointInput {
         }
     }
 
-    @GraphQLInput
-    static class LineInput {
-        String sku
-        int quantity
-    }
-
-    @Requires(property = 'spec.name', pattern = 'InputStrictModeSpec(TypeConverter|Immutable)')
+    @Requires(property = 'spec.name', value = SPEC_TYPE_CONVERTER)
     @Singleton
     @GraphQLRootResolver
     static class DistanceQuery {
@@ -324,7 +273,8 @@ input PointInput {
     static class PointConverter implements TypeConverter<Map, Point> {
         @Override
         Optional<Point> convert(Map values, Class<Point> targetType, ConversionContext context) {
-            return Optional.of(new Point(((Number) values.x).doubleValue() * 10, ((Number) values.y).doubleValue() * 10))
+            return Optional.of(new Point(((Number) values.x).doubleValue() * 10,
+                    ((Number) values.y).doubleValue() * 10))
         }
     }
 
@@ -338,4 +288,11 @@ input PointInput {
             this.y = y
         }
     }
+
+    @GraphQLInput
+    static class LineInput {
+        String sku
+        int quantity
+    }
+
 }

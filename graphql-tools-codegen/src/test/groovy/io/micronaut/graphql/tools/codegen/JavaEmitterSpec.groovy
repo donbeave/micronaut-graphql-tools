@@ -85,6 +85,48 @@ enum Size { SMALL, MEDIUM }
         color.contains('Ends a comment with *&#47; and names a tag &#64;see here.')
     }
 
+    def "a String accessor covariantly implements an interface accessor mapped to CharSequence"() {
+        given:
+        def schema = write('mapped-interface-covariance.graphqls', '''
+type Query { item: Item }
+interface Node { value: String }
+type Item implements Node { value: String! }
+''')
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('mapped-interface-covariance/out'))
+                .withOptions(Options.builder().packageName('com.example').typeMappings(['Node.value': 'java.lang.CharSequence']).build())
+                .build().generate()
+        def files = result.files()
+        def node = files.find { it.path() == 'com/example/model/Node.java' }.content()
+        def item = files.find { it.path() == 'com/example/model/Item.java' }.content()
+
+        expect:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty
+        node.contains('CharSequence value()')
+        item.contains('String value')
+        new JavaInMemoryCompiler().assertCompiles(files)
+    }
+
+    def "an argument-bearing field with a mapped return type does not emit an accessor"() {
+        given:
+        def schema = write('mapped-argument-field.graphqls', '''
+type Query { item: Item }
+interface Node { value(flag: Boolean): String }
+type Item implements Node { value(flag: Boolean): String }
+''')
+        def result = GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve('mapped-argument-field/out'))
+                .withOptions(Options.builder().packageName('com.example').typeMappings(['Node.value': 'java.util.UUID']).build())
+                .build().generate()
+        def files = result.files()
+        def node = files.find { it.path() == 'com/example/model/Node.java' }.content()
+        def item = files.find { it.path() == 'com/example/model/Item.java' }.content()
+
+        expect:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty
+        !node.contains('value(')
+        !item.contains('value(')
+        new JavaInMemoryCompiler().assertCompiles(files)
+    }
+
     def "each package that holds a generated type has a package-info.java"() {
         when:
         def files = generate(write('a.graphqls', ENUMS), write('b.graphqls', EXTENSION))

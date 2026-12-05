@@ -1,0 +1,9 @@
+{
+  "data": {
+    "futureStandardStringNonNull": "test",
+    "futureStandardBooleanNonNull": false,
+    "futureStandardIntNonNull": -2147483648,
+    "futureStandardFloatNonNull": 1.4e-45,
+    "futureStandardIdNonNull": "id"
+  }
+}

@@ -82,6 +82,9 @@ public record ShelfParts(
     @Serdeable.Deserializable(
             using = Item.Reader.class
     )
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Item(
             String __typename,
             String id,
@@ -93,6 +96,9 @@ public record ShelfParts(
     ) {
         @Generated("io.micronaut.graphql.tools.codegen")
         @Serdeable.Deserializable
+        @JsonIgnoreProperties(
+                ignoreUnknown = true
+        )
         record Wire(
                 String __typename,
                 String id,
@@ -132,6 +138,9 @@ public record ShelfParts(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Owner(
             String __typename,
             String name
@@ -140,6 +149,9 @@ public record ShelfParts(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Owner1(
             String __typename,
             String name
@@ -148,6 +160,9 @@ public record ShelfParts(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Node(
             String __typename,
             String id,
@@ -157,6 +172,9 @@ public record ShelfParts(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Next(
             String __typename,
             String id
@@ -165,6 +183,9 @@ public record ShelfParts(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Node1(
             String __typename,
             String id
@@ -179,6 +200,9 @@ public record ShelfParts(
     @Serdeable.Deserializable(
             using = AsItem.Reader.class
     )
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record AsItem(
             String __typename,
             String id,
@@ -189,6 +213,9 @@ public record ShelfParts(
     ) implements Featured {
         @Generated("io.micronaut.graphql.tools.codegen")
         @Serdeable.Deserializable
+        @JsonIgnoreProperties(
+                ignoreUnknown = true
+        )
         record Wire(
                 String __typename,
                 String id,
@@ -227,6 +254,9 @@ public record ShelfParts(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record AsShelf(
             String __typename,
             String name
@@ -238,6 +268,9 @@ public record ShelfParts(
      */
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record AsFound(
             String __typename
     ) implements Featured {

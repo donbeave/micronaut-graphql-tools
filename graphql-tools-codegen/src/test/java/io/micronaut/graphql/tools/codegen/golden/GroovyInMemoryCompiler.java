@@ -68,8 +68,9 @@ public final class GroovyInMemoryCompiler implements InMemoryCompiler {
         };
     }
 
-    private Map<String, byte[]> compileToClasses(List<GeneratedFile> files) {
+    Map<String, byte[]> compileToClasses(List<GeneratedFile> files) {
         CompilerConfiguration configuration = new CompilerConfiguration();
+        configuration.setTargetBytecode(CompilerConfiguration.JDK17);
         configuration.setTargetDirectory((String) null);
         try (GroovyClassLoader loader = new GroovyClassLoader(getClass().getClassLoader(), configuration)) {
             CompilationUnit unit = new CompilationUnit(configuration, null, loader);

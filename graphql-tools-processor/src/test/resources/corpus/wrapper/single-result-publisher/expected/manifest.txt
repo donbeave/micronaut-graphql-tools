@@ -1,0 +1,5 @@
+Query -> object ; - ; - ; -
+Query.manyStrings: [String!]! -> root ; example.Query#manyStrings() ; reactor.core.publisher.Flux<java.lang.String> ; java.util.List<java.lang.String>
+Query.rx3Maybe: String -> root ; example.Query#rx3Maybe() ; io.reactivex.rxjava3.core.Maybe<java.lang.String> ; java.lang.String
+Query.singleResultFlux: String -> root ; example.Query#singleResultFlux() ; reactor.core.publisher.Flux<java.lang.String> ; java.lang.String
+String -> scalar ; String ; - ; -

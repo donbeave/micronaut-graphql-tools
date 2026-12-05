@@ -1,0 +1,3 @@
+contract-properties
+traversal-order
+implementation-properties

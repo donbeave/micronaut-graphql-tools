@@ -1,2 +1,5 @@
 details-show-the-message-of-an-exception
+details-show-the-message-of-a-publisher-error
+details-show-the-message-of-a-publisher-list-error
+details-show-the-message-of-a-rxjava-publisher-error
 mapped-exception-is-not-affected

@@ -1,8 +1,9 @@
 # The members of the union and the implementations of the interface are the permitted subclasses of the sealed Java type that
-# the field returns; SealedTriangle is the one member that the dictionary maps to a class of another name.
+# the field returns, and of an open interface that extends it; SealedTriangle is the one member that the dictionary maps to a class of another name.
 extend type Query {
   sealedShapes: [SealedShape!]!
   sealedPets: [SealedPet!]!
+  sealedLivestock: [SealedLivestock!]!
 }
 
 union SealedShape = SealedCircle | SealedSquare | SealedTriangle
@@ -31,4 +32,14 @@ type SealedDog implements SealedPet {
 type SealedCat implements SealedPet {
   name: String!
   lives: Int!
+}
+
+interface SealedLivestock implements SealedPet {
+  name: String!
+  weight: Int!
+}
+
+type SealedCow implements SealedLivestock & SealedPet {
+  name: String!
+  weight: Int!
 }

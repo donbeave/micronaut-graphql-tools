@@ -23,7 +23,7 @@ import java.nio.file.Path
 /**
  * The languages of a case share its expected files: the same fixture fails with the same code and coordinate under javac, KSP and
  * Groovy. A file under {@code expected/<lang>/} says that one language differs, and it is allowed only with a line here:
- * {@code <case> <java|groovy|kotlin> <runtime.txt|compile.txt|manifest.txt> <reason...>}. The header {@code max-entries: N} must equal
+ * {@code <case> <java|groovy|kotlin> <runtime.txt|compile.txt|manifest.txt|execution.json> <reason...>}. The header {@code max-entries: N} must equal
  * the number of entries, so the list can only shrink, and a new difference shows as a raised ceiling in the review. An entry whose
  * override is gone is stale and fails, and so does an override without an entry.
  */

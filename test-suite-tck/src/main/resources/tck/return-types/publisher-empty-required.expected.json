@@ -1,0 +1,10 @@
+{
+  "data": null,
+  "errors": [
+    {
+      "message": "@any",
+      "path": ["reactiveRequired"],
+      "extensions": { "classification": "NullValueInNonNullableField" }
+    }
+  ]
+}

@@ -22,11 +22,19 @@ import io.micronaut.graphql.tools.client.internal.GeneratorVersionGuard.Finding;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -58,6 +66,41 @@ class GeneratorVersionTest {
         assertTrue(failure.getMessage().contains(KEY), failure.getMessage());
     }
     // end::fail[]
+
+    @Test
+    void theApplicationContextClassLoaderSuppliesGeneratorStamps(@TempDir Path tempDir) throws IOException {
+        Path stamp = tempDir.resolve(GeneratorVersionGuard.STAMP);
+        Path runtime = tempDir.resolve(GeneratorVersionGuard.RUNTIME);
+        Files.createDirectories(stamp.getParent());
+        Files.writeString(stamp, "version=context-only\n");
+        Files.writeString(runtime, "version=context-only\n");
+        URL stampUrl = stamp.toUri().toURL();
+        URL runtimeUrl = runtime.toUri().toURL();
+        ClassLoader child = new ClassLoader(GeneratorVersionGuard.class.getClassLoader()) {
+            @Override
+            public URL getResource(String name) {
+                return GeneratorVersionGuard.RUNTIME.equals(name) ? runtimeUrl : super.getResource(name);
+            }
+
+            @Override
+            public Enumeration<URL> getResources(String name) throws IOException {
+                return GeneratorVersionGuard.STAMP.equals(name)
+                        ? Collections.enumeration(List.of(stampUrl))
+                        : super.getResources(name);
+            }
+        };
+
+        try (ApplicationContext context = ApplicationContext.builder()
+                .classLoader(child)
+                .properties(Map.of(KEY, "WARN"))
+                .start()) {
+            Finding finding = context.getBean(GeneratorVersionGuard.class).getFindings().stream()
+                    .filter(candidate -> candidate.generator().equals("context-only"))
+                    .findFirst().orElseThrow();
+            assertNotEquals("context-only", finding.runtime());
+            assertEquals(Compatibility.LINE_DIFFERENT, finding.compatibility());
+        }
+    }
 
     @Test
     void theOffModeDoesNotReadTheStamp() {
