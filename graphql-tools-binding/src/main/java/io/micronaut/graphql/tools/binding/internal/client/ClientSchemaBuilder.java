@@ -16,6 +16,7 @@
 package io.micronaut.graphql.tools.binding.internal.client;
 
 import graphql.GraphQLError;
+import graphql.GraphqlErrorBuilder;
 import graphql.language.AstTransformer;
 import graphql.language.InputValueDefinition;
 import graphql.language.NamedNode;
@@ -145,13 +146,20 @@ public final class ClientSchemaBuilder {
             throw new SchemaSourceException("no schema definition in " + sources.stream().map(SchemaSources.Source::name).toList()
                     + ": every file is empty or holds only operations");
         }
-        TypeDefinitionRegistry registry = allowDeprecatedRequired ? allowing(loaded.registry(), warnings) : loaded.registry();
+        List<String> deprecated = new ArrayList<>();
+        List<GraphQLError> errors = new ArrayList<>();
+        TypeDefinitionRegistry registry = allowing(loaded.registry(), allowDeprecatedRequired, deprecated, errors);
+        if (!errors.isEmpty()) {
+            throw new SchemaProblem(errors);
+        }
+        warnings.addAll(deprecated);
         return UnExecutableSchemaGenerator.makeUnExecutableSchema(registry);
     }
 
-    // graphql-java rejects a required input that is deprecated on some versions: the copy that it checks has the directive removed,
-    // the same way the code generator does, and each one is a warning
-    private static TypeDefinitionRegistry allowing(TypeDefinitionRegistry source, List<String> warnings) {
+    // graphql-java rejects a required input that is deprecated on some versions only, so the walk is ours: each one is an error, or
+    // with the option a warning, and the copy that graphql-java checks has the directive removed, the same way the code generator does
+    private static TypeDefinitionRegistry allowing(TypeDefinitionRegistry source, boolean allow, List<String> warnings,
+                                                   List<GraphQLError> errors) {
         List<SDLDefinition<?>> definitions = new ArrayList<>();
         source.schemaDefinition().ifPresent(definitions::add);
         collect(definitions, source.types().values());
@@ -166,7 +174,7 @@ public final class ClientSchemaBuilder {
         source.scalarTypeExtensions().values().forEach(list -> collect(definitions, list));
         TypeDefinitionRegistry copy = new TypeDefinitionRegistry();
         for (SDLDefinition<?> definition : definitions) {
-            copy.add(withoutDeprecatedRequired(definition, warnings)).ifPresent(error -> {
+            copy.add(withoutDeprecatedRequired(definition, allow, warnings, errors)).ifPresent(error -> {
                 throw new SchemaProblem(List.of(error));
             });
         }
@@ -177,7 +185,8 @@ public final class ClientSchemaBuilder {
         definitions.forEach(definition -> into.add((SDLDefinition<?>) definition));
     }
 
-    private static SDLDefinition<?> withoutDeprecatedRequired(SDLDefinition<?> definition, List<String> warnings) {
+    private static SDLDefinition<?> withoutDeprecatedRequired(SDLDefinition<?> definition, boolean allow, List<String> warnings,
+                                                              List<GraphQLError> errors) {
         return (SDLDefinition<?>) new AstTransformer().transform(definition, new NodeVisitorStub() {
             @Override
             public TraversalControl visitInputValueDefinition(InputValueDefinition input, TraverserContext<Node> context) {
@@ -187,9 +196,15 @@ public final class ClientSchemaBuilder {
                 }
                 Node<?> parent = context.getParentNode();
                 SourceLocation at = input.getSourceLocation();
-                warnings.add("the required input '" + (parent instanceof NamedNode<?> named ? named.getName() + "." : "")
-                        + input.getName() + "'" + (at != null && at.getSourceName() != null ? " at " + at.getSourceName() + ":" + at.getLine()
-                        + ":" + at.getColumn() : "") + " is deprecated; it is allowed by "
+                String name = (parent instanceof NamedNode<?> named ? named.getName() + "." : "") + input.getName();
+                String where = at != null && at.getSourceName() != null ? " at " + at.getSourceName() + ":" + at.getLine() + ":"
+                        + at.getColumn() : "";
+                if (!allow) {
+                    errors.add(GraphqlErrorBuilder.newError().message("the required input '" + name + "'" + where
+                            + " is deprecated, and a required input cannot be deprecated").locations(at == null ? null : List.of(at)).build());
+                    return TraversalControl.CONTINUE;
+                }
+                warnings.add("the required input '" + name + "'" + where + " is deprecated; it is allowed by "
                         + "micronaut.graphql.tools.processor.client.deprecated.required.inputs=allow");
                 return TreeTransformerUtil.changeNode(context, input.transform(builder -> builder.directives(
                         input.getDirectives().stream().filter(directive -> !"deprecated".equals(directive.getName())).toList())));
