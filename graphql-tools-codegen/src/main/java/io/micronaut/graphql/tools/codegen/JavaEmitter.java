@@ -48,8 +48,10 @@ import io.micronaut.sourcegen.javapoet.TypeSpec;
 import javax.lang.model.element.Modifier;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -119,9 +121,11 @@ final class JavaEmitter implements Emitter {
             packages.add(names.packageName());
             modelPackages.add(names.packageName());
         }
+        Map<String, AbstractType> abstractsByName = new HashMap<>();
+        ir.abstractTypes().forEach(type -> abstractsByName.put(qualified(type.names()), type));
         for (ModelType type : ir.models()) {
             Names names = type.names();
-            String source = options.modelStyle() == ModelStyle.BEAN ? beanFile(type, options) : recordFile(type, options);
+            String source = options.modelStyle() == ModelStyle.BEAN ? beanFile(type, abstractsByName, options) : recordFile(type, options);
             files.add(new GeneratedFile(path(names.packageName(), names.simpleName(), groovy), source));
             packages.add(names.packageName());
             modelPackages.add(names.packageName());
@@ -284,7 +288,7 @@ final class JavaEmitter implements Emitter {
         return "set" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
 
-    private String beanFile(ModelType type, Options options) {
+    private String beanFile(ModelType type, Map<String, AbstractType> abstractsByName, Options options) {
         Names names = type.names();
         if (groovy) {
             return source(names.packageName(), GroovyClasses.model(type, options, true));
@@ -292,8 +296,14 @@ final class JavaEmitter implements Emitter {
         TypeSpec.Builder spec = TypeSpec.classBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
         generated(spec, options);
         List<Field> properties = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
-        boolean needsExactFieldNames = properties.stream().anyMatch(field -> readsFieldDirectly(field, options));
-        spec.addAnnotation(beanIntrospection(properties, needsExactFieldNames, options));
+        Set<String> direct = new HashSet<>();
+        for (Field field : properties) {
+            if (readsFieldDirectly(field, type.implemented(), abstractsByName, options)) {
+                direct.add(field.name());
+            }
+        }
+        boolean needsExactFieldNames = !direct.isEmpty();
+        spec.addAnnotation(beanIntrospection(properties, direct, options));
         annotateModel(spec, type.directives(), options);
         if (!names.sdlName().equals(names.simpleName())) {
             spec.addAnnotation(AnnotationSpec.builder(GRAPHQL_TYPE).addMember("name", "$S", names.sdlName()).build());
@@ -308,7 +318,7 @@ final class JavaEmitter implements Emitter {
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
         for (Field field : properties) {
             FieldSpec.Builder property = FieldSpec.builder(types.component(field), field.name());
-            boolean fieldAccess = readsFieldDirectly(field, options);
+            boolean fieldAccess = direct.contains(field.name());
             if (!fieldAccess) {
                 property.addModifiers(Modifier.PRIVATE);
             } else if (field.docs().deprecation() != null) {
@@ -324,7 +334,7 @@ final class JavaEmitter implements Emitter {
             boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
                     DeprecatedAnnotationMapping.JAVA_ANNOTATION);
             documentation(getter, field.docs(), mappedDeprecated);
-            if (getterChangesPropertyName(field) && !readsFieldDirectly(field, options)) {
+            if (getterChangesPropertyName(field) && !direct.contains(field.name())) {
                 getter.addAnnotation(AnnotationSpec.builder(GRAPHQL_FIELD).addMember("value", "$S", field.name()).build());
             }
             directiveAnnotations(field.directives(), options).forEach(getter::addAnnotation);
@@ -376,26 +386,50 @@ final class JavaEmitter implements Emitter {
         return source(names.packageName(), spec);
     }
 
-    private static AnnotationSpec beanIntrospection(List<Field> properties, boolean needsExactFieldNames, Options options) {
+    private static AnnotationSpec beanIntrospection(List<Field> properties, Set<String> direct, Options options) {
         AnnotationSpec.Builder introspected = AnnotationSpec.builder(INTROSPECTED);
-        if (needsExactFieldNames) {
+        if (!direct.isEmpty()) {
             ClassName accessKind = INTROSPECTED.nestedClass("AccessKind");
             introspected.addMember("accessKind", "$T.METHOD", accessKind)
                     .addMember("accessKind", "$T.FIELD", accessKind);
             properties.forEach(field -> introspected.addMember("includes", "$S",
-                    readsFieldDirectly(field, options) ? field.name() : propertyOfGetter(field.name())));
+                    direct.contains(field.name()) ? field.name() : propertyOfGetter(field.name())));
         }
         return introspected.build();
     }
 
     /**
-     * A field whose getter would rename the introspected property is read directly, so that the property keeps the SDL name. Where
-     * the schema applies a directive that maps to an annotation, the property stays the one of the getter instead (the annotation
-     * is on the getter, and a mapped annotation such as a security guard need not apply to a field) and the getter names the field
-     * it binds with {@code @GraphQLField}.
+     * A field whose getter would rename the introspected property is read directly, so that the property keeps the SDL name. That is
+     * only safe where no mapped annotation can apply to the field: a mapped annotation such as a security guard sits on the getter, and
+     * field access would bypass it. So the field is read through its getter (named with {@code @GraphQLField}) when a directive on the
+     * field itself, or on a field of the same name in any interface the type implements (transitively), maps to an annotation. The
+     * getter then inherits the interface getter's annotations the way a lowercase field does.
      */
-    private static boolean readsFieldDirectly(Field field, Options options) {
-        return getterChangesPropertyName(field) && directiveAnnotations(field.directives(), options).isEmpty();
+    private static boolean readsFieldDirectly(Field field, List<Names> implemented, Map<String, AbstractType> abstractsByName,
+                                              Options options) {
+        return getterChangesPropertyName(field) && !guarded(field, implemented, abstractsByName, options, new HashSet<>());
+    }
+
+    private static boolean guarded(Field field, List<Names> implemented, Map<String, AbstractType> abstractsByName, Options options,
+                                   Set<String> visited) {
+        if (!directiveAnnotations(field.directives(), options).isEmpty()) {
+            return true;
+        }
+        for (Names names : implemented) {
+            AbstractType declared = abstractsByName.get(qualified(names));
+            if (declared == null || !visited.add(qualified(names))) {
+                continue;
+            }
+            for (Field candidate : declared.fields()) {
+                if (candidate.name().equals(field.name()) && guarded(candidate, List.of(), abstractsByName, options, visited)) {
+                    return true;
+                }
+            }
+            if (guarded(field, declared.implemented(), abstractsByName, options, visited)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean getterChangesPropertyName(Field field) {

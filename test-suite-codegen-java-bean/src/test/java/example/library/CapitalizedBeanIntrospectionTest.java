@@ -15,8 +15,11 @@
  */
 package example.library;
 
+import example.generated.probe.model.DeepImpl;
+import example.generated.probe.model.GuardedImpl;
 import example.generated.probe.model.NameProbe;
 import example.generated.probe.model.SecretProbe;
+import example.generated.probe.model.TwoInterfacesImpl;
 import io.micronaut.core.beans.BeanIntrospection;
 import io.micronaut.graphql.tools.annotation.GraphQLField;
 import io.micronaut.graphql.tools.internal.model.ModelMemberIndex;
@@ -89,5 +92,28 @@ class CapitalizedBeanIntrospectionTest {
                     String declared = property.getAnnotationMetadata().stringValue(GraphQLField.class).orElse(null);
                     return declared != null ? declared : property.getName();
                 }).collect(Collectors.toSet()));
+    }
+
+    private static List<String> secured(Class<?> type, String sdlName) {
+        BeanIntrospection<Object> introspection = (BeanIntrospection<Object>) (BeanIntrospection<?>) BeanIntrospection.getIntrospection(type);
+        List<BeanProperty<Object, Object>> bound = new ModelMemberIndex(introspection).properties(sdlName);
+        assertEquals(1, bound.size(), sdlName);
+        return List.of(bound.get(0).getAnnotationMetadata().stringValues(Secured.class));
+    }
+
+    @Test
+    void aFieldGuardedOnlyThroughAnInterfaceKeepsTheMappedSecuredAnnotation() {
+        assertEquals(List.of("ADMIN"), secured(GuardedImpl.class, "Secret"));
+        assertEquals(List.of(), secured(GuardedImpl.class, "Open"));
+    }
+
+    @Test
+    void aFieldGuardedOnlyByTheSecondOfTwoInterfacesKeepsTheMappedSecuredAnnotation() {
+        assertEquals(List.of("ADMIN"), secured(TwoInterfacesImpl.class, "Hidden"));
+    }
+
+    @Test
+    void aFieldGuardedOnlyByAnInterfaceTwoLevelsUpKeepsTheMappedSecuredAnnotation() {
+        assertEquals(List.of("ADMIN"), secured(DeepImpl.class, "Deep"));
     }
 }
