@@ -15,6 +15,7 @@
  */
 package example.observability;
 
+import graphql.ExecutionResult;
 import graphql.execution.instrumentation.Instrumentation;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micronaut.context.ApplicationContext;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // Runs on the JVM and as a native binary (nativeTest): the request timer of the Micrometer module and the spans of the OpenTelemetry module.
 class ObservabilityTest extends ObservabilityExampleSpec {
@@ -37,6 +39,17 @@ class ObservabilityTest extends ObservabilityExampleSpec {
             long operations = context.getBean(MeterRegistry.class).find("graphql.request").timers().stream()
                     .map(timer -> timer.getId().getTag("operation")).distinct().count();
             assertEquals(3, operations);
+        }
+    }
+
+    @Test
+    void anExecutionTimeoutWorksWhenTheExecutorMetricsBinderWrapsExecutors() {
+        Map<String, Object> properties = Map.of(
+                "micronaut.metrics.binders.executor.enabled", true,
+                "micronaut.graphql.tools.execution.timeout", "30s");
+        try (ApplicationContext context = ApplicationContext.run(properties, ObservabilityFixtures.OBSERVED)) {
+            ExecutionResult result = execute(context, "query Hello { observedHello }", "Hello");
+            assertTrue(result.getErrors().isEmpty(), result.getErrors().toString());
         }
     }
 

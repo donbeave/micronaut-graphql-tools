@@ -4,12 +4,14 @@ extend type Query {
   paramContextValue: String!
   paramMissingValue: String
   paramEnvironment: String!
+  rootEnvironment: String!
   paramSelection: ParamBook!
   paramLocale: Boolean!
-  paramRequest: String!
-  paramResponse: Boolean!
+  paramRequest: String
+  paramResponse: Boolean
   paramOptionalResponse: Boolean!
-  paramPrincipal: String!
+  paramPrincipal: String
+  paramPlain(name: String!): String!
   paramMixed(name: String!, count: Int!): String!
 }
 

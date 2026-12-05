@@ -15,11 +15,14 @@
  */
 package example.graphql.query;
 
+import io.micronaut.core.annotation.Introspected;
 import io.micronaut.graphql.tools.annotation.GraphQLArgument;
+import io.micronaut.graphql.tools.annotation.GraphQLInput;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
 import jakarta.inject.Singleton;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 
 @Singleton
@@ -38,8 +41,26 @@ public class ScalarsQuery {
         return tag;
     }
 
+    public List<Locale> echoLocales(@GraphQLArgument("tags") List<Locale> tags) {
+        return tags;
+    }
+
     public Long echoLong(Long value) {
         return value;
+    }
+
+    public BookFormat echoBookFormat(BookFormatInput input) {
+        return BookFormat.valueOf(input.format());
+    }
+
+    @GraphQLInput
+    public record BookFormatInput(String format) {
+    }
+
+    @Introspected
+    public enum BookFormat {
+        PRINT,
+        DIGITAL
     }
 
 }

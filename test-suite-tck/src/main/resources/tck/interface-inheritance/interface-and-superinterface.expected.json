@@ -1,0 +1,10 @@
+{
+  "data": {
+    "inheritanceMedia": [
+      { "__typename": "InheritanceVideo", "id": "v1", "title": "Intro", "duration": 90 },
+      { "__typename": "InheritancePodcast", "id": "p1", "title": "Talk", "host": "Ann" }
+    ],
+    "video": { "__typename": "InheritanceVideo", "id": "v1", "title": "Intro" },
+    "podcast": { "__typename": "InheritancePodcast", "id": "p1" }
+  }
+}

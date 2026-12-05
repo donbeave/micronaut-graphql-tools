@@ -1,0 +1,15 @@
+query MomentRoot($value: Moment!) {
+  moment(value: $value)
+}
+
+query MomentListRoot($values: [Moment!]!) {
+  moments(values: $values)
+}
+
+query MomentMillisRoot($value: MomentMillis!) {
+  momentMillis(value: $value)
+}
+
+query MomentMillisListRoot($values: [MomentMillis!]!) {
+  momentMillisList(values: $values)
+}

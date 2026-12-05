@@ -1,7 +1,6 @@
 package io.micronaut.graphql.tools.testtimeout
 
 import java.time.Duration
-import java.util.concurrent.ConcurrentHashMap
 
 /** The tests that run now, and which of them ran longer than [limit]. */
 class RunningTests(private val limit: Duration, private val nanoTime: () -> Long = System::nanoTime) {
@@ -9,23 +8,39 @@ class RunningTests(private val limit: Duration, private val nanoTime: () -> Long
 
     private class Entry(val name: String, val startedAt: Long)
 
-    private val running = ConcurrentHashMap<String, Entry>()
+    private val lock = Any()
+    private val running = LinkedHashMap<String, Entry>()
+    private val timedOut = LinkedHashMap<String, Overdue>()
 
     fun started(id: String, name: String) {
-        running[id] = Entry(name, nanoTime())
+        synchronized(lock) {
+            running[id] = Entry(name, nanoTime())
+        }
     }
 
-    fun finished(id: String) {
-        running.remove(id)
+    /** Finishes a test and records it if it completed after [limit]. */
+    fun finished(id: String, runningFor: Duration): Overdue? = synchronized(lock) {
+        val entry = running.remove(id) ?: return@synchronized null
+        overdue(entry, runningFor)?.also { timedOut[id] = it }
     }
 
-    /** The tests over the limit, longest first. A test is reported once: it leaves the list. */
-    fun takeOverdue(): List<Overdue> {
+    /** Tests that crossed [limit] while still running, longest first. Each leaves the list once. */
+    fun takeOverdue(): List<Overdue> = synchronized(lock) {
         val now = nanoTime()
-        val overdue = running.entries
-            .filter { Duration.ofNanos(now - it.value.startedAt) > limit }
-            .onEach { running.remove(it.key) }
-            .map { Overdue(it.value.name, Duration.ofNanos(now - it.value.startedAt)) }
-        return overdue.sortedByDescending { it.running }
+        val overdue = running.entries.mapNotNull { (id, entry) ->
+            overdue(entry, Duration.ofNanos(now - entry.startedAt))?.let { id to it }
+        }
+        overdue.forEach { (id, test) ->
+            running.remove(id)
+            timedOut[id] = test
+        }
+        overdue.map { it.second }.sortedByDescending { it.running }
+    }
+
+    /** Timeout reports remain available so the Test task can fail even if no worker was stopped. */
+    fun timeouts(): List<Overdue> = synchronized(lock) { timedOut.values.toList() }
+
+    private fun overdue(entry: Entry, runningFor: Duration): Overdue? {
+        return if (runningFor > limit) Overdue(entry.name, runningFor) else null
     }
 }

@@ -18,7 +18,11 @@ package example.codegen
 import example.codegen.legacy.LegacyClient
 import example.codegen.legacy.model.BookBasics
 import example.codegen.legacy.model.BookCard
+import example.codegen.legacy.model.BookFormat
+import example.codegen.legacy.model.BookFormatInput
 import example.codegen.legacy.model.BookWithSellers
+import example.codegen.legacy.model.EchoFormatQuery
+import example.codegen.legacy.model.FormatFields
 import example.codegen.legacy.model.FragmentBooksQuery
 import example.codegen.legacy.model.FragmentClassBooksQuery
 import example.codegen.legacy.model.FragmentClassCardsQuery
@@ -51,6 +55,19 @@ class LegacyGeneratedModelsSpec extends Specification {
     @Inject
     @GraphQLClient('/')
     GraphQLHttpClient http
+
+    def 'lowercase schema names work with capitalized model types'() {
+        given:
+        def input = BookFormatInput.builder().format('DIGITAL').build()
+
+        when:
+        def data = http.executeBlocking(EchoFormatQuery.builder().input(input).build()).dataOrThrow()
+        FormatFields fragment = data.fragments().formatFields()
+
+        then:
+        data.echoBookFormat() == BookFormat.DIGITAL
+        fragment.echoBookFormat() == BookFormat.DIGITAL
+    }
 
     def 'a union member is tested with instanceof and its enum has the raw value'() {
         when:

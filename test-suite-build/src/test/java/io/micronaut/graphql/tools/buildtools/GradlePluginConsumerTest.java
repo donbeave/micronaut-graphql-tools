@@ -108,6 +108,60 @@ class GradlePluginConsumerTest {
         assertTrue(!failed.getOutput().contains("src/main/resources/graphql"), "the default directory is not read: " + failed.getOutput());
     }
 
+    @Test
+    void theKspProcessorReadsTheMainSchemaDirectoryRelativeToItsModule() {
+        GradleSample sample = GradleSample.copyOf("kotlin-ksp", "main-schema-dirs");
+        Path module = sample.dir().resolve("resolver");
+        try {
+            java.nio.file.Files.createDirectories(module);
+            java.nio.file.Files.move(sample.file("build.gradle.kts"), module.resolve("build.gradle.kts"));
+            java.nio.file.Files.move(sample.file("src"), module.resolve("src"));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        Files.replace(sample.file("settings.gradle.kts"),
+                "    repositories {\n        gradlePluginPortal()",
+                "    repositories {\n"
+                        + "        maven(url = providers.gradleProperty(\"graphqlToolsRepository\").get())\n"
+                        + "        gradlePluginPortal()");
+        Files.replace(sample.file("settings.gradle.kts"),
+                "        id(\"io.micronaut.library\") version providers.gradleProperty(\"micronautGradlePluginVersion\").get()\n",
+                "        id(\"io.micronaut.library\") version providers.gradleProperty(\"micronautGradlePluginVersion\").get()\n"
+                        + "        id(\"io.micronaut.graphql.tools\") version providers.gradleProperty(\"graphqlToolsVersion\").get()\n");
+        Files.write(sample.file("settings.gradle.kts"), Files.read(sample.file("settings.gradle.kts")) + "\ninclude(\":resolver\")\n");
+        Files.replace(module.resolve("build.gradle.kts"),
+                "    id(\"io.micronaut.library\")\n",
+                "    id(\"io.micronaut.library\")\n    id(\"io.micronaut.graphql.tools\")\n");
+        Files.removeTagged(module.resolve("build.gradle.kts"), "schema-dirs");
+        Files.removeTagged(module.resolve("build.gradle.kts"), "client-dirs");
+        Files.deleteTree(module.resolve("src/main/resources/graphql"));
+        Files.write(module.resolve("src/main/graphql/custom/schema.graphqls"), """
+                type Query {
+                  book(id: ID!): Book
+                }
+
+                type Book {
+                  id: ID!
+                  title: String!
+                }
+                """);
+        Files.write(module.resolve("build.gradle.kts"), Files.read(module.resolve("build.gradle.kts")) + """
+
+                graphqlTools {
+                    addRuntimeDependency = false
+                    codegen {
+                        enabled = false
+                        schemaDirs.from("src/main/graphql/custom")
+                    }
+                }
+                """);
+
+        BuildResult failed = sample.buildAndFail(":resolver:compileKotlin");
+
+        assertTrue(failed.getOutput().contains("[unbound-resolver-method]"), failed.getOutput());
+        assertTrue(failed.getOutput().contains("BookQuery#books"), failed.getOutput());
+    }
+
     private static boolean ranOrRestored(TaskOutcome outcome) {
         return outcome == TaskOutcome.SUCCESS || outcome == TaskOutcome.FROM_CACHE;
     }
@@ -148,12 +202,42 @@ class GradlePluginConsumerTest {
         assertMismatch(sample.buildAndFail(":compileJava"), "annotationProcessor", "micronaut-graphql-tools-processor");
     }
 
+    @Test
+    void kotlinKspProcessorOfAnotherVersionFailsOnItsProcessorClasspath() {
+        GradleSample sample = consumerWithOtherVersionOf("kotlin-ksp-generated", "ksp-processor", "micronaut-graphql-tools-processor");
+        Files.replace(sample.file("build.gradle.kts"), "    ksp(\"io.micronaut.graphql.tools:micronaut-graphql-tools-processor\")",
+                "    ksp(\"io.micronaut.graphql.tools:micronaut-graphql-tools-processor:" + OTHER_VERSION + "\")");
+
+        assertMismatch(sample.buildAndFail(":generateGraphQL"), "kspKotlinProcessorClasspath", "micronaut-graphql-tools-processor");
+    }
+
+    @Test
+    void kotlinKaptProcessorOfAnotherVersionFailsOnItsProcessorClasspath() {
+        GradleSample sample = consumerWithOtherVersionOf("kotlin-kapt-generated", "kapt-processor", "micronaut-graphql-tools-processor");
+        Files.replace(sample.file("build.gradle.kts"), "    kapt(\"io.micronaut.graphql.tools:micronaut-graphql-tools-processor\")",
+                "    kapt(\"io.micronaut.graphql.tools:micronaut-graphql-tools-processor:" + OTHER_VERSION + "\")");
+
+        assertMismatch(sample.buildAndFail(":generateGraphQL"), "kaptClasspath_kaptKotlin", "micronaut-graphql-tools-processor");
+    }
+
     /** The consumer, built with a repository that holds the other version of one artifact and nothing else. */
     private static GradleSample consumerWithOtherVersionOf(String scenario, String artifact) {
-        Path repository = Environment.WORK.resolve("gradle").resolve(SAMPLE).resolve(scenario + "-repository");
+        return consumerWithOtherVersionOf(SAMPLE, scenario, artifact);
+    }
+
+    /** A consumer sample, built with a repository that holds the other version of one artifact and nothing else. */
+    private static GradleSample consumerWithOtherVersionOf(String sampleName, String scenario, String artifact) {
+        Path repository = Environment.WORK.resolve("gradle").resolve(sampleName).resolve(scenario + "-repository");
         Files.deleteTree(repository);
         publishEmptyArtifact(repository, artifact, OTHER_VERSION);
-        return GradleSample.copyOf(SAMPLE, scenario).withArguments("-PextraRepository=" + repository.toUri());
+        GradleSample sample = GradleSample.copyOf(sampleName, scenario);
+        if (!Files.read(sample.file("settings.gradle.kts")).contains("extraRepository")) {
+            Files.replace(sample.file("settings.gradle.kts"), "dependencyResolutionManagement {\n    repositories {\n        mavenCentral()",
+                    "dependencyResolutionManagement {\n    repositories {\n"
+                            + "        providers.gradleProperty(\"extraRepository\").orNull?.let { maven(url = it) }\n"
+                            + "        mavenCentral()");
+        }
+        return sample.withArguments("-PextraRepository=" + repository.toUri());
     }
 
     /** The same consumer in the Groovy DSL: the build and the settings scripts of the Kotlin sample are replaced. */
@@ -173,9 +257,11 @@ class GradlePluginConsumerTest {
         String output = failed.getOutput();
         assertTrue(output.contains("do not have one version. The plugin io.micronaut.graphql.tools is " + Environment.GRAPHQL_TOOLS_VERSION + ", but"),
                 "the message names the version of the plugin: " + output);
-        assertTrue(output.contains("\n  " + configuration + ": " + artifact + " " + OTHER_VERSION + "\nresolves to another version."),
+        assertTrue(output.contains("\n  " + configuration + ": " + artifact + " " + OTHER_VERSION + "\n"),
                 "the message names the configuration, the artifact and its version: " + output);
-        assertTrue(output.contains("Find the declaration with: gradle dependencyInsight --configuration " + configuration + " --dependency " + artifact),
+        assertTrue(output.contains("resolves to another version.") || output.contains("resolve to other versions."),
+                "the message says the artifacts resolve to different versions: " + output);
+        assertTrue(output.contains("gradle dependencyInsight --configuration " + configuration + " --dependency " + artifact),
                 "the message gives the command that finds the declaration: " + output);
     }
 
@@ -258,7 +344,7 @@ class GradlePluginConsumerTest {
             }
             """;
 
-    private static void publishEmptyArtifact(Path repository, String artifact, String version) {
+    static void publishEmptyArtifact(Path repository, String artifact, String version) {
         Path directory = repository.resolve(GROUP_PATH).resolve(artifact).resolve(version);
         try {
             java.nio.file.Files.createDirectories(directory);

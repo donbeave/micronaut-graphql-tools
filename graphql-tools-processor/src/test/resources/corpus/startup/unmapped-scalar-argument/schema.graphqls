@@ -1,0 +1,5 @@
+scalar LocalDate
+
+type Query {
+  daysUntil(date: LocalDate): Int
+}

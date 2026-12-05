@@ -15,26 +15,19 @@
  */
 package io.micronaut.graphql.tools.mapping.input;
 
-import jakarta.inject.Singleton;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
+import jakarta.inject.Singleton;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+/** A root resolver whose methods take generic collections of input types. */
 @Requires(property = "spec.name", value = "InputGenericArgumentsSpecJava")
 @Singleton
 @GraphQLRootResolver
 public class JavaGenericArgumentsQuery {
-
-    public String countries(List<JavaPriceSelection> selections) {
-        List<String> result = new ArrayList<>();
-        for (JavaPriceSelection selection : selections) {
-            result.add(selection.getCountry());
-        }
-        return String.join(" ", result);
-    }
 
     public String regions(List<? extends JavaPriceSelection> selections) {
         List<String> result = new ArrayList<>();
@@ -47,7 +40,8 @@ public class JavaGenericArgumentsQuery {
     public String supers(List<? super JavaPriceSelection> selections) {
         List<String> result = new ArrayList<>();
         for (Object selection : selections) {
-            result.add(selection.getClass().getSimpleName() + ":" + ((JavaPriceSelection) selection).getCountry());
+            JavaPriceSelection priceSelection = (JavaPriceSelection) selection;
+            result.add(priceSelection.getClass().getSimpleName() + ":" + priceSelection.getCountry());
         }
         return String.join(" ", result);
     }
@@ -59,5 +53,4 @@ public class JavaGenericArgumentsQuery {
         }
         return selections.getClass().getSimpleName() + ":" + String.join(" ", result);
     }
-
 }

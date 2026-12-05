@@ -18,6 +18,9 @@ public record Review(
 ) {
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Review1(
             String __typename,
             String text

@@ -244,6 +244,31 @@ type Subscription {
         book.contains('    /**\n     * @deprecated Use title.\n     */\n    @Deprecated\n    final @Nullable String oldTitle;')
     }
 
+    @Unroll
+    def "a guarded field #field is the property #property with a rename when its getter names another, and is never left as an unguarded twin"() {
+        given:
+        def schema = "directive @admin on FIELD_DEFINITION\ntype Pet { $field: String @admin }\ntype Query { pet: Pet }\n"
+        def files = generate(schema, base().directiveAnnotations([admin: 'javax.annotation.processing.SupportedOptions("ADMIN")']).build())
+        def pet = files.find { it.path() == 'com/example/model/Pet.groovy' }.content()
+
+        expect:
+        pet.contains("final @Nullable String $property;")
+        pet.contains("get$accessor()")
+        pet.contains('@GraphQLField("' + field + '")') == renamed
+        !renamed || !pet.contains("String $field;")
+
+        where:
+        field   | property | accessor | renamed
+        'token' | 'token'  | 'Token'  | false
+        'xAxis' | 'xAxis'  | 'XAxis'  | false
+        'URL'   | 'URL'    | 'URL'    | false
+        'isFoo' | 'isFoo'  | 'IsFoo'  | false
+        'Upper' | 'upper'  | 'Upper'  | true
+        'X'     | 'x'      | 'X'      | true
+        'aB'    | 'AB'     | 'AB'     | true
+        'xURL'  | 'XURL'   | 'XURL'   | true
+    }
+
     def "a dollar sign in an annotation text is escaped and a Java array initializer is a Groovy list"() {
         given:
         def schema = 'directive @doc(text: String!) on OBJECT\ntype Pet @doc(text: "costs $5 or ${x}") { id: ID! }\n'
@@ -297,6 +322,19 @@ type Query { item: Item }
         expect:
         new GroovyInMemoryCompiler().assertCompiles(generate(schema))
         new GroovyInMemoryCompiler().assertCompiles(generate(schema, base().modelStyle(ModelStyle.BEAN).build()))
+    }
+
+    def "a String property covariantly implements an interface property mapped to CharSequence"() {
+        given:
+        def schema = '''
+type Query { item: Item }
+interface Node { value: String }
+type Item implements Node { value: String! }
+'''
+        def files = generate(schema, base().typeMappings(['Node.value': 'java.lang.CharSequence']).build())
+
+        expect:
+        new GroovyInMemoryCompiler().assertCompiles(files)
     }
 
     def "with the JSpecify annotation the model package is null-marked, in a package-info.groovy that compiles"() {

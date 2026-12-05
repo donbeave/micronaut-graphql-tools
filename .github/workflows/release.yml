@@ -27,7 +27,7 @@ jobs:
   # The full build of the tagged commit, exactly as the default leg of gradle.yml runs it, plus the version check.
   verify:
     name: verify
-    if: github.repository == 'donbeave/micronaut-graphql-tools'
+    if: github.repository == 'tailrocks/micronaut-graphql-tools'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -55,8 +55,8 @@ jobs:
           else
             tag="$REF_NAME"
           fi
-          if ! printf '%s' "$tag" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-(M[0-9]+|RC[1-9][0-9]*))?$'; then
-            echo "::error::Tag '$tag' is not a milestone, release candidate or release version (1.0.0-M<n>, 1.0.0-RC<n> or 1.0.0); nothing is published." >&2
+          if ! [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(M[0-9]+|RC[1-9][0-9]*))?$ ]]; then
+            echo "::error::Tag is not a milestone, release candidate or release version (1.0.0-M<n>, 1.0.0-RC<n> or 1.0.0); nothing is published." >&2
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -130,7 +130,7 @@ jobs:
   publish:
     name: publish to GitHub Packages
     needs: verify
-    if: github.repository == 'donbeave/micronaut-graphql-tools'
+    if: github.repository == 'tailrocks/micronaut-graphql-tools'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -161,8 +161,8 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          if ! printf '%s' "$TAG" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-(M[0-9]+|RC[1-9][0-9]*))?$'; then
-            echo "::error::Refusing to publish '$TAG': not a milestone, release candidate or release version." >&2
+          if ! [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(M[0-9]+|RC[1-9][0-9]*))?$ ]]; then
+            echo "::error::Refusing to publish: tag is not a milestone, release candidate or release version." >&2
             exit 1
           fi
           ./gradlew publishAllPublicationsToGitHubPackagesRepository --no-daemon \
@@ -179,7 +179,7 @@ jobs:
           {
             echo "### Published ${TAG} to GitHub Packages"
             echo
-            echo "Registry: https://maven.pkg.github.com/donbeave/micronaut-graphql-tools"
+            echo "Registry: https://maven.pkg.github.com/tailrocks/micronaut-graphql-tools"
             echo
             echo "- io.micronaut.graphql.tools:micronaut-graphql-tools:${TAG}"
             echo "- io.micronaut.graphql.tools:micronaut-graphql-tools-processor:${TAG}"

@@ -58,6 +58,15 @@ class ClientEmitterSpec extends Specification {
         new GoldenFiles().assertMatches('client-java', files)
     }
 
+    def "RESULT and DATA retain nullable list element annotations"() {
+        given:
+        def request = files.find { it.path() == 'com/example/model/NullableTitles.java' }.content()
+
+        expect:
+        request.contains('public static final Argument<List<@Nullable String>> RESULT = Argument.listOf(String.class);')
+        request.contains('public static final Argument<Map<String, List<@Nullable String>>> DATA = Argument.mapOf(Argument.STRING, RESULT);')
+    }
+
     def "the output is identical for every order of the files and has no timestamp or dated @Generated"() {
         given:
         def all = []
@@ -366,6 +375,17 @@ class ClientEmitterSpec extends Specification {
                                nested: 'io.micronaut.graphql.tools.client.InputValue<com.example.model.BookInput>']
     }
 
+    def "a generated record with an InputValue component is not annotated as deserializable, because the client reads it without one"() {
+        given:
+        def sources = ['BookInput', 'GetUserVariables', 'BooksVariables'].collect { name ->
+            files.find { it.path() == "com/example/model/${name}.java" }.content()
+        }
+
+        expect:
+        sources.every { it.contains('InputValue<') }
+        sources.every { !it.contains('Deserializable') && !it.contains('InputValueDeserializer') && !it.contains('using =') }
+    }
+
     def "a Java caller that leaves out a required variable or input field does not compile, and one that leaves out an optional one does"() {
         when:
         def bad = ClientCompilation.plain(dir, files, ['bad/Bad.java': """
@@ -446,7 +466,10 @@ class ClientEmitterSpec extends Specification {
         expect:
         plain.any { it.path() == 'com/example/model/GetUserModel.java' }
         plain.any { it.path() == 'com/example/model/GetUserUserModel.java' }
-        plain.findAll { it.path().endsWith('.java') }.every { !it.content().contains('Nullable') && !it.content().contains('@Generated') }
+        plain.findAll { it.path().endsWith('.java') }.every {
+            !it.content().contains('@Nullable') && !it.content().contains('import org.jspecify.annotations.Nullable;')
+                    && !it.content().contains('@Generated')
+        }
         plain.find { it.path() == 'com/example/model/package-info.java' }.content() == 'package com.example.model;\n'
         ClientCompilation.plain(dir, plain).success
     }

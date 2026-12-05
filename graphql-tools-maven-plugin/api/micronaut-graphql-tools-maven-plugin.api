@@ -1,4 +1,14 @@
+public final class io.micronaut.graphql.tools.maven.ExportSchemaMojo extends org.apache.maven.plugin.AbstractMojo {
+  public io.micronaut.graphql.tools.maven.ExportSchemaMojo();
+  public void execute() throws org.apache.maven.plugin.MojoExecutionException;
+}
+
 public class io.micronaut.graphql.tools.maven.GenerateMojo extends org.apache.maven.plugin.AbstractMojo {
   public io.micronaut.graphql.tools.maven.GenerateMojo();
+  public void execute() throws org.apache.maven.plugin.MojoExecutionException, org.apache.maven.plugin.MojoFailureException;
+}
+
+public class io.micronaut.graphql.tools.maven.VerifyMojo extends org.apache.maven.plugin.AbstractMojo {
+  public io.micronaut.graphql.tools.maven.VerifyMojo();
   public void execute() throws org.apache.maven.plugin.MojoExecutionException, org.apache.maven.plugin.MojoFailureException;
 }

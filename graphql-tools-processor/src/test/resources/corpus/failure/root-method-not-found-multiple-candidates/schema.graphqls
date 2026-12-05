@@ -1,0 +1,14 @@
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+type Query {
+  first: String
+  second: String
+  missingQuery: String
+}
+
+type Mutation {
+  missingMutation: String
+}

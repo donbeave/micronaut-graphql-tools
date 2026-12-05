@@ -1,0 +1,14 @@
+extend type Query {
+  shelf: String
+  extensionBook: ExtensionBook
+}
+
+type ExtensionBook {
+  title: String
+}
+
+extend type ExtensionBook {
+  pages: Int
+  author: String
+  environment: String!
+}

@@ -16,7 +16,9 @@
 package io.micronaut.graphql.tools.codegen
 
 import io.micronaut.graphql.tools.codegen.golden.GoldenFiles
+import io.micronaut.graphql.tools.codegen.golden.GroovyInMemoryCompiler
 import io.micronaut.graphql.tools.codegen.golden.JavaInMemoryCompiler
+import io.micronaut.graphql.tools.codegen.golden.KotlinInMemoryCompiler
 import spock.lang.Specification
 import spock.lang.TempDir
 import spock.lang.Unroll
@@ -29,8 +31,12 @@ class DirectiveAnnotationsSpec extends Specification {
     @TempDir Path dir
 
     static final String SCHEMA = DirectiveAnnotationsSpec.getResourceAsStream('/schema/directive-annotations.graphqls').text
+    static final String DEPRECATED_SCHEMA = DirectiveAnnotationsSpec.getResourceAsStream('/schema/deprecated-directive-annotations.graphqls').text
 
     static final String SECURED = 'com.example.Secured("{{role}}")'
+    static final String DEPRECATED_ANNOTATION = 'com.example.Legacy("{{reason}}")'
+    static final String JAVA_DEPRECATED_ANNOTATION = 'java.lang.Deprecated(since = "schema")'
+    static final String KOTLIN_DEPRECATED_ANNOTATION = 'kotlin.Deprecated("Mapped: {{reason}}")'
 
     @Unroll
     def "#name matches the golden snapshot and compiles with the annotations on the classpath"() {
@@ -46,6 +52,136 @@ class DirectiveAnnotationsSpec extends Specification {
         'directive' | base().directiveAnnotations([auth: SECURED, audited: 'com.example.Audited']).build()
         'contract' | base().contractAnnotations(['com.example.Audited', '@com.example.Limit(max = 10, names = {"a", "b"})']).build()
         'model'    | base().modelAnnotations(['com.example.Audited']).build()
+    }
+
+    @Unroll
+    def "the deprecated mapping reaches every emitted element in #name output and compiles"() {
+        given:
+        def options = base().language(language).directiveAnnotations([deprecated: DEPRECATED_ANNOTATION]).build()
+        def result = run(DEPRECATED_SCHEMA, options)
+        def annotated = result.files().findAll { it.path().contains('/model/') || it.path().contains('/resolver/') }
+
+        expect:
+        !result.diagnostics().any { it.severity() == Diagnostic.Severity.ERROR }
+        !result.diagnostics().any { it.code() == Diagnostic.UNUSED_DIRECTIVE_ANNOTATION }
+        new GoldenFiles().assertMatches('deprecated-directive-annotations-' + name, annotated)
+        assertCompiles(result.files(), language)
+
+        where:
+        name     | language
+        'java'   | Language.JAVA
+        'kotlin' | Language.KOTLIN
+        'groovy' | Language.GROOVY
+    }
+
+    @Unroll
+    def "a deprecated mapping is used when only a #target is deprecated"() {
+        when:
+        def result = run(schema, base().directiveAnnotations([deprecated: DEPRECATED_ANNOTATION]).build())
+
+        then:
+        !result.diagnostics().any { it.code() == Diagnostic.UNUSED_DIRECTIVE_ANNOTATION }
+        result.files().any { it.content().contains('Legacy("No longer supported")') }
+
+        where:
+        target           | schema
+        'enum value'     | 'enum State { OLD @deprecated }\ntype Query { state: State }\n'
+        'field argument' | 'type Query { lookup(value: String @deprecated): String }\n'
+    }
+
+    @Unroll
+    def "the deprecated mapping can use the #name platform annotation on a #target"() {
+        given:
+        def schema = target == 'resolver method'
+                ? 'type Query { old: String @deprecated }\n'
+                : 'enum State { OLD @deprecated }\ntype Query { state: State }\n'
+        def result = run(schema, base().language(language).directiveAnnotations([deprecated: annotation]).build())
+
+        when:
+        def compiler = language == Language.JAVA ? new JavaInMemoryCompiler() : new KotlinInMemoryCompiler()
+        compiler.assertCompiles(result.files())
+
+        then:
+        !result.diagnostics().any { it.severity() == Diagnostic.Severity.ERROR }
+        def sourceName = target == 'resolver method' ? 'OldQueryResolver' : 'State'
+        def source = result.files().find { it.path().endsWith(sourceName + (language == Language.JAVA ? '.java' : '.kt')) }.content()
+        def annotationPattern = language == Language.JAVA
+                ? ~/@Deprecated\s*\(\s*since\s*=\s*"schema"\s*\)/
+                : ~/@Deprecated\s*\(\s*"Mapped: No longer supported"\s*\)/
+        source.find(annotationPattern) != null
+        source.contains('@deprecated No longer supported')
+
+        where:
+        name     | target           | language      | annotation
+        'Java'   | 'resolver method' | Language.JAVA | JAVA_DEPRECATED_ANNOTATION
+        'Java'   | 'enum value'      | Language.JAVA | JAVA_DEPRECATED_ANNOTATION
+        'Kotlin' | 'resolver method' | Language.KOTLIN | KOTLIN_DEPRECATED_ANNOTATION
+        'Kotlin' | 'enum value'      | Language.KOTLIN | KOTLIN_DEPRECATED_ANNOTATION
+    }
+
+    @Unroll
+    def "the deprecated platform mapping compiles on the #site"() {
+        given:
+        def result = run(schema, options)
+
+        when:
+        def compiler = options.language() == Language.GROOVY ? new GroovyInMemoryCompiler() : new JavaInMemoryCompiler()
+        compiler.assertCompiles(result.files())
+
+        then:
+        !result.diagnostics().any { it.severity() == Diagnostic.Severity.ERROR }
+        def annotationPattern = ~/@Deprecated\s*\(\s*since\s*=\s*"schema"\s*\)/
+        def mappedSource = result.files().find { it.content().find(annotationPattern) != null }?.content()
+        mappedSource != null
+        mappedSource.find(annotationPattern) != null
+        mappedSource.contains('No longer supported')
+        !site.startsWith('Groovy') || mappedSource.contains('@deprecated No longer supported')
+        site != 'Java bean getter' || mappedSource.contains('@Deprecated\n    public void setOldName')
+
+        where:
+        site                         | schema                                                                                                  | options
+        'Java interface accessor'    | '''interface Node { oldName: String @deprecated } type Item implements Node { oldName: String } type Query { item: Item }''' | base().directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
+        'Java bean getter'           | 'type Item { oldName: String @deprecated } type Query { item: Item }'                                  | base().modelStyle(ModelStyle.BEAN).directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
+        'Java record component'      | 'type Item { oldName: String @deprecated } type Query { item: Item }'                                  | base().directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
+        'Java input record component'| 'input Filter { oldName: String @deprecated } type Query { search(filter: Filter): String }'          | base().directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
+        'Groovy interface accessor'  | '''interface Node { oldName: String @deprecated } type Item implements Node { oldName: String } type Query { item: Item }''' | base().language(Language.GROOVY).directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
+        'Groovy model property'      | 'type Item { oldName: String @deprecated } type Query { item: Item }'                                  | base().language(Language.GROOVY).directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
+        'Groovy input property'      | 'input Filter { oldName: String @deprecated } type Query { search(filter: Filter): String }'          | base().language(Language.GROOVY).directiveAnnotations([deprecated: JAVA_DEPRECATED_ANNOTATION]).build()
+    }
+
+    def "the built-in Kotlin deprecation mapping compiles on a resolver argument"() {
+        given:
+        def schema = 'type Query { lookup(value: String @deprecated(reason: "Use another value")): String }\n'
+        def result = run(schema, base().language(Language.KOTLIN).directiveAnnotations([deprecated: KOTLIN_DEPRECATED_ANNOTATION]).build())
+
+        when:
+        new KotlinInMemoryCompiler().assertCompiles(result.files())
+
+        then:
+        !result.diagnostics().any { it.severity() == Diagnostic.Severity.ERROR }
+        def resolver = result.files().find { it.path().endsWith('LookupQueryResolver.kt') }
+        resolver.content().contains('@param value Use another value')
+    }
+
+    @Unroll
+    def "the built-in Kotlin deprecation mapping compiles on a #target property"() {
+        given:
+        def options = base().language(Language.KOTLIN).directiveAnnotations([deprecated: KOTLIN_DEPRECATED_ANNOTATION]).build()
+        def result = run(schema, options)
+        def model = result.files().find { it.path().endsWith(modelFile) }
+        assert model?.content()?.contains('@property oldName Deprecated: Use another value')
+        assert model?.content()?.contains('@Deprecated("Mapped: Use another value")')
+
+        when:
+        new KotlinInMemoryCompiler().assertCompiles(result.files())
+
+        then:
+        !result.diagnostics().any { it.severity() == Diagnostic.Severity.ERROR }
+
+        where:
+        target          | schema                                                                                                                             | modelFile
+        'output model'  | 'type Item { oldName: String @deprecated(reason: "Use another value") } type Query { item: Item }\n'                            | 'Item.kt'
+        'input model'   | 'input Filter { oldName: String @deprecated(reason: "Use another value") } type Query { search(filter: Filter): String }\n' | 'Filter.kt'
     }
 
     def "an unknown placeholder fails with a diagnostic that names the option and the schema location"() {
@@ -75,6 +211,37 @@ class DirectiveAnnotationsSpec extends Specification {
         then:
         result.diagnostics().find { it.code() == Diagnostic.UNUSED_DIRECTIVE_ANNOTATION }.optionName() == 'directiveAnnotations.unused'
         !result.files().empty
+    }
+
+    static final String MAPPED_INTERFACE_SCHEMA = 'directive @admin on FIELD_DEFINITION\n' +
+            'interface Ext { secret: String @admin }\n' +
+            'type Impl implements Ext { secret: String }\n' +
+            'type Query { impl: Impl }\n'
+
+    @Unroll
+    def "a mapped interface with an annotation-mapped field directive is a warning in #language output"() {
+        when:
+        def result = run(MAPPED_INTERFACE_SCHEMA, base().language(language).directiveAnnotations([admin: 'com.example.Admin'])
+                .typeMappings([Ext: 'com.example.ExtBase']).build())
+        def warning = result.diagnostics().find { it.code() == Diagnostic.MAPPED_INTERFACE_DIRECTIVE }
+
+        then:
+        warning.severity() == Diagnostic.Severity.WARNING
+        warning.message().contains("'Ext'") && warning.message().contains("'Ext.secret'") && warning.message().contains('@admin')
+        warning.message().contains('Declare the annotation on the mapped class')
+        warning.optionName() == 'typeMappings.Ext'
+        result.diagnostics().count { it.code() == Diagnostic.MAPPED_INTERFACE_DIRECTIVE } == 1
+
+        where:
+        language << [Language.JAVA, Language.KOTLIN, Language.GROOVY]
+    }
+
+    def "an unmapped interface, or a directive without an annotation mapping, produces no mapped-interface warning"() {
+        expect:
+        !run(MAPPED_INTERFACE_SCHEMA, base().directiveAnnotations([admin: 'com.example.Admin']).build())
+                .diagnostics().any { it.code() == Diagnostic.MAPPED_INTERFACE_DIRECTIVE }
+        !run(MAPPED_INTERFACE_SCHEMA, base().typeMappings([Ext: 'com.example.ExtBase']).build())
+                .diagnostics().any { it.code() == Diagnostic.MAPPED_INTERFACE_DIRECTIVE }
     }
 
     @Unroll
@@ -109,6 +276,11 @@ class DirectiveAnnotationsSpec extends Specification {
         }
     }
 
+    private GenerationResult run(String schema, Options options) {
+        GraphQLCodeGenerator.builder().withSchemaFiles(write('schema.graphqls', schema)).withOutputDirectory(dir.resolve('out'))
+                .withOptions(options).build().generate()
+    }
+
     private GenerationResult run(Options options) {
         GraphQLCodeGenerator.builder().withSchemaFiles(write('schema.graphqls', SCHEMA)).withOutputDirectory(dir.resolve('out'))
                 .withOptions(options).build().generate()
@@ -122,6 +294,27 @@ class DirectiveAnnotationsSpec extends Specification {
 
     private static Options.Builder base() {
         Options.builder().packageName('com.example')
+    }
+
+    private static void assertCompiles(List<GeneratedFile> files, Language language) {
+        def sources = files + [deprecatedAnnotationStub(language)]
+        if (language == Language.JAVA) {
+            new JavaInMemoryCompiler().assertCompiles(sources)
+        } else if (language == Language.KOTLIN) {
+            new KotlinInMemoryCompiler().assertCompiles(sources)
+        } else {
+            new GroovyInMemoryCompiler().assertCompiles(sources)
+        }
+    }
+
+    private static GeneratedFile deprecatedAnnotationStub(Language language) {
+        if (language == Language.KOTLIN) {
+            return new GeneratedFile('com/example/Legacy.kt', 'package com.example\nannotation class Legacy(val value: String)\n')
+        }
+        if (language == Language.GROOVY) {
+            return new GeneratedFile('com/example/Legacy.groovy', 'package com.example\n\n@interface Legacy { String value() }\n')
+        }
+        new GeneratedFile('com/example/Legacy.java', 'package com.example;\npublic @interface Legacy { String value(); }\n')
     }
 
     private Path write(String name, String text) {

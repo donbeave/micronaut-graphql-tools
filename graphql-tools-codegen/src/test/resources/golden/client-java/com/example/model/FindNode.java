@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * The request of the query {@code FindNode}: its document, its variables and the types of its result. It sends nothing.
  */
 @Generated("io.micronaut.graphql.tools.codegen")
-public final class FindNode implements OperationDescriptor<FindNodeVariables, FindNodeNode> {
+public final class FindNode implements OperationDescriptor<FindNodeVariables, @Nullable FindNodeNode> {
     /**
      * The name of the operation.
      */
@@ -41,12 +41,12 @@ public final class FindNode implements OperationDescriptor<FindNodeVariables, Fi
     /**
      * The type of the payload: the value of the root field when the operation selects one, and the {@code data} object otherwise.
      */
-    public static final Argument<FindNodeNode> RESULT = Argument.of(FindNodeNode.class);
+    public static final Argument<@Nullable FindNodeNode> RESULT = Argument.of(FindNodeNode.class);
 
     /**
      * The type that the {@code data} object of the response is read as: a map from the response key of the root field to its value.
      */
-    public static final Argument<Map<String, FindNodeNode>> DATA = Argument.mapOf(Argument.STRING, RESULT);
+    public static final Argument<Map<String, @Nullable FindNodeNode>> DATA = Argument.mapOf(Argument.STRING, RESULT);
 
     private final FindNodeVariables variables;
 
@@ -98,7 +98,7 @@ public final class FindNode implements OperationDescriptor<FindNodeVariables, Fi
      * The type of the result.
      */
     @Override
-    public Argument<FindNodeNode> getResultType() {
+    public Argument<@Nullable FindNodeNode> getResultType() {
         return RESULT;
     }
 

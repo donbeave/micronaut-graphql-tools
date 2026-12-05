@@ -5,4 +5,9 @@ typename-only
 introspection-possible-types
 introspection-union-members
 introspection-implemented-interfaces
+union-members-implement-only-interface
+unions-with-no-interface
+unmapped-union-member
+exact-class-selects-union-member
+runtime-subclassed-union-members
 operation-name

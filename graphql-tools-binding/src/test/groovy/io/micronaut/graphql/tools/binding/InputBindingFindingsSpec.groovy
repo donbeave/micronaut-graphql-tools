@@ -104,13 +104,65 @@ enum Color { RED GREEN }
         ResolverClassFindings.check(schema, modelOf(classes), resolver(methods)).collect { it.code() + ' ' + it.coordinate() }
     }
 
-    void "an input class without an introspection fails at the input type, whichever argument reaches it"() {
+    void "a shared input class without an introspection is reported at each field that uses it"() {
         given:
-        def methods = [method('search', [:], [FakeModel.parameter('filter', 'a.Filter'), FakeModel.parameter('other', 'a.Filter')],
-                STRING, 'a.R#search(a.Filter,a.Filter)')]
+        def shared = SchemaModel.load(new SchemaParser().parse('''\
+schema { query: Query }
+type Query {
+  describe(filter: Filter!): String
+  count(filter: Filter): String
+}
+input Filter { text: String! }
+''')).get()
+        def methods = [method('describe', [:], [FakeModel.parameter('filter', 'a.Filter')], STRING,
+                'a.R#describe(a.Filter)'),
+                       method('count', [:], [FakeModel.parameter('filter', 'a.Filter')], STRING,
+                'a.R#count(a.Filter)')]
 
         expect:
-        check(methods, input('a.Filter', [property('text')], [], false)) == ['class-not-introspected Filter']
+        ResolverClassFindings.check(shared, modelOf(input('a.Filter', [property('text')], [], false)), resolver(methods))
+                .collect { it.code() + ' ' + it.coordinate() } == [
+                'class-not-introspected Query.describe',
+                'class-not-introspected Query.count'
+        ]
+    }
+
+    void "input-use snapshots retain the resolver field when a missing input property stops binding"() {
+        given:
+        def shared = SchemaModel.load(new SchemaParser().parse('''\
+schema { query: Query }
+type Query { rename(input: RenameInput!): String }
+input RenameInput { id: Int! name: String! mutatedExtra: String! }
+''')).get()
+        def rename = method('rename', [:], [FakeModel.parameter('input', 'a.Dto')], STRING, 'a.R#rename(a.Dto)')
+
+        when:
+        def checked = ResolverClassFindings.checkClass(shared,
+                modelOf(input('a.Dto', [property('id', ref('java.lang.Integer')), property('name')])), resolver([rename]), false)
+
+        then:
+        checked.inputUses().collect { [it.inputClass(), it.inputType(), it.resolverField(), it.member(), it.fields(), it.bindComplete()] } == [
+                ['a.Dto', 'RenameInput', 'Query.rename', 'a.R#rename(a.Dto)', ['id', 'name', 'mutatedExtra'], false]
+        ]
+    }
+
+    void "an unobserved external input use remains eligible for the conservative schema-shape inference"() {
+        given:
+        def shared = SchemaModel.load(new SchemaParser().parse('''\
+schema { query: Query }
+type Query { create(input: CreateInput!): String }
+input CreateInput { name: String! }
+input RenameInput { id: Int! name: String! }
+''')).get()
+        def create = method('create', [:], [FakeModel.parameter('input', 'a.Dto')], STRING, 'a.R#create(a.Dto)')
+
+        when:
+        def checked = ResolverClassFindings.checkClass(shared,
+                modelOf(input('a.Dto', [property('id', ref('java.lang.Integer')), property('name')])), resolver([create]), false)
+
+        then:
+        checked.inputUses().collect { [it.inputType(), it.resolverField(), it.bindComplete()] } == [['CreateInput', 'Query.create', true]]
+        checked.findings([]).findAll { it.code() == 'unmapped-input-property' }.empty
     }
 
     void "a read-only property that no constructor sets is input-field-not-settable at the input field"() {
@@ -231,8 +283,8 @@ enum Color { RED GREEN }
         def notIntrospected = input('a.Filter', [property('text')], [], false)
 
         expect:
-        check([search('java.util.concurrent.CompletionStage')], notIntrospected) == ['class-not-introspected Filter']
-        check([search('java.util.concurrent.Future')], notIntrospected) == ['class-not-introspected Filter']
+        check([search('java.util.concurrent.CompletionStage')], notIntrospected) == ['class-not-introspected Query.search']
+        check([search('java.util.concurrent.Future')], notIntrospected) == ['class-not-introspected Query.search']
         check([search('java.util.concurrent.Future')], input('a.Filter', [property('text'), property('extra')])) ==
                 ['unmapped-input-property Filter.extra']
     }
@@ -333,7 +385,7 @@ input Shared { text: String }
         and: 'without it the next type is opened, and its failure is the one that is reported'
         checkNested([open], top, first, input('a.Leaf', [property('size', ref('java.lang.Integer'))]),
                 input('a.Second', [property('text')], [], false), input('a.Other', [property('text')])) ==
-                ['class-not-introspected Second']
+                ['class-not-introspected Top.second']
     }
 
     void "an input type that refers back to an ancestor is bound once, and a strict finding below it is reported once"() {
@@ -346,13 +398,13 @@ input Shared { text: String }
         checkNested([cycle], outer, inner) == ['unmapped-input-property Inner.extra']
     }
 
-    void "a type that two inputs share is bound once: its failure is reported once, at the type"() {
+    void "a shared nested input class is attributed to the field that reaches it"() {
         given:
         def diamond = method('diamond', [:], [FakeModel.parameter('a', 'a.A'), FakeModel.parameter('b', 'a.B')], STRING,
                 'a.R#diamond(a.A,a.B)')
 
         expect:
         checkNested([diamond], input('a.A', [property('shared', ref('a.Shared'))]), input('a.B', [property('shared', ref('a.Shared'))]),
-                input('a.Shared', [property('text')], [], false)) == ['class-not-introspected Shared']
+                input('a.Shared', [property('text')], [], false)) == ['class-not-introspected A.shared']
     }
 }

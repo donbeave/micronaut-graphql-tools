@@ -1,0 +1,8 @@
+{
+  "data": {
+    "primitiveDouble": 1.7976931348623157e308,
+    "boxedDouble": -1.5,
+    "asyncDouble": 2.5,
+    "doubles": [1, 2]
+  }
+}

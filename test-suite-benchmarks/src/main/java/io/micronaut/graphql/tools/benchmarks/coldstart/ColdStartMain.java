@@ -15,6 +15,8 @@
  */
 package io.micronaut.graphql.tools.benchmarks.coldstart;
 
+import io.micronaut.context.ApplicationContext;
+
 public final class ColdStartMain {
 
     private ColdStartMain() {
@@ -22,8 +24,10 @@ public final class ColdStartMain {
 
     public static void main(String[] args) {
         long start = System.nanoTime();
-        int clients = ColdStartCases.startAndResolve();
-        long millis = (System.nanoTime() - start) / 1_000_000;
-        System.out.println(ColdStartSuite.MODE + " clients=" + clients + " operations=" + ColdStartSuite.OPERATIONS + " ms=" + millis);
+        try (ApplicationContext context = ColdStartCases.startContext()) {
+            int clients = ColdStartCases.resolveClients(context);
+            long millis = (System.nanoTime() - start) / 1_000_000;
+            System.out.println(ColdStartSuite.MODE + " clients=" + clients + " operations=" + ColdStartSuite.OPERATIONS + " ms=" + millis);
+        }
     }
 }

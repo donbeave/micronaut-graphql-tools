@@ -18,6 +18,26 @@ public class Books {
 
 The service id is the Micronaut one, see <<clientServer,Configuration and discovery>>. The client needs Micronaut Serialization with its JSON implementation (`io.micronaut.serde:micronaut-serde-jackson`) in the application. Without it the first client that is created fails with a `ConfigurationException`, which is at start for a bean that injects the client, and the message names that module. The client does not use Jackson.
 
+== A programmatic client
+
+Use `GraphQLHttpClient.builder()` to create a client without an `ApplicationContext`. Set an absolute HTTP(S) endpoint URI and a Micronaut Serialization `ObjectMapper`. The endpoint must include a host and must not have a query or fragment.
+
+When you create the mapper outside an `ApplicationContext`, include the client package so Micronaut Serialization can load the client's codecs. For example, use `ObjectMapper.create(Map.of(), "io.micronaut.graphql.tools.client")`. Descriptor decoding of a scalar root or a list-of-scalar root that a scalar codec reads needs this package too. Without it the decode fails with a `GraphQLClientException` that names the package. Other results decode with a mapper that has only the model package.
+
+`sessionHeaders` sets default headers for new sessions. Headers passed to `newSession(Map<String, String>)` replace defaults with the same name, regardless of case. Each session stores its own cookies.
+
+`sessionClock` controls when a session considers a cookie expired. It defaults to the system UTC clock.
+
+A programmatic client sends requests to the exact endpoint URI. If you supply an `HttpClient`, configure it without a context-path prefix. `build()` returns a `GraphQLHttpClient.Managed`. A managed client closes the transport it creates. If you supply an `HttpClient`, you own that transport and close it separately. The supplied transport remains open and usable after the managed client closes.
+
+In the example, both endpoint variables are absolute URIs, the mapper is configured as above, and `borrowedTransport` is a separately supplied `HttpClient`.
+
+snippet::example.client.ProgrammaticClientTest[project-base="test-suite", source="serdeTest", tags="programmatic-client", indent="0"]
+
+After the last request, close both managed clients:
+
+snippet::example.client.ProgrammaticClientTest[project-base="test-suite", source="serdeTest", tags="programmatic-close", indent="0"]
+
 == A typed request
 
 The request names the type of its data, so the response is decoded into it:
@@ -103,5 +123,15 @@ session.clearCookies()
 A cookie is kept by its name and path, with its value and its expiry. A response that sets the same name and path replaces it, and one that expires it (`Max-Age` of zero or less, or an `Expires` in the past) removes it. A cookie whose expiry has passed is not sent. A cookie is sent when its path is a prefix of the path of the endpoint by the rules of RFC 6265; a cookie that sets no `Path` takes the directory of the endpoint path, which is `/` for `/graphql`. `Domain`, `Secure` and `HttpOnly` are not interpreted: a session sends its cookies to the service id it was started from and never rewrites a domain. `getCookies()` returns the cookies the session holds, the expired ones left out, as `GraphQLSession.Cookie` values with a name, a value, a path and an optional expiry.
 
 A response stores its cookies before the call completes, so the next call sees them, including the cookies of a 4xx or 5xx response. A session is thread safe: concurrent calls each send the cookies that were stored when they started. The fixed headers are set first and the cookie header after them, and the customizer of a call runs last, so it can replace either. `newSession()` on a session starts a new, independent session.
+
+Each session holds up to 50 cookies by default. Before storing a new cookie, the session drops expired cookies. If the session still has no room, it evicts the oldest stored cookie. Replacing a cookie preserves its position. By default, the session accepts a cookie for storage only if its name, value and path total at most 4096 UTF-8 bytes. Set `micronaut.graphql.tools.client.max-session-cookies` or `micronaut.graphql.tools.client.max-session-cookie-bytes` to a positive integer to change either limit.
+
+=== Starting with cookies
+
+A session that must begin authenticated or tagged starts with cookies: `newSession(List<GraphQLSession.Cookie>)`, or `newSession(Map<String, String>, List<GraphQLSession.Cookie>)` together with fixed headers. `GraphQLSession.Cookie.of(name, value)` makes a cookie for the whole endpoint, `Cookie.of(name, value, path)` one for a path, and `expiringAt(instant)` gives a copy that is dropped once the instant has passed. The session copies the list, so changing it later changes nothing.
+
+snippet::example.client.SeededSessionTest[project-base="test-suite", source="serdeTest", tags="seed", indent="0"]
+
+A seeded cookie follows the rules of every other cookie of the session: it is sent when its path is a prefix of the path of the endpoint, a response that sets the same name and path replaces it, one that expires it removes it, and `clearCookies()` forgets it. Two sessions share nothing, whether they were seeded or not, and `newSession()` on a session starts an empty one. A cookie with an empty name, a name or value that a `Cookie` header cannot carry (a space, a semicolon, a control character) or a path that does not start with `/` makes `newSession` throw `IllegalArgumentException`.
 
 The session is also the place for the headers and the cookies that a login sets, see <<clientSecurity,Security>>.

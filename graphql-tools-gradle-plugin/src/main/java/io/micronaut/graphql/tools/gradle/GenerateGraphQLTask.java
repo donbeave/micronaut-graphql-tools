@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.gradle;
 
+import io.micronaut.graphql.tools.gradle.internal.PathValidation;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.file.ConfigurableFileCollection;
@@ -169,7 +170,7 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
     public abstract DirectoryProperty getOutputDirectory();
 
     /**
-     * The directory that receives the generated resources, the type mappings file.
+     * The directory that receives the resources generated for this spec, including its type mappings file and codegen version stamp.
      *
      * @return the directory
      */
@@ -217,9 +218,11 @@ public abstract class GenerateGraphQLTask extends DefaultTask {
             throw new GradleException("The spec '" + spec + "' has language " + getOptions().get().getOrDefault("language", "") + ", but the plugin "
                     + plugin + " is not applied, so nothing compiles its output.");
         }
-        PathGuards.verifyOwnDirectories(spec, projectDirectory, output, resources);
-        PathGuards.verifyDirectories(spec, projectDirectory, getProtectedDirectories().get(), "output directory", "outputDirectory", output);
-        PathGuards.verifyDirectories(spec, projectDirectory, getProtectedDirectories().get(), "resources directory", "resourcesDirectory", resources);
+        PathValidation.verifyOwnDirectories(spec, projectDirectory, output, resources);
+        PathValidation.verifyProjectDirectory(spec, projectDirectory, "output directory", "outputDirectory", output);
+        PathValidation.verifyProjectDirectory(spec, projectDirectory, "resources directory", "resourcesDirectory", resources);
+        PathValidation.verifyDirectories(spec, projectDirectory, getProtectedDirectories().get(), "output directory", "outputDirectory", output);
+        PathValidation.verifyDirectories(spec, projectDirectory, getProtectedDirectories().get(), "resources directory", "resourcesDirectory", resources);
     }
 
     /** Recreates the output directory and runs the generator in an isolated worker. */

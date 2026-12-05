@@ -29,9 +29,11 @@ Profile.username: String! -> property ; example.graphql.type.Profile#username ; 
 Query -> object ; - ; - ; -
 Query.allBooks: [Book!]! -> root ; example.graphql.query.AllBooksQuery#allBooks() ; java.util.List<example.data.Book> ; java.util.List<example.data.Book>
 Query.currentUser: User -> root ; example.graphql.query.CurrentUserQuery#currentUser(graphql.schema.DataFetchingEnvironment) ; example.data.User ; example.data.User
+Query.echoBookFormat(input: bookFormatInput!): bookFormat! -> root ; example.graphql.query.ScalarsQuery#echoBookFormat(example.graphql.query.ScalarsQuery$BookFormatInput) ; example.graphql.query.ScalarsQuery$BookFormat ; example.graphql.query.ScalarsQuery$BookFormat
 Query.echoInstant(at: Instant!): Instant! -> root ; example.graphql.query.ScalarsQuery#echoInstant(java.time.Instant) ; java.time.Instant ; java.time.Instant
 Query.echoJson(data: JSON): JSON -> root ; example.graphql.query.ScalarsQuery#echoJson(java.lang.Object) ; java.lang.Object ; java.lang.Object
 Query.echoLocale(tag: Locale!): Locale! -> root ; example.graphql.query.ScalarsQuery#echoLocale(java.util.Locale) ; java.util.Locale ; java.util.Locale
+Query.echoLocales(tags: [Locale!]!): [Locale!]! -> root ; example.graphql.query.ScalarsQuery#echoLocales(java.util.List<java.util.Locale>) ; java.util.List<java.util.Locale> ; java.util.List<java.util.Locale>
 Query.echoLong(value: Long!): Long! -> root ; example.graphql.query.ScalarsQuery#echoLong(long) ; long ; long
 Query.introduced: String! -> root ; example.graphql.query.IntroducedQuery#introduced() ; java.lang.String ; java.lang.String
 Query.recentBooks(limit: Int): [Book!]! -> root ; example.graphql.query.RecentBooksQuery#recentBooks(java.lang.Integer) ; java.util.List<example.data.Book> ; java.util.List<example.data.Book>
@@ -68,4 +70,9 @@ ValidationError.message: String! -> property ; example.graphql.type.ValidationEr
 ValidationErrorCode -> enum ; example.graphql.type.ValidationErrorCode ; - ; -
 ValidationErrorCode.DUPLICATE -> enumValue ; example.graphql.type.ValidationErrorCode#DUPLICATE ; - ; -
 ValidationErrorCode.NOT_FOUND -> enumValue ; example.graphql.type.ValidationErrorCode#NOT_FOUND ; - ; -
+bookFormat -> enum ; example.graphql.query.ScalarsQuery$BookFormat ; - ; -
+bookFormat.DIGITAL -> enumValue ; example.graphql.query.ScalarsQuery$BookFormat#DIGITAL ; - ; -
+bookFormat.PRINT -> enumValue ; example.graphql.query.ScalarsQuery$BookFormat#PRINT ; - ; -
+bookFormatInput -> input ; example.graphql.query.ScalarsQuery$BookFormatInput ; - ; -
+bookFormatInput.format: String! -> inputField ; example.graphql.query.ScalarsQuery$BookFormatInput#format ; java.lang.String ; java.lang.String
 ~ignored example.graphql.query.AllBooksQuery#helper(java.lang.String)

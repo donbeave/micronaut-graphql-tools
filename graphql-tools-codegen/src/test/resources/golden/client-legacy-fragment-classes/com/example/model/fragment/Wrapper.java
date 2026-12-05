@@ -3,6 +3,7 @@ package com.example.model.fragment;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.micronaut.core.type.Argument;
+import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -60,15 +61,22 @@ public record Wrapper(
         @Override
         public Wrapper deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Wrapper> type) throws IOException {
             JsonNode node = decoder.decodeNode();
+            return FragmentReads.once(node, scope -> read(node, scope));
+        }
+
+        private Wrapper read(JsonNode node, FragmentReads.Scope scope) throws IOException {
             Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-            Aliased fragment0 = mapper.readValueFromTree(node, Argument.of(Aliased.class));
-            com.example.model.fragment.Item fragment1 = mapper.readValueFromTree(node, Argument.of(com.example.model.fragment.Item.class));
+            Aliased fragment0 = scope.value(Aliased.class, () -> mapper.readValueFromTree(node, Argument.of(Aliased.class)));
+            com.example.model.fragment.Item fragment1 = scope.value(com.example.model.fragment.Item.class, () -> mapper.readValueFromTree(node, Argument.of(com.example.model.fragment.Item.class)));
             return new Wrapper(wire.first(), wire.second(), wire.node(), wire.nodes(), wire.items(), new Fragments(fragment0, fragment1));
         }
     }
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Item(
             String __typename,
             String id,

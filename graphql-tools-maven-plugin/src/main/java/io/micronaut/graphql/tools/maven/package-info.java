@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 /**
- * The Maven plugin of the GraphQL code generator: the {@code generate} goal ({@link io.micronaut.graphql.tools.maven.GenerateMojo})
- * maps a {@code <configuration>} one to one onto the options of the generator, writes the generated files, removes the files that an
- * earlier run generated and the current run does not, skips a run whose inputs did not change, and registers the generated source
- * directory of the language with the project.
+ * The Maven plugin of the GraphQL code generator and bound-schema exporter: the {@code generate} goal
+ * ({@link io.micronaut.graphql.tools.maven.GenerateMojo}) maps a {@code <configuration>} one to one onto the options of the
+ * generator, writes the generated files, removes the files that an earlier run generated and the current run does not, skips a
+ * run whose inputs did not change, and registers the generated source directory of the language with the project. The
+ * {@code export-schema} goal ({@link io.micronaut.graphql.tools.maven.ExportSchemaMojo}) starts the application on its runtime
+ * class path and writes the bound schema as SDL and introspection JSON.
  *
- * <p><b>Audience.</b> Public for the mojo, which Maven instantiates and whose parameters are the configuration of the plugin. Every
+ * <p><b>Audience.</b> Public for the mojos, which Maven instantiates and whose parameters are the configuration of the plugin. Every
  * other type of the package is package-private. An application never has the plugin on its class path.</p>
  */
 package io.micronaut.graphql.tools.maven;

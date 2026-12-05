@@ -6,6 +6,10 @@ query Titles {
   titles
 }
 
+query NullableTitles {
+  nullableTitles
+}
+
 query Matrix {
   matrix
 }

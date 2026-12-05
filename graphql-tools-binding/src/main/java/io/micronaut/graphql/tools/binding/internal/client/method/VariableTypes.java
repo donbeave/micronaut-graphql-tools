@@ -29,10 +29,10 @@ import io.micronaut.core.annotation.Nullable;
 import io.micronaut.graphql.tools.binding.BindingCode;
 import io.micronaut.graphql.tools.binding.internal.finding.DocumentLocation;
 import io.micronaut.graphql.tools.binding.internal.finding.Finding;
+import io.micronaut.graphql.tools.binding.internal.model.AnnotationView;
 import io.micronaut.graphql.tools.binding.internal.model.JClass;
 import io.micronaut.graphql.tools.binding.internal.model.JEnumConstant;
 import io.micronaut.graphql.tools.binding.internal.model.JProperty;
-import io.micronaut.graphql.tools.binding.internal.model.Nullability;
 import io.micronaut.graphql.tools.binding.internal.model.TypeModel;
 import io.micronaut.graphql.tools.binding.internal.model.TypeRef;
 import io.micronaut.graphql.tools.binding.internal.schema.ScalarCatalog;
@@ -112,7 +112,7 @@ final class VariableTypes {
     private void matchList(TypeRef value, GraphQLList list, String path, @Nullable DocumentLocation location) {
         TypeRef element;
         if (value.array()) {
-            element = new TypeRef(value.rawName(), value.typeArguments(), Nullability.UNKNOWN, value.primitive(), false, value.kotlin());
+            element = value.componentType();
         } else {
             JClass declared = resolve(value);
             if (declared == null || !declared.isAssignableTo(JavaTypes.ITERABLE)) {
@@ -163,7 +163,7 @@ final class VariableTypes {
         }
         List<String> unknown = new ArrayList<>();
         for (JEnumConstant constant : declared.enumConstants()) {
-            // the constant that reads the values this client does not know is never sent: the generated enums have one
+            // the check ignores the marked fallback constant when it compares enum values
             if (constant.annotations().has(ResultTypes.JSON_ENUM_DEFAULT)) {
                 continue;
             }
@@ -197,9 +197,9 @@ final class VariableTypes {
         try {
             Map<String, JProperty> properties = new LinkedHashMap<>();
             for (JProperty property : declared.readableProperties()) {
-                if (!property.annotations().has(JSON_IGNORE)) {
-                    properties.put(property.annotations().stringValue(JSON_PROPERTY, "value").filter(it -> !it.isEmpty())
-                            .orElse(property.name()), property);
+                AnnotationView annotations = property.annotations();
+                if (!annotations.has(JSON_IGNORE)) {
+                    properties.put(ClientPropertyNames.serialized(property, annotations), property);
                 }
             }
             for (GraphQLInputObjectField field : input.getFieldDefinitions()) {

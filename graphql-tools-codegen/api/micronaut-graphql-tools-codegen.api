@@ -77,8 +77,10 @@ public final class io.micronaut.graphql.tools.codegen.Diagnostic extends java.la
   public static final java.lang.String INVALID_OPTION_VALUE = "invalid-option-value";
   public static final java.lang.String INVALID_SCALAR_CODEC = "invalid-scalar-codec";
   public static final java.lang.String INVALID_UNION_MEMBER = "invalid-union-member";
+  public static final java.lang.String MAPPED_INTERFACE_DIRECTIVE = "mapped-interface-directive";
   public static final java.lang.String MAPPED_MEMBER = "mapped-member";
   public static final java.lang.String MISSING_OPTION = "missing-option";
+  public static final java.lang.String MODEL_TOO_WIDE = "model-too-wide";
   public static final java.lang.String NAME_COLLISION = "name-collision";
   public static final java.lang.String NARROWED_LIST_FIELD = "narrowed-list-field";
   public static final java.lang.String NO_OPERATION_DOCUMENTS = "no-operation-documents";
@@ -90,6 +92,7 @@ public final class io.micronaut.graphql.tools.codegen.Diagnostic extends java.la
   public static final java.lang.String RESERVED_CONTRACT_NAME = "reserved-contract-name";
   public static final java.lang.String RESERVED_NAME = "reserved-name";
   public static final java.lang.String RESERVED_TYPENAME_ALIAS = "reserved-typename-alias";
+  public static final java.lang.String ROOT_OPERATION_MEMBER = "root-operation-member";
   public static final java.lang.String ROOT_TYPE_REFERENCE = "root-type-reference";
   public static final java.lang.String SCHEMA_FILE_UNREADABLE = "schema-file-unreadable";
   public static final java.lang.String SCHEMA_SYNTAX_ERROR = "schema-syntax-error";
@@ -519,7 +522,9 @@ public final class io.micronaut.graphql.tools.codegen.ir.Field extends java.lang
   public final java.lang.String toString();
   public io.micronaut.graphql.tools.codegen.Origin origin();
   public io.micronaut.graphql.tools.codegen.ir.Field(java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.ir.shared.TypeRef, boolean, java.util.List<io.micronaut.graphql.tools.codegen.ir.Argument>, io.micronaut.graphql.tools.codegen.ir.shared.Docs, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective>, io.micronaut.graphql.tools.codegen.Origin);
+  public io.micronaut.graphql.tools.codegen.ir.Field(java.lang.String, java.lang.String, io.micronaut.graphql.tools.codegen.ir.shared.TypeRef, boolean, java.util.List<io.micronaut.graphql.tools.codegen.ir.Argument>, io.micronaut.graphql.tools.codegen.ir.shared.Docs, java.util.List<io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective>, io.micronaut.graphql.tools.codegen.Origin, io.micronaut.graphql.tools.codegen.ir.shared.ResultShape);
   public io.micronaut.graphql.tools.codegen.ir.shared.Docs docs();
+  public io.micronaut.graphql.tools.codegen.ir.shared.ResultShape result();
   public io.micronaut.graphql.tools.codegen.ir.shared.TypeRef type();
   public java.lang.String name();
   public java.lang.String sdlName();

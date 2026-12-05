@@ -60,11 +60,15 @@ final class OperationDocuments {
         Set<String> conflicting = new HashSet<>();
         for (SchemaSource source : sources) {
             SchemaSource first = byPath.putIfAbsent(source.path(), source);
-            if (first != null && !first.text().equals(source.text()) && conflicting.add(source.path())) {
-                diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.DUPLICATE_DEFINITION,
-                        "The operation document " + source.path() + " is given twice with different content.", null,
-                        new Origin(source.path(), 0, 0)));
+            if (first != null && !first.text().equals(source.text())) {
+                conflicting.add(source.path());
             }
+        }
+        for (String path : conflicting.stream()
+                .sorted(SchemaLoader.UTF8_ORDER.thenComparing(Comparator.naturalOrder())).toList()) {
+            diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.DUPLICATE_DEFINITION,
+                    "The operation document " + path + " is given twice with different content.", null,
+                    new Origin(path, 0, 0)));
         }
         int defined = 0;
         for (SchemaSource source : byPath.values().stream().filter(it -> !conflicting.contains(it.path()))

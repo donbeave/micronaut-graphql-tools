@@ -9,7 +9,6 @@ type Query {
 
 type Book {
   title: String!
-  author: String
 }
 
 extend type Query {
@@ -17,5 +16,7 @@ extend type Query {
 }
 
 extend type Book {
+  author: String
   isbn: String
+  pages: Int
 }

@@ -1,0 +1,1 @@
+incorrect-class-mapping Query.currentUser schema.graphqls:6:3

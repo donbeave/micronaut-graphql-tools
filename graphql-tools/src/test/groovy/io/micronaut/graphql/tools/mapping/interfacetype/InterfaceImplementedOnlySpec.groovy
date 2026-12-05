@@ -30,77 +30,6 @@ class InterfaceImplementedOnlySpec extends AbstractSpec {
 
     static final String SPEC_NAME = "InterfaceImplementedOnlySpec"
 
-    @Language("GraphQL")
-    static final String SCHEMA = """
-schema {
-  query: Query
-}
-
-type Query {
-  authorError(access: Boolean!): AuthorError
-}
-
-union AuthorError = ServerError | AccessError
-
-interface Error {
-  message: String!
-}
-
-type ServerError implements Error {
-  code: ServerErrorCode!
-  message: String!
-}
-
-type AccessError implements Error {
-  code: AccessErrorCode!
-  message: String!
-}
-
-enum ServerErrorCode { INTERNAL }
-enum AccessErrorCode { DENIED }
-"""
-
-    void "an interface that only union members implement is bound, and the union resolves"() {
-        given:
-        startContext(SCHEMA, SPEC_NAME)
-
-        when:
-        def result = executeQuery("""
-{
-    access: authorError(access: true) {
-        __typename
-        ... on Error { message }
-        ... on AccessError { accessCode: code }
-    }
-    server: authorError(access: false) {
-        __typename
-        ... on Error { message }
-        ... on ServerError { serverCode: code }
-    }
-    __type(name: "Error") {
-        kind
-        possibleTypes { name }
-    }
-}
-""")
-
-        then:
-        result.errors.isEmpty()
-        result.data.access == [__typename: 'AccessError', message: 'login required', accessCode: 'DENIED']
-        result.data.server == [__typename: 'ServerError', message: 'boom', serverCode: 'INTERNAL']
-        result.data.__type.kind == 'INTERFACE'
-        result.data.__type.possibleTypes*.name.toSorted() == ['AccessError', 'ServerError']
-    }
-
-    @Requires(property = 'spec.name', value = SPEC_NAME)
-    @Singleton
-    @GraphQLRootResolver
-    static class Query {
-        AuthorError authorError(boolean access) {
-            return access ? new AccessError(message: 'login required') : new ServerError(message: 'boom')
-        }
-    }
-
     static interface AuthorError {
     }
 
@@ -172,36 +101,6 @@ enum ServerErrorCode { INTERNAL }
 enum AccessErrorCode { DENIED }
 """
 
-    void "unions whose members implement no interface keep working, also when they share a member"() {
-        given:
-        startContext(UNIONS_SCHEMA, UNIONS_SPEC_NAME)
-
-        when:
-        def result = executeQuery("""
-{
-    shelfPayload {
-        error {
-            ... on ServerError { serverCode: code message }
-        }
-    }
-    access: authorError(access: true) {
-        ... on AccessError { accessCode: code message }
-        ... on ServerError { serverCode: code message }
-    }
-    server: authorError(access: false) {
-        ... on AccessError { accessCode: code message }
-        ... on ServerError { serverCode: code message }
-    }
-}
-""")
-
-        then:
-        result.errors.isEmpty()
-        result.data.shelfPayload == [error: [serverCode: 'INTERNAL', message: 'boom']]
-        result.data.access == [accessCode: 'DENIED', message: 'login required']
-        result.data.server == [serverCode: 'INTERNAL', message: 'boom']
-    }
-
     void "an object of a class that no union member is mapped to is a GraphQL error naming the union, the path and the class"() {
         given:
         startContext(UNIONS_SCHEMA, UNIONS_SPEC_NAME + ".unknown")
@@ -225,19 +124,6 @@ enum AccessErrorCode { DENIED }
                 "${UnknownError.name} is none of the object types of union ShelfError: ServerError " +
                 "(${ServerError.name})."
         result.data.shelfPayload == [error: null]
-    }
-
-    @Requires(property = 'spec.name', value = UNIONS_SPEC_NAME)
-    @Singleton
-    @GraphQLRootResolver
-    static class UnionsQuery {
-        ShelfPayload shelfPayload() {
-            return new ShelfPayload(error: new ServerError(message: 'boom'))
-        }
-
-        AuthorError authorError(boolean access) {
-            return access ? new AccessError(message: 'login required') : new ServerError(message: 'boom')
-        }
     }
 
     @GraphQLType

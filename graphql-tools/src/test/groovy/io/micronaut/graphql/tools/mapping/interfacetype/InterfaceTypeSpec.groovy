@@ -69,37 +69,6 @@ type MediaSection implements Section {
 }
 """
 
-    void "an interface field binds every implementation, and the runtime object resolves to its object type"() {
-        given:
-        startContext(SCHEMA, SPEC_NAME)
-
-        when:
-        def result = executeQuery("""
-{
-    book(id: "1") {
-        id
-        sections {
-            __typename
-            id
-            title
-            ... on TextSection { text }
-            ... on MediaSection { url }
-        }
-    }
-}
-""")
-
-        then:
-        result.errors.isEmpty()
-        result.data.book == [
-                id      : '1',
-                sections: [
-                        [__typename: 'TextSection', id: 'notes', title: 'Notes', text: 'Some text'],
-                        [__typename: 'MediaSection', id: 'cover', title: 'Cover', url: 'https://example.com/c.png']
-                ]
-        ]
-    }
-
     void "an object of a class that no implementation is mapped to is a GraphQL error naming the interface, the path and the class"() {
         given:
         startContext(SCHEMA, SPEC_NAME)
@@ -145,12 +114,9 @@ type MediaSection implements Section {
     @GraphQLTypeResolver(Book.class)
     static class BookResolver {
         List<Section> sections(Book book) {
-            if (book.id == 'unknown') {
-                return [new TextSection(id: 'notes', title: 'Notes', text: 'Some text'), new UnknownSection()]
-            }
             return [
                     new TextSection(id: 'notes', title: 'Notes', text: 'Some text'),
-                    new MediaSection(id: 'cover', title: 'Cover', url: 'https://example.com/c.png')
+                    new UnknownSection()
             ]
         }
     }

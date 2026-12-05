@@ -42,14 +42,15 @@ final class Corpus {
     final List<String> problems = []
 
     Corpus(Path root) {
-        this.root = root
+        Path canonicalRoot = root.toRealPath()
+        this.root = canonicalRoot
         List<CorpusCase> found = []
-        discover(root, found)
+        discover(canonicalRoot, found)
         this.cases = Collections.unmodifiableList(found)
-        this.divergences = Divergences.load(root.resolve(DIVERGENCES))
-        this.exceptions = SoundnessExceptions.load(root.resolve(SoundnessExceptions.FILE))
-        this.differences = LanguageDifferences.load(root.resolve(LanguageDifferences.FILE))
-        this.mutationGaps = MutationGaps.load(root.resolve(MutationGaps.FILE))
+        this.divergences = Divergences.load(canonicalRoot.resolve(DIVERGENCES))
+        this.exceptions = SoundnessExceptions.load(canonicalRoot.resolve(SoundnessExceptions.FILE))
+        this.differences = LanguageDifferences.load(canonicalRoot.resolve(LanguageDifferences.FILE))
+        this.mutationGaps = MutationGaps.load(canonicalRoot.resolve(MutationGaps.FILE))
         found.each { c -> c.problems.each { problems.add("${c.name}: ${it}".toString()) } }
         problems.addAll(divergences.problems)
         problems.addAll(divergences.verify(this))

@@ -33,9 +33,22 @@ type Query {
 
   echoLocale(tag: Locale!): Locale!
 
+  echoLocales(tags: [Locale!]!): [Locale!]!
+
   echoLong(value: Long!): Long!
 
+  echoBookFormat(input: bookFormatInput!): bookFormat!
+
   unreliable: String
+}
+
+input bookFormatInput {
+  format: String!
+}
+
+enum bookFormat {
+  PRINT
+  DIGITAL
 }
 
 type Mutation {

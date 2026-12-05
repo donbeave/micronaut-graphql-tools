@@ -48,6 +48,7 @@ class FakeMethods {
     static TypeModel model(Map<String, List<String>> supertypes = [:]) {
         [resolve: { TypeRef type ->
             [name: { type.rawName() },
+             annotations: { view([:]) },
              isAssignableTo: { String other -> type.rawName() == other || supertypes.get(type.rawName(), []).contains(other) }] as JClass
         }] as TypeModel
     }

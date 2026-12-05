@@ -1,0 +1,7 @@
+{
+  choice: abstractTypesChoice {
+    __typename
+    ... on AbstractTypesMarked { label }
+    ... on AbstractTypesStamped { label }
+  }
+}

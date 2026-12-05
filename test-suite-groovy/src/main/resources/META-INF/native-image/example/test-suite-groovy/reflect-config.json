@@ -16,6 +16,10 @@
     "allDeclaredConstructors": true
   },
   {
+    "name": "example.graphql.type.BookFormat",
+    "allDeclaredConstructors": true
+  },
+  {
     "name": "example.graphql.type.ValidationErrorCode",
     "allDeclaredConstructors": true
   },

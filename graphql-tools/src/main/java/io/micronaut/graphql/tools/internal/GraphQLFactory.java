@@ -22,7 +22,6 @@ import graphql.analysis.MaxQueryComplexityInstrumentation;
 import graphql.analysis.MaxQueryDepthInstrumentation;
 import graphql.execution.instrumentation.Instrumentation;
 import graphql.schema.GraphQLSchema;
-import graphql.schema.idl.TypeDefinitionRegistry;
 import graphql.schema.visibility.NoIntrospectionGraphqlFieldVisibility;
 import io.micronaut.context.annotation.Factory;
 import io.micronaut.context.annotation.Primary;
@@ -40,7 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Creates the {@link GraphQLSchema} bound from the application's {@link TypeDefinitionRegistry} and the
+ * Creates the {@link GraphQLSchema} bound from the application's {@code TypeDefinitionRegistry} and the
  * {@link GraphQL} bean that runs it. Each of them steps aside when the application provides an unqualified or
  * {@code @Primary} bean of that type: an application that builds its own {@code GraphQL} (instrumentation, execution
  * strategies, transport) consumes the library's {@code GraphQLSchema} bean, and an application that provides its own
@@ -70,6 +69,12 @@ import java.util.List;
 @Factory
 public final class GraphQLFactory {
 
+    /**
+     * Binds the application's type definitions and model metadata into the library schema.
+     *
+     * @param schemaBinder binds the type definitions and model metadata
+     * @return the bound schema
+     */
     @Singleton
     @Primary
     @Requires(condition = LibraryBeanSelection.NoCompetingSchema.class)
@@ -77,6 +82,16 @@ public final class GraphQLFactory {
         return schemaBinder.bind();
     }
 
+    /**
+     * Creates the GraphQL executor with the configured instrumentation and execution protections.
+     *
+     * @param graphQLSchema the schema to execute
+     * @param graphQLBuilderCustomizers the customizers to apply to the builder
+     * @param exceptionHandler the data fetcher exception handler
+     * @param instrumentations the application instrumentations to run during GraphQL execution
+     * @param configuration the configuration, including execution protections
+     * @return the configured GraphQL executor
+     */
     @Singleton
     @Primary
     @Requires(condition = LibraryBeanSelection.NoCompetingGraphQL.class)

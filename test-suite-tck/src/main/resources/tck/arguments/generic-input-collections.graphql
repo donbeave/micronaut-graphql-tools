@@ -1,0 +1,5 @@
+{
+  collectionSelections(selections: [{ country: "US" }, { country: "FR" }])
+  extendsSelections(selections: [{ country: "US" }])
+  superSelections(selections: [{ country: "US" }])
+}

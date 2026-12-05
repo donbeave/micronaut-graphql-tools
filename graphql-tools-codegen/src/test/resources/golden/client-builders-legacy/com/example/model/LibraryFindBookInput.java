@@ -1,6 +1,7 @@
 package com.example.model;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.micronaut.core.annotation.NonNull;
 import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.serde.annotation.Serdeable;
 import java.util.List;
@@ -13,11 +14,11 @@ import org.jspecify.annotations.Nullable;
 @JsonInclude(JsonInclude.Include.NON_ABSENT)
 public record LibraryFindBookInput(
         Genre genre,
-        InputValue<List<String>> tags,
-        InputValue<Integer> year,
-        InputValue<YearRange> range,
-        InputValue<List<YearRange>> ranges,
-        InputValue<String> label
+        @NonNull InputValue<List<String>> tags,
+        @NonNull InputValue<Integer> year,
+        @NonNull InputValue<YearRange> range,
+        @NonNull InputValue<List<YearRange>> ranges,
+        @NonNull InputValue<String> label
 ) {
     /**
      * Returns a new builder, which leaves every position that may be left out omitted.

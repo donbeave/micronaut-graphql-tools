@@ -1,0 +1,3 @@
+{
+  weigh(item: { name: "a", grams: 1, ratio: null, count: 1 }, exact: 2)
+}

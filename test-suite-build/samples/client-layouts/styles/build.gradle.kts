@@ -15,7 +15,7 @@ graphqlTools {
     codegen("records") {
         mode = Mode.CLIENT
         packageName = "example.records"
-        publishTypeMappings = false   // a module has one type mappings file: one spec publishes it
+        publishTypeMappings = false   // the same schema maps types to different classes in each package
     }
 }
 // end::styles[]

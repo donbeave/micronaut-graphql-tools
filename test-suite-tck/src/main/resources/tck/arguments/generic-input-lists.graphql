@@ -1,0 +1,6 @@
+{
+  selections(selections: [{ country: "US", currency: "USD" }, { country: "GB" }])
+  matrix(rows: [[{ country: "US" }], [{ country: "GB" }, { country: "FR" }]])
+  colors(colors: [GREEN, RED])
+  typedGrid(input: { blockTypes: [BESTSELLERS, BANNERS], limit: 5, priceSelection: { country: "US" } })
+}

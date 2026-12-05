@@ -21,6 +21,7 @@ import io.micronaut.graphql.tools.client.GraphQLError;
 import io.micronaut.graphql.tools.client.GraphQLResponse;
 import io.micronaut.serde.Decoder;
 import io.micronaut.serde.Deserializer;
+import io.micronaut.serde.config.annotation.SerdeConfig;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -91,9 +92,12 @@ final class ResponseReader {
         return value;
     }
 
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({"unchecked", "rawtypes"})
     private static Deserializer<Object> specific(Deserializer.DecoderContext context, Argument<?> type) throws IOException {
-        Deserializer<Object> found = (Deserializer<Object>) context.findDeserializer(type);
+        Class<?> codec = type.getAnnotationMetadata().classValue(SerdeConfig.class, SerdeConfig.DESERIALIZER_CLASS).orElse(null);
+        Deserializer<Object> found = codec != null
+                ? (Deserializer<Object>) context.findCustomDeserializer((Class<? extends Deserializer<?>>) codec)
+                : (Deserializer<Object>) context.findDeserializer(type);
         return found.createSpecific(context, (Argument<? super Object>) type);
     }
 

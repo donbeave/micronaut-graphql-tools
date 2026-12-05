@@ -25,11 +25,16 @@ try (ApplicationContext context = ApplicationContext.run()) {
 [[clientErrors]]
 == Client errors
 
-The client of the `graphql-tools-client` module throws one base exception, api:io.micronaut.graphql.tools.client.exceptions.GraphQLClientException[], a `RuntimeException`, and two subclasses. Each one has a code with the same rules as the binding codes: a lower-case kebab-case word that never changes after a release, the token in square brackets at the start of the message (`[graphql-errors] ...`) and the value of `getCode()` (the `code` property in Groovy and Kotlin). A new failure adds a new code.
+The client of the `graphql-tools-client` module throws one base exception, api:io.micronaut.graphql.tools.client.exceptions.GraphQLClientException[], a `RuntimeException`, and its subclasses. Each one has a code with the same rules as the binding codes: a lower-case kebab-case word that never changes after a release, the token in square brackets at the start of the message (`[graphql-errors] ...`) and the value of `getCode()` (the `code` property in Groovy and Kotlin). A new failure adds a new code.
 
 * `graphql-errors` (api:io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException[]): The server answered with GraphQL errors. `getErrors()` lists them and `getResponse()` is the response, which may hold partial data. It is thrown by `GraphQLResponse#dataOrThrow()`.
 * `transport-error` (api:io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException[]): The call failed below GraphQL: a connection error, or an HTTP response that is not a GraphQL response (see the client page for the statuses and bodies that count as one). `getStatus()` is the HTTP status, or `-1` when none was received, `getHeaders()` the headers of the response and `getCause()` the underlying failure.
 * `transport-timeout` (api:io.micronaut.graphql.tools.client.exceptions.GraphQLTransportException[]): The call timed out; `isTimeout()` is `true`.
+* `subscription-closed` (api:io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionException[]): The server closed the WebSocket of a subscription with a close code that is not a normal end, for example 4400, 4401, 4408, 4409 or 4429, or sent a message that is not part of the protocol. `getCloseCode()` and `getCloseReason()` carry the close frame.
+* `connection-rejected` (api:io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionRejectedException[]): The server closed the WebSocket of a subscription with the close code 4403.
+* `connection-ack-timeout` (api:io.micronaut.graphql.tools.client.exceptions.GraphQLConnectionTimeoutException[]): The server sent no `connection_ack` within `micronaut.graphql.tools.client.subscriptions.connection-ack-timeout`.
+* `subscription-overflow` (api:io.micronaut.graphql.tools.client.exceptions.GraphQLSubscriptionOverflowException[]): A result arrived while the per-subscription pending-result queue was already at `micronaut.graphql.tools.client.subscriptions.max-pending-results`. The client discards queued results, fails the stream without waiting for outstanding demand to drain the queue, and closes the WebSocket with code 1008.
+* `subprotocol-mismatch` (api:io.micronaut.graphql.tools.client.exceptions.GraphQLSubprotocolException[]): The server answered the handshake with a subprotocol other than `graphql-transport-ws`, or with none. `getOffered()` and `getNegotiated()` name them.
 * `no-data` (api:io.micronaut.graphql.tools.client.exceptions.GraphQLClientException[]): The response has neither `data` nor `errors`. It is thrown by `GraphQLResponse#dataOrThrow()`.
 * `decode-error` (api:io.micronaut.graphql.tools.client.exceptions.GraphQLClientException[]): A request cannot be encoded, or the body of a 2xx response starts like a GraphQL response but is not valid JSON or does not fit the requested type, or its `data` has more than one root field to unwrap. The cause is the Micronaut Serialization failure.
 * `blocking-on-event-loop` (api:io.micronaut.graphql.tools.client.exceptions.GraphQLClientException[]): A blocking call (`executeBlocking`, or a method of a declarative client that returns the payload, the response or `void`) was made on an event loop thread, where it would stall the loop that has to complete it. Nothing was sent. Use `execute` or `executeAsync`, or a method that returns a future or a publisher, or call from another thread.
@@ -161,7 +166,7 @@ The compile-time check reports the findings of the inputs and enums that a resol
 [[examples]]
 == Entries with an example
 
-Each entry gives the cause, a message and the fix. The message is the text that the startup of a small case of the binding corpus reports (a Java case, and a Kotlin case for `suspend-without-coroutines` and `flow-without-reactive-coroutines`), and `ErrorReferenceSpec` and `KotlinErrorReferenceSpec` compare each block below with that text, so the examples are not written from memory. The line numbers are those of the schema of the case. A code without an entry here is described in the tables above.
+Each entry gives the cause, a message and the fix. A block marked `// corpus:` or `// corpus-kotlin:` is the message that the startup of a small case of the binding corpus reports; a block marked `// compile:` is a processor scenario error; a block marked `// compile-kotlin:` is a Kotlin compiler diagnostic. `ErrorReferenceSpec` and `KotlinErrorReferenceSpec` compare each marked block with the corresponding startup message or compile-time diagnostic, so the examples are not written from memory. The line numbers are those of the schema of the case. A code without an entry here is described in the tables above.
 
 [[example-field-not-bound]]
 === `field-not-bound`
@@ -191,7 +196,7 @@ Each entry gives the cause, a message and the fix. The message is the text that 
 [argument-mismatch] The method parameter 'count' has no GraphQL argument with that name (arguments: [first, offset]). Rename the parameter, or bind it with @GraphQLArgument("<argument name>").
   GraphQL coordinate: Query.page (schema.graphqls, line 6, column 3)
   Mapped class: example.Query
-  Mapped method: page(java.lang.Integer count, java.lang.Integer first)
+  Mapped method: page(java.lang.Integer count, java.lang.Integer offset)
 ----
 
 *Fix.* Rename the parameter to the argument name, or bind it with `@GraphQLArgument("name")`.
@@ -1604,6 +1609,7 @@ new @j.i.Singleton e.Query()
 
 *Cause.* A Kotlin type contradicts the schema in the direction that fails at run time. A return type or a list element is nullable where the schema field is non-null, so a `null` nulls out the parent. A parameter or an input property is non-null where the schema accepts `null`, so the client can send a value that the code cannot take. The check runs at compile time only, under KSP and under kapt, and the startup reports nothing for it.
 
+// compile-kotlin: exception/kotlin-nullability
 [source,text]
 ----
 [kotlin-nullability-mismatch] Query.title: the return type is declared nullable (String?), but the GraphQL type String! is non-null, so a null result nulls out the parent in example.Query#title().
@@ -1623,6 +1629,7 @@ new @j.i.Singleton e.Query()
 
 With `warn`, the compiler prints the message below for each position:
 
+// compile-kotlin: nullability/loose-warned
 [source,text]
 ----
 [kotlin-nullability-loose] Query.title: the return type is declared non-null (String), but the GraphQL type String is nullable, so the schema promises less than the code returns in example.Query#title().

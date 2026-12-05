@@ -1,0 +1,6 @@
+{
+  "data": {
+    "short": { "__typename": "DictionaryMappingEssay", "title": "On Style" },
+    "long": { "__typename": "DictionaryMappingLongEssay", "title": "On Method" }
+  }
+}

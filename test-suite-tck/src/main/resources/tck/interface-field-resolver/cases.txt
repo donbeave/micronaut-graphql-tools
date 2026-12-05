@@ -1,0 +1,7 @@
+interface-before-concrete
+concrete-before-interface
+resolver-on-superinterface
+coordinate-on-interface-field
+nested-interface-resolution
+list-data-fetcher-result-local-context
+unmapped-interface-implementation

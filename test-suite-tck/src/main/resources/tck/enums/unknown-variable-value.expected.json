@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "@any",
+      "message": "@contains:EXTREME",
       "locations": [
         {
           "line": 1,

@@ -1,0 +1,6 @@
+{
+  omitted: profile
+  explicitNulls: profile(profile: { nickname: null, color: RED, tags: null, address: null }, color: null, limit: null)
+  values: profile(profile: { nickname: "jj", tags: ["a"], address: { zip: "10001" } }, color: RED, limit: 3)
+  nestedCityNull: profile(profile: { address: { city: null } })
+}

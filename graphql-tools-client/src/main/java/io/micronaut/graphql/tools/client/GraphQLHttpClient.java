@@ -16,9 +16,15 @@
 package io.micronaut.graphql.tools.client;
 
 import io.micronaut.core.annotation.Nullable;
+import io.micronaut.graphql.tools.client.internal.DefaultGraphQLHttpClientBuilder;
+import io.micronaut.http.client.HttpClient;
 import io.micronaut.http.MutableHttpRequest;
+import io.micronaut.serde.ObjectMapper;
 import org.reactivestreams.Publisher;
 
+import java.net.URI;
+import java.time.Clock;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -48,6 +54,15 @@ import java.util.function.Consumer;
  * @since 1.0.0
  */
 public interface GraphQLHttpClient {
+
+    /**
+     * Starts a builder for a client that does not need an {@code ApplicationContext}.
+     *
+     * @return a builder
+     */
+    static Builder builder() {
+        return new DefaultGraphQLHttpClientBuilder();
+    }
 
     /**
      * Sends a request.
@@ -196,4 +211,98 @@ public interface GraphQLHttpClient {
      * @return a new session with an empty cookie jar
      */
     GraphQLSession newSession(Map<String, String> headers);
+
+    /**
+     * Starts a session that already holds the given cookies, for a caller that must begin authenticated or tagged. The cookies are sent
+     * on the first call, a cookie that a response sets under the same name and path replaces the seeded one, and a session started this
+     * way shares nothing with any other session.
+     *
+     * @param cookies the cookies to start with, see {@link GraphQLSession.Cookie#of(String, String)}
+     * @return a new session that holds a copy of the cookies
+     * @throws IllegalArgumentException when a cookie has an empty name, a name or value that is not valid in a {@code Cookie} header, or a path
+     *                                  that does not start with {@code /}
+     * @since 1.0.0
+     */
+    GraphQLSession newSession(List<GraphQLSession.Cookie> cookies);
+
+    /**
+     * Starts a session that sends fixed headers on every call and already holds the given cookies.
+     *
+     * @param headers the headers to send, by name
+     * @param cookies the cookies to start with
+     * @return a new session that holds a copy of the cookies
+     * @throws IllegalArgumentException when a cookie is not valid, see {@link #newSession(List)}
+     * @since 1.0.0
+     */
+    GraphQLSession newSession(Map<String, String> headers, List<GraphQLSession.Cookie> cookies);
+
+    /**
+     * Builds a client with an explicit endpoint and Micronaut Serialization mapper.
+     */
+    interface Builder {
+
+        /**
+         * Sets the absolute HTTP or HTTPS endpoint URI. The URI must have a host and must not have a query or fragment.
+         *
+         * @param endpoint the endpoint
+         * @return this builder
+         */
+        Builder endpoint(URI endpoint);
+
+        /**
+         * Sets the Micronaut Serialization mapper used to encode requests and decode responses.
+         *
+         * @param objectMapper the mapper
+         * @return this builder
+         */
+        Builder objectMapper(ObjectMapper objectMapper);
+
+        /**
+         * Sets an HTTP client whose lifecycle remains with the caller. It must not have a client context-path prefix, so requests
+         * reach the exact endpoint URI.
+         *
+         * @param httpClient the borrowed HTTP client
+         * @return this builder
+         */
+        Builder httpClient(HttpClient httpClient);
+
+        /**
+         * Sets headers that each new session sends by default. Headers supplied to {@link GraphQLHttpClient#newSession(Map)} override
+         * these defaults case-insensitively.
+         *
+         * @param headers default session headers
+         * @return this builder
+         */
+        Builder sessionHeaders(Map<String, String> headers);
+
+        /**
+         * Sets the clock used to measure session cookie expiry.
+         *
+         * @param clock the clock
+         * @return this builder
+         */
+        Builder sessionClock(Clock clock);
+
+        /**
+         * Builds the client. When no HTTP client was supplied, the result owns the client it creates.
+         *
+         * @return a managed client
+         * @throws IllegalStateException when the endpoint or mapper is missing
+         * @throws IllegalArgumentException when the endpoint is not a valid absolute HTTP(S) URI
+         */
+        Managed build();
+    }
+
+    /**
+     * A client built by {@link Builder}. Closing it closes only a transport created by the builder; a borrowed transport remains
+     * owned by its caller.
+     */
+    interface Managed extends GraphQLHttpClient, AutoCloseable {
+
+        /**
+         * Closes this client's internally created transport, if it has one.
+         */
+        @Override
+        void close();
+    }
 }

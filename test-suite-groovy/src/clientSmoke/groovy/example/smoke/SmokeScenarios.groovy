@@ -31,7 +31,11 @@ import example.codegen.current.GeneratedClient
 import example.codegen.current.model.RecentBooks
 import example.codegen.current.model.RecentBooksVariables
 import example.codegen.current.model.SignInSignInErrorSecurityError
+import example.codegen.legacy.model.BookFormat
+import example.codegen.legacy.model.BookFormatInput
+import example.codegen.legacy.model.EchoFormatQuery
 import example.codegen.legacy.model.EchoLocaleQuery
+import example.codegen.legacy.model.EchoLocalesQuery
 import example.codegen.legacy.model.FragmentBooksQuery
 import example.codegen.legacy.model.LocaleWire
 import example.codegen.legacy.model.PartialQuery
@@ -45,20 +49,32 @@ import example.codegen.older.model.SignInSignInErrorOther
 import example.codegen.older.model.SignUpSignUp as OlderSignUpPayload
 import example.codegen.older.model.SignUpSignUpErrorValidationError as OlderValidationError
 import example.codegen.older.model.ValidationErrorCode as OlderValidationErrorCode
-import io.micronaut.graphql.tools.client.InputValue
 import groovy.transform.CompileStatic
 import groovy.transform.Canonical
+import io.micrometer.core.instrument.MeterRegistry
+import io.micrometer.core.instrument.Timer
+import io.micronaut.graphql.tools.client.GraphQLError
+import io.micronaut.graphql.tools.client.InputValue
 import io.micronaut.graphql.tools.client.GraphQLHttpClient
 import io.micronaut.graphql.tools.client.GraphQLRequest
 import io.micronaut.graphql.tools.client.GraphQLResponse
+import io.micronaut.graphql.tools.client.GraphQLSession
 import io.micronaut.graphql.tools.client.annotation.GraphQLClient
 import io.micronaut.context.ApplicationContext
 import io.micronaut.graphql.tools.client.exceptions.GraphQLErrorsException
 import io.micronaut.graphql.tools.client.internal.GeneratorVersionGuard
+import io.micronaut.http.MutableHttpRequest
+import io.micronaut.graphql.tools.micrometer.GraphQLMetrics
 import io.micronaut.serde.annotation.Serdeable
+import io.opentelemetry.api.common.AttributeKey
+import io.opentelemetry.api.trace.SpanKind
+import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
+import io.opentelemetry.sdk.trace.data.SpanData
 import jakarta.inject.Singleton
 
 import java.time.Instant
+import java.util.concurrent.TimeUnit
+import java.util.function.Consumer
 
 /**
  * The scenarios of the native client smoke test: the query, mutation, union, error and scalar cases of the client tests, on the
@@ -85,19 +101,26 @@ class SmokeScenarios {
     private final ServiceClient service
     private final GeneratedClient generated
     private final GraphQLHttpClient lowLevel
+    private final GraphQLHttpClient cookieClient
     private final GeneratorVersionGuard guard
     private final LocaleWire generatedCodec
+    private final MeterRegistry meterRegistry
+    private final InMemorySpanExporter spanExporter
     private int scenarios
 
     SmokeScenarios(ExampleClient client, ServiceClient service, GeneratedClient generated,
-                   @GraphQLClient('example') GraphQLHttpClient lowLevel, GeneratorVersionGuard guard,
-                   LocaleWire generatedCodec) {
+                   @GraphQLClient('example') GraphQLHttpClient lowLevel, @GraphQLClient('cookie-limits') GraphQLHttpClient cookieClient,
+                   GeneratorVersionGuard guard, LocaleWire generatedCodec, MeterRegistry meterRegistry,
+                   InMemorySpanExporter spanExporter) {
         this.guard = guard
         this.generatedCodec = generatedCodec
         this.generated = generated
         this.client = client
         this.service = service
         this.lowLevel = lowLevel
+        this.meterRegistry = meterRegistry
+        this.spanExporter = spanExporter
+        this.cookieClient = cookieClient
     }
 
     int run() {
@@ -159,7 +182,12 @@ class SmokeScenarios {
         expect('partial data: null field', partial.data.unreliable(), null)
         Locale tag = Locale.forLanguageTag('pt-BR')
         expect('a scalar codec of the build', lowLevel.executeBlocking(EchoLocaleQuery.builder().tag(tag).build()).dataOrThrow().echoLocale(), tag)
+        List<Locale> tags = [tag, Locale.forLanguageTag('en-US')]
+        expect('a scalar codec of the build reads a list root', lowLevel.executeBlocking(EchoLocalesQuery.builder().tags(tags).build()).dataOrThrow().echoLocales(), tags)
         expect('the generated codec extends the class of the build', generatedCodec instanceof LocaleTagCodec, true)
+        BookFormatInput input = BookFormatInput.builder().format('DIGITAL').build()
+        EchoFormatQuery.Data formats = lowLevel.executeBlocking(EchoFormatQuery.builder().input(input).build()).dataOrThrow()
+        expect('a lowercase fragment reads the enum', formats.fragments().formatFields().echoBookFormat(), BookFormat.DIGITAL)
     }
 
     private void generatorVersionCheck() {
@@ -221,8 +249,13 @@ class SmokeScenarios {
     private void partialDataWithError() {
         scenario('an error keeps the partial data')
         GraphQLResponse<Partial> response = client.partial()
-        expect('partial data: errors', response.errors().empty, false)
-        expect('partial data: path', response.errors().first().path(), ['unreliable'] as List<Object>)
+        GraphQLError error = response.getErrors().first()
+        expect('error message', error.getMessage(), 'Internal server error')
+        expect('error path', error.getPath(), ['unreliable'] as List<Object>)
+        expect('error code', error.getExtensions().get('code'), 'INTERNAL_ERROR')
+        GraphQLError.Location location = error.getLocations().first()
+        expect('error line', location.getLine(), 1)
+        expect('error column', location.getColumn() > 0, true)
         expect('partial data: introduced', response.data().introduced, 'introduced introduced')
         expect('partial data: null field', response.data().unreliable, null)
         GraphQLErrorsException failure = null
@@ -249,8 +282,16 @@ class SmokeScenarios {
                 .operationName('Find')
                 .variable('contains', 'bob')
                 .build()
+        spanExporter.reset()
         GraphQLResponse<Search> response = lowLevel.executeBlocking(request)
         expect('a typed query', response.dataOrThrow().searchProfile, [new Found('bob', 'Bob Di')])
+        Timer timer = awaitClientTimer('Find')
+        expect('the Find query has a client request timer', timer != null, true)
+        expect('the Find query is counted once', timer.count(), 1L)
+        SpanData span = awaitClientSpan('Find')
+        expect('the Find query has an outbound HTTP client span', span.kind, SpanKind.CLIENT)
+        expect('the Find span has its operation name', span.attributes.get(AttributeKey.stringKey('graphql.operation.name')), 'Find')
+        expect('the Find span has its operation type', span.attributes.get(AttributeKey.stringKey('graphql.operation.type')), 'query')
     }
 
     private void dynamicLowLevelQuery() {
@@ -260,6 +301,15 @@ class SmokeScenarios {
         Map<String, Object> data = response.dataOrThrow()
         List<Object> found = (List<Object>) data.get('searchProfile')
         expect('a dynamic query', ((Map<String, Object>) found.first()).get('username'), 'bob')
+
+        GraphQLSession session = cookieClient.newSession()
+        GraphQLRequest<Map<String, Object>> cookie = GraphQLRequest.builder().document('{ cookie }').build()
+        session.executeBlocking(cookie, new CookieHeader('a=1'))
+        session.executeBlocking(cookie, new CookieHeader('b=2'))
+        session.executeBlocking(cookie, new CookieHeader('big=12345'))
+        Map<String, Object> beforeEviction = session.executeBlocking(cookie, new CookieHeader('c=3')).dataOrThrow()
+        expect('an oversized cookie leaves existing cookies intact', beforeEviction.get('cookie'), 'a=1; b=2')
+        expect('a new cookie evicts the oldest', session.executeBlocking(cookie).dataOrThrow().get('cookie'), 'b=2; c=3')
     }
 
     private void scenario(String name) {
@@ -267,9 +317,60 @@ class SmokeScenarios {
         System.out.println("scenario " + scenarios + ": " + name)
     }
 
+    private Timer awaitClientTimer(String operationName) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline) {
+            Timer timer = meterRegistry.find(GraphQLMetrics.CLIENT_REQUEST_TIMER)
+                    .tags(GraphQLMetrics.OPERATION_TAG, operationName, GraphQLMetrics.OPERATION_TYPE_TAG, 'query',
+                            GraphQLMetrics.OUTCOME_TAG, GraphQLMetrics.SUCCESS)
+                    .timer()
+            if (timer != null && timer.count() > 0) {
+                return timer
+            }
+            pauseBeforeRetry()
+        }
+        throw new IllegalStateException("Timed out waiting for the client request timer for ${operationName}")
+    }
+
+    private SpanData awaitClientSpan(String operationName) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline) {
+            for (SpanData span : spanExporter.finishedSpanItems) {
+                if (span.kind == SpanKind.CLIENT &&
+                        span.attributes.get(AttributeKey.stringKey('graphql.operation.name')) == operationName) {
+                    return span
+                }
+            }
+            pauseBeforeRetry()
+        }
+        throw new IllegalStateException("Timed out waiting for the outbound client span for ${operationName}")
+    }
+
+    private void pauseBeforeRetry() {
+        try {
+            Thread.sleep(10L)
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt()
+            throw new IllegalStateException('Interrupted while waiting for client observability', failure)
+        }
+    }
+
     private void expect(String scenario, Object actual, Object expected) {
         if (!Objects.equals(actual, expected)) {
             throw new IllegalStateException("${scenario}: expected <${expected}> but was <${actual}>")
+        }
+    }
+
+    private static final class CookieHeader implements Consumer<MutableHttpRequest<?>> {
+        private final String value
+
+        CookieHeader(String value) {
+            this.value = value
+        }
+
+        @Override
+        void accept(MutableHttpRequest<?> request) {
+            request.header('X-Test-Set-Cookie', value)
         }
     }
 }

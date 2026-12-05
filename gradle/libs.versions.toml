@@ -44,6 +44,9 @@ kotlin-compiler = "2.1.21"
 # of a consumer; the Micronaut catalogs do not manage it, and the test skips itself when it cannot be resolved. The newest release of the 2.x line.
 apollo-legacy-compiler = "2.5.14"
 
+# Gradle TestKit integration check of the emitted introspection schema against a GraphQL consumer.
+apollo-kotlin = "5.2.0"
+
 # KotlinPoet of the Kotlin emitter of the code generator, at the version that micronaut-platform 4.10.25 manages. The platform manages
 # `com.squareup:kotlinpoet`, whose Maven POM is the metadata artifact of a multiplatform library and holds no class, so a Maven consumer of the
 # generator (the Maven plugin) needs the JVM artifact, which the platform does not manage.

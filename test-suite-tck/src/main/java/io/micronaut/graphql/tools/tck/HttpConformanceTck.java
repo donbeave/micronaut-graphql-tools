@@ -130,11 +130,31 @@ public final class HttpConformanceTck {
             Reply reply = endpoint.send(method, null, QUERY);
             expect(405, reply.status(), method + " is not served: " + reply);
         }
+        unparseable(endpoint);
         Reply plain = endpoint.post("text/plain", "{ confEcho(value: \"hello\") }");
         expect(422, plain.status(), "a POST that carries no GraphQL request: " + plain);
         Reply graphql = endpoint.post("application/graphql", QUERY);
         expect(200, graphql.status(), "a POST of an application/graphql body: " + graphql);
         expect("hello", path(graphql.body(endpoint), "data", "confEcho"), graphql);
+    }
+
+    // A request that cannot be parsed is a client error: 400 with a GraphQL error body and no data, under both media types, and the
+    // body does not leak the cause.
+    private static void unparseable(Endpoint endpoint) throws Exception {
+        for (String accept : new String[] {null, JSON, GRAPHQL_RESPONSE_JSON}) {
+            String type = GRAPHQL_RESPONSE_JSON.equals(accept) ? GRAPHQL_RESPONSE_JSON : JSON;
+            Reply[] replies = {endpoint.post(JSON, "", accept), endpoint.post(JSON, "{not json", accept),
+                endpoint.get("?query=" + Endpoint.encode("{ __typename }") + "&variables=" + Endpoint.encode("{x"), accept)};
+            for (Reply reply : replies) {
+                String what = "an unparseable request with Accept <" + accept + ">: " + reply;
+                expect(400, reply.status(), what);
+                expect(type, reply.mediaType(), what);
+                Map<String, Object> body = reply.body(endpoint);
+                expect(false, body.containsKey("data"), what);
+                expect(true, body.get("errors") instanceof List<?> errors && errors.size() == 1, what);
+                expect(false, reply.text().contains("Exception") || reply.text().contains("at com.") || reply.text().contains("io.micronaut"), what);
+            }
+        }
     }
 
     // A mutation does not run over GET: the answer is 405 with Allow: POST under both media types, and no resolver ran. A query works
@@ -225,8 +245,24 @@ public final class HttpConformanceTck {
         }
 
         Reply post(String contentType, String body) throws IOException, InterruptedException {
-            return reply(HttpRequest.newBuilder(URI.create(url)).header("Content-Type", contentType)
-                    .POST(HttpRequest.BodyPublishers.ofString(body)).build());
+            return post(contentType, body, null);
+        }
+
+        Reply post(String contentType, String body, String accept) throws IOException, InterruptedException {
+            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url)).header("Content-Type", contentType)
+                    .POST(HttpRequest.BodyPublishers.ofString(body));
+            if (accept != null) {
+                request.header("Accept", accept);
+            }
+            return reply(request.build());
+        }
+
+        Reply get(String queryString, String accept) throws IOException, InterruptedException {
+            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url + queryString)).GET();
+            if (accept != null) {
+                request.header("Accept", accept);
+            }
+            return reply(request.build());
         }
 
         Reply multipart(String query, boolean withMap) throws IOException, InterruptedException {
@@ -250,7 +286,7 @@ public final class HttpConformanceTck {
                     response.headers().firstValue("Allow").orElse(null), response.headers().firstValue("Vary").orElse(null), response.body());
         }
 
-        private static String encode(String value) {
+        static String encode(String value) {
             return URLEncoder.encode(value, StandardCharsets.UTF_8);
         }
     }

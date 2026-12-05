@@ -117,6 +117,7 @@ input BookInput {
 extend type Query {
   bookCount: Int!
   titles: [String!]!
+  nullableTitles: [String]!
   matrix: [[Int!]!]!
   updated: DateTime
   topStatus: Status!

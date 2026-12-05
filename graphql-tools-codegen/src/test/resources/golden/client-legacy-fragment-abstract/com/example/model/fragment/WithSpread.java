@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.micronaut.core.type.Argument;
+import io.micronaut.graphql.tools.client.internal.FragmentReads;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
@@ -94,8 +95,12 @@ public sealed interface WithSpread permits WithSpread.AsBook, WithSpread.AsNode 
             @Override
             public AsBook deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super AsBook> type) throws IOException {
                 JsonNode node = decoder.decodeNode();
+                return FragmentReads.once(node, scope -> read(node, scope));
+            }
+
+            private AsBook read(JsonNode node, FragmentReads.Scope scope) throws IOException {
                 Wire wire = mapper.readValueFromTree(node, Argument.of(Wire.class));
-                BookBits fragment0 = mapper.readValueFromTree(node, Argument.of(BookBits.class));
+                BookBits fragment0 = scope.value(BookBits.class, () -> mapper.readValueFromTree(node, Argument.of(BookBits.class)));
                 return new AsBook(wire.__typename(), wire.id(), wire.pages(), new Fragments(fragment0));
             }
         }
