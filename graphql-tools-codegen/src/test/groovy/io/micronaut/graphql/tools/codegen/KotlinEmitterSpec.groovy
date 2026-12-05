@@ -295,6 +295,41 @@ type Query { t: T }
         t.count('@get:Secured') == 1
     }
 
+    def "nearest wins at every level of a chain whose types each list all their ancestors"() {
+        given:
+        def schema = '''directive @secured(role: String) on FIELD_DEFINITION
+
+interface Base { f: String @secured(role: "BASE") }
+interface Mid implements Base { f: String @secured(role: "MID") }
+interface Top implements Mid & Base { f: String }
+type T implements Top & Mid & Base { f: String }
+type Query { t: T }
+'''
+        def t = emitT(schema)
+
+        expect:
+        t.count('@get:Secured("MID")') == 1
+        t.count('@get:Secured') == 1
+        !t.contains('"BASE"')
+    }
+
+    def "a guard only on the deepest ancestor reaches the type once through a chain"() {
+        given:
+        def schema = '''directive @secured(role: String) on FIELD_DEFINITION
+
+interface Base { f: String @secured(role: "BASE") }
+interface Mid implements Base { f: String }
+interface Top implements Mid & Base { f: String }
+type T implements Top & Mid & Base { f: String }
+type Query { t: T }
+'''
+        def t = emitT(schema)
+
+        expect:
+        t.count('@get:Secured("BASE")') == 1
+        t.count('@get:Secured') == 1
+    }
+
     def "an unrelated sibling keeps its annotation next to a parent and its ancestor"() {
         given:
         def schema = '''directive @secured(role: String) on FIELD_DEFINITION

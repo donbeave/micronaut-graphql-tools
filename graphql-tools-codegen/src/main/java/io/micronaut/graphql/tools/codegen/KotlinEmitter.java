@@ -444,7 +444,7 @@ final class KotlinEmitter implements Emitter {
                 next.addAll(found.implemented());
             }
             taken.addAll(added);
-            level = next;
+            level = nearest(next, abstractTypes);
         }
         return annotations;
     }
