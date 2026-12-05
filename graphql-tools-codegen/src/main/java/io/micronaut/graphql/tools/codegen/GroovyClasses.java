@@ -55,7 +55,6 @@ final class GroovyClasses {
 
     private static final ClassName CANONICAL = ClassName.get("groovy.transform", "Canonical");
 
-
     private static final String DEPRECATED_DIRECTIVE = "deprecated";
 
     private GroovyClasses() {

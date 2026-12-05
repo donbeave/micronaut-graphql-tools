@@ -85,6 +85,36 @@ enum Kind { FAST class }
         style << [ModelStyle.RECORD, ModelStyle.BEAN]
     }
 
+    def "a guarded Groovy field with a keyword name binds one property that carries the SDL name"() {
+        when:
+        def result = guarded('Pet.case': 'Upper')
+        def pet = content(result.files(), 'model/Pet.groovy')
+
+        then:
+        result.diagnostics().findAll { it.severity() == Diagnostic.Severity.ERROR }.empty
+        pet.count('@GraphQLField("case")') == 1
+        pet.contains('getUpper()')
+        pet.contains('upper;')
+        !pet.contains('String Upper;')
+    }
+
+    def "a Groovy member whose property name is a keyword fails with reserved-name"() {
+        when:
+        def result = guarded('Pet.case': 'Case')
+
+        then:
+        result.diagnostics().any { it.code() == Diagnostic.RESERVED_NAME && it.message().contains('property name case') }
+    }
+
+    private GenerationResult guarded(Map<String, String> mappings) {
+        Path schema = Files.writeString(dir.resolve("guarded-${System.nanoTime()}.graphqls"),
+                'directive @admin on FIELD_DEFINITION\ntype Pet { case: String @admin }\ntype Query { pet: Pet }\n')
+        def options = Options.builder().packageName('com.example').language(Language.GROOVY).modelStyle(ModelStyle.BEAN)
+                .identifierMappings(mappings).directiveAnnotations([admin: 'javax.annotation.processing.SupportedOptions("ADMIN")']).build()
+        GraphQLCodeGenerator.builder().withSchemaFiles(schema).withOutputDirectory(dir.resolve("guarded-out-${System.nanoTime()}"))
+                .withOptions(options).build().generate()
+    }
+
     @Unroll
     def "Groovy #style models name the member and keep the SDL name"() {
         when:

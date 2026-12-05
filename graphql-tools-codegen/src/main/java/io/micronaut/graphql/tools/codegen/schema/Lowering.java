@@ -1812,6 +1812,7 @@ final class Lowering {
         String mapped = options.identifierMappings().get(key);
         if (mapped == null) {
             checkReserved(what, key, name, origin, RENAME_ADVICE + key + ".");
+            checkGroovyProperty(what, key, name, origin);
             return name;
         }
         String language = ReservedNames.languageOf(options.language(), mapped);
@@ -1819,7 +1820,22 @@ final class Lowering {
             error(Diagnostic.RESERVED_NAME, "The option identifierMappings." + key + " maps the " + what + " '" + key + "' (" + origin
                     + ") to " + mapped + ", which is a " + language + " keyword. Choose another identifier.", origin);
         }
+        checkGroovyProperty(what, key, mapped, origin);
         return mapped;
+    }
+
+    // a guarded Groovy field is bound by the property of its getter, whose name has the first letter lower-cased
+    private void checkGroovyProperty(String what, String key, String identifier, Origin origin) {
+        if (options.language() != Language.GROOVY || what.startsWith("enum") || identifier.isEmpty()
+                || !Character.isUpperCase(identifier.charAt(0))) {
+            return;
+        }
+        String property = Character.toLowerCase(identifier.charAt(0)) + identifier.substring(1);
+        if (ReservedNames.languageOf(Language.GROOVY, property) != null) {
+            error(Diagnostic.RESERVED_NAME, "The " + what + " '" + key + "' (" + origin + ") is generated as " + identifier
+                    + ", whose Groovy property name " + property + " is a keyword. Choose another identifier with the option identifierMappings."
+                    + key + ".", origin);
+        }
     }
 
     void checkIdentifierCollisions(String what, String owner, List<String> sdlNames, List<String> identifiers, Origin origin) {
