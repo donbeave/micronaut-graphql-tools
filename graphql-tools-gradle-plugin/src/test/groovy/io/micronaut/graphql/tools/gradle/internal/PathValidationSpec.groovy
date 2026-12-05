@@ -31,26 +31,36 @@ class PathValidationSpec extends Specification {
         given:
         Path target = dir.resolve('build/generated/ksp/main/java')
         int calls = 0
+        Path survivingAncestor = null
 
         when:
         Path resolved = PathValidation.physical(target) { Path ancestor ->
             if (++calls == 1) {
                 throw new NoSuchFileException(ancestor.toString())
             }
+            survivingAncestor = ancestor
             ancestor.toRealPath()
         }
 
         then:
         calls == 2
+        survivingAncestor == dir
+        resolved == survivingAncestor.toRealPath().resolve(survivingAncestor.relativize(target.toAbsolutePath().normalize()))
         resolved == dir.toRealPath().resolve('build/generated/ksp/main/java')
     }
 
     def "a path that keeps vanishing fails with the resolution error"() {
+        given:
+        Path target = dir.resolve('missing')
+        int calls = 0
+
         when:
-        PathValidation.physical(dir.resolve('missing')) { Path ancestor -> throw new NoSuchFileException(ancestor.toString()) }
+        PathValidation.physical(target) { Path ancestor -> calls++; throw new NoSuchFileException(ancestor.toString()) }
 
         then:
         def e = thrown(GradleException)
-        e.message.contains('Cannot resolve directory path')
+        e.message == "Cannot resolve directory path '${target.toAbsolutePath().normalize()}' for GraphQL path validation."
+        e.cause instanceof NoSuchFileException
+        calls == 5
     }
 }
