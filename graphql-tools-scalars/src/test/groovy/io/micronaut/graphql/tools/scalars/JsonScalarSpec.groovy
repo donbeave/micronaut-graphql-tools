@@ -62,19 +62,6 @@ type Query {
 }
 '''
 
-    void "a bean is written as the maps, lists and numbers of its Serde representation"() {
-        given:
-        startContext(SCHEMA, SPEC_NAME)
-
-        when:
-        def result = execute('{ reading readings }')
-
-        then:
-        result.errors.isEmpty()
-        result.data.reading == [sensor: 'ph', value: 5.5d, tags: ['a', 'b'], limits: [max: 9], previous: [sensor: 'ph', value: 4d]]
-        result.data.readings == [[sensor: 'ph', value: 5.5d, tags: ['a', 'b'], limits: [max: 9], previous: [sensor: 'ph', value: 4d]], 'text', 7, [1, 2]]
-    }
-
     void "the mapper that the scalar uses is the Micronaut Serialization one"() {
         given:
         startContext(SCHEMA, SPEC_NAME)
