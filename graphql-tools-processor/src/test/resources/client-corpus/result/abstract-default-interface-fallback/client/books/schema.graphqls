@@ -1,0 +1,13 @@
+type Query {
+  search: [SearchResult!]!
+}
+
+type Book {
+  id: ID!
+}
+
+type Magazine {
+  id: ID!
+}
+
+union SearchResult = Book | Magazine

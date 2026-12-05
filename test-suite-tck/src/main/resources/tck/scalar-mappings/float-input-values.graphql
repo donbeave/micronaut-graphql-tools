@@ -1,0 +1,1 @@
+{ scale(factor: 1.5, offset: 0.25) width(range: {min: 1.25, max: 4.0}) }

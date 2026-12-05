@@ -111,7 +111,7 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of an {@code asyncResolverFields} entry that selects no field of a contract method. A warning. */
     public static final String UNUSED_ASYNC_RESOLVER_FIELD = "unused-async-resolver-field";
 
-    /** The code of a {@code dataFetcherResultFields} entry that selects no field of a contract method. A warning. */
+    /** The code of a {@code dataFetcherResultFields} entry that selects no field of the schema, so it matches no contract method and no model property. A warning. */
     public static final String UNUSED_DATA_FETCHER_RESULT_FIELD = "unused-data-fetcher-result-field";
 
     /** The code of a {@code directiveAnnotations} placeholder that names no argument of the directive where the schema applies it. An error. */

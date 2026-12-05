@@ -1,0 +1,5 @@
+scalar Count
+
+type Query {
+  anything(value: Count): Int
+}
