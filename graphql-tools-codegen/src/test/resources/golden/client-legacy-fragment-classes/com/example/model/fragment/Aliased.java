@@ -22,6 +22,9 @@ public record Aliased(
 ) {
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record First(
             String __typename,
             String id
@@ -30,6 +33,9 @@ public record Aliased(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Second(
             String __typename,
             String id
@@ -38,6 +44,9 @@ public record Aliased(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Node(
             String __typename,
             String id
@@ -46,6 +55,9 @@ public record Aliased(
 
     @Generated("io.micronaut.graphql.tools.codegen")
     @Serdeable
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Node1(
             String __typename,
             String id

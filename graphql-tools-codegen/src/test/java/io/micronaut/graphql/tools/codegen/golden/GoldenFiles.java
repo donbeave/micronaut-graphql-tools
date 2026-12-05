@@ -67,7 +67,7 @@ public final class GoldenFiles {
      * @param update whether to rewrite the snapshots instead of failing
      */
     public GoldenFiles(Path root, boolean update) {
-        this.root = root;
+        this.root = root.toAbsolutePath().normalize();
         this.update = update;
     }
 
@@ -86,19 +86,24 @@ public final class GoldenFiles {
      * @param files    the generated files
      */
     public void assertMatches(String caseName, List<GeneratedFile> files) {
+        Path directory = caseDirectory(caseName);
         Map<String, String> actual = new TreeMap<>();
+        Map<Path, String> targets = new TreeMap<>();
         for (GeneratedFile file : files) {
             // the version stamp holds the version of the build, so it is no snapshot; CodegenVersionFileSpec covers it
             if (CodegenVersionFile.PATH.equals(file.path())) {
                 continue;
             }
-            if (actual.put(file.path(), file.content()) != null) {
+            Path resolved = target(directory, file.path());
+            String path = directory.relativize(resolved).toString().replace('\\', '/');
+            if (actual.containsKey(path)) {
                 throw new AssertionError("The case " + caseName + " generated " + file.path() + " twice");
             }
+            actual.put(path, file.content());
+            targets.put(resolved, file.content());
         }
-        Path directory = root.resolve(caseName);
         if (update) {
-            write(directory, actual);
+            write(directory, targets);
             return;
         }
         Map<String, String> expected = read(directory);
@@ -118,6 +123,21 @@ public final class GoldenFiles {
             throw new AssertionError("The output of the case " + caseName + " differs from " + directory
                     + ". Review the diff, then refresh the snapshots with -PupdateGolden.\n" + failure);
         }
+    }
+
+    private Path caseDirectory(String caseName) {
+        Path directory = root.resolve(caseName).normalize();
+        if (directory.equals(root) || !directory.startsWith(root)) {
+            throw new IllegalArgumentException("The case directory leaves the snapshot root: " + caseName);
+        }
+        Path component = root;
+        for (Path name : root.relativize(directory)) {
+            component = component.resolve(name);
+            if (Files.isSymbolicLink(component)) {
+                throw new IllegalArgumentException("The case directory crosses a symbolic link: " + caseName);
+            }
+        }
+        return directory;
     }
 
     /**
@@ -197,7 +217,19 @@ public final class GoldenFiles {
         return files;
     }
 
-    private static void write(Path directory, Map<String, String> files) {
+    private static Path target(Path directory, String generatedPath) {
+        Path relative = Path.of(generatedPath);
+        if (relative.isAbsolute()) {
+            throw new IllegalArgumentException("The generated path leaves the case directory: " + generatedPath);
+        }
+        Path target = directory.resolve(relative).normalize();
+        if (target.equals(directory) || !target.startsWith(directory)) {
+            throw new IllegalArgumentException("The generated path leaves the case directory: " + generatedPath);
+        }
+        return target;
+    }
+
+    private static void write(Path directory, Map<Path, String> files) {
         try {
             if (Files.isDirectory(directory)) {
                 try (Stream<Path> walk = Files.walk(directory)) {
@@ -207,11 +239,8 @@ public final class GoldenFiles {
                     }
                 }
             }
-            for (Map.Entry<String, String> file : files.entrySet()) {
-                Path target = directory.resolve(file.getKey()).normalize();
-                if (!target.startsWith(directory)) {
-                    throw new IllegalArgumentException("The generated path leaves the case directory: " + file.getKey());
-                }
+            for (Map.Entry<Path, String> file : files.entrySet()) {
+                Path target = file.getKey();
                 Files.createDirectories(target.getParent());
                 Files.writeString(target, file.getValue(), StandardCharsets.UTF_8);
             }

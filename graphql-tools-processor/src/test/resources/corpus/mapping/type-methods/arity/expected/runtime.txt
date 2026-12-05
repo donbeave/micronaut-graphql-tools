@@ -1,0 +1,5 @@
+argument-mismatch Profile.alias schema.graphqls:10:3
+argument-mismatch Profile.displayName schema.graphqls:11:3
+argument-mismatch Profile.handle schema.graphqls:12:3
+argument-mismatch Profile.label schema.graphqls:13:3
+argument-mismatch Profile.nickname schema.graphqls:14:3

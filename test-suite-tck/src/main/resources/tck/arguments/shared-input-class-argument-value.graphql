@@ -1,0 +1,6 @@
+mutation {
+  create: createSharedWithPresence(input: { name: "a" })
+  createNull: createSharedWithPresence(input: { email: null })
+  rename: renameSharedWithPresence(input: { name: "b" })
+  renameEmpty: renameSharedWithPresence(input: {})
+}

@@ -1,0 +1,7 @@
+{
+  "data": {
+    "collectionSelections": "ArrayList:US FR",
+    "extendsSelections": "PriceSelection:US",
+    "superSelections": "PriceSelection:US"
+  }
+}

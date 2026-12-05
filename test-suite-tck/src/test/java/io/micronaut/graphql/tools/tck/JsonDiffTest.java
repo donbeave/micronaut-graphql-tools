@@ -61,4 +61,19 @@ class JsonDiffTest {
         assertEquals(1, diff("{\"m\":\"@any\"}", "{\"m\":null}").size());
     }
 
+    @Test
+    void containsStringMatchesOnlyStringsWithTheFragment() throws IOException {
+        assertTrue(diff("{\"m\":\"@contains:LocalDate\"}", "{\"m\":\"Invalid LocalDate value\"}").isEmpty());
+        assertEquals(1, diff("{\"m\":\"@contains:LocalDate\"}", "{\"m\":\"Invalid Date value\"}").size());
+        assertEquals(1, diff("{\"m\":\"@contains:LocalDate\"}", "{\"m\":1}").size());
+    }
+
+    @Test
+    void requestVariablesRetainExplicitNullValues() throws IOException {
+        Scenario.Case testCase = new Scenario.Case("null-variable", "query ($month: YearMonth = \"2027-01\") { echoMonth(value: $month) }",
+                "{\"month\":null}", null, "{}");
+
+        assertTrue(Tck.requestBody(JsonMapper.createDefault(), testCase).contains("\"variables\":{\"month\":null}"));
+    }
+
 }

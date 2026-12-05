@@ -20,6 +20,7 @@ import jakarta.inject.Singleton;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
 import io.micronaut.graphql.tools.annotation.GraphQLSchemaCoordinate;
 
+/** A root resolver interface that maps a schema coordinate to a method. */
 @Singleton
 @Answering
 @GraphQLRootResolver

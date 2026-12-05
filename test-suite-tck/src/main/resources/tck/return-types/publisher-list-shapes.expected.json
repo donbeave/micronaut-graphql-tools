@@ -1,0 +1,6 @@
+{
+  "data": {
+    "reactiveList": [{ "message": "list-one" }, { "message": "list-two" }],
+    "reactiveNested": [[1, 2], [3]]
+  }
+}

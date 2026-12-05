@@ -1,3 +1,5 @@
+import io.micronaut.build.docs.PublishGuideTask
+
 plugins {
     id("io.micronaut.build.internal.parent")
 
@@ -6,6 +8,11 @@ plugins {
     id("org.jetbrains.kotlin.jvm") version "2.1.21" apply false
     id("com.google.devtools.ksp") version "2.1.21-2.0.2" apply false
     id("io.micronaut.aot") version "4.6.2" apply false
+}
+
+val guideInputProcessor = providers.gradleProperty("codegen.kotlin.processor").getOrElse("ksp")
+if (guideInputProcessor !in setOf("ksp", "kapt")) {
+    throw GradleException("Unsupported -Pcodegen.kotlin.processor=$guideInputProcessor. Supported processors: ksp, kapt.")
 }
 
 if (providers.gradleProperty("graphqlJavaVersion").isPresent) {
@@ -97,11 +104,27 @@ subprojects {
 
 // The guide takes its code examples from the docs-examples-* and test-suite-* sources with the `snippet::` macro. The macro reads them behind
 // Gradle's back, so without these inputs a changed or removed example would leave publishGuide up to date.
-tasks.named("publishGuide") {
+val guideInputSource = "../build-guide-inputs/$guideInputProcessor"
+tasks.named<PublishGuideTask>("publishGuide") {
+    properties.put("guide-input-source", guideInputSource)
+    dependsOn(
+        ":test-suite-codegen-java:compileJava",
+        ":test-suite-codegen-kotlin:compileKotlin",
+        ":test-suite-codegen-groovy:compileGroovy",
+    )
     inputs.files(fileTree(".") { include("test-suite-*/src/main/**", "test-suite-*/src/test/**", "test-suite-*/src/driftFixture/**", "test-suite-*/src/serdeTest/**",
         "docs-examples-*/src/main/**", "docs-examples-*/src/test/**") })
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("snippetSources")
+    inputs.dir(project(":test-suite-codegen-java").layout.projectDirectory.dir("build-guide-inputs/$guideInputProcessor/java"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("codegenJavaGeneratedSources")
+    inputs.dir(project(":test-suite-codegen-kotlin").layout.projectDirectory.dir("build-guide-inputs/$guideInputProcessor/kotlin"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("codegenKotlinGeneratedSources")
+    inputs.dir(project(":test-suite-codegen-groovy").layout.projectDirectory.dir("build-guide-inputs/$guideInputProcessor/groovy"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("codegenGroovyGeneratedSources")
 }
 
 // The `api:` macro of the guide links a type to its Javadoc page and does not fail on a type that is gone, so a renamed or removed
@@ -245,13 +268,17 @@ val buildSrcTest by tasks.registering(Exec::class) {
     dependsOn(prepareBuildSrcTest)
     val copy = buildSrcTestCopy.map { it.dir("buildSrc").asFile }
     val marker = layout.buildDirectory.file("checks/buildsrc-test.ok")
+    val testTimeoutSeconds = providers.gradleProperty("testTimeoutSeconds").orElse("300")
     outputs.file(marker)
     inputs.files(
         fileTree(layout.projectDirectory.dir("buildSrc")) { include("src/**", "*.kts") },
         layout.projectDirectory.file("gradle/libs.versions.toml"),
     ).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("buildLogic")
+    inputs.property("testTimeoutSeconds", testTimeoutSeconds)
     workingDir = layout.projectDirectory.asFile
-    argumentProviders.add(CommandLineArgumentProvider { listOf("--project-dir", copy.get().absolutePath, "test", "--console=plain") })
+    argumentProviders.add(CommandLineArgumentProvider {
+        listOf("--project-dir", copy.get().absolutePath, "-PtestTimeoutSeconds=${testTimeoutSeconds.get()}", "test", "--console=plain")
+    })
     executable(layout.projectDirectory.file("gradlew").asFile.absolutePath)
     doLast { marker.get().asFile.apply { parentFile.mkdirs() }.writeText("ok\n") }
 }

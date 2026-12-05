@@ -26,6 +26,7 @@ class RootResolverNullArgumentsSpec extends AbstractSpec {
 
     static final String SPEC_NAME = "RootResolverNullArgumentsSpec"
 
+    // The execution TCK runs on JDK 21+, so keep omitted and explicit null root arguments covered on JDK 17.
     @Language("GraphQL")
     static final String SCHEMA = """
 schema {

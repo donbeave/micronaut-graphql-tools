@@ -1,0 +1,6 @@
+{
+  featuredCard { label }
+  deck { __typename label }
+  board { __typename label }
+  featuredTile { label }
+}

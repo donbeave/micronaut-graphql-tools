@@ -1,0 +1,10 @@
+{
+  "data": { "interfaceResolverBook": null },
+  "errors": [
+    {
+      "message": "@any",
+      "path": ["interfaceResolverBook", "sections", 1],
+      "extensions": { "classification": "DataFetchingException" }
+    }
+  ]
+}

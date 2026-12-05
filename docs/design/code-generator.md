@@ -117,7 +117,10 @@ implements an interface, through the interfaces that it implements, directly or 
   boxed class (`Integer`), with the non-null nullability of the schema kept in the IR.
 - **A conflict is an error.** When two implemented interfaces declare one field with different list element types, or one as a
   primitive and the other as a nullable scalar, no single type implements both, and lowering reports `interface-field-conflict` at the
-  implementing field.
+  implementing field. The same diagnostic applies when an implementing field has arguments but the interface field has no arguments:
+  fields with arguments are resolver methods and do not emit model accessors, so the generated type could not implement the interface.
+  It also applies when a `typeMappings.Type.field` entry gives the implementation a Java type incompatible with the interface accessor;
+  the diagnostic names the mapping option.
 
 ## Options model
 
@@ -408,7 +411,8 @@ Name constants are generated as classes, not resources.
   needs a second copy. The guide says so when the generator ships.
 - Layout: one class per object, interface and input type (the types that have fields), `{Type}Names`, with a `TYPE` constant and one
   constant per field, in the names package (a Kotlin `object` with `const val`). The names of enums, unions and
-  scalars, and of every other type under `nameConstants = TYPES`, are constants of one class `GraphQLTypeNames`. `NONE`
+  scalars, and of every other type under `nameConstants = TYPES`, are constants of one class `GraphQLTypeNames`. The SDL name `_`
+  uses the valid identifier `UNDERSCORE`. `NONE`
   emits nothing. The spike emitted the per-type classes and did not emit `GraphQLTypeNames`.
 
 Why a class per type and not one class for the schema:

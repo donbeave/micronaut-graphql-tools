@@ -7,7 +7,7 @@ Gradle project `:micronaut-graphql-tools-client`, folder `graphql-tools-client/`
 
 The GraphQL client of the library for Micronaut 4: the runtime that an application uses to call a GraphQL server. The module
 holds the packages, the dependencies, the check that keeps the server stack out and the annotations of the declarative client
-(`@GraphQLClient`, `@GraphQLOperation` and `@GraphQLVariable`, described in the guide section Client: overview, low-level client, declarative client, compile-time checks, errors, configuration, security, testing and native image). The types of a call (request, response, error, exceptions) and the Serde codec of the wire format are here too. The low-level client, `GraphQLHttpClient`, is here: it sends a `GraphQLRequest` or an `OperationDescriptor` (the contract that the generated request classes implement: name, kind, document, hash, typed variables and decoders that need no client), reactive, `CompletableFuture` and blocking calls over the Micronaut HTTP client, an injection-point factory (`@Inject @GraphQLClient("id") GraphQLHttpClient`), the classification of responses, GET queries and `GraphQLSession`, a client with a cookie and header session. The declarative client is here too:
+(`@GraphQLClient`, `@GraphQLOperation` and `@GraphQLVariable`, described in the guide section Client: overview, low-level client, declarative client, compile-time checks, errors, configuration, security, testing and native image). The types of a call (request, response, error, exceptions) and the Serde codec of the wire format are here too. The low-level client, `GraphQLHttpClient`, is here: it sends a `GraphQLRequest` or an `OperationDescriptor` (the contract that the generated request classes implement: name, kind, document, hash, typed variables and decoders that need no client), reactive, `CompletableFuture` and blocking calls over the Micronaut HTTP client, an injection-point factory (`@Inject @GraphQLClient("id") GraphQLHttpClient`), the classification of responses, GET queries and `GraphQLSession`, a client with a cookie and header session. The low-level client of subscriptions, `GraphQLWebSocketClient`, is here too: one WebSocket connection with the `graphql-transport-ws` subprotocol for each subscription, with `connection_init`, `connection_ack`, `next`, `complete`, `error`, ping and pong, cancel, and the exceptions of a rejected connection, a missing acknowledgement, a close code and a subprotocol mismatch. The declarative client is here too:
 `GraphQLClientIntroductionAdvice` is the Micronaut introduction advice of an interface annotated with `@GraphQLClient`. It implements each method that carries
 `@GraphQLOperation` from a plan that it builds on the first call (the compiled operation that the processor wrote, and the signature of the method), and leaves
 any other method to the Micronaut HTTP client.
@@ -15,10 +15,11 @@ any other method to the Micronaut HTTP client.
 ## Responsibility
 
 - The public packages of the client: `io.micronaut.graphql.tools.client` (the root), `...client.annotation` and
-  `...client.exceptions`. The root holds `GraphQLHttpClient`, `GraphQLRequest`, `GraphQLResponse`, `GraphQLSession`, `GraphQLError`, `OperationDescriptor`, `OperationType`, `GraphQLMediaTypes` and
+  `...client.exceptions`. The root holds `GraphQLHttpClient`, `GraphQLWebSocketClient`, `GraphQLRequest`, `GraphQLResponse`, `GraphQLSession`, `GraphQLError`, `OperationDescriptor`, `OperationType`, `GraphQLMediaTypes` and
   `GraphQLClientAttributes`; the annotation package holds the three annotations; the exceptions package holds `GraphQLClientException`,
-  `GraphQLErrorsException` and `GraphQLTransportException`.
-- The internal packages: `...client.internal` (the call path), `...client.internal.serde` (the Micronaut Serialization codec: it
+  `GraphQLErrorsException`, `GraphQLTransportException` and the subscription exceptions (`GraphQLSubscriptionException`, `GraphQLConnectionRejectedException`, `GraphQLConnectionTimeoutException`, `GraphQLSubprotocolException`).
+- The internal packages: `...client.internal` (the call path and its observer wiring), `...client.internal.observer` (the SPI for
+  optional per-call observers), `...client.internal.serde` (the Micronaut Serialization codec: it
   encodes a request, decodes the response envelope with the presence of `data` and unwraps the single root field of `data`) and `...client.internal.ws` (the WebSocket transport).
 - The `checkNoGraphQLJava` task, part of `check`: it fails when graphql-java or the graphql-tools runtime is on a main
   classpath of this module.
@@ -37,6 +38,7 @@ Each package has a `package-info.java`. See the [API map](../CONTRIBUTING.md#api
 | `...client.annotation` | Public API | `GraphQLClient`, `GraphQLOperation` and `GraphQLVariable` |
 | `...client.exceptions` | Public API | The exceptions of a client call |
 | `...client.internal` | Internal | The call path (the implementation of `GraphQLHttpClient`, the response classifier and the factory of the injection points), the introduction advice of the declarative client with its per-method `OperationPlan`, the startup check for Micronaut Serialization and `GraphQLOperationMetadata`, the annotation that the compile-time visitor writes on an operation method |
+| `...client.internal.observer` | Internal | The per-call observer SPI used by optional modules |
 | `...client.internal.serde` | Internal | The Serde codec of the request, with the array-backed request of a declarative call, and of the response envelope |
 | `...client.internal.ws` | Internal | The WebSocket transport, present with the Micronaut WebSocket client |
 

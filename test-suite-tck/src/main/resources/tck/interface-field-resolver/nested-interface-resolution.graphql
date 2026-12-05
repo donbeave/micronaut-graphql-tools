@@ -1,0 +1,12 @@
+{
+  interfaceResolverBook(id: "1") {
+    id
+    sections {
+      __typename
+      id
+      title
+      ... on InterfaceResolverBeforeText { text }
+      ... on InterfaceResolverBeforeMedia { url }
+    }
+  }
+}

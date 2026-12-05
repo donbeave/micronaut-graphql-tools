@@ -1,0 +1,1 @@
+BookClient#echo type=query name=Echo payload=field variables=value document=queryEcho($value:String!){echo(value:$value)}

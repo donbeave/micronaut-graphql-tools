@@ -1,6 +1,7 @@
 package com.example.model;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.micronaut.core.annotation.NonNull;
 import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.serde.annotation.Serdeable;
 import javax.annotation.processing.Generated;
@@ -13,7 +14,7 @@ import javax.annotation.processing.Generated;
 @JsonInclude(JsonInclude.Include.NON_ABSENT)
 public record GetUserVariables(
         String id,
-        InputValue<Boolean> withPosts,
-        InputValue<Integer> first
+        @NonNull InputValue<Boolean> withPosts,
+        @NonNull InputValue<Integer> first
 ) {
 }

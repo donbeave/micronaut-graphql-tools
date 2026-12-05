@@ -1,0 +1,4 @@
+{
+  page(first: 2, offset: 1)
+  search(term: "term", limit: 5)
+}

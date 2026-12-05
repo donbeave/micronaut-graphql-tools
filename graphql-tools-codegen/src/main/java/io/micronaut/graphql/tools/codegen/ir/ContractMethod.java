@@ -39,7 +39,7 @@ import java.util.Objects;
  * @param environment whether the method takes the {@code DataFetchingEnvironment} as its last parameter
  * @param throwsException whether the method declares {@code throws Exception}
  * @param docs       the description and the deprecation of the field
- * @param directives the applied directives of the field, without {@code @deprecated}
+ * @param directives the applied directives of the field
  * @param origin     where the field is defined
  */
 public record ContractMethod(String name, Coordinate coordinate, TypeRef returns, List<Argument> arguments, Wrapper wrapper,

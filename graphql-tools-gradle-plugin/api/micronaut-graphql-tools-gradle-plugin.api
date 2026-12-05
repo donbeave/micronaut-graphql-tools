@@ -150,8 +150,33 @@ public abstract class io.micronaut.graphql.tools.gradle.ScalarSpec implements or
 public abstract class io.micronaut.graphql.tools.gradle.SchemaDirsArguments implements org.gradle.process.CommandLineArgumentProvider {
   public abstract org.gradle.api.file.ConfigurableFileCollection getDirs();
   public abstract org.gradle.api.file.DirectoryProperty getModuleDir();
+  public abstract org.gradle.api.provider.Property<io.micronaut.graphql.tools.gradle.SchemaDirsArguments$Style> getStyle();
   public io.micronaut.graphql.tools.gradle.SchemaDirsArguments();
   public java.lang.Iterable<java.lang.String> asArguments();
+}
+
+public static final class io.micronaut.graphql.tools.gradle.SchemaDirsArguments$Style extends java.lang.Enum<io.micronaut.graphql.tools.gradle.SchemaDirsArguments$Style> {
+  public static final io.micronaut.graphql.tools.gradle.SchemaDirsArguments$Style ANNOTATION_PROCESSOR;
+  public static final io.micronaut.graphql.tools.gradle.SchemaDirsArguments$Style SYSTEM_PROPERTY;
+  public static final io.micronaut.graphql.tools.gradle.SchemaDirsArguments$Style PLAIN;
+  public static io.micronaut.graphql.tools.gradle.SchemaDirsArguments$Style valueOf(java.lang.String);
+  public static io.micronaut.graphql.tools.gradle.SchemaDirsArguments$Style[] values();
+}
+
+public abstract class io.micronaut.graphql.tools.gradle.VerifyGraphQLTask extends org.gradle.api.DefaultTask {
+  protected abstract org.gradle.jvm.toolchain.JavaToolchainService getJavaToolchainService();
+  protected abstract org.gradle.process.ExecOperations getExecOperations();
+  public abstract org.gradle.api.file.ConfigurableFileCollection getRuntimeClasspath();
+  public abstract org.gradle.api.file.DirectoryProperty getWorkingDirectory();
+  public abstract org.gradle.api.file.RegularFileProperty getManifestFile();
+  public abstract org.gradle.api.provider.ListProperty<java.lang.String> getResolvedToolsArtifacts();
+  public abstract org.gradle.api.provider.Property<java.lang.Boolean> getJavaImplementationJ9();
+  public abstract org.gradle.api.provider.Property<java.lang.Boolean> getJavaNativeImageCapable();
+  public abstract org.gradle.api.provider.Property<java.lang.Integer> getJavaLanguageVersion();
+  public abstract org.gradle.api.provider.Property<java.lang.String> getPluginVersion();
+  public abstract org.gradle.api.provider.Property<org.gradle.jvm.toolchain.JvmVendorSpec> getJavaVendor();
+  public io.micronaut.graphql.tools.gradle.VerifyGraphQLTask();
+  public void verify();
 }
 
 public final class io.micronaut.graphql.tools.gradle.options.Compatibility extends java.lang.Enum<io.micronaut.graphql.tools.gradle.options.Compatibility> {

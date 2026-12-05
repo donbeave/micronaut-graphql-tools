@@ -1,5 +1,6 @@
 {
   "data": {
-    "shape": "name=triangle color=GREEN points=1,2;3,4 note=null"
+    "explicitNull": "name=triangle color=GREEN points=1,2;3,4 note=null",
+    "omitted": "name=triangle color=GREEN points=1,2;3,4 note=unset"
   }
 }

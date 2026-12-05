@@ -54,9 +54,27 @@ class CheckedCompilationSpec extends Specification {
 
         where:
         caseName                              | language        | finding
-        'strict/unbound-resolver-method'      | Language.JAVA   | '[unbound-resolver-method] example.Query#stray(java.lang.String)'
-        'failure/optional-primitive-non-null' | Language.JAVA   | '[unsupported-return-type] Query.count'
-        'failure/optional-primitive-non-null' | Language.GROOVY | '[unsupported-return-type] Query.count'
+        'strict/unbound-resolver-method'          | Language.JAVA   | '[unbound-resolver-method] example.Query#stray(java.lang.String)'
+        'failure/optional-primitive-non-null'     | Language.JAVA   | '[unsupported-return-type] Query.count'
+        'failure/optional-primitive-non-null'     | Language.GROOVY | '[unsupported-return-type] Query.count'
+    }
+
+    @Unroll
+    void "an inferred type resolver mismatch warns because a dictionary can override its source class [#language.dir]"() {
+        given:
+        CheckedCaseCompiler compiler = compilers.get(language)
+        CorpusCase corpusCase = corpus.byName('failure/type-resolver-optional-non-null')
+
+        when:
+        CompiledCase checked = compiler.compileChecked(corpusCase, work.resolve('checked'))
+
+        then:
+        checked.success
+        checked.errors == []
+        checked.warnings.any { it.contains('[unsupported-return-type] Book.author') && it.contains('SchemaMappingDictionary') }
+
+        where:
+        language << [Language.JAVA, Language.GROOVY]
     }
 
     @Unroll
@@ -85,7 +103,7 @@ class CheckedCompilationSpec extends Specification {
         then:
         on.success
         on.errors == []
-        on.warnings.any { it.contains('[class-not-introspected] Filter') && it.contains('@Introspected(classes)') }
+        on.warnings.any { it.contains('[class-not-introspected] Query.describe') && it.contains('@Introspected(classes)') }
 
         where:
         language << [Language.JAVA, Language.GROOVY]

@@ -32,6 +32,9 @@ public record Book(
     @Serdeable.Deserializable(
             using = Details.Reader.class
     )
+    @JsonIgnoreProperties(
+            ignoreUnknown = true
+    )
     public record Details(
             String __typename,
             String title,
@@ -39,6 +42,9 @@ public record Book(
     ) {
         @Generated("io.micronaut.graphql.tools.codegen")
         @Serdeable.Deserializable
+        @JsonIgnoreProperties(
+                ignoreUnknown = true
+        )
         record Wire(
                 String __typename,
                 String title

@@ -19,6 +19,7 @@ import example.codegen.LocaleTagCodec
 import example.codegen.legacy.model.AllBooksQuery
 import example.codegen.legacy.model.BookWithSellers
 import example.codegen.legacy.model.EchoLocaleQuery
+import example.codegen.legacy.model.EchoLocalesQuery
 import example.codegen.legacy.model.ErrorDetails
 import example.codegen.legacy.model.FragmentBooksQuery
 import example.codegen.legacy.model.FragmentAbstractSignInMutation
@@ -169,6 +170,14 @@ class LegacyStyleTest extends Specification {
         data.echoLocale() == tag
         localeWire instanceof LocaleTagCodec
         // end::scalar-codec[]
+    }
+
+    def 'a scalar codec reads a list root and writes a list argument'() {
+        given:
+        def tags = [Locale.forLanguageTag('pt-BR'), Locale.forLanguageTag('en-US')]
+
+        expect:
+        http.executeBlocking(EchoLocalesQuery.builder().tags(tags).build()).dataOrThrow().echoLocales() == tags
     }
 
     def 'a query without variables has a builder too'() {

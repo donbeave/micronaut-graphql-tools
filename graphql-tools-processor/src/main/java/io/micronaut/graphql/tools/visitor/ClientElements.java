@@ -20,6 +20,7 @@ import io.micronaut.graphql.tools.binding.internal.client.method.ClientMethod;
 import io.micronaut.graphql.tools.binding.internal.client.method.ClientParameter;
 import io.micronaut.graphql.tools.binding.internal.model.JParameter;
 import io.micronaut.graphql.tools.binding.internal.model.TypeModel;
+import io.micronaut.inject.ast.ClassElement;
 import io.micronaut.inject.ast.MethodElement;
 import io.micronaut.inject.ast.ParameterElement;
 import io.micronaut.inject.visitor.VisitorContext;
@@ -44,6 +45,7 @@ public final class ClientElements {
     private static final String CONTINUATION = "kotlin.coroutines.Continuation";
 
     private final ElementTypeModel model;
+    private final VisitorContext context;
 
     /**
      * @param context the context of the visitor, which finds the subtypes that a result type names in an annotation by their binary
@@ -51,6 +53,7 @@ public final class ClientElements {
      *                to them
      */
     public ClientElements(VisitorContext context) {
+        this.context = context;
         this.model = new ElementTypeModel(new ModelCoverage(), name -> context.getClassElement(name).orElse(null));
     }
 
@@ -62,11 +65,12 @@ public final class ClientElements {
     }
 
     /**
+     * @param client the client type that specializes the operation method
      * @param method an operation method
      * @param member the member as findings print it
      * @return the method as the rules see it
      */
-    public ClientMethod method(MethodElement method, String member) {
+    public ClientMethod method(ClassElement client, MethodElement method, String member) {
         List<ClientParameter> parameters = new ArrayList<>();
         for (ParameterElement element : method.getParameters()) {
             if (CONTINUATION.equals(element.getType().getName())) {
@@ -79,6 +83,11 @@ public final class ClientElements {
             parameters.add(new ClientParameter(parameter.name(), parameter.annotations().stringValue(VARIABLE, "value").orElse(""),
                     kind, parameter.type()));
         }
-        return new ClientMethod(member, parameters, model.method(method).genericReturnType());
+        return new ClientMethod(member, parameters, model.clientResultReturnType(context, client, method));
+    }
+
+    /** Clears compiler-owned type cursors after the result rules finish with one operation. */
+    public void clearClientResultTypes() {
+        model.clearClientResultTypes();
     }
 }

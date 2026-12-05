@@ -1,0 +1,8 @@
+{
+  "data": {
+    "given": "first=a:present:n parts=[b:omitted, c:null, d:present:m] memo=present:x",
+    "omitted": "first=a:omitted parts=[] memo=omitted",
+    "explicitNull": "first=a:null parts=[] memo=null",
+    "variables": "first=s:omitted parts=[s:omitted] memo=omitted"
+  }
+}

@@ -25,6 +25,7 @@ import io.micronaut.graphql.tools.binding.internal.finding.FindingRenderer;
 import io.micronaut.graphql.tools.binding.internal.finding.Severity;
 import io.micronaut.graphql.tools.binding.internal.model.AnnotationNames;
 import io.micronaut.graphql.tools.binding.internal.membership.MemberClassRules;
+import io.micronaut.graphql.tools.binding.internal.rules.InputBindingFindings;
 import io.micronaut.graphql.tools.binding.internal.rules.ResolverClassFindings;
 import io.micronaut.graphql.tools.binding.internal.rules.TypeClassDerivation;
 import io.micronaut.graphql.tools.binding.internal.schema.SchemaModel;
@@ -47,6 +48,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 
 /**
@@ -111,9 +113,10 @@ public final class GraphQLToolsVisitor implements TypeElementVisitor<Object, Obj
 
     @Override
     public void start(VisitorContext context) {
-        Compilation started = new Compilation(ProcessorOptions.read(context.getOptions()));
+        ProcessorOptions read = ProcessorOptions.read(context.getOptions());
+        ModuleOwnership.Ownership ownership = ModuleOwnership.of(read.moduleDir(), context);
+        Compilation started = new Compilation(read.resolvedAgainst(ownership.moduleDir()));
         compilation = started;
-        ModuleOwnership.Ownership ownership = ModuleOwnership.of(started.options.moduleDir(), context);
         started.moduleDir = ownership.moduleDir();
         started.foreignOutput = ownership.foreignOutput();
         started.options.errors().forEach(it -> report(context, it, null));
@@ -325,19 +328,28 @@ public final class GraphQLToolsVisitor implements TypeElementVisitor<Object, Obj
         if (current == null) {
             return;
         }
+        checkTypeClasses(current, context);
+        reportDeferred(current, context);
         // the startup stops at the first class of a resolver that nothing introspects, so a class that a later
-        // @GraphQLModels covers gives the next one its turn, and only the first class left over is reported
-        Set<Integer> reported = new HashSet<>();
+        // @GraphQLModels covers gives the next one its turn. An input class is reported at every field that uses it; any other class only at
+        // its first use.
+        Map<Integer, String> reported = new LinkedHashMap<>();
         for (Pending pending : current.pending) {
-            if (pending.missed == null || !current.coverage.covers(pending.missed) && reported.add(pending.group)) {
+            boolean report = pending.missed == null;
+            if (pending.missed != null && !current.coverage.covers(pending.missed)) {
+                String reportedClass = reported.putIfAbsent(pending.group, pending.missed.name());
+                report = reportedClass == null
+                        || reportedClass.equals(pending.missed.name()) && isInputClass(current, pending.missed.name());
+            }
+            if (report) {
                 current.warnings++;
                 // no element: a class element of an earlier round is not valid any more under KSP
-                context.warn(FindingRenderer.render(unproven(pending.finding)), null);
+                Finding warning = pending.mappingUnknown ? unprovenTypeMapping(pending.finding) : unproven(pending.finding);
+                context.warn(FindingRenderer.render(warning), null);
             }
         }
         current.pending.clear();
-        checkTypeClasses(current, context);
-        reportDeferred(current, context);
+        reportInputFindings(current, context);
         if (current.noted) {
             return;
         }
@@ -391,13 +403,83 @@ public final class GraphQLToolsVisitor implements TypeElementVisitor<Object, Obj
                     .map(it -> MemberClassRules.check(it, classes))
                     .flatMap(Optional::stream)
                     .toList();
-            for (Finding finding : deferred.findings(members)) {
-                if (!UNPROVEN.equals(finding.code())) {
-                    reportChecked(current, context, finding, null);
+            List<Finding> findings = deferred.findings(members);
+            deferInputFindings(current, findings, deferred.unmappedInputProperties());
+            Set<Finding> inferredReturnFailures = new HashSet<>(deferred.inferredReturnFailures());
+            for (Finding finding : findings) {
+                if (inferredReturnFailures.contains(finding)) {
+                    current.pending.add(new Pending(0, finding, null, true));
+                } else if (!UNPROVEN.equals(finding.code())) {
+                    if (!BindingCode.UNMAPPED_INPUT_PROPERTY.getCode().equals(finding.code())) {
+                        reportChecked(current, context, finding, null);
+                    }
                 }
             }
         }
         current.deferred.clear();
+    }
+
+    private static boolean isInputClass(Compilation current, String name) {
+        return current.inputUses.values().stream().anyMatch(it -> it.inputClass().equals(name));
+    }
+
+    private static String inputUseKey(InputBindingFindings.InputUse use) {
+        return use.inputClass() + '\0' + use.inputType() + '\0' + use.resolverField() + '\0' + use.member();
+    }
+
+    private static void reportInputFindings(Compilation current, VisitorContext context) {
+        List<InputBindingFindings.UnmappedInputProperty> findings = new ArrayList<>(current.pendingInputFindings);
+        findings.sort((left, right) -> {
+            Finding leftFinding = left.finding();
+            Finding rightFinding = right.finding();
+            int coordinate = String.valueOf(leftFinding.coordinate()).compareTo(String.valueOf(rightFinding.coordinate()));
+            if (coordinate != 0) {
+                return coordinate;
+            }
+            int member = String.valueOf(leftFinding.member()).compareTo(String.valueOf(rightFinding.member()));
+            return member != 0 ? member : leftFinding.code().compareTo(rightFinding.code());
+        });
+        Set<String> reported = new HashSet<>();
+        for (InputBindingFindings.UnmappedInputProperty finding : findings) {
+            String key = finding.finding().code() + " " + finding.finding().coordinate();
+            if (reported.add(key) && shouldReportUnmappedInput(finding, current.inputUses.values())) {
+                reportChecked(current, context, finding.finding(), null);
+            }
+        }
+        current.pendingInputFindings.clear();
+        current.inputUses.clear();
+    }
+
+    private static void deferInputFindings(Compilation current, List<Finding> findings,
+                                          List<InputBindingFindings.UnmappedInputProperty> candidates) {
+        Set<Finding> included = new HashSet<>(findings);
+        candidates.stream().filter(it -> included.contains(it.finding())).forEach(current.pendingInputFindings::add);
+    }
+
+    static boolean shouldReportUnmappedInput(InputBindingFindings.UnmappedInputProperty finding,
+                                             Iterable<InputBindingFindings.InputUse> inputUses) {
+        String coordinate = finding.finding().coordinate();
+        if (coordinate == null) {
+            return true;
+        }
+        int dot = coordinate.indexOf('.');
+        if (dot <= 0 || dot == coordinate.length() - 1) {
+            return true;
+        }
+        String property = coordinate.substring(dot + 1);
+        for (InputBindingFindings.InputUse use : inputUses) {
+            if (use.inputClass().equals(finding.inputClass()) && !use.bindComplete()) {
+                // A binding failure prevents the startup's strict input-property checks from running.
+                return false;
+            }
+        }
+        for (InputBindingFindings.InputUse use : inputUses) {
+            if (use.inputClass().equals(finding.inputClass()) && use.fields().contains(property)) {
+                // Another input type actually bound to this class owns the property.
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void reportChecked(Compilation current, VisitorContext context, Finding finding, @Nullable Element at) {
@@ -448,20 +530,31 @@ public final class GraphQLToolsVisitor implements TypeElementVisitor<Object, Obj
         current.coverage.resetMissed();
         ResolverClassFindings.ClassFindings result = ResolverClassFindings.checkClass(schema.get(), model, model.of(element),
                 current.options.accessorPrefixes());
+        result.inputUses().forEach(use -> current.inputUses.merge(inputUseKey(use), use,
+                (before, after) -> before.bindComplete() && !after.bindComplete() ? after : before));
         boolean deferred = !result.abstractReturns().isEmpty();
         if (deferred) {
             current.deferred.add(result);
         }
+        Set<Finding> inferredReturnFailures = new HashSet<>(result.inferredReturnFailures());
         for (Finding finding : result.findings(List.of())) {
-            if (UNPROVEN.equals(finding.code())) {
+            if (inferredReturnFailures.contains(finding)) {
+                // a runtime dictionary can map the source class to another schema type, so this return mismatch is a warning
+                current.pending.add(new Pending(current.checked, finding, null, true));
+            } else if (UNPROVEN.equals(finding.code())) {
                 // a @GraphQLModels of this compilation that is visited after this class can still cover the class, so the
                 // warning is made when the compilation finishes; the walk stopped at the class it names
-                current.pending.add(new Pending(current.checked, finding, current.coverage.missedIn(finding.sentence())));
+                current.pending.add(new Pending(current.checked, finding, current.coverage.missedIn(finding.sentence()), false));
             } else if (!deferred) {
                 MethodElement method = finding.member() == null ? null : model.elementOf(finding.member());
                 Element at = method != null && element.equals(method.getDeclaringType()) ? method : element;
-                reportChecked(current, context, finding, at);
+                if (!BindingCode.UNMAPPED_INPUT_PROPERTY.getCode().equals(finding.code())) {
+                    reportChecked(current, context, finding, at);
+                }
             }
+        }
+        if (!deferred) {
+            deferInputFindings(current, result.findings(List.of()), result.unmappedInputProperties());
         }
     }
 
@@ -492,11 +585,22 @@ public final class GraphQLToolsVisitor implements TypeElementVisitor<Object, Obj
                 finding.schemaLocation(), finding.fix());
     }
 
+    private static Finding unprovenTypeMapping(Finding finding) {
+        String sentence = finding.sentence().strip();
+        if (sentence.endsWith(".")) {
+            sentence = sentence.substring(0, sentence.length() - 1);
+        }
+        return new Finding(finding.code(), finding.coordinate(), sentence + " here; a runtime SchemaMappingDictionary can map "
+                + "the source class to another GraphQL object type, which a compile-time check of one class cannot see, "
+                + "so this is a warning and the startup decides", finding.member(), finding.declaredIn(),
+                finding.schemaLocation(), finding.fix());
+    }
+
     private static void report(VisitorContext context, Finding finding, @Nullable Element element) {
         context.fail(FindingRenderer.render(finding), element);
     }
 
-    private record Pending(int group, Finding finding, @Nullable ModelCoverage.Missed missed) {
+    private record Pending(int group, Finding finding, @Nullable ModelCoverage.Missed missed, boolean mappingUnknown) {
     }
 
     /** The state of one compilation: the options, the schema, the model and the counts of the note. */
@@ -510,9 +614,11 @@ public final class GraphQLToolsVisitor implements TypeElementVisitor<Object, Obj
         final List<ResolverClassFindings.ClassFindings> deferred = new ArrayList<>();
         final Set<String> reportedTypes = new HashSet<>();
         final Set<String> factoryChecked = new HashSet<>();
+        final Map<String, InputBindingFindings.InputUse> inputUses = new TreeMap<>();
         final ElementTypeModel model = new ElementTypeModel(coverage);
         // the warnings that a @GraphQLModels visited later can still remove
         final List<Pending> pending = new ArrayList<>();
+        final List<InputBindingFindings.UnmappedInputProperty> pendingInputFindings = new ArrayList<>();
         @Nullable Path moduleDir;
         @Nullable Path foreignOutput;
         boolean failed;

@@ -1,0 +1,1 @@
+unsupported-return-type Query.value schema.graphqls:6:3

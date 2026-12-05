@@ -1,0 +1,95 @@
+[[clientSubscriptions]]
+The client runs a subscription over a WebSocket with the `graphql-transport-ws` subprotocol, the protocol that the server of this library speaks. The low-level client for it is api:io.micronaut.graphql.tools.client.GraphQLWebSocketClient[]. It has a connection for each subscription, resolves the server with the same service id and load balancer as the HTTP client, and streams each result as a `GraphQLResponse`. This page describes the low-level client; the examples are tests of the example suites against a small synthetic server of the protocol.
+
+== What it needs
+
+A subscription needs the Micronaut WebSocket client and the Netty HTTP client, because the JDK HTTP client has no WebSocket support:
+
+[source,groovy]
+----
+implementation("io.micronaut:micronaut-websocket")
+implementation("io.micronaut:micronaut-http-client")
+----
+
+Without them the client module still works for queries and mutations, and a `GraphQLWebSocketClient` is not a bean. The client is injected like the low-level HTTP client, with `@GraphQLClient`. The path of the WebSocket endpoint is the `webSocketEndpoint` member; when it is empty, the endpoint is `endpoint`, and `/graphql` when that is empty too.
+
+snippet::example.client.SubscriptionClientTest[project-base="test-suite", source="serdeTest", tags="models,client", indent="0"]
+
+== The protocol
+
+For each subscription the client opens a connection and does what the protocol says:
+
+* It requests the subprotocol `graphql-transport-ws` in the handshake.
+* It sends `connection_init`, with the connection payload when you pass one, and waits for `connection_ack`.
+* It sends `subscribe` with the document, the operation name and the variables, and emits one `GraphQLResponse` for each `next` message.
+* `complete` from the server completes the stream. An `error` message fails it with a `GraphQLErrorsException` that carries the errors. A server that closes the connection with the code 1000 after the acknowledgement also completes it.
+* It answers `ping` with `pong`.
+* Cancelling the subscription sends `complete` and closes the connection with the close code 1000.
+
+The `Publisher` that `subscribe` returns is cold: each subscription of it opens a connection. A subscriber receives the results as it requests them, and the client queues results awaiting delivery. `micronaut.graphql.tools.client.subscriptions.max-pending-results` bounds that queue for each subscription. If a result arrives while the queue is already at its limit, the client discards the queued results, fails the stream with `GraphQLSubscriptionOverflowException` (code `subscription-overflow`), and closes the WebSocket with code 1008, the policy-violation close code, and a bounded reason. The failure does not wait for outstanding demand to drain the queue. A result already reserved for `onNext` may finish before the terminal signal. Ordinary completion still delivers queued results when the subscriber requests them. The client emits results on an event loop thread of the HTTP client, so a subscriber must not block. The client has no automatic reconnect and no multiplexing: when a connection ends, the stream ends, and a second subscription is a second connection. The legacy `subscriptions-transport-ws` protocol and server-sent events are not supported.
+
+== Authentication
+
+The credentials of a connection travel in the payload of `connection_init`. Pass a bean that Micronaut Serialization can write (a `@Serdeable` type) or a map as the second argument. An overload takes a customizer that changes the HTTP request of the handshake, for example to add a header.
+
+snippet::example.client.SubscriptionClientTest[project-base="test-suite", source="serdeTest", tags="authenticated", indent="0"]
+
+A server that refuses the credentials closes the connection with the close code 4403, and the stream fails with a `GraphQLConnectionRejectedException`:
+
+snippet::example.client.SubscriptionClientTest[project-base="test-suite", source="serdeTest", tags="rejected", indent="0"]
+
+A server that never answers `connection_init` is not waited for forever. After `micronaut.graphql.tools.client.subscriptions.connection-ack-timeout` (10 seconds by default) the client closes the connection with the close code 4408 and fails the stream with a `GraphQLConnectionTimeoutException`.
+
+snippet::example.client.SubscriptionClientTest[project-base="test-suite", source="serdeTest", tags="ack-timeout", indent="0"]
+
+== Close codes and failures
+
+[cols="2,3", options="header"]
+|===
+| Situation | Exception
+
+| The server closes with 4403
+| `GraphQLConnectionRejectedException`, code `connection-rejected`
+
+| No `connection_ack` within the timeout
+| `GraphQLConnectionTimeoutException`, code `connection-ack-timeout`
+
+| A result arrives while the pending-result queue is already at its limit
+| `GraphQLSubscriptionOverflowException`, code `subscription-overflow`; the client closes the WebSocket with code 1008
+
+| The server closes with 4400, 4401, 4408, 4409, 4429 or any other code that is not a normal end
+| `GraphQLSubscriptionException`, code `subscription-closed`, with `getCloseCode()` and `getCloseReason()`
+
+| The server sends a message that is not part of the protocol
+| `GraphQLSubscriptionException` with the close code 4400; the client closes the connection with 4400
+
+| The server answers another subprotocol, or none
+| `GraphQLSubprotocolException`, code `subprotocol-mismatch`, with `getOffered()` and `getNegotiated()`
+
+| The server answers the handshake with a status other than 101, a connection error or a timeout
+| `GraphQLTransportException`
+
+| The server sends an `error` message
+| `GraphQLErrorsException` with the errors
+|===
+
+snippet::example.client.SubscriptionClientTest[project-base="test-suite", source="serdeTest", tags="close-code", indent="0"]
+
+=== Cancel
+
+snippet::example.client.SubscriptionClientTest[project-base="test-suite", source="serdeTest", tags="cancel", indent="0"]
+
+[[clientLegacyProtocol]]
+== An endpoint that speaks the legacy protocol
+
+The client does not speak the legacy `graphql-ws` subprotocol, the `subscriptions-transport-ws` protocol, and a server that answers it fails the subscription with a `GraphQLSubprotocolException` that names the offered and the negotiated subprotocol:
+
+snippet::example.client.SubscriptionClientTest[project-base="test-suite", source="serdeTest", tags="subprotocol", indent="0"]
+
+An application that calls such an endpoint migrates in one of two ways. The first is to enable `graphql-transport-ws` on the server; check what it negotiates first, for example from the `Sec-WebSocket-Protocol` header of the handshake response. The second is a transport of your own that runs the generated subscription descriptor: its document, its variables and the decoder of its payloads are public, see <<clientLowLevel,A transport of your own>>. Legacy compatibility inside the library is only added if a later decision chooses it.
+
+== Configuration
+
+* `micronaut.graphql.tools.client.subscriptions.connection-ack-timeout` is how long a subscription waits for `connection_ack` after it sent `connection_init`. The default is 10 seconds.
+* `micronaut.graphql.tools.client.subscriptions.max-pending-results` is the maximum number of results waiting in each subscription's delivery queue. It must be positive and defaults to 64 per subscription. The client fails the subscription if a result arrives while the queue is already at the limit, even if the subscriber has requested results that the delivery loop has not yet removed from the queue.
+* The handshake, the connect and read timeouts, TLS and the proxy are the settings of `micronaut.http.services.<id>.*` that apply to the HTTP client of the service.

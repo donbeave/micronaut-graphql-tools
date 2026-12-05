@@ -19,6 +19,9 @@ import io.micronaut.graphql.tools.codegen.Options
 import io.micronaut.graphql.tools.gradle.options.Language
 import io.micronaut.graphql.tools.gradle.options.Mode
 import org.gradle.api.plugins.JavaPluginExtension
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+import org.gradle.jvm.toolchain.JvmImplementation
+import org.gradle.jvm.toolchain.JvmVendorSpec
 import org.gradle.testfixtures.ProjectBuilder
 import spock.lang.Specification
 
@@ -50,6 +53,51 @@ class GraphQLToolsPluginSpec extends Specification {
         project.configurations.graphqlToolsCodegenClasspath.extendsFrom == [project.configurations.graphqlToolsCodegen] as Set
     }
 
+    def "post-compile verification uses the main runtime classpath and follows classes"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.pluginManager.apply('io.micronaut.graphql.tools')
+
+        expect:
+        project.tasks.findByName('verifyGraphQL') == null
+
+        when:
+        project.pluginManager.apply('java')
+        def java = project.extensions.getByType(JavaPluginExtension)
+        int javaVersion = Runtime.version().feature()
+        java.toolchain.languageVersion.set(JavaLanguageVersion.of(javaVersion))
+
+        then:
+        def task = project.tasks.getByName('verifyGraphQL') as VerifyGraphQLTask
+        task.group == 'verification'
+        task.dependsOn.contains('classes')
+        task.javaLanguageVersion.present
+        task.runtimeClasspath.files == java.sourceSets.main.runtimeClasspath.files
+        task.javaLanguageVersion.get() == javaVersion
+        task.manifestFile.get().asFile == project.layout.buildDirectory.file('reports/graphql-tools/binding.manifest').get().asFile
+    }
+
+    def "post-compile verification observes toolchain constraints configured after the plugin"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.pluginManager.apply('io.micronaut.graphql.tools')
+        project.pluginManager.apply('java')
+        def java = project.extensions.getByType(JavaPluginExtension)
+        def task = project.tasks.getByName('verifyGraphQL') as VerifyGraphQLTask
+        int javaVersion = Runtime.version().feature()
+        JvmVendorSpec vendor = JvmVendorSpec.matching('unavailable-late-toolchain-vendor')
+        java.toolchain.languageVersion.set(JavaLanguageVersion.of(javaVersion))
+        java.toolchain.vendor.set(vendor)
+        java.toolchain.implementation.set(JvmImplementation.J9)
+        java.toolchain.nativeImageCapable.set(false)
+
+        expect:
+        task.javaLanguageVersion.get() == javaVersion
+        task.javaVendor.get() == vendor
+        task.javaImplementationJ9.get()
+        !task.javaNativeImageCapable.get()
+    }
+
     def "codegen configures the main spec and a name creates another spec with its own task"() {
         given:
         def project = ProjectBuilder.builder().build()
@@ -77,6 +125,7 @@ class GraphQLToolsPluginSpec extends Specification {
 
         expect:
         extension.codegenSpecs.isEmpty()
+        project.tasks.findByName('mergeGraphQLResources') == null
         project.tasks.findByName('generateGraphQL') == null
         project.configurations.implementation.dependencies.isEmpty()
 
@@ -86,6 +135,7 @@ class GraphQLToolsPluginSpec extends Specification {
         then:
         extension.codegenSpecs.names == ['main'] as SortedSet
         project.tasks.findByName('generateGraphQL') instanceof GenerateGraphQLTask
+        project.tasks.findByName('mergeGraphQLResources') != null
     }
 
     def "the language is Java, also when the Groovy plugin is applied"() {
@@ -153,7 +203,7 @@ class GraphQLToolsPluginSpec extends Specification {
                 [operations, project.file('../shared-operations')] as Set
     }
 
-    def "a disabled spec adds no source directory, no resource and no dependency, and skips its task"() {
+    def "a disabled spec adds no source directory or dependency and skips its task"() {
         given:
         def project = ProjectBuilder.builder().build()
         project.pluginManager.apply('java')
@@ -169,13 +219,13 @@ class GraphQLToolsPluginSpec extends Specification {
         then:
         !java.java.srcDirs.contains(project.file('build/generated/sources/graphqlTools/main'))
         java.java.srcDirs.contains(project.file('build/generated/sources/graphqlTools/client'))
-        !java.resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/main'))
+        java.resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools-module'))
         project.configurations.implementation.dependencies*.name == ['micronaut-graphql-tools-client']
         !project.tasks.getByName('generateGraphQL').onlyIf.isSatisfiedBy(project.tasks.getByName('generateGraphQL'))
         project.tasks.getByName('generateClientGraphQL').onlyIf.isSatisfiedBy(project.tasks.getByName('generateClientGraphQL'))
     }
 
-    def "two enabled specs that publish the type mappings fail with their names, and publishTypeMappings off resolves it"() {
+    def "enabled specs contribute to one merged resource root, with publishTypeMappings selecting each spec"() {
         given:
         def project = ProjectBuilder.builder().build()
         project.pluginManager.apply('java')
@@ -184,28 +234,23 @@ class GraphQLToolsPluginSpec extends Specification {
         extension.codegen { it.packageName.set('example') }
         extension.codegen('second') { it.packageName.set('example.second') }
         def resources = project.extensions.getByType(JavaPluginExtension).sourceSets.getByName('main').resources
+        project.evaluate()
 
         when:
         resources.srcDirs
 
         then:
-        def e = thrown(Exception)
-        messagesOf(e).any { it.contains("[second] and 'main' all publish a type mappings file") || it.contains("[main] and 'second' all publish") }
+        resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools-module'))
+        !resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/main'))
+        !resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/second'))
+        project.tasks.getByName('mergeGraphQLResources').specs.get().values()*.publishes*.get() == [true, true]
 
         when:
         extension.codegen('second') { it.publishTypeMappings.set(false) }
 
         then:
-        resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/main'))
-        !resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools/second'))
-    }
-
-    private static List<String> messagesOf(Throwable throwable) {
-        def messages = []
-        for (Throwable t = throwable; t != null; t = t.cause) {
-            messages << String.valueOf(t.message)
-        }
-        messages
+        resources.srcDirs.contains(project.file('build/generated/resources/graphqlTools-module'))
+        project.tasks.getByName('mergeGraphQLResources').specs.get().values()*.publishes*.get() == [true, false]
     }
 
     def "the Java source set has the output directory, and the compile and sources tasks depend on the generation without mustRunAfter"() {

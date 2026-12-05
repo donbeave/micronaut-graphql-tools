@@ -16,6 +16,9 @@ dependencies {
     // The JSON codec of the application. The library no longer brings Jackson (#36), so the default stack declares it here.
     runtimeOnly(mn.micronaut.jackson.databind)
     testImplementation(projects.testSuiteTck) // the execution-behaviour TCK (#53)
+    // Supported RxJava 2 and 3 return wrappers, shared with the library's contract tests.
+    testImplementation(mnRxjava3.micronaut.rxjava3)
+    testImplementation(mnRxjava2.micronaut.rxjava2)
     // The metrics and tracing modules and the libraries their tests observe with: the Micrometer and OpenTelemetry integrations of
     // Micronaut, and an in-memory span exporter (#24). Test scope: the application itself does not depend on them.
     testImplementation(projects.micronautGraphqlToolsMicrometer)
@@ -85,6 +88,12 @@ tasks.named<io.micronaut.gradle.docker.NativeImageDockerfile>("dockerfileNative"
 // project directory: a compilation that forgot the options in the same JVM fails instead of reading these.
 dependencies {
     annotationProcessor(projects.micronautGraphqlToolsProcessor)
+    // TCK fixtures use inherited resolver and marker contracts; their schemas are selected at runtime, so compile checks are off.
+    testAnnotationProcessor(projects.micronautGraphqlToolsProcessor)
+}
+
+tasks.named<JavaCompile>("compileTestJava") {
+    options.compilerArgs.add("-Amicronaut.graphql.tools.processor.checks=false")
 }
 
 abstract class GraphQLSchemaDirs : CommandLineArgumentProvider {
@@ -159,8 +168,17 @@ configurations {
 dependencies {
     "serdeTestImplementation"(sharedFixtures.output)
     "serdeTestImplementation"(projects.micronautGraphqlToolsClient)
+    "serdeTestImplementation"(projects.micronautGraphqlToolsMicrometer)
+    "serdeTestImplementation"(projects.micronautGraphqlToolsOpentelemetry)
+    "serdeTestImplementation"(mnMicrometer.micronaut.micrometer.core)
+    "serdeTestImplementation"(mnTracing.micronaut.tracing.opentelemetry)
+    "serdeTestImplementation"(mnTracing.micronaut.tracing.opentelemetry.http)
+    "serdeTestImplementation"("io.opentelemetry:opentelemetry-sdk-testing")
     "serdeTestImplementation"(mnSerde.micronaut.serde.jackson)
     "serdeTestImplementation"(mn.micronaut.http.client)
+    // the subscriptions of the client: the WebSocket client and the server of the synthetic subscription endpoint, and Reactor to consume a stream in a test
+    "serdeTestImplementation"(mn.micronaut.websocket)
+    "serdeTestImplementation"(mn.reactor)
     "serdeTestImplementation"(mn.micronaut.retry)
     "serdeTestImplementation"(mnTest.micronaut.test.junit5)
     "serdeTestAnnotationProcessor"(mnSerde.micronaut.serde.processor)

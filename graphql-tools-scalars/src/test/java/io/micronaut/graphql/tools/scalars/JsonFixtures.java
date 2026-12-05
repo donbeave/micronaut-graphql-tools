@@ -26,6 +26,15 @@ public final class JsonFixtures {
     private JsonFixtures() {
     }
 
+    /**
+     * A reading with a sensor, a value, tags, limits and the previous reading.
+     *
+     * @param sensor the sensor
+     * @param value the value
+     * @param tags the tags
+     * @param limits the limits
+     * @param previous the previous
+     */
     @Serdeable
     public record Reading(String sensor, double value, List<String> tags, Map<String, Integer> limits, Reading previous) {
     }

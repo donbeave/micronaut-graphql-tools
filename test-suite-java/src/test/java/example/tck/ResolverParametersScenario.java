@@ -18,8 +18,10 @@ package example.tck;
 import graphql.GraphQLContext;
 import graphql.schema.DataFetchingEnvironment;
 import graphql.schema.DataFetchingFieldSelectionSet;
+import graphql.schema.GraphQLNamedType;
 import graphql.schema.SelectedField;
 import io.micronaut.context.annotation.Requires;
+import io.micronaut.core.annotation.Nullable;
 import io.micronaut.graphql.tools.annotation.GraphQLContextValue;
 import io.micronaut.graphql.tools.annotation.GraphQLRootResolver;
 import io.micronaut.graphql.tools.annotation.GraphQLType;
@@ -103,12 +105,12 @@ public final class ResolverParametersScenario {
             return tenant;
         }
 
-        public String paramMissingValue(@GraphQLContextValue("tck.absent") String absent) {
+        public String paramMissingValue(@GraphQLContextValue String absent) {
             return absent;
         }
 
         public String paramEnvironment(DataFetchingEnvironment environment) {
-            return "Query." + environment.getFieldDefinition().getName();
+            return ((GraphQLNamedType) environment.getParentType()).getName() + "." + environment.getFieldDefinition().getName();
         }
 
         public ParamBook paramSelection(DataFetchingFieldSelectionSet selection) {
@@ -117,30 +119,46 @@ public final class ResolverParametersScenario {
         }
 
         public boolean paramLocale(Locale locale) {
-            return locale != null;
+            return Locale.getDefault().equals(locale);
         }
 
-        public String paramRequest(HttpRequest<?> request) {
-            return request.getPath();
+        public String paramRequest(@Nullable HttpRequest<?> request) {
+            return request == null ? null : request.getPath();
         }
 
         public boolean paramResponse(MutableHttpResponse<?> response) {
-            return response != null;
+            response.header("X-Resolver", "set");
+            return true;
         }
 
         public boolean paramOptionalResponse(Optional<MutableHttpResponse<?>> response) {
             return response.isPresent();
         }
 
-        public String paramPrincipal(Principal principal) {
-            return principal.getName();
+        public String paramPrincipal(@Nullable Principal principal) {
+            return principal == null ? null : principal.getName();
         }
 
         public String paramMixed(Locale locale, String name, @GraphQLContextValue("tck.tenant") String tenant,
                                  DataFetchingEnvironment environment, int count) {
-            return name + ":" + count + ":" + tenant + ":Query." + environment.getFieldDefinition().getName();
+            return name + ":" + count + ":" + tenant + ":" + paramLocale(locale) + ":" + paramEnvironment(environment);
+        }
+
+        public String paramPlain(String name) {
+            return "plain:" + name;
         }
     }
     // end::parameters[]
+
+    @Singleton
+    @GraphQLRootResolver
+    @Requires(property = "tck.scenario", value = SCENARIO)
+    public static class EnvironmentQueries {
+
+        public String rootEnvironment(DataFetchingEnvironment environment) {
+            GraphQLNamedType parentType = (GraphQLNamedType) environment.getParentType();
+            return parentType.getName() + "." + environment.getField().getName();
+        }
+    }
 
 }

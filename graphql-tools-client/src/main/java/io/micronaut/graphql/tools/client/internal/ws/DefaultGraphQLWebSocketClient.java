@@ -1,0 +1,145 @@
+/*
+ * Copyright 2021-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.micronaut.graphql.tools.client.internal.ws;
+
+import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.annotation.Nullable;
+import io.micronaut.core.type.Argument;
+import io.micronaut.graphql.tools.client.GraphQLRequest;
+import io.micronaut.graphql.tools.client.GraphQLResponse;
+import io.micronaut.graphql.tools.client.GraphQLWebSocketClient;
+import io.micronaut.graphql.tools.client.OperationDescriptor;
+import io.micronaut.graphql.tools.client.internal.serde.GraphQLCodec;
+import io.micronaut.http.HttpRequest;
+import io.micronaut.http.MutableHttpRequest;
+import io.micronaut.json.tree.JsonNode;
+import io.micronaut.scheduling.TaskScheduler;
+import io.micronaut.websocket.WebSocketClient;
+import org.reactivestreams.Publisher;
+import org.reactivestreams.Subscription;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+/**
+ * Runs the subscriptions of {@link GraphQLWebSocketClient} over a Micronaut WebSocket client that the registry owns. Each subscription
+ * opens a connection of its own.
+ */
+@Internal
+public final class DefaultGraphQLWebSocketClient implements GraphQLWebSocketClient {
+
+    private final WebSocketClient transport;
+    private final GraphQLCodec codec;
+    private final TaskScheduler scheduler;
+    private final Duration ackTimeout;
+    private final int maxPendingResults;
+    private final String path;
+
+    /**
+     * Creates a client.
+     *
+     * @param transport  the WebSocket client of the registry, which this client never closes
+     * @param codec      the codec of requests and responses
+     * @param scheduler  the scheduler of the acknowledgement timeout
+     * @param ackTimeout how long a subscription waits for {@code connection_ack}
+     * @param maxPendingResults the maximum number of subscription results waiting for delivery
+     * @param path       the path of the WebSocket endpoint
+     */
+    public DefaultGraphQLWebSocketClient(WebSocketClient transport, GraphQLCodec codec, TaskScheduler scheduler, Duration ackTimeout,
+                                         int maxPendingResults, String path) {
+        this.transport = transport;
+        this.codec = codec;
+        this.scheduler = scheduler;
+        this.ackTimeout = ackTimeout;
+        this.maxPendingResults = maxPendingResults;
+        this.path = path;
+    }
+
+    @Override
+    public <D> Publisher<GraphQLResponse<D>> subscribe(GraphQLRequest<D> request) {
+        return subscribe(request, null, null);
+    }
+
+    @Override
+    public <D> Publisher<GraphQLResponse<D>> subscribe(GraphQLRequest<D> request, @Nullable Object connectionPayload) {
+        return subscribe(request, connectionPayload, null);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <D> Publisher<GraphQLResponse<D>> subscribe(GraphQLRequest<D> request, @Nullable Object connectionPayload,
+                                                       @Nullable Consumer<MutableHttpRequest<?>> customizer) {
+        Argument<?> responseType = codec.responseType(request.getDataType(), false);
+        Function<JsonNode, GraphQLResponse<D>> decoder = node -> (GraphQLResponse<D>) codec.decode(node, responseType, false);
+        return publisher(() -> new String(codec.encode(request), StandardCharsets.UTF_8), connectionPayload, customizer, decoder);
+    }
+
+    @Override
+    public <V, R> Publisher<GraphQLResponse<R>> subscribe(OperationDescriptor<V, R> operation) {
+        return subscribe(operation, null, null);
+    }
+
+    @Override
+    public <V, R> Publisher<GraphQLResponse<R>> subscribe(OperationDescriptor<V, R> operation, @Nullable Object connectionPayload) {
+        return subscribe(operation, connectionPayload, null);
+    }
+
+    @Override
+    public <V, R> Publisher<GraphQLResponse<R>> subscribe(OperationDescriptor<V, R> operation, @Nullable Object connectionPayload,
+                                                          @Nullable Consumer<MutableHttpRequest<?>> customizer) {
+        return publisher(() -> new String(codec.encode(operation), StandardCharsets.UTF_8), connectionPayload, customizer,
+                node -> codec.decodePayload(operation, node));
+    }
+
+    private <R> Publisher<GraphQLResponse<R>> publisher(java.util.function.Supplier<String> body, @Nullable Object connectionPayload,
+                                                        @Nullable Consumer<MutableHttpRequest<?>> customizer,
+                                                        Function<JsonNode, GraphQLResponse<R>> decoder) {
+        return subscriber -> {
+            SubscriptionConnection<R> connection;
+            try {
+                String init = connectionPayload == null ? "{\"type\":\"connection_init\"}"
+                        : "{\"type\":\"connection_init\",\"payload\":" + codec.encodeConnectionPayload(connectionPayload) + "}";
+                String subscribe = "{\"id\":\"" + SubscriptionConnection.ID + "\",\"type\":\"subscribe\",\"payload\":" + body.get() + "}";
+                MutableHttpRequest<?> http = HttpRequest.GET(path);
+                if (customizer != null) {
+                    customizer.accept(http);
+                }
+                connection = new SubscriptionConnection<>(transport, http, codec, scheduler, ackTimeout, maxPendingResults, init, subscribe, decoder,
+                        subscriber);
+            } catch (RuntimeException e) {
+                subscriber.onSubscribe(NoSubscription.INSTANCE);
+                subscriber.onError(e);
+                return;
+            }
+            subscriber.onSubscribe(connection);
+            connection.start();
+        };
+    }
+
+    private enum NoSubscription implements Subscription {
+        INSTANCE;
+
+        @Override
+        public void request(long n) {
+        }
+
+        @Override
+        public void cancel() {
+        }
+    }
+}

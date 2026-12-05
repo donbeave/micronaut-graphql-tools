@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * The request of the mutation {@code Save}: its document, its variables and the types of its result. It sends nothing.
  */
 @Generated("io.micronaut.graphql.tools.codegen")
-public final class Save implements OperationDescriptor<SaveVariables, SaveSave> {
+public final class Save implements OperationDescriptor<SaveVariables, @Nullable SaveSave> {
     /**
      * The name of the operation.
      */
@@ -41,12 +41,12 @@ public final class Save implements OperationDescriptor<SaveVariables, SaveSave> 
     /**
      * The type of the payload: the value of the root field when the operation selects one, and the {@code data} object otherwise.
      */
-    public static final Argument<SaveSave> RESULT = Argument.of(SaveSave.class);
+    public static final Argument<@Nullable SaveSave> RESULT = Argument.of(SaveSave.class);
 
     /**
      * The type that the {@code data} object of the response is read as: a map from the response key of the root field to its value.
      */
-    public static final Argument<Map<String, SaveSave>> DATA = Argument.mapOf(Argument.STRING, RESULT);
+    public static final Argument<Map<String, @Nullable SaveSave>> DATA = Argument.mapOf(Argument.STRING, RESULT);
 
     private final SaveVariables variables;
 
@@ -98,7 +98,7 @@ public final class Save implements OperationDescriptor<SaveVariables, SaveSave> 
      * The type of the result.
      */
     @Override
-    public Argument<SaveSave> getResultType() {
+    public Argument<@Nullable SaveSave> getResultType() {
         return RESULT;
     }
 

@@ -32,7 +32,7 @@ class PluginDescriptorSpec extends Specification {
     static final Path SOURCES = Paths.get(System.getProperty('plugin.sources'))
 
     static final Set<String> PLUGIN_ONLY = ['skip', 'schemaDirectory', 'operationDirectories', 'publishTypeMappings', 'outputDirectory'] as Set
-    static final Set<String> INJECTED = ['project', 'plugin'] as Set
+    static final Set<String> INJECTED = ['project', 'plugin', 'session'] as Set
 
     /** The @Parameter fields of the mojo, read from its source (the annotation is not kept in the class file). */
     static Map<String, Map> mojoParameters() {
@@ -116,15 +116,50 @@ class PluginDescriptorSpec extends Specification {
         mojoParameters().keySet() == descriptorParameters().keySet()
     }
 
-    def "the descriptor asks Maven for the compile class path, as the annotation of the mojo does"() {
+    def "the descriptor resolves dependencies inside the goal, so reactor resources are available before compile"() {
         given:
         def source = Files.readString(SOURCES.resolve('java/io/micronaut/graphql/tools/maven/GenerateMojo.java'))
         def xml = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(
                 getClass().getResourceAsStream('/META-INF/maven/plugin.xml'))
+        def mojos = xml.getElementsByTagName('mojo')
+        def mojo = (0..<mojos.length).collect { mojos.item(it) }.find { child(it, 'goal').textContent == 'generate' }
 
         expect:
-        source.contains('requiresDependencyResolution = ResolutionScope.COMPILE')
-        xml.getElementsByTagName('requiresDependencyResolution').item(0).textContent == 'compile'
+        !source.contains('requiresDependencyResolution')
+        child(mojo, 'requiresDependencyResolution') == null
+        child(mojo, 'requirements').textContent.contains('org.apache.maven.project.ProjectDependenciesResolver')
+    }
+
+    def "the verify goal runs after compilation with the runtime class path"() {
+        given:
+        def source = Files.readString(SOURCES.resolve('java/io/micronaut/graphql/tools/maven/VerifyMojo.java'))
+        def xml = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(getClass().getResourceAsStream('/META-INF/maven/plugin.xml')).documentElement
+        def mojos = xml.getElementsByTagName('mojo')
+        def mojo = (0..<mojos.length).collect { mojos.item(it) }.find { child(it, 'goal').textContent == 'verify' }
+        def declared = child(mojo, 'parameters').childNodes
+        def parameters = (0..<declared.length).collect { declared.item(it) }
+                .findAll { it.nodeName == 'parameter' }.collect { child(it, 'name').textContent } as Set
+        def javaExecutableParameter = (0..<declared.length).collect { declared.item(it) }
+                .find { it.nodeName == 'parameter' && child(it, 'name').textContent == 'javaExecutable' }
+        def manifestFile = child(child(mojo, 'configuration'), 'manifestFile')
+        def toolchainRequirement = child(mojo, 'requirements').getElementsByTagName('requirement').item(0)
+
+        expect:
+        source.contains('defaultPhase = LifecyclePhase.PROCESS_CLASSES')
+        source.contains('requiresDependencyResolution = ResolutionScope.RUNTIME')
+        child(mojo, 'requiresDependencyResolution').textContent == 'runtime'
+        child(mojo, 'phase').textContent == 'process-classes'
+        child(mojo, 'implementation').textContent == 'io.micronaut.graphql.tools.maven.VerifyMojo'
+        parameters == (['project', 'session', 'javaExecutable', 'manifestFile', 'skip'] as Set)
+        child(child(mojo, 'configuration'), 'session').getAttribute('default-value') == '${session}'
+        child(toolchainRequirement, 'role').textContent == 'org.apache.maven.toolchain.ToolchainManager'
+        child(toolchainRequirement, 'field-name').textContent == 'toolchainManager'
+        child(javaExecutableParameter, 'type').textContent == 'java.io.File'
+        child(child(mojo, 'configuration'), 'javaExecutable').textContent == '${micronaut.graphql.tools.verify.java-executable}'
+        manifestFile.textContent == '${micronaut.graphql.tools.verify.manifest-file}'
+        manifestFile.getAttribute('default-value') ==
+                '${project.build.directory}/reports/graphql-tools/binding.manifest'
     }
 
     def "the default of every option is the default of Options, in the mojo and in the descriptor"() {
@@ -176,6 +211,7 @@ class PluginDescriptorSpec extends Specification {
             def type = descriptorParameters()[name].type
             def expected = [boolean: 'boolean', Boolean: 'java.lang.Boolean', String: 'java.lang.String', File: 'java.io.File', 'List<String>': 'java.util.List', 'List<File>': 'java.util.List',
                             'Map<String,String>': 'java.util.Map', MavenProject: 'org.apache.maven.project.MavenProject',
+                            MavenSession: 'org.apache.maven.execution.MavenSession',
                             PluginDescriptor: 'org.apache.maven.plugin.descriptor.PluginDescriptor'][mojo.type]
             assert type == expected, "${name}: the descriptor type is ${type}, the mojo type ${mojo.type}"
         }

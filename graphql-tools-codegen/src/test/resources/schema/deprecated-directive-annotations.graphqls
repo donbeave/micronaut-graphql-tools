@@ -1,0 +1,21 @@
+type Query {
+  old(value: String @deprecated): State @deprecated(reason: "Use current. */ &")
+  search(filter: SearchFilter): State
+  book: Book
+  current: State
+}
+
+input SearchFilter {
+  oldValue: String @deprecated(reason: "Use value. */ &")
+  value: String
+}
+
+type Book {
+  oldTitle: String @deprecated(reason: null)
+  title: String
+}
+
+enum State {
+  OLD @deprecated(reason: "Use CURRENT. */ &")
+  CURRENT
+}

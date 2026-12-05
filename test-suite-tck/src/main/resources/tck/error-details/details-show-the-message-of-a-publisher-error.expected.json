@@ -1,0 +1,25 @@
+{
+  "data": {
+    "stock": "in stock",
+    "stockPublisherBoom": null
+  },
+  "errors": [
+    {
+      "message": "publisher detail",
+      "locations": [
+        {
+          "line": 3,
+          "column": 3
+        }
+      ],
+      "path": [
+        "stockPublisherBoom"
+      ],
+      "extensions": {
+        "code": "INTERNAL_ERROR",
+        "exceptionClass": "java.lang.IllegalStateException",
+        "classification": "DataFetchingException"
+      }
+    }
+  ]
+}

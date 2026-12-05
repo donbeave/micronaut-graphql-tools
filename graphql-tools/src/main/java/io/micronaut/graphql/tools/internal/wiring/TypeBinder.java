@@ -138,6 +138,11 @@ final class TypeBinder {
         } else {
             TypeDefinition<?> typeDefinition = s.typeDefinitionRegistry.getType(typeName.getName()).get();
 
+            // a JDK collection is never a domain object: a list returned by a single-valued field is a wrapping mismatch
+            if (!(typeDefinition instanceof ScalarTypeDefinition) && isJdkIterable(returnClass)) {
+                throw IncorrectClassMappingException.forField(mappingContext, returnClass, null);
+            }
+
             if (typeDefinition instanceof EnumTypeDefinition enumTypeDefinition) {
                 processEnumTypeDefinition(enumTypeDefinition, returnClass, false, mappingContext);
             } else if (typeDefinition instanceof UnionTypeDefinition unionTypeDefinition) {
@@ -162,6 +167,11 @@ final class TypeBinder {
             }
         }
         return verdict;
+    }
+
+    private static boolean isJdkIterable(Class<?> type) {
+        return (Iterable.class.isAssignableFrom(type) || Iterator.class.isAssignableFrom(type))
+                && type.getName().startsWith("java.");
     }
 
     void processEnumTypeDefinition(EnumTypeDefinition enumTypeDefinition, Class<?> targetClass, boolean input,

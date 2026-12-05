@@ -1,3 +1,3 @@
 query ($level: Level!) {
-  next(level: $level)
+  attempt(level: $level)
 }

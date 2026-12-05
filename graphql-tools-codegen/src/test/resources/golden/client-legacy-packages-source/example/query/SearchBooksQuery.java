@@ -3,6 +3,7 @@ package example.query;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import example.type.BookFilter;
 import example.type.Genre;
+import io.micronaut.core.annotation.NonNull;
 import io.micronaut.core.type.Argument;
 import io.micronaut.graphql.tools.client.InputValue;
 import io.micronaut.graphql.tools.client.OperationDescriptor;
@@ -193,7 +194,7 @@ public final class SearchBooksQuery implements OperationDescriptor<SearchBooksQu
     @Serdeable
     @JsonInclude(JsonInclude.Include.NON_ABSENT)
     public record Variables(
-            InputValue<BookFilter> filter
+            @NonNull InputValue<BookFilter> filter
     ) {
     }
 }

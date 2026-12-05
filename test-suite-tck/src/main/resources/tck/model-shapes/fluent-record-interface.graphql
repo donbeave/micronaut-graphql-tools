@@ -1,0 +1,3 @@
+{
+  labelled { __typename name ... on RecordNamed { rank } ... on ClassNamed { extra } }
+}

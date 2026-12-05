@@ -7,8 +7,8 @@ import io.micronaut.graphql.tools.annotation.GraphQLRootResolver
 @GraphQLRootResolver
 class Query {
 
-    String page(Integer count, Integer first) {
-        return 'first=' + first + ' count=' + count
+    String page(Integer count, Integer offset) {
+        return 'offset=' + offset + ' count=' + count
     }
 
 }

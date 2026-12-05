@@ -16,27 +16,32 @@
 package io.micronaut.graphql.tools.binding.internal.model;
 
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.annotation.Nullable;
 
 import java.util.List;
 
 /**
- * A reference to a Java type, as a name and its type arguments. It is a value: resolving it to a {@link JClass} is the
- * job of {@link TypeModel#resolve(TypeRef)}.
+ * A reference to a Java type, as a name and its type arguments.
  *
- * @param rawName       the binary name of the class, without type arguments (the component type for an array)
+ * @param rawName       the binary name of the class, without type arguments (the immediate component type for an array)
  * @param typeArguments the type arguments
  * @param nullability   whether the position accepts {@code null}
- * @param primitive     whether the type is a primitive
- * @param array         whether the type is an array
+ * @param primitive     whether the named type is a primitive
  * @param kotlin        whether {@code nullability} is the compile-time nullability of a Kotlin type, which the rules check
  *                      against the schema; the nullability of a Java annotation never is
+ * @param componentType the immediate component of an array, null for any other type
  */
 @Internal
 public record TypeRef(String rawName, List<TypeRef> typeArguments, Nullability nullability, boolean primitive,
-                      boolean array, boolean kotlin) {
+                      boolean kotlin, @Nullable TypeRef componentType) {
 
     public TypeRef {
         typeArguments = List.copyOf(typeArguments);
+    }
+
+    public TypeRef(String rawName, List<TypeRef> typeArguments, Nullability nullability, boolean primitive, boolean array, boolean kotlin) {
+        this(rawName, typeArguments, nullability, primitive, kotlin,
+                array ? new TypeRef(rawName, typeArguments, Nullability.UNKNOWN, primitive, kotlin, null) : null);
     }
 
     /**
@@ -48,6 +53,10 @@ public record TypeRef(String rawName, List<TypeRef> typeArguments, Nullability n
      */
     public TypeRef(String rawName, List<TypeRef> typeArguments, Nullability nullability, boolean primitive, boolean array) {
         this(rawName, typeArguments, nullability, primitive, array, false);
+    }
+
+    public boolean array() {
+        return componentType != null;
     }
 
     /**

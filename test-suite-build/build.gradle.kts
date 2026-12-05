@@ -72,8 +72,10 @@ val buildToolsTest by tasks.registering(Test::class) {
     systemProperty("sample.micronaut.platform", libs.versions.micronaut.platform.get())
     systemProperty("sample.micronaut-gradle-plugin", pluginPin("io.micronaut.application"))
     systemProperty("sample.kotlin", pluginPin("org.jetbrains.kotlin.jvm"))
+    systemProperty("sample.apollo-kotlin", libs.versions.apollo.kotlin.get())
     systemProperty("sample.ksp", pluginPin("com.google.devtools.ksp"))
     systemProperty("sample.groovy", libs.versions.groovy.get())
+    systemProperty("sample.gradle.version", gradle.gradleVersion)
     outputs.upToDateWhen { false }
 }
 // The compile time of the checks (#418): gradle-profiler scenarios (profiler/compile-time.scenarios) run against copies of the samples,
@@ -118,6 +120,8 @@ val compileTimeProfile by tasks.registering(Exec::class) {
     dependsOn(prepareCompileTimeProfile)
     inputs.dir(profilerDir).withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.upToDateWhen { false }
+    environment("COMPILE_TIME_PROFILE_RETRY_ATTEMPT",
+        providers.gradleProperty("compileTimeProfileRetryAttempt").getOrElse(""))
     commandLine(profilerDir.file("run.sh").asFile.absolutePath, providers.gradleProperty("gradleProfiler").getOrElse("gradle-profiler"),
         profilerProjects.get().asFile.absolutePath, profilerOutput.get().asFile.absolutePath, profilerWarmups.get(), profilerIterations.get(), gradle.gradleVersion)
 }

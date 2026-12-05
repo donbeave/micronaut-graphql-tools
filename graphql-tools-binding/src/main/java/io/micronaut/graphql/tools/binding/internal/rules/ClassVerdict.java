@@ -39,8 +39,10 @@ public record ClassVerdict(String type, List<MethodVerdict> methods) {
      * @param coordinates the coordinates the method can bind, which may be empty: a method that binds no field of
      *                    the root types, as in {@link ResolverClassRules#bindsField}
      * @param fields      the verdicts of the coordinates that name a field of the schema
+     * @param inferredCoordinates whether the coordinates came from the source class's conventional GraphQL type name
      */
-    public record MethodVerdict(String signature, List<String> coordinates, List<FieldVerdict> fields) {
+    public record MethodVerdict(String signature, List<String> coordinates, List<FieldVerdict> fields,
+                                boolean inferredCoordinates) {
 
         public MethodVerdict {
             coordinates = List.copyOf(coordinates);
