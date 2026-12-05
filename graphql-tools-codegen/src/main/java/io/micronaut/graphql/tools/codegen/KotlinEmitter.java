@@ -54,6 +54,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The Kotlin emitter: writes the enums, the unions and interfaces (as {@code sealed interface} where the IR seals them), the object
@@ -420,7 +421,7 @@ final class KotlinEmitter implements Emitter {
         List<AnnotationSpec> annotations = new ArrayList<>(directiveAnnotations(field.directives(), options, "get", deprecated));
         Set<String> taken = new HashSet<>();
         annotations.forEach(spec -> taken.add(spec.getTypeName().toString()));
-        List<Names> level = new ArrayList<>(supertypes);
+        List<Names> level = nearest(supertypes, abstractTypes);
         Set<String> seen = new HashSet<>();
         while (!level.isEmpty()) {
             List<Names> next = new ArrayList<>();
@@ -446,6 +447,25 @@ final class KotlinEmitter implements Emitter {
             level = next;
         }
         return annotations;
+    }
+
+    private static List<Names> nearest(List<Names> supertypes, Map<String, AbstractType> abstractTypes) {
+        Set<String> ancestors = new HashSet<>();
+        List<Names> pending = new ArrayList<>();
+        for (Names names : supertypes) {
+            AbstractType found = abstractTypes.get(names.qualifiedName());
+            if (found != null) {
+                pending.addAll(found.implemented());
+            }
+        }
+        while (!pending.isEmpty()) {
+            Names next = pending.remove(pending.size() - 1);
+            AbstractType found = abstractTypes.get(next.qualifiedName());
+            if (ancestors.add(next.qualifiedName()) && found != null) {
+                pending.addAll(found.implemented());
+            }
+        }
+        return supertypes.stream().filter(names -> !ancestors.contains(names.qualifiedName())).collect(Collectors.toList());
     }
 
     private static String primitiveDefault(TypeName type) {

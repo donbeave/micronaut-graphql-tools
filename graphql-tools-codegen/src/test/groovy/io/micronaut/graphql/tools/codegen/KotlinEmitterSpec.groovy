@@ -263,6 +263,66 @@ type Query { t: T }
         !t.contains('"BASE"')
     }
 
+    def "a type listing a parent and its ancestor takes the nearest annotation once"() {
+        given:
+        def schema = '''directive @secured(role: String) on FIELD_DEFINITION
+
+interface Base { f: String @secured(role: "BASE") }
+interface Mid implements Base { f: String @secured(role: "MID") }
+type T implements Mid & Base { f: String }
+type Query { t: T }
+'''
+        def t = emitT(schema)
+
+        expect:
+        t.count('@get:Secured("MID")') == 1
+        !t.contains('"BASE"')
+    }
+
+    def "a type listing a parent and its ancestor keeps an ancestor guard the parent does not redeclare, once"() {
+        given:
+        def schema = '''directive @secured(role: String) on FIELD_DEFINITION
+
+interface Base { f: String @secured(role: "BASE") }
+interface Mid implements Base { f: String }
+type T implements Mid & Base { f: String }
+type Query { t: T }
+'''
+        def t = emitT(schema)
+
+        expect:
+        t.count('@get:Secured("BASE")') == 1
+        t.count('@get:Secured') == 1
+    }
+
+    def "an unrelated sibling keeps its annotation next to a parent and its ancestor"() {
+        given:
+        def schema = '''directive @secured(role: String) on FIELD_DEFINITION
+directive @audited on FIELD_DEFINITION
+
+interface Base { f: String @secured(role: "BASE") }
+interface Mid implements Base { f: String @secured(role: "MID") }
+interface Other { f: String @audited }
+type T implements Mid & Base & Other { f: String }
+type Query { t: T }
+'''
+        def t = emitT(schema, [secured: 'com.example.Secured("{{role}}")', audited: 'com.example.Audited'])
+
+        expect:
+        t.count('@get:Secured("MID")') == 1
+        t.count('@get:Audited') == 1
+        !t.contains('"BASE"')
+    }
+
+    private String emitT(String schema, Map mapping = [secured: 'com.example.Secured("{{role}}")']) {
+        def options = contractOptions().directiveAnnotations(mapping).build()
+        def generator = GraphQLCodeGenerator.builder().withSchemaFiles(write('schema.graphqls', schema))
+                .withOutputDirectory(dir.resolve('out')).withOptions(options).build()
+        def result = generator.toIr()
+        assert !result.hasErrors()
+        Emitters.forLanguage(Language.KOTLIN).emit(result.ir(), options).find { it.path() == 'com/example/model/T.kt' }.content()
+    }
+
     @Unroll
     def "a mapped directive annotation of an interface field reaches the #style property of every implementer, at any depth"() {
         given:
