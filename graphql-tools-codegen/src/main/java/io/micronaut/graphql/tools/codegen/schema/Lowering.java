@@ -493,6 +493,24 @@ final class Lowering {
         return found;
     }
 
+    // a mapped interface is not generated, so a directive of its fields that directiveAnnotations maps is applied nowhere
+    private void warnMappedInterfaceDirectives(MergedType type) {
+        if (!external(type.name)) {
+            return;
+        }
+        for (FieldDefinition field : type.fields) {
+            for (graphql.language.Directive directive : field.getDirectives()) {
+                if (options.directiveAnnotations().containsKey(directive.getName())) {
+                    diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.MAPPED_INTERFACE_DIRECTIVE, "The interface '"
+                            + type.name + "' (" + type.origin + ") is mapped to an external class, so the generator does not emit it, and the"
+                            + " annotation that directiveAnnotations." + directive.getName() + " maps for @" + directive.getName()
+                            + " on the field '" + type.name + "." + field.getName() + "' is applied nowhere. Declare the annotation on the"
+                            + " mapped class.", "typeMappings." + type.name, type.origin));
+                }
+            }
+        }
+    }
+
     private void warnRootOperationMembers(MergedType owner) {
         if (!names.containsKey(owner.name)) {
             return;
@@ -786,6 +804,7 @@ final class Lowering {
     private void interfaceType(MergedType type, List<AbstractType> abstractTypes) {
         Names generated = names.get(type.name);
         if (generated == null) {
+            warnMappedInterfaceDirectives(type);
             return;
         }
         List<String> implementing = implementers.getOrDefault(type.name, List.of());
