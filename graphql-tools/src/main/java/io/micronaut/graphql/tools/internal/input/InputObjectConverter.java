@@ -107,6 +107,7 @@ public final class InputObjectConverter implements ValueConverter {
             }
             bean = generatedConstructor == null ? introspection.instantiate(false, arguments)
                     : generatedConstructor.construct(arguments);
+            // A generated constructor is only used for exact generated Java classes, which apply no default for a null
             if (explicitNull && generatedConstructor == null) {
                 bean = restoreExplicitNulls(bean, map);
             }

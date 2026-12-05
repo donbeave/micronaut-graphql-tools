@@ -15,6 +15,7 @@
  */
 package example.library;
 
+import graphql.ExecutionInput;
 import graphql.ExecutionResult;
 import graphql.GraphQL;
 import graphql.schema.GraphQLSchema;
@@ -106,6 +107,27 @@ class GeneratedBindingsBehaviorTest {
         try (ApplicationContext context = ApplicationContext.run(Map.of("test.generated-bindings.advised-resolver", true))) {
             assertEquals("advised: Cosmos (1980) by Carl",
                     ((Map<?, ?>) data(context, "{ book(id: \"b2\") { summary } }").get("book")).get("summary"));
+        }
+    }
+
+    @Test
+    void aFieldDecoratorGuardsGeneratedResolverAndPropertyFetchers() {
+        try (ApplicationContext context = ApplicationContext.run(Map.of("test.generated-bindings.guard", true))) {
+            BindingManifest manifest = context.getBean(BindingManifest.class);
+            assertTrue(manifest.getSelectedGeneratedBindingsProjection().stream().anyMatch(line -> line.startsWith("Book.summary -> ")));
+            assertTrue(manifest.getSelectedGeneratedBindingsProjection().stream().anyMatch(line -> line.startsWith("Book.title -> ")));
+            GraphQL graphQL = GraphQL.newGraphQL(context.getBean(GraphQLSchema.class)).build();
+            for (String field : new String[] {"summary", "title"}) {
+                String query = "{ book(id: \"b1\") { " + field + " } }";
+                ExecutionResult anonymous = graphQL.execute(query);
+                assertEquals(1, anonymous.getErrors().size(), anonymous.getErrors().toString());
+                assertTrue(anonymous.getErrors().get(0).getMessage().contains("UNAUTHENTICATED"), field);
+                ExecutionResult authorized = graphQL.execute(ExecutionInput.newExecutionInput(query)
+                        .graphQLContext(Map.of(GuardingFieldDecorator.AUTHORIZED, true)).build());
+                assertTrue(authorized.getErrors().isEmpty(), authorized.getErrors().toString());
+                Map<String, Object> authorizedData = authorized.getData();
+                assertTrue(((Map<?, ?>) authorizedData.get("book")).containsKey(field));
+            }
         }
     }
 }
