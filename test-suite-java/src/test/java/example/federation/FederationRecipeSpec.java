@@ -50,7 +50,7 @@ abstract class FederationRecipeSpec {
                         .graphQLContext(Map.of(GraphQLSecurity.AUTHENTICATION_KEY, OPERATOR)).build());
     }
 
-    protected static Map<String, Object> testSettings() {
+    protected static Map<String, Object> suiteSettings() {
         return SETTINGS;
     }
 

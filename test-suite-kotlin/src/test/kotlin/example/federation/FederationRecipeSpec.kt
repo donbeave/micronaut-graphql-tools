@@ -48,7 +48,7 @@ abstract class FederationRecipeSpec {
                     .graphQLContext(mapOf<String, Any>(GraphQLSecurity.AUTHENTICATION_KEY to operator)).build()
             )
 
-    protected fun testSettings(): Map<String, Any> = settings
+    protected fun suiteSettings(): Map<String, Any> = settings
 
     // tag::entities-query[]
     @Test

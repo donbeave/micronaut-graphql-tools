@@ -27,7 +27,7 @@ class FederationTest : FederationRecipeSpec() {
 
     @Test
     fun `the service field returns the sdl of the subgraph`() {
-        ApplicationContext.run(testSettings(), FEDERATION).use { context ->
+        ApplicationContext.run(suiteSettings(), FEDERATION).use { context ->
             val result = execute(context, "{ _service { sdl } }")
             assertTrue(result.errors.isEmpty(), result.errors.toString())
             val sdl = (result.getData<Map<String, Map<String, String>>>()!!["_service"])!!["sdl"]!!
@@ -38,7 +38,7 @@ class FederationTest : FederationRecipeSpec() {
 
     @Test
     fun `the regular fields still work`() {
-        ApplicationContext.run(testSettings(), FEDERATION).use { context ->
+        ApplicationContext.run(suiteSettings(), FEDERATION).use { context ->
             val result = execute(context, "{ product(id: \"p2\") { id name } }")
             assertTrue(result.errors.isEmpty(), result.errors.toString())
             assertEquals(mapOf("product" to mapOf("id" to "p2", "name" to "Product p2")), result.getData<Any>())
@@ -47,7 +47,7 @@ class FederationTest : FederationRecipeSpec() {
 
     @Test
     fun `invalid representations are errors`() {
-        ApplicationContext.run(testSettings(), FEDERATION).use { context ->
+        ApplicationContext.run(suiteSettings(), FEDERATION).use { context ->
             val query = "query (\$r: [_Any!]!) { _entities(representations: \$r) { __typename } }"
             val huge = (0..100).map { mapOf("__typename" to "Product", "id" to "p$it") }
             val invalid = listOf<List<Any>>(

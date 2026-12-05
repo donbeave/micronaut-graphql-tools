@@ -32,7 +32,7 @@ class FederationTest extends FederationRecipeSpec {
 
     @Test
     void theServiceFieldReturnsTheSdlOfTheSubgraph() {
-        try (ApplicationContext context = ApplicationContext.run(testSettings(), FederationFixtures.FEDERATION)) {
+        try (ApplicationContext context = ApplicationContext.run(suiteSettings(), FederationFixtures.FEDERATION)) {
             ExecutionResult result = execute(context, "{ _service { sdl } }", Map.of());
             assertTrue(result.getErrors().isEmpty(), result.getErrors().toString());
             String sdl = (String) ((Map<?, ?>) ((Map<?, ?>) result.getData()).get("_service")).get("sdl");
@@ -43,7 +43,7 @@ class FederationTest extends FederationRecipeSpec {
 
     @Test
     void theRegularFieldsStillWork() {
-        try (ApplicationContext context = ApplicationContext.run(testSettings(), FederationFixtures.FEDERATION)) {
+        try (ApplicationContext context = ApplicationContext.run(suiteSettings(), FederationFixtures.FEDERATION)) {
             ExecutionResult result = execute(context, "{ product(id: \"p2\") { id name } }", Map.of());
             assertTrue(result.getErrors().isEmpty(), result.getErrors().toString());
             assertEquals(Map.of("product", Map.of("id", "p2", "name", "Product p2")), result.getData());
@@ -52,7 +52,7 @@ class FederationTest extends FederationRecipeSpec {
 
     @Test
     void invalidRepresentationsAreErrors() {
-        try (ApplicationContext context = ApplicationContext.run(testSettings(), FederationFixtures.FEDERATION)) {
+        try (ApplicationContext context = ApplicationContext.run(suiteSettings(), FederationFixtures.FEDERATION)) {
             String query = "query ($r: [_Any!]!) { _entities(representations: $r) { __typename } }";
             List<Object> huge = new java.util.ArrayList<>();
             for (int i = 0; i < 101; i++) {

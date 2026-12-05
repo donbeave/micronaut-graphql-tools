@@ -23,7 +23,7 @@ class FederationSpec extends FederationRecipeSpec {
 
     void 'the service field returns the sdl of the subgraph'() {
         given:
-        ApplicationContext context = ApplicationContext.run(testSettings(), FederationFixtures.FEDERATION)
+        ApplicationContext context = ApplicationContext.run(suiteSettings(), FederationFixtures.FEDERATION)
 
         when:
         def result = execute(context, '{ _service { sdl } }')
@@ -40,7 +40,7 @@ class FederationSpec extends FederationRecipeSpec {
 
     void 'the regular fields still work'() {
         given:
-        ApplicationContext context = ApplicationContext.run(testSettings(), FederationFixtures.FEDERATION)
+        ApplicationContext context = ApplicationContext.run(suiteSettings(), FederationFixtures.FEDERATION)
 
         when:
         def result = execute(context, '{ product(id: "p2") { id name } }')
@@ -55,7 +55,7 @@ class FederationSpec extends FederationRecipeSpec {
 
     void 'invalid representations are errors'() {
         given:
-        ApplicationContext context = ApplicationContext.run(testSettings(), FederationFixtures.FEDERATION)
+        ApplicationContext context = ApplicationContext.run(suiteSettings(), FederationFixtures.FEDERATION)
         String query = 'query ($r: [_Any!]!) { _entities(representations: $r) { __typename } }'
         List<Object> invalid = [
                 ['Product'],

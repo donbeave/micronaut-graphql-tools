@@ -44,7 +44,7 @@ abstract class FederationRecipeSpec extends Specification {
                         .graphQLContext([(GraphQLSecurity.AUTHENTICATION_KEY): OPERATOR] as Map<Object, Object>).build())
     }
 
-    protected static Map<String, Object> testSettings() {
+    protected static Map<String, Object> suiteSettings() {
         return SETTINGS
     }
 
