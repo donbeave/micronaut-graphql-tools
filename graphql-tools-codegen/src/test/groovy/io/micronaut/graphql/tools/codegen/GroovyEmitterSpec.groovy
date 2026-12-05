@@ -269,6 +269,25 @@ type Subscription {
         'xURL'  | 'XURL'   | 'XURL'   | true
     }
 
+    def "a method-only annotation on an input field and on a union member field is on an explicit getter, never on the final field"() {
+        given:
+        def schema = '''directive @admin on FIELD_DEFINITION | INPUT_FIELD_DEFINITION
+input Filter { secret: String @admin open: String }
+type Member { id: ID secret: String @admin }
+union Pick = Member
+type Query { probe(filter: Filter): String pick: Pick }
+'''
+        def files = generate(schema, base().directiveAnnotations([admin: 'javax.annotation.processing.SupportedOptions("ADMIN")']).build())
+        def input = files.find { it.path() == 'com/example/model/Filter.groovy' }.content()
+        def member = files.find { it.path() == 'com/example/model/Member.groovy' }.content()
+
+        expect:
+        input =~ /(?s)@SupportedOptions\(\["ADMIN"\]\)\s+(public )?@?\w*\s*String getSecret\(\)/ || input =~ /(?s)@SupportedOptions\("ADMIN"\)\s+public [^\n]*getSecret\(\)/
+        member =~ /(?s)@SupportedOptions\(("ADMIN"|\["ADMIN"\])\)\s+public [^\n]*getSecret\(\)/
+        !(input =~ /@SupportedOptions[^\n]*\n\s*(final )?(@Nullable )?String secret;/)
+        new GroovyInMemoryCompiler().assertCompiles(files)
+    }
+
     def "a dollar sign in an annotation text is escaped and a Java array initializer is a Groovy list"() {
         given:
         def schema = 'directive @doc(text: String!) on OBJECT\ntype Pet @doc(text: "costs $5 or ${x}") { id: ID! }\n'
