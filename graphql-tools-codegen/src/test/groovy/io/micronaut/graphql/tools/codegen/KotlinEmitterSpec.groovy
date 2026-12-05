@@ -397,7 +397,7 @@ type Query { leaf: Leaf direct: Direct }
     }
 
     @Unroll
-    def "a guard declared only on an intermediate interface survives the redundancy rule and reaches the #style property of the implementer"() {
+    def "a guard declared only on an intermediate interface is not repeated on it and still reaches the #style property of the implementer"() {
         given:
         def schema = '''directive @admin on FIELD_DEFINITION
 
@@ -418,8 +418,8 @@ type Query { leaf: Leaf }
 
         expect:
         !result.hasErrors()
-        mid =~ /(?s)@get:Secured\("ADMIN"\)\s+override val f/
-        !(mid =~ /\bg\b/)
+        !(mid =~ /\b(f|g)\b/)
+        !mid.contains('@get:Secured')
         !(top =~ /\b(f|g)\b/)
         leaf.count('@get:Secured("ADMIN")') == 1
         leaf =~ /(?s)@get:Secured\("ADMIN"\)\s+override (val|var) f/

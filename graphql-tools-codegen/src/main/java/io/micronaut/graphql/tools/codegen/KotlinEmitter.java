@@ -165,7 +165,7 @@ final class KotlinEmitter implements Emitter {
         }
         Map<String, TypeName> inheritedTypes = inheritedPropertyTypes(type.implemented(), abstractTypes);
         for (Field field : accessors) {
-            if (redundant(field, inheritedTypes, options)) {
+            if (redundant(field, inheritedTypes)) {
                 continue;
             }
             PropertySpec.Builder property = PropertySpec.builder(field.name(), types.component(field));
@@ -181,13 +181,13 @@ final class KotlinEmitter implements Emitter {
 
     /**
      * Whether an interface property only repeats a property that a super-interface already declares with the same type, and
-     * carries nothing of its own. Repeating it gives an implementing class several overridden declarations of one property,
-     * which Micronaut's introspection of a hand-written class writes twice.
+     * carries no documentation or deprecation of its own. A mapped annotation is not its own: an implementing property collects it
+     * from the SDL field of every interface in the chain, so it still reaches that property. Repeating the property gives an
+     * implementing class several overridden declarations of one property, which Micronaut's introspection writes twice.
      */
-    private boolean redundant(Field field, Map<String, TypeName> inheritedTypes, Options options) {
+    private boolean redundant(Field field, Map<String, TypeName> inheritedTypes) {
         return types.component(field).equals(inheritedTypes.get(field.name()))
-                && field.docs().description() == null && field.docs().deprecation() == null
-                && directiveAnnotations(field.directives(), options, "get").isEmpty();
+                && field.docs().description() == null && field.docs().deprecation() == null;
     }
 
     private Map<String, TypeName> inheritedPropertyTypes(List<Names> supertypes, Map<String, AbstractType> abstractTypes) {
