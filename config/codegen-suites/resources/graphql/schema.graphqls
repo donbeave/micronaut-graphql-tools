@@ -7,6 +7,17 @@ schema {
 "Marks an object type that a hand-written class implements."
 directive @open on OBJECT
 
+directive @admin on FIELD_DEFINITION
+directive @tagged on OBJECT | INTERFACE
+
+interface Guarded @tagged {
+  token: String @admin
+}
+
+type Impl implements Guarded {
+  token: String
+}
+
 scalar Instant
 
 interface Node {

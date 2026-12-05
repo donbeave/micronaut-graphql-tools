@@ -19,6 +19,7 @@ val sharedSchema = sharedSchemaRoot.dir("graphql")
 dependencies {
     implementation(projects.micronautGraphqlTools)
     implementation(projects.micronautGraphqlToolsScalars)
+    implementation(mnSecurity.micronaut.security)
     implementation(mn.reactor)
     runtimeOnly(mn.micronaut.jackson.databind)
     annotationProcessor(projects.micronautGraphqlToolsProcessor)
@@ -61,6 +62,7 @@ val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode"
     description = "Generates the contracts and models of the application from its schema."
     schemaDirectory.set(sharedSchema)
     generatorOptions.set(listOf(
+        "directiveAnnotations.admin=io.micronaut.security.annotation.Secured(\"ADMIN\")", "directiveAnnotations.tagged=io.micronaut.security.annotation.Secured(\"TAGGED\")",
         "packageName=example.generated", "modelStyle=BEAN", "rootContracts=PER_TYPE", "typeContracts=PER_FIELD",
         "interfaceTypes.size=1", "interfaceTypes.0=@open",
         "inputOmission=ARGUMENT_VALUE",

@@ -37,6 +37,7 @@ val guideInputOutput = layout.projectDirectory.dir("build-guide-inputs/$processo
 dependencies {
     implementation(projects.micronautGraphqlTools)
     implementation(projects.micronautGraphqlToolsScalars)
+    implementation(mnSecurity.micronaut.security)
     implementation(mn.reactor)
     implementation(mnKotlin.micronaut.kotlin.runtime)
     implementation(mn.kotlin.stdlib)
@@ -104,6 +105,7 @@ val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode"
         "language=KOTLIN",
         "kotlinSuspend=true",
         "subscriptionReturnType=kotlinx.coroutines.flow.Flow",
+        "directiveAnnotations.admin=io.micronaut.security.annotation.Secured(\"ADMIN\")", "directiveAnnotations.tagged=io.micronaut.security.annotation.Secured(\"TAGGED\")",
         "packageName=example.generated",
         "interfaceTypes.size=1", "interfaceTypes.0=@open",
         "inputOmission=ARGUMENT_VALUE",

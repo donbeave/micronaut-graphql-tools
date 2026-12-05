@@ -25,6 +25,7 @@ val guideInputOutput = layout.projectDirectory.dir("build-guide-inputs/$guideInp
 dependencies {
     implementation(projects.micronautGraphqlTools)
     implementation(projects.micronautGraphqlToolsScalars)
+    implementation(mnSecurity.micronaut.security)
     compileOnly(projects.micronautGraphqlToolsProcessor)
     implementation(mn.reactor)
     implementation(mn.groovy)
@@ -78,6 +79,7 @@ val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode"
     schemaDirectory.set(sharedSchema)
     generatorOptions.set(listOf(
         "language=GROOVY",
+        "directiveAnnotations.admin=io.micronaut.security.annotation.Secured(\"ADMIN\")", "directiveAnnotations.tagged=io.micronaut.security.annotation.Secured(\"TAGGED\")",
         "packageName=example.generated",
         "interfaceTypes.size=1", "interfaceTypes.0=@open",
         "inputOmission=ARGUMENT_VALUE",
