@@ -27,6 +27,7 @@ import io.micronaut.core.annotation.Nullable;
 import io.micronaut.graphql.tools.binding.BindingCode;
 import io.micronaut.graphql.tools.binding.internal.finding.Finding;
 import io.micronaut.graphql.tools.binding.internal.finding.SchemaLocation;
+import io.micronaut.graphql.tools.binding.internal.model.AnnotationNames;
 import io.micronaut.graphql.tools.binding.internal.model.JClass;
 import io.micronaut.graphql.tools.binding.internal.model.JProperty;
 import io.micronaut.graphql.tools.binding.internal.model.TypeModel;
@@ -176,15 +177,20 @@ public final class TypeClassDerivation {
                 continue;
             }
             for (JProperty property : type.readableProperties()) {
+                if (property.annotations().has(AnnotationNames.IGNORE)) {
+                    continue;
+                }
+                String fieldName = FieldNames.ofMember(property.name(),
+                        property.annotations().stringValue(AnnotationNames.FIELD, "value").orElse(null));
                 FieldDefinition field = object.getFieldDefinitions().stream()
-                        .filter(it -> it.getName().equals(property.name())).findFirst().orElse(null);
+                        .filter(it -> it.getName().equals(fieldName)).findFirst().orElse(null);
                 if (field == null) {
                     continue;
                 }
                 ReturnVerdict verdict = ResolverClassRules.returnAdaptation(model, schema.registry(), property.type(),
                         field.getType(), true, false, false, false);
                 if (verdict.failure() == null && verdict.reactive() != ReturnVerdict.Reactive.NONE) {
-                    String coordinate = object.getName() + "." + property.name();
+                    String coordinate = object.getName() + "." + fieldName;
                     findings.add(new Finding(BindingCode.UNSUPPORTED_RETURN_TYPE.getCode(), coordinate,
                             "the return type of " + property.accessorText() + " cannot be bound to " + coordinate + ": "
                                     + WrapperRules.publisherOnProperty(), null, null, location(schema, coordinate), null));
