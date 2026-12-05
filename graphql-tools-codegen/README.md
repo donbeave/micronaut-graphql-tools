@@ -262,7 +262,9 @@ binding when the application is compiled and started.
 (a qualified name, balanced brackets, a value for every member), so a text that is not well formed is `invalid-option-value` on the entry, and
 the class is not looked up: the generated code compiles when the class is on the classpath of the project. `directiveAnnotations` maps a
 directive to one annotation and puts it on what carries the directive in the schema: the contract method of a field, the generated type of a
-type definition (an object, interface, union, enum or input type), and the record component or accessor of a field of a model. In its text,
+type definition (an object, interface, union, enum or input type), and the record component or accessor of a field of a model. A Groovy class
+writes the annotation on an explicit getter of the property, and the property of an object type that implements an interface also gets the
+annotation that a directive on the same-named interface field maps to (an interface that the interface implements counts too). In its text,
 `{{argument}}` is the value of the argument of that use of the directive: written as it is, except inside a string literal of the annotation
 where it is escaped for the literal. A string argument is its content, any other value is written in GraphQL syntax (`3`, `RED`, `[1, 2]`). A
 placeholder that names no argument at a use of the directive, including an optional argument that the use leaves out, is the error
@@ -321,6 +323,7 @@ become character references such as `&#47;`, and line endings become `\n`.
 | `root-type-reference` | error | A field or argument has a root operation type as its type (map it with `typeMappings`) |
 | `field-mapping-not-scalar` | error | A `Type.field` entry of `typeMappings` names a field whose type is an object, interface, union, enum or input type |
 | `mapped-member` | warning | A union has a member, or an interface an implementing type, that `typeMappings` maps to an external class; the union or interface is not sealed (reported with `sealedAbstractTypes` `AUTO` only) |
+| `mapped-interface-directive` | warning | A field of an interface that `typeMappings` maps to an external class has a directive that `directiveAnnotations` maps to an annotation; the generator does not emit the interface, so declare the annotation on the mapped class |
 | `root-operation-member` | warning | A union member or interface implementer is a root operation type, which has no generated model; the relation is omitted |
 | `selected-member` | warning | A union has a member that `interfaceTypes` generates as an interface; an interface cannot implement the union, so the union is not sealed |
 | `narrowed-list-field` | warning | A field implements an interface field of a list type with a narrower element type; the generated type keeps the element type of the interface, because Java generics are invariant |
