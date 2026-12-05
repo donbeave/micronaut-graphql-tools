@@ -388,8 +388,42 @@ type Query { leaf: Leaf direct: Direct }
         !(leaf =~ /Secured[^\n]*\s+(public )?(val|var) plain/)
         direct =~ /(?s)@get:Secured\("ADMIN"\)\s+(public )?(val|var) secret/
         !(direct =~ /(?s)Secured[^\n]*\s+(public )?(val|var) plain/)
-        mid =~ /(?s)@get:Secured\("ADMIN"\)\s+override val secret/
+        mid =~ /(?s)@get:Secured\("AUDITOR"\)\s+(public )?val extra/
+        !(mid =~ /\bsecret\b/)
         !leaf.contains('@Secured')
+
+        where:
+        style << [ModelStyle.RECORD, ModelStyle.BEAN]
+    }
+
+    @Unroll
+    def "a guard declared only on an intermediate interface survives the redundancy rule and reaches the #style property of the implementer"() {
+        given:
+        def schema = '''directive @admin on FIELD_DEFINITION
+
+interface Base { f: String g: String }
+interface Mid implements Base { f: String @admin g: String }
+interface Top implements Mid & Base { f: String g: String }
+type Leaf implements Top & Mid & Base { f: String g: String }
+type Query { leaf: Leaf }
+'''
+        def options = contractOptions().modelStyle(style).directiveAnnotations([admin: 'com.example.Secured("ADMIN")']).build()
+        def generator = GraphQLCodeGenerator.builder().withSchemaFiles(write('schema.graphqls', schema))
+                .withOutputDirectory(dir.resolve('out')).withOptions(options).build()
+        def result = generator.toIr()
+        def files = Emitters.forLanguage(Language.KOTLIN).emit(result.ir(), options)
+        def leaf = files.find { it.path() == 'com/example/model/Leaf.kt' }.content()
+        def mid = files.find { it.path() == 'com/example/model/Mid.kt' }.content()
+        def top = files.find { it.path() == 'com/example/model/Top.kt' }.content()
+
+        expect:
+        !result.hasErrors()
+        mid =~ /(?s)@get:Secured\("ADMIN"\)\s+override val f/
+        !(mid =~ /\bg\b/)
+        !(top =~ /\b(f|g)\b/)
+        leaf.count('@get:Secured("ADMIN")') == 1
+        leaf =~ /(?s)@get:Secured\("ADMIN"\)\s+override (val|var) f/
+        !(leaf =~ /(?s)Secured[^\n]*\s+override (val|var) g/)
 
         where:
         style << [ModelStyle.RECORD, ModelStyle.BEAN]

@@ -9,6 +9,18 @@ interface Audited {
   note: String @auditor
 }
 
+interface Staged {
+  level: String
+}
+
+interface Stage implements Staged {
+  level: String @admin
+}
+
+type Deep implements Stage & Staged {
+  level: String
+}
+
 type Impl implements Guarded {
   token: String
   plain: String
@@ -28,4 +40,5 @@ type Query {
   impl: Impl
   direct: Direct
   both: Both
+  deep: Deep
 }
