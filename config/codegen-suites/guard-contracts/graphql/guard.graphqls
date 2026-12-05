@@ -2,4 +2,5 @@ directive @admin on FIELD_DEFINITION
 
 extend type Query {
   rootAdmin: String @admin
+  suppressedAdmin: String @admin
 }

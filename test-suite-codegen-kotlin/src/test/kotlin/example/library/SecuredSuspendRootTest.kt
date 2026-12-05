@@ -26,11 +26,17 @@ import org.junit.jupiter.api.Test
 class SecuredSuspendRootTest {
 
     @Test
-    fun anAnonymousRequestForASecuredSuspendRootFieldIsRejected() {
+    fun anAnonymousRequestForASecuredSuspendRootFieldIsRejected() = assertRejected("rootAdmin")
+
+    // The implementation class carries JvmSuppressWildcards, so its Continuation parameter is not the one of the contract stub under kapt
+    @Test
+    fun anAnonymousRequestForASuspendRootFieldOfAnImplementationWithSuppressedWildcardsIsRejected() = assertRejected("suppressedAdmin")
+
+    private fun assertRejected(field: String) {
         ApplicationContext.run().use { context ->
             val graphQL = GraphQL.newGraphQL(context.getBean(GraphQLSchema::class.java)).build()
-            val result = graphQL.execute("{ rootAdmin }")
-            assertNull(result.getData<Map<String, Any?>>()?.get("rootAdmin"))
+            val result = graphQL.execute("{ $field }")
+            assertNull(result.getData<Map<String, Any?>>()?.get(field))
             assertEquals(listOf("UNAUTHENTICATED"), result.errors.map { it.extensions["code"] })
         }
     }

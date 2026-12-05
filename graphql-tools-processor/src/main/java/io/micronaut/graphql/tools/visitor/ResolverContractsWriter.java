@@ -21,12 +21,17 @@ import io.micronaut.core.annotation.Nullable;
 import io.micronaut.graphql.tools.binding.internal.model.AnnotationNames;
 import io.micronaut.graphql.tools.binding.internal.model.ResolverMarkers;
 import io.micronaut.inject.ast.ClassElement;
+import io.micronaut.inject.ast.ElementQuery;
+import io.micronaut.inject.ast.MethodElement;
+import io.micronaut.inject.ast.ParameterElement;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -41,6 +46,7 @@ import java.util.TreeMap;
 final class ResolverContractsWriter {
 
     private static final String CONTRACTS = "io.micronaut.graphql.tools.binding.internal.meta.ResolverContracts";
+    private static final String SECURED = "io.micronaut.security.annotation.Secured";
 
     private ResolverContractsWriter() {
     }
@@ -61,6 +67,7 @@ final class ResolverContractsWriter {
      * @param element a class for which {@link #applies} holds
      */
     static void write(ClassElement element) {
+        copyContractGuards(element);
         // contract binary name -> model class name
         TreeMap<String, String> contracts = new TreeMap<>();
         Deque<ClassElement> types = new ArrayDeque<>(List.of(element));
@@ -96,6 +103,51 @@ final class ResolverContractsWriter {
                 .member("declaredBy", contracts.keySet().toArray(new String[0]))
                 .member("operations", markers.operations().toArray(new String[0]))
                 .member("contractMethods", methods.toArray(new String[0])));
+    }
+
+    /**
+     * Writes the {@code @Secured} of a contract method onto the method of the class that implements it, when the compiler's
+     * own merge of the two did not. Under kapt the stub of a {@code suspend} method differs from the stub of its contract
+     * in the type arguments of the {@code Continuation} parameter (a class or contract marked
+     * {@code @JvmSuppressWildcards} makes them differ), Micronaut then treats the two as unrelated methods, and a guard that
+     * only the contract declares would be dropped, leaving the field open. The methods are matched on the name and the
+     * erased parameter types, which the stubs share.
+     */
+    private static void copyContractGuards(ClassElement element) {
+        Map<String, AnnotationValue<?>> guards = new LinkedHashMap<>();
+        Deque<ClassElement> types = new ArrayDeque<>(element.getInterfaces());
+        element.getSuperType().ifPresent(types::add);
+        Set<String> visited = new HashSet<>();
+        while (!types.isEmpty()) {
+            ClassElement type = types.poll();
+            if (!visited.add(type.getName()) || type.getName().equals("java.lang.Object")) {
+                continue;
+            }
+            if (type.isInterface()) {
+                for (MethodElement method : type.getEnclosedElements(ElementQuery.ALL_METHODS.onlyInstance().onlyDeclared())) {
+                    method.findDeclaredAnnotation(SECURED).ifPresent(guard -> guards.putIfAbsent(signature(method), guard));
+                }
+            }
+            type.getSuperType().ifPresent(types::add);
+            types.addAll(type.getInterfaces());
+        }
+        if (guards.isEmpty()) {
+            return;
+        }
+        for (MethodElement method : element.getEnclosedElements(ElementQuery.ALL_METHODS.onlyInstance().onlyDeclared())) {
+            AnnotationValue<?> guard = guards.get(signature(method));
+            if (guard != null && !method.hasAnnotation(SECURED)) {
+                method.annotate(guard);
+            }
+        }
+    }
+
+    private static String signature(MethodElement method) {
+        StringBuilder out = new StringBuilder(method.getName()).append('(');
+        for (ParameterElement parameter : method.getParameters()) {
+            out.append(parameter.getType().getName()).append(',');
+        }
+        return out.append(')').toString();
     }
 
     @Nullable

@@ -13,9 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package example.library
+package example.guard
 
 import example.guard.resolver.RootAdminQueryResolver
+import example.guard.resolver.SuppressedAdminQueryResolver
 import jakarta.inject.Singleton
 
 // Implements a generated contract whose method carries a Secured annotation: the guard is read from the contract, as for any resolver
@@ -23,4 +24,12 @@ import jakarta.inject.Singleton
 @Singleton
 class RootAdminQuery : RootAdminQueryResolver {
     override suspend fun rootAdmin(): String = "root-admin"
+}
+
+// A class-level JvmSuppressWildcards changes the Continuation parameter that the kapt stub of its suspend method has; the guard still holds
+
+@Singleton
+@JvmSuppressWildcards
+class SuppressedAdminQuery : SuppressedAdminQueryResolver {
+    override suspend fun suppressedAdmin(): String = "suppressed-admin"
 }

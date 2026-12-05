@@ -52,7 +52,6 @@ Query.books(filter: BookFilter): [Book!]! -> root ; example.library.BooksQuery#b
 Query.citations: [Citation!]! -> root ; example.library.CitationsQuery#citations() ; java.util.List<example.generated.model.Citation> ; java.util.List<example.generated.model.Citation>
 Query.node(id: ID!): Node -> root ; example.library.NodeQuery#node(java.lang.String) ; example.generated.model.Node ; example.generated.model.Node
 Query.notes: [Note!]! -> root ; example.library.NotesQuery#notes() ; java.util.List<example.generated.model.Note> ; java.util.List<example.generated.model.Note>
-Query.rootAdmin: String -> root ; example.library.RootAdminQuery#rootAdmin() ; java.lang.String ; java.lang.String
 Query.search(text: String!): [SearchResult!]! -> root ; example.library.SearchQuery#search(java.lang.String) ; java.util.List<example.generated.model.SearchResult> ; java.util.List<example.generated.model.SearchResult>
 Query.shelf(id: ID!): Shelf -> root ; example.library.ShelfQuery#shelf(java.lang.String) ; example.generated.model.Shelf ; example.generated.model.Shelf
 Query.started: Instant! -> root ; example.library.StartedQuery#started() ; java.time.Instant ; java.time.Instant
