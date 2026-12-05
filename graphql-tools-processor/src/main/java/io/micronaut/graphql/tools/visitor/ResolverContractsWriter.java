@@ -192,9 +192,6 @@ final class ResolverContractsWriter {
         return Arrays.stream(guarded.guard().stringValues()).sorted().distinct().toList();
     }
 
-    private record GuardedMethod(ClassElement owner, MethodElement method, AnnotationValue<?> guard) {
-    }
-
     private static String signature(MethodElement method) {
         StringBuilder out = new StringBuilder(method.getName()).append('(');
         for (ParameterElement parameter : method.getParameters()) {
@@ -208,5 +205,8 @@ final class ResolverContractsWriter {
         AnnotationClassValue<?>[] values = annotation.annotationClassValues("value");
         // the annotation on the marker TypeResolver has no source type: its value is the default, void
         return values.length == 0 || values[0].getName().equals("void") ? null : values[0].getName();
+    }
+
+    private record GuardedMethod(ClassElement owner, MethodElement method, AnnotationValue<?> guard) {
     }
 }

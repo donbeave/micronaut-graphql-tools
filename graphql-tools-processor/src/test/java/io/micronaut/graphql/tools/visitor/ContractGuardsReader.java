@@ -38,7 +38,11 @@ public final class ContractGuardsReader {
     }
 
     /**
+     * @param type the name of the bean class
+     * @param method the name of the executable method
      * @param firstParameter the class name of the first parameter, to tell the overloads of a method apart, or null for any
+     * @return the roles of the {@code @Secured} annotation of the method, sorted
+     * @throws ClassNotFoundException if the bean class cannot be loaded
      */
     public static List<String> read(String type, String method, String firstParameter) throws ClassNotFoundException {
         try (ApplicationContext context = ApplicationContext.builder(java.util.Map.of("micronaut.graphql.tools.eager-init", false)).start()) {
