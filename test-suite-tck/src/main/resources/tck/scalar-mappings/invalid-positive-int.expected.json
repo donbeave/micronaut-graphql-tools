@@ -1,0 +1,9 @@
+{
+  "errors": [
+    {
+      "message": "@contains:PositiveInt",
+      "locations": [{ "line": 1, "column": 13 }],
+      "extensions": { "classification": "ValidationError" }
+    }
+  ]
+}

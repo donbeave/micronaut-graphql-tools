@@ -1,0 +1,9 @@
+scalar LocalDate
+
+type Query {
+  book(input: BookingInput): Int
+}
+
+input BookingInput {
+  day: LocalDate
+}

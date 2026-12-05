@@ -1,0 +1,10 @@
+query Names {
+  search {
+    ... on Book {
+      title
+    }
+    ... on NamesOther {
+      label
+    }
+  }
+}

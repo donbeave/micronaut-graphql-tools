@@ -169,6 +169,7 @@ class EagerBindingSpec extends Specification {
         SchemaBindingException failure = (SchemaBindingException) cause
         assert failure.code == BindingCode.INCORRECT_CLASS_MAPPING
         assert failure.coordinate == coordinate
+        assert failure.message.contains("GraphQL coordinate: ${coordinate}")
         assert failure.message.contains('Mapped method: ')
         assert failure.message.contains("Mapped method: ${method}()")
     }

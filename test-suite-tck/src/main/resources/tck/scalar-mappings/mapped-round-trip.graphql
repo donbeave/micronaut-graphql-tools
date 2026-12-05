@@ -1,0 +1,12 @@
+query ($date: MappedDate!, $dateTime: MappedDateTime!, $month: MappedMonth = "2027-01", $json: MappedJSON!) {
+  echoMappedDate(date: "2026-12-24")
+  echoMappedDates(dates: ["2026-12-24", "2027-01-01"])
+  echoMappedDateTime(value: "2026-12-24T10:15:30Z")
+  echoMappedMonth(value: "2026-12")
+  echoMappedJson(data: {ph: 5.5, tags: ["a", "b"]})
+  echoAnyMappedJson(data: [1, "two"])
+  echoMappedDateVariable: echoMappedDate(date: $date)
+  echoMappedDateTimeVariable: echoMappedDateTime(value: $dateTime)
+  echoMappedMonthVariable: echoMappedMonth(value: $month)
+  echoMappedJsonVariable: echoMappedJson(data: $json)
+}
