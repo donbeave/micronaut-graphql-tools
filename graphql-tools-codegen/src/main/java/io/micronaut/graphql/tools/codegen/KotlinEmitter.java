@@ -54,6 +54,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The Kotlin emitter: writes the enums, the unions and interfaces (as {@code sealed interface} where the IR seals them), the object
@@ -76,6 +77,7 @@ final class KotlinEmitter implements Emitter {
     private static final ClassName OBJECTS = new ClassName("java.util", "Objects");
     private static final String DEPRECATED_MESSAGE = "Deprecated in the schema.";
 
+    private static final TypeName CONFLICT = ClassName.bestGuess("kotlin.Nothing");
     private final KotlinTypes types = new KotlinTypes();
 
     @Override
@@ -161,7 +163,11 @@ final class KotlinEmitter implements Emitter {
         for (Names implemented : type.implemented()) {
             extend(spec, KotlinTypes.className(implemented.packageName(), implemented.simpleName()));
         }
+        Map<String, TypeName> inheritedTypes = inheritedPropertyTypes(type.implemented(), abstractTypes);
         for (Field field : accessors) {
+            if (redundant(field, inheritedTypes, options)) {
+                continue;
+            }
             PropertySpec.Builder property = PropertySpec.builder(field.name(), types.component(field));
             if (inherited.contains(field.name())) {
                 property.addModifiers(KModifier.OVERRIDE);
@@ -171,6 +177,33 @@ final class KotlinEmitter implements Emitter {
             spec.addProperty(property.build());
         }
         return spec.build();
+    }
+
+    /**
+     * Whether an interface property only repeats a property that a super-interface already declares with the same type, and
+     * carries nothing of its own. Repeating it gives an implementing class several overridden declarations of one property,
+     * which Micronaut's introspection of a hand-written class writes twice.
+     */
+    private boolean redundant(Field field, Map<String, TypeName> inheritedTypes, Options options) {
+        return types.component(field).equals(inheritedTypes.get(field.name()))
+                && field.docs().description() == null && field.docs().deprecation() == null
+                && directiveAnnotations(field.directives(), options, "get").isEmpty();
+    }
+
+    private Map<String, TypeName> inheritedPropertyTypes(List<Names> supertypes, Map<String, AbstractType> abstractTypes) {
+        Map<String, TypeName> found = new HashMap<>();
+        List<Names> pending = new ArrayList<>(supertypes);
+        Set<String> seen = new HashSet<>();
+        while (!pending.isEmpty()) {
+            Names next = pending.remove(pending.size() - 1);
+            AbstractType abstractType = abstractTypes.get(next.qualifiedName());
+            if (abstractType != null && seen.add(next.qualifiedName())) {
+                abstractType.fields().stream().filter(field -> field.arguments().isEmpty())
+                        .forEach(field -> found.merge(field.name(), types.component(field), (first, second) -> first.equals(second) ? first : CONFLICT));
+                pending.addAll(abstractType.implemented());
+            }
+        }
+        return found;
     }
 
     private TypeSpec dataClass(ModelType type, Map<String, AbstractType> abstractTypes, Options options) {
@@ -421,7 +454,7 @@ final class KotlinEmitter implements Emitter {
         List<AnnotationSpec> annotations = new ArrayList<>(directiveAnnotations(field.directives(), options, "get", deprecated));
         Set<String> taken = new HashSet<>();
         annotations.forEach(spec -> taken.add(spec.getTypeName().toString()));
-        List<Names> level = new ArrayList<>(supertypes);
+        List<Names> level = nearest(supertypes, abstractTypes);
         Set<String> seen = new HashSet<>();
         while (!level.isEmpty()) {
             List<Names> next = new ArrayList<>();
@@ -444,9 +477,28 @@ final class KotlinEmitter implements Emitter {
                 next.addAll(found.implemented());
             }
             taken.addAll(added);
-            level = next;
+            level = nearest(next, abstractTypes);
         }
         return annotations;
+    }
+
+    private static List<Names> nearest(List<Names> supertypes, Map<String, AbstractType> abstractTypes) {
+        Set<String> ancestors = new HashSet<>();
+        List<Names> pending = new ArrayList<>();
+        for (Names names : supertypes) {
+            AbstractType found = abstractTypes.get(names.qualifiedName());
+            if (found != null) {
+                pending.addAll(found.implemented());
+            }
+        }
+        while (!pending.isEmpty()) {
+            Names next = pending.remove(pending.size() - 1);
+            AbstractType found = abstractTypes.get(next.qualifiedName());
+            if (ancestors.add(next.qualifiedName()) && found != null) {
+                pending.addAll(found.implemented());
+            }
+        }
+        return supertypes.stream().filter(names -> !ancestors.contains(names.qualifiedName())).collect(Collectors.toList());
     }
 
     private static String primitiveDefault(TypeName type) {
