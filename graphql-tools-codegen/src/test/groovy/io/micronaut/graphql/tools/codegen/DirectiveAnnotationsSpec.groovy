@@ -244,6 +244,49 @@ class DirectiveAnnotationsSpec extends Specification {
                 .diagnostics().any { it.code() == Diagnostic.MAPPED_INTERFACE_DIRECTIVE }
     }
 
+    static final String ROLE_DIRECTIVE = 'directive @role(name: String) on FIELD_DEFINITION\n'
+
+    @Unroll
+    def "#site is the error conflicting-directive-annotations in Groovy output"() {
+        when:
+        def result = run(ROLE_DIRECTIVE + schema + 'type Query { impl: Impl }\n',
+                base().language(Language.GROOVY).directiveAnnotations([role: 'com.example.Role("{{name}}")']).build())
+        def error = result.diagnostics().find { it.code() == Diagnostic.CONFLICTING_DIRECTIVE_ANNOTATIONS }
+
+        then:
+        error.severity() == Diagnostic.Severity.ERROR
+        error.message().contains('Impl.token') && error.message().contains('@role')
+        error.message().contains(declarer)
+        error.optionName() == 'directiveAnnotations.role'
+        result.hasErrors()
+
+        where:
+        site                           | declarer | schema
+        'two interfaces'               | 'Admin'  | 'interface Admin { token: String @role(name: "A") } interface Staff { token: String @role(name: "B") }\n' +
+                'type Impl implements Admin & Staff { token: String }\n'
+        'the field and an interface'   | 'Admin'  | 'interface Admin { token: String @role(name: "A") }\n' +
+                'type Impl implements Admin { token: String @role(name: "B") }\n'
+    }
+
+    @Unroll
+    def "#site gives no conflicting-directive-annotations error"() {
+        when:
+        def result = run(ROLE_DIRECTIVE + schema + 'type Query { impl: Impl }\n',
+                base().language(language).directiveAnnotations([role: 'com.example.Role("{{name}}")']).build())
+
+        then:
+        !result.diagnostics().any { it.code() == Diagnostic.CONFLICTING_DIRECTIVE_ANNOTATIONS }
+
+        where:
+        site                        | language        | schema
+        'equal arguments'           | Language.GROOVY | 'interface Admin { token: String @role(name: "A") } interface Staff { token: String @role(name: "A") }\n' +
+                'type Impl implements Admin & Staff { token: String }\n'
+        'the directive on one side' | Language.GROOVY | 'interface Admin { token: String @role(name: "A") }\n' +
+                'type Impl implements Admin { token: String }\n'
+        'Java output'               | Language.JAVA   | 'interface Admin { token: String @role(name: "A") } interface Staff { token: String @role(name: "B") }\n' +
+                'type Impl implements Admin & Staff { token: String }\n'
+    }
+
     @Unroll
     def "the annotation '#text' is rejected syntactically"() {
         when:

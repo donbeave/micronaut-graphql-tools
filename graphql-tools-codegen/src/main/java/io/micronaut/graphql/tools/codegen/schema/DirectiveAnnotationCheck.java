@@ -17,6 +17,7 @@ package io.micronaut.graphql.tools.codegen.schema;
 
 import io.micronaut.graphql.tools.codegen.AnnotationTemplate;
 import io.micronaut.graphql.tools.codegen.Diagnostic;
+import io.micronaut.graphql.tools.codegen.Language;
 import io.micronaut.graphql.tools.codegen.Options;
 import io.micronaut.graphql.tools.codegen.Origin;
 import io.micronaut.graphql.tools.codegen.ir.AbstractType;
@@ -30,12 +31,16 @@ import io.micronaut.graphql.tools.codegen.ir.InputType;
 import io.micronaut.graphql.tools.codegen.ir.ModelType;
 import io.micronaut.graphql.tools.codegen.ir.ResolverContract;
 import io.micronaut.graphql.tools.codegen.ir.shared.AppliedDirective;
+import io.micronaut.graphql.tools.codegen.ir.shared.Names;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Checks the placeholders of {@code directiveAnnotations} against the directives that the schema applies to the elements that get an
@@ -79,6 +84,9 @@ final class DirectiveAnnotationCheck {
             check.site(type.directives(), "the type " + type.names().sdlName(), type.origin());
             check.fields(type.names().sdlName(), type.fields());
         }
+        if (options.language() == Language.GROOVY) {
+            check.groovyConflicts(models, abstractTypes);
+        }
         for (AbstractType type : abstractTypes) {
             check.site(type.directives(), "the type " + type.names().sdlName(), type.origin());
             check.fields(type.names().sdlName(), type.fields());
@@ -101,6 +109,67 @@ final class DirectiveAnnotationCheck {
                         + ", which no annotated element of the schema applies, so it changes nothing.",
                         "directiveAnnotations." + directive, null));
             }
+        }
+    }
+
+    // a Groovy getter takes the mapped annotations of every implemented interface field, so two annotations of one directive with different values both land on it
+    private void groovyConflicts(List<ModelType> models, List<AbstractType> abstractTypes) {
+        Map<String, AbstractType> byName = new HashMap<>();
+        abstractTypes.forEach(type -> byName.put(type.names().packageName() + "." + type.names().simpleName(), type));
+        for (ModelType type : models) {
+            for (Field field : type.fields()) {
+                if (!field.arguments().isEmpty()) {
+                    continue;
+                }
+                Map<String, Map<String, String>> found = new TreeMap<>();
+                collect("", field.directives(), found);
+                inherit(field.name(), type.implemented(), byName, new HashSet<>(), found);
+                for (Map.Entry<String, Map<String, String>> entry : found.entrySet()) {
+                    Map<String, String> sources = entry.getValue();
+                    if (new HashSet<>(sources.values()).size() > 1) {
+                        diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.CONFLICTING_DIRECTIVE_ANNOTATIONS,
+                                "The Groovy model " + type.names().sdlName() + " gets conflicting annotations for @" + entry.getKey()
+                                + " on the field '" + type.names().sdlName() + "." + field.sdlName() + "': "
+                                + describe(sources, type.names().sdlName())
+                                + ". An annotation that is not repeatable cannot appear twice on the getter. Apply the directive with the same"
+                                + " arguments everywhere, or only on the field of the type.",
+                                "directiveAnnotations." + entry.getKey(), type.origin()));
+                    }
+                }
+            }
+        }
+    }
+
+    private static String describe(Map<String, String> sources, String owner) {
+        List<String> parts = new ArrayList<>();
+        sources.forEach((source, annotation) -> parts.add((source.isEmpty() ? owner : source) + " declares " + annotation));
+        return String.join("; ", parts);
+    }
+
+    private void inherit(String name, List<Names> implemented, Map<String, AbstractType> byName, Set<String> visited,
+                         Map<String, Map<String, String>> found) {
+        for (Names names : implemented) {
+            AbstractType declared = byName.get(names.packageName() + "." + names.simpleName());
+            if (declared == null || !visited.add(names.sdlName())) {
+                continue;
+            }
+            for (Field candidate : declared.fields()) {
+                if (candidate.name().equals(name)) {
+                    collect(names.sdlName(), candidate.directives(), found);
+                }
+            }
+            inherit(name, declared.implemented(), byName, visited, found);
+        }
+    }
+
+    private void collect(String source, List<AppliedDirective> directives, Map<String, Map<String, String>> found) {
+        for (AppliedDirective directive : directives) {
+            String text = options.directiveAnnotations().get(directive.name());
+            if (text == null || directive.name().equals(DEPRECATED)) {
+                continue;
+            }
+            AnnotationTemplate resolved = AnnotationTemplate.parse(text).resolve(directive.arguments());
+            found.computeIfAbsent(directive.name(), key -> new TreeMap<>()).put(source, resolved.getClassName() + resolved.getMembers());
         }
     }
 
