@@ -19,6 +19,7 @@ import example.guard.ClassSecuredQuery
 import example.guard.RootAdminQuery
 import example.guard.StrictSecuredQuery
 import example.guard.SuppressedAdminQuery
+import example.guard.UnionAdminQuery
 import example.guard.ViaBaseQuery
 import example.guard.ViaDeepBaseQuery
 import example.guard.ViaPlainBaseQuery
@@ -73,6 +74,9 @@ class SecuredSuspendRootTest {
 
     @Test
     fun theGuardValuesOfAnImplementationWithAMethodLevelGuardAreItsOwn() = assertGuard(StrictSecuredQuery::class.java, "strictSecured", "SUPER")
+
+    @Test
+    fun theGuardValuesOfAMethodThatTwoContractsGuardAlikeAreThoseOfKsp() = assertGuard(UnionAdminQuery::class.java, "unionAdmin", "ADMIN")
 
     @Test
     fun theGuardValuesOfTheEarlierCasesAreThoseOfKsp() {

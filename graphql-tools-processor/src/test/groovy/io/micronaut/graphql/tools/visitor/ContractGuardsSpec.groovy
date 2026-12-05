@@ -109,6 +109,59 @@ class ContractGuardsSpec extends Specification {
         }
     }
 
+    def "an @Introduction interface that extends a guarded contract compiles, and the advised method keeps the guard"() {
+        when:
+        def result = compilation()
+                .source('res.Answering', 'package res; import java.lang.annotation.*; @io.micronaut.aop.Introduction @Retention(RetentionPolicy.RUNTIME) public @interface Answering { }')
+                .source('res.Intro', "package res; ${ROOT} @Answering public interface Intro extends Contract { }")
+                .compile()
+
+        then:
+        result.success
+        guard(result, 'res.Intro') == ['ADMIN']
+    }
+
+    def "two contracts that guard the same method differently fail the compilation, whatever the order"() {
+        when:
+        def result = compilation()
+                .source('res.Other', 'package res; public interface Other { @io.micronaut.security.annotation.Secured("USER") String f(); }')
+                .source('res.Both', "package res; ${ROOT} public class Both implements ${contracts} { public String f() { return \"\"; } }")
+                .compile()
+
+        then:
+        !result.success
+        result.errors.any {
+            it.contains('are implemented by one method and guarded with different @Secured values') && it.contains('res.Both')
+        }
+
+        where:
+        contracts << ['Other, Contract', 'Contract, Other']
+    }
+
+    def "two contracts that guard the same method alike give the method that guard"() {
+        when:
+        def result = compilation()
+                .source('res.Same', 'package res; public interface Same { @io.micronaut.security.annotation.Secured("ADMIN") String f(); }')
+                .source('res.Both', "package res; ${ROOT} public class Both implements Same, Contract { public String f() { return \"\"; } }")
+                .compile()
+
+        then:
+        result.success
+        guard(result, 'res.Both') == ['ADMIN']
+    }
+
+    def "a guard on the implementing method is not widened by two contracts"() {
+        when:
+        def result = compilation()
+                .source('res.Other', 'package res; public interface Other { @io.micronaut.security.annotation.Secured("USER") String f(); }')
+                .source('res.Own', "package res; ${ROOT} public class Own implements Other, Contract { @io.micronaut.security.annotation.Secured(\"SUPER\") public String f() { return \"\"; } }")
+                .compile()
+
+        then:
+        result.success
+        guard(result, 'res.Own') == ['SUPER']
+    }
+
     private static List<String> guard(VisitorCompilation.Result result, String type, String method = 'f', String parameter = null) {
         def urls = [result.classOutput.toURI().toURL()]
         System.getProperty('java.class.path').split(File.pathSeparator).each { urls.add(new File(it).toURI().toURL()) }

@@ -27,12 +27,12 @@ import io.micronaut.inject.ast.ParameterElement;
 import io.micronaut.inject.visitor.VisitorContext;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -121,11 +121,14 @@ final class ResolverContractsWriter {
      * class; an implementation that declares its own {@code @Secured} keeps it, as the merge of the compiler gives it.
      * <p>
      * A contract method with a guard for which no implementation can be found fails the compilation: a guard is never
-     * left off silently.
-     *
+     * left off silently, unless the class is an {@code @Introduction} interface, whose abstract methods are implemented by the
+     * advice and carry the annotations that the compiler merges. Two contract methods with different guards that one method
+     * implements fail the compilation as well, unless that method declares its own {@code @Secured}: the processor cannot keep
+     * both guards (one would be dropped) and cannot merge them (the roles are alternatives, so the union admits more than either
+     * contract).
      */
     private static void copyContractGuards(ClassElement element, VisitorContext context) {
-        Map<String, GuardedMethod> guards = new LinkedHashMap<>();
+        List<GuardedMethod> guards = new ArrayList<>();
         Deque<ClassElement> types = new ArrayDeque<>(element.getInterfaces());
         element.getSuperType().ifPresent(types::add);
         Set<String> visited = new HashSet<>();
@@ -136,8 +139,7 @@ final class ResolverContractsWriter {
             }
             if (type.isInterface()) {
                 for (MethodElement method : type.getEnclosedElements(ElementQuery.ALL_METHODS.onlyInstance().onlyDeclared())) {
-                    method.findDeclaredAnnotation(SECURED)
-                            .ifPresent(guard -> guards.putIfAbsent(signature(method), new GuardedMethod(type, method, guard)));
+                    method.findDeclaredAnnotation(SECURED).ifPresent(guard -> guards.add(new GuardedMethod(type, method, guard)));
                 }
             }
             type.getSuperType().ifPresent(types::add);
@@ -146,30 +148,48 @@ final class ResolverContractsWriter {
         if (guards.isEmpty()) {
             return;
         }
-        Set<String> implemented = new HashSet<>();
+        Set<GuardedMethod> implemented = new HashSet<>();
         for (MethodElement method : element.getEnclosedElements(ElementQuery.ALL_METHODS.onlyInstance())) {
             if (method.isAbstract()) {
                 continue;
             }
-            for (Map.Entry<String, GuardedMethod> entry : guards.entrySet()) {
-                GuardedMethod guarded = entry.getValue();
-                if (entry.getKey().equals(signature(method)) || method.overrides(guarded.method())) {
-                    implemented.add(entry.getKey());
-                    if (!method.hasDeclaredAnnotation(SECURED)) {
-                        method.annotate(guarded.guard());
-                    }
-                }
+            List<GuardedMethod> contracts = guards.stream()
+                    .filter(guarded -> signature(guarded.method()).equals(signature(method)) || method.overrides(guarded.method()))
+                    .toList();
+            implemented.addAll(contracts);
+            if (contracts.isEmpty() || method.hasDeclaredAnnotation(SECURED)) {
+                continue;
             }
+            GuardedMethod first = contracts.get(0);
+            Optional<GuardedMethod> other = contracts.stream().filter(guarded -> !roles(guarded).equals(roles(first))).findFirst();
+            if (other.isPresent()) {
+                context.fail("[graphql-tools] The contract methods " + first.owner().getName() + "#" + first.method().getName() + " and "
+                        + other.get().owner().getName() + "#" + other.get().method().getName() + " of " + element.getName()
+                        + " are implemented by one method and guarded with different @Secured values (" + roles(first) + " and "
+                        + roles(other.get()) + "). The processor keeps neither of them and does not merge them, because the roles of a "
+                        + "@Secured are alternatives and the merge would admit more than either contract does. Declare the @Secured "
+                        + "that the method needs on the method itself", element);
+                continue;
+            }
+            method.annotate(first.guard());
         }
-        for (Map.Entry<String, GuardedMethod> entry : guards.entrySet()) {
-            if (!implemented.contains(entry.getKey())) {
-                GuardedMethod guarded = entry.getValue();
+        if (element.isInterface()) {
+            // an @Introduction interface has no method of its own: the advised methods are the abstract ones, which the compiler
+            // annotates with what the contracts declare, so there is nothing to attach and nothing that can be dropped
+            return;
+        }
+        for (GuardedMethod guarded : guards) {
+            if (!implemented.contains(guarded)) {
                 context.fail("[graphql-tools] The contract method " + guarded.owner().getName() + "#"
                         + guarded.method().getName() + " of " + element.getName() + " is guarded with @Secured, but the processor found no method "
                         + "of the class that implements it, so it cannot attach the guard to the method that the field calls. "
                         + "Implement the method in the class or in a superclass with the same parameter types", element);
             }
         }
+    }
+
+    private static List<String> roles(GuardedMethod guarded) {
+        return Arrays.stream(guarded.guard().stringValues()).sorted().distinct().toList();
     }
 
     private record GuardedMethod(ClassElement owner, MethodElement method, AnnotationValue<?> guard) {

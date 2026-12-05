@@ -8,4 +8,5 @@ type Query {
   viaBase: String @admin
   viaPlainBase: String @admin
   viaDeepBase: String @admin
+  unionAdmin: String @admin
 }

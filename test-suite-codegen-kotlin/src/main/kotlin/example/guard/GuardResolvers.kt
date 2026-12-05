@@ -19,6 +19,7 @@ import example.guard.resolver.ClassSecuredQueryResolver
 import example.guard.resolver.RootAdminQueryResolver
 import example.guard.resolver.StrictSecuredQueryResolver
 import example.guard.resolver.SuppressedAdminQueryResolver
+import example.guard.resolver.UnionAdminQueryResolver
 import example.guard.resolver.ViaBaseQueryResolver
 import example.guard.resolver.ViaDeepBaseQueryResolver
 import example.guard.resolver.ViaPlainBaseQueryResolver
@@ -85,3 +86,15 @@ abstract class ViaDeepBaseMiddle : ViaDeepBaseRoot()
 
 @Singleton
 class ViaDeepBaseQuery : ViaDeepBaseMiddle()
+
+// A second contract declares the same method with the same guard: the method has that guard, whichever processor reads it
+
+interface AdminGuarded {
+    @Secured("ADMIN")
+    suspend fun unionAdmin(): String
+}
+
+@Singleton
+class UnionAdminQuery : UnionAdminQueryResolver, AdminGuarded {
+    override suspend fun unionAdmin(): String = "union-admin"
+}
