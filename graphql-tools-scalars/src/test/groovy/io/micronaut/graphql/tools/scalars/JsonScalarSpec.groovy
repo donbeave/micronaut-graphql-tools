@@ -42,8 +42,6 @@ import java.util.concurrent.atomic.DoubleAdder
 import java.util.concurrent.atomic.LongAccumulator
 import java.util.concurrent.atomic.LongAdder
 
-import static io.micronaut.graphql.tools.scalars.JsonFixtures.Reading
-
 /** The JSON scalar: values that are JSON pass through, anything else is converted by Micronaut Serialization. */
 class JsonScalarSpec extends AbstractScalarsSpec {
 
@@ -55,8 +53,6 @@ class JsonScalarSpec extends AbstractScalarsSpec {
 scalar JSON
 schema { query: Query }
 type Query {
-  reading: JSON
-  readings: [JSON!]!
   echo(data: JSON): JSON
   settings(data: JSON!): String!
 }
@@ -125,17 +121,9 @@ type Query {
     @GraphQLRootResolver
     static class Query {
 
-        Object reading() { sample() }
-
-        List<Object> readings() { [sample(), 'text', 7, [1, 2]] }
-
         Object echo(Object data) { data }
 
         String settings(Map data) { data.toString() }
-
-        private static Reading sample() {
-            new Reading('ph', 5.5d, ['a', 'b'], [max: 9], new Reading('ph', 4d, [], [:], null))
-        }
 
     }
 
