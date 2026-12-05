@@ -15,6 +15,7 @@
  */
 package io.micronaut.graphql.tools.codegen;
 
+import io.micronaut.graphql.tools.codegen.ir.AbstractType;
 import io.micronaut.graphql.tools.codegen.ir.Field;
 import io.micronaut.graphql.tools.codegen.ir.InputField;
 import io.micronaut.graphql.tools.codegen.ir.InputType;
@@ -26,11 +27,16 @@ import io.micronaut.sourcegen.javapoet.AnnotationSpec;
 import io.micronaut.sourcegen.javapoet.ClassName;
 import io.micronaut.sourcegen.javapoet.CodeBlock;
 import io.micronaut.sourcegen.javapoet.FieldSpec;
+import io.micronaut.sourcegen.javapoet.MethodSpec;
 import io.micronaut.sourcegen.javapoet.TypeName;
 import io.micronaut.sourcegen.javapoet.TypeSpec;
 
 import javax.lang.model.element.Modifier;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * The Groovy classes with properties that the Groovy emitter writes where Java has a record that the introspection cannot use.
@@ -38,15 +44,21 @@ import java.util.List;
  * an input, which the library builds through the introspection, and a {@code BEAN} model are {@code @Canonical} classes with
  * properties. A property is a field with no modifier: Groovy writes the accessors and {@code @Canonical} the constructors, the
  * equality and the text form. {@code @Canonical} has no member: Micronaut's Groovy annotation reader fails on one.
+ * The annotations that the directives map to, except the one of {@code @deprecated}, go on an explicit getter, not on the field: an annotation such as a security guard
+ * targets methods, which Groovy does not copy from a property's field to its accessor, and Micronaut reads the getter's
+ * annotations as those of the property. A property inherits the mapped annotations of the same-named fields of the interfaces that
+ * its type implements, because the accessor that Groovy writes does not inherit them from the interface getter.
  */
 final class GroovyClasses {
 
     private static final ClassName CANONICAL = ClassName.get("groovy.transform", "Canonical");
 
+    private static final String DEPRECATED_DIRECTIVE = "deprecated";
+
     private GroovyClasses() {
     }
 
-    static TypeSpec.Builder model(ModelType type, Options options, boolean mutable) {
+    static TypeSpec.Builder model(ModelType type, Map<String, AbstractType> abstractsByName, Options options, boolean mutable) {
         Names names = type.names();
         TypeSpec.Builder spec = TypeSpec.classBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
         JavaEmitter.generated(spec, options);
@@ -66,7 +78,8 @@ final class GroovyClasses {
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
         for (Field field : type.fields()) {
             if (field.arguments().isEmpty()) {
-                property(spec, field.name(), types.component(field), mutable, field.docs(), field.directives(), options);
+                List<AppliedDirective> inherited = interfaceDirectives(field.name(), type.implemented(), abstractsByName, new HashSet<>());
+                property(spec, field.name(), types.component(field), mutable, field.docs(), field.directives(), inherited, options);
             }
         }
         return spec;
@@ -83,13 +96,13 @@ final class GroovyClasses {
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
         for (InputField field : type.fields()) {
             TypeName propertyType = field.omission() ? JavaEmitter.omissionValue(types, field.type()) : types.component(field.type(), false);
-            property(spec, field.name(), propertyType, true, field.docs(), field.directives(), options);
+            property(spec, field.name(), propertyType, true, field.docs(), field.directives(), List.of(), options);
         }
         return spec;
     }
 
     private static void property(TypeSpec.Builder spec, String name, TypeName type, boolean mutable, Docs docs,
-                                 List<AppliedDirective> directives, Options options) {
+                                 List<AppliedDirective> directives, List<AppliedDirective> inherited, Options options) {
         FieldSpec.Builder property = mutable ? FieldSpec.builder(type, name) : FieldSpec.builder(type, name, Modifier.FINAL);
         if (docs.description() != null) {
             property.addJavadoc(CodeBlock.of("$L\n", docs.description()));
@@ -103,7 +116,52 @@ final class GroovyClasses {
             }
             property.addJavadoc(CodeBlock.of("@deprecated $L\n", docs.deprecation().reason()));
         }
-        JavaEmitter.directiveAnnotations(directives, options).forEach(property::addAnnotation);
+        List<AppliedDirective> mapped = new ArrayList<>(directives);
+        inherited.stream().filter(directive -> !directive.name().equals(DEPRECATED_DIRECTIVE)).forEach(mapped::add);
+        Set<String> written = new HashSet<>();
+        List<AnnotationSpec> guards = new ArrayList<>();
+        for (AppliedDirective directive : mapped) {
+            for (AnnotationSpec annotation : JavaEmitter.directiveAnnotations(List.of(directive), options)) {
+                if (!written.add(annotation.toString())) {
+                    continue;
+                }
+                if (directive.name().equals(DEPRECATED_DIRECTIVE)) {
+                    property.addAnnotation(annotation);
+                } else {
+                    guards.add(annotation);
+                }
+            }
+        }
         spec.addField(property.build());
+        if (!guards.isEmpty()) {
+            MethodSpec.Builder getter = MethodSpec.methodBuilder("get" + Character.toUpperCase(name.charAt(0)) + name.substring(1))
+                    .addModifiers(Modifier.PUBLIC).returns(type).addStatement("return $L", name);
+            guards.forEach(getter::addAnnotation);
+            spec.addMethod(getter.build());
+        }
+    }
+
+    /**
+     * The directives of the fields named {@code name} in the interfaces, transitively. Groovy writes a property as a field and its
+     * accessors with its own AST transforms, which copy nothing from the interface getter, so the property carries the mapped
+     * annotations of the interface fields itself.
+     */
+    private static List<AppliedDirective> interfaceDirectives(String name, List<Names> implemented,
+                                                              Map<String, AbstractType> abstractsByName, Set<String> visited) {
+        List<AppliedDirective> directives = new ArrayList<>();
+        for (Names names : implemented) {
+            String qualified = names.packageName() + "." + names.simpleName();
+            AbstractType declared = abstractsByName.get(qualified);
+            if (declared == null || !visited.add(qualified)) {
+                continue;
+            }
+            for (Field candidate : declared.fields()) {
+                if (candidate.name().equals(name)) {
+                    directives.addAll(candidate.directives());
+                }
+            }
+            directives.addAll(interfaceDirectives(name, declared.implemented(), abstractsByName, visited));
+        }
+        return directives;
     }
 }

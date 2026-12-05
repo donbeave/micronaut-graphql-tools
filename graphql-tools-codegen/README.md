@@ -262,7 +262,9 @@ binding when the application is compiled and started.
 (a qualified name, balanced brackets, a value for every member), so a text that is not well formed is `invalid-option-value` on the entry, and
 the class is not looked up: the generated code compiles when the class is on the classpath of the project. `directiveAnnotations` maps a
 directive to one annotation and puts it on what carries the directive in the schema: the contract method of a field, the generated type of a
-type definition (an object, interface, union, enum or input type), and the record component or accessor of a field of a model. In its text,
+type definition (an object, interface, union, enum or input type), and the record component or accessor of a field of a model. A Groovy class
+writes the annotation on an explicit getter of the property, and the property of an object type that implements an interface also gets the
+annotation that a directive on the same-named interface field maps to (an interface that the interface implements counts too). In its text,
 `{{argument}}` is the value of the argument of that use of the directive: written as it is, except inside a string literal of the annotation
 where it is escaped for the literal. A string argument is its content, any other value is written in GraphQL syntax (`3`, `RED`, `[1, 2]`). A
 placeholder that names no argument at a use of the directive, including an optional argument that the use leaves out, is the error
