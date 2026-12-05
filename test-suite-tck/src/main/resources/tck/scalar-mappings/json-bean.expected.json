@@ -1,0 +1,11 @@
+{
+  "data": {
+    "reading": {"sensor": "ph", "value": 5.5, "tags": ["a", "b"], "limits": {"max": 9}, "previous": {"sensor": "ph", "value": 4}},
+    "readings": [
+      {"sensor": "ph", "value": 5.5, "tags": ["a", "b"], "limits": {"max": 9}, "previous": {"sensor": "ph", "value": 4}},
+      "text",
+      7,
+      [1, 2]
+    ]
+  }
+}

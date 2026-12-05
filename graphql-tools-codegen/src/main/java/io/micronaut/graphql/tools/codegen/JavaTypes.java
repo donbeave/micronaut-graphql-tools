@@ -42,6 +42,15 @@ final class JavaTypes {
     }
 
     TypeName component(Field field) {
+        if (field.result() == ResultShape.ELEMENTS) {
+            TypeRef.ListOf list = (TypeRef.ListOf) field.type();
+            TypeName value = ParameterizedTypeName.get(ClassName.get(java.util.List.class),
+                    ParameterizedTypeName.get(DATA_FETCHER_RESULT, reference(list.element(), false)));
+            return list.isNullable() && nullable != null ? value.annotated(nullable) : value;
+        }
+        if (field.result() == ResultShape.VALUE) {
+            return ParameterizedTypeName.get(DATA_FETCHER_RESULT, reference(field.type()));
+        }
         return component(field.type(), field.boxed());
     }
 

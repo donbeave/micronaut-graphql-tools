@@ -1,0 +1,5 @@
+scalar LocalDate
+
+type Query {
+  today: LocalDate
+}

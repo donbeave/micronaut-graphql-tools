@@ -18,6 +18,8 @@ dependencies {
     compileOnly("com.google.devtools.ksp:symbol-processing-api:${pluginPin("com.google.devtools.ksp")}")
 
     testImplementation(projects.micronautGraphqlTools)
+    // standard scalar mappings exercised by the binding corpus
+    testRuntimeOnly(projects.micronautGraphqlToolsScalars)
     // the annotations of the client that the client visitor reads by name, and the metadata annotation it writes
     testImplementation(projects.micronautGraphqlToolsClient)
     // the type-level retry annotation that the client visitor reads by name (client-retry-mutation)
@@ -37,6 +39,8 @@ dependencies {
     testImplementation(mn.micronaut.inject.groovy)
     // the Kotlin side of the corpus compiles its cases in a batched TestKit build
     testImplementation(gradleTestKit())
+    // the client corpus exercises the property metadata produced by Micronaut Serialization
+    testRuntimeOnly(mnSerde.micronaut.serde.processor)
     testRuntimeOnly(mnLogging.logback.classic)
     // the Kotlin cases of the corpus with a suspend resolver start up with the library's suspend support, which needs these
     testRuntimeOnly(mn.kotlin.stdlib)

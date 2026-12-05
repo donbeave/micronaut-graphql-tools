@@ -111,7 +111,7 @@ public record Diagnostic(Severity severity, String code, String message, String 
     /** The code of an {@code asyncResolverFields} entry that selects no field of a contract method. A warning. */
     public static final String UNUSED_ASYNC_RESOLVER_FIELD = "unused-async-resolver-field";
 
-    /** The code of a {@code dataFetcherResultFields} entry that selects no field of a contract method. A warning. */
+    /** The code of a {@code dataFetcherResultFields} entry that selects no field of the schema, so it matches no contract method and no model property. A warning. */
     public static final String UNUSED_DATA_FETCHER_RESULT_FIELD = "unused-data-fetcher-result-field";
 
     /** The code of a {@code directiveAnnotations} placeholder that names no argument of the directive where the schema applies it. An error. */
@@ -143,6 +143,9 @@ public record Diagnostic(Severity severity, String code, String message, String 
 
     /** The code of a union or interface that has a member that {@code typeMappings} maps to an external class. A warning. */
     public static final String MAPPED_MEMBER = "mapped-member";
+
+    /** The code of a field of an interface that {@code typeMappings} maps to an external class, with a directive that {@code directiveAnnotations} maps to an annotation. A warning. */
+    public static final String MAPPED_INTERFACE_DIRECTIVE = "mapped-interface-directive";
 
     /** The code of a union or interface whose member is a root operation type without a generated model. A warning. */
     public static final String ROOT_OPERATION_MEMBER = "root-operation-member";

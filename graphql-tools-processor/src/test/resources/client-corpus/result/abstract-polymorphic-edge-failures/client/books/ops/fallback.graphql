@@ -1,0 +1,7 @@
+query Fallback {
+  search {
+    ... on Other {
+      label
+    }
+  }
+}

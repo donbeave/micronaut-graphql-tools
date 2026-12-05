@@ -106,6 +106,9 @@ final class Lowering {
             Operation.MUTATION, "io.micronaut.graphql.tools.resolver.MutationResolver",
             Operation.SUBSCRIPTION, "io.micronaut.graphql.tools.resolver.SubscriptionResolver");
 
+    private static final String SUPPORTED_RESULT_TARGETS = "The supported targets are a method of a query, mutation or type resolver"
+            + " contract, and a property of a generated object type that no interface declares; subscription fields, interface fields,"
+            + " fields of types that are not generated and every client model are not supported.";
     private static final String CONTRACT_SUFFIX = "Contract";
     private static final String TYPE_CONTRACT_SUFFIX = "Resolver";
     private static final String COMPLETION_STAGE = "java.util.concurrent.CompletionStage";
@@ -368,10 +371,15 @@ final class Lowering {
                 }
             }
             for (int i = 0; i < options.dataFetcherResultFields().size(); i++) {
-                if (!usedResultFields.contains(i)) {
+                if (!usedResultFields.contains(i) && selectsExistingField(options.dataFetcherResultFields().get(i))) {
+                    diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, Diagnostic.INVALID_OPTION_VALUE,
+                            "The option dataFetcherResultFields." + i + " selects '" + options.dataFetcherResultFields().get(i)
+                            + "', a field that cannot carry a DataFetcherResult. " + SUPPORTED_RESULT_TARGETS,
+                            "dataFetcherResultFields." + i, null));
+                } else if (!usedResultFields.contains(i)) {
                     diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.UNUSED_DATA_FETCHER_RESULT_FIELD,
                             "The option dataFetcherResultFields." + i + " selects '" + options.dataFetcherResultFields().get(i)
-                            + "', which matches no method of a query, mutation or type resolver contract, so it changes nothing.",
+                            + "', which matches no field of the schema, so it changes nothing.",
                             "dataFetcherResultFields." + i, null));
                 }
             }
@@ -485,6 +493,24 @@ final class Lowering {
         return found;
     }
 
+    // a mapped interface is not generated, so a directive of its fields that directiveAnnotations maps is applied nowhere
+    private void warnMappedInterfaceDirectives(MergedType type) {
+        if (!external(type.name)) {
+            return;
+        }
+        for (FieldDefinition field : type.fields) {
+            for (graphql.language.Directive directive : field.getDirectives()) {
+                if (options.directiveAnnotations().containsKey(directive.getName())) {
+                    diagnostics.add(new Diagnostic(Diagnostic.Severity.WARNING, Diagnostic.MAPPED_INTERFACE_DIRECTIVE, "The interface '"
+                            + type.name + "' (" + type.origin + ") is mapped to an external class, so the generator does not emit it, and the"
+                            + " annotation that directiveAnnotations." + directive.getName() + " maps for @" + directive.getName()
+                            + " on the field '" + type.name + "." + field.getName() + "' is applied nowhere. Declare the annotation on the"
+                            + " mapped class.", "typeMappings." + type.name, type.origin));
+                }
+            }
+        }
+    }
+
     private void warnRootOperationMembers(MergedType owner) {
         if (!names.containsKey(owner.name)) {
             return;
@@ -562,10 +588,48 @@ final class Lowering {
                                 + "' (" + type.origin + ") implements '" + implemented + "', which is " + article(target.kind)
                                 + ", not an interface. Only an interface can be implemented.", type.origin);
                     }
+                }
+                for (String implemented : directlyImplemented(type)) {
                     implementers.computeIfAbsent(implemented, key -> new ArrayList<>()).add(type.name);
                 }
             }
         }
+    }
+
+    /**
+     * The interfaces that the type lists, without those that another listed interface already implements, directly or through
+     * other interfaces. A type that reaches an interface through two paths lists both for the schema, but it must extend only
+     * the nearest one, or a class that implements it inherits the same members twice. Only a generated interface implies another:
+     * an interface that a type mapping points at a hand-written class is not extended by the generated code, so it removes nothing.
+     */
+    private List<String> directlyImplemented(MergedType type) {
+        List<String> direct = new ArrayList<>();
+        for (String candidate : type.implemented) {
+            boolean implied = false;
+            for (String other : type.implemented) {
+                if (!other.equals(candidate) && implementsTransitively(other, candidate, new HashSet<>())) {
+                    implied = true;
+                    break;
+                }
+            }
+            if (!implied) {
+                direct.add(candidate);
+            }
+        }
+        return direct;
+    }
+
+    private boolean implementsTransitively(String type, String target, Set<String> seen) {
+        MergedType merged = schema.types.get(type);
+        if (merged == null || names.get(type) == null || !seen.add(type)) {
+            return false;
+        }
+        for (String parent : merged.implemented) {
+            if (parent.equals(target) || implementsTransitively(parent, target, seen)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String article(Kind kind) {
@@ -633,6 +697,7 @@ final class Lowering {
         if (!names.containsKey(type.name)) {
             return;
         }
+        checkLegacyBuilder("enum type", type);
         List<EnumValue> values = new ArrayList<>(type.values.size());
         for (EnumValueDefinition value : type.values) {
             Origin origin = SchemaLoader.origin(value);
@@ -645,6 +710,14 @@ final class Lowering {
                 text.directives(type.directives), type.origin));
     }
 
+    private void checkLegacyBuilder(String kind, MergedType type) {
+        if (options.mode() == Mode.CLIENT && options.clientStyle() == ClientStyle.APOLLO_LEGACY
+                && "Builder".equals(names.get(type.name).simpleName())) {
+            error(Diagnostic.CLIENT_NAME_COLLISION, "The " + kind + " '" + type.name + "' (" + type.origin + ") generates the class Builder,"
+                    + " which the nested Builder of every input record and request class hides. Rename the type in the schema.", type.origin);
+        }
+    }
+
     private void inputType(MergedType type, List<InputType> inputs) {
         if (!names.containsKey(type.name)) {
             return;
@@ -653,6 +726,7 @@ final class Lowering {
         if (options.mode() == Mode.CLIENT) {
             checkClientNames("fields", type.name, type.inputFields.stream().map(InputValueDefinition::getName).toList(), type.origin);
         }
+        checkLegacyBuilder("input type", type);
         for (InputValueDefinition field : type.inputFields) {
             Origin origin = SchemaLoader.origin(field);
             checkField("field", type.name, field.getName(), origin);
@@ -723,7 +797,9 @@ final class Lowering {
         for (Field field : fields) {
             if (field.arguments().isEmpty()) {
                 components++;
-                if (kotlin) {
+                if (field.result() != ResultShape.NONE) {
+                    slots++;
+                } else if (kotlin) {
                     slots += KotlinJvmTypes.positionSlots(field.type());
                 } else {
                     boolean primitive = primitive(field);
@@ -757,7 +833,7 @@ final class Lowering {
             return;
         }
         List<Field> fields = components(type, fields(type));
-        List<Names> implemented = generatedNames(type.implemented);
+        List<Names> implemented = generatedNames(directlyImplemented(type));
         Docs docs = text.docs(type.base, description(type), type.directives);
         List<AppliedDirective> directives = text.directives(type.directives);
         if (selectedObjects.contains(type.name)) {
@@ -766,6 +842,7 @@ final class Lowering {
                     directives, type.origin));
         } else {
             register(type, "object type");
+            fields = withResults(type, fields);
             checkModelWidth(type, fields);
             models.add(new ModelType(generated, docs, fields, generatedNames(unionsOf.getOrDefault(type.name, List.of())), implemented,
                     directives, type.origin));
@@ -775,6 +852,7 @@ final class Lowering {
     private void interfaceType(MergedType type, List<AbstractType> abstractTypes) {
         Names generated = names.get(type.name);
         if (generated == null) {
+            warnMappedInterfaceDirectives(type);
             return;
         }
         List<String> implementing = implementers.getOrDefault(type.name, List.of());
@@ -782,7 +860,7 @@ final class Lowering {
         warnMappedMembers(type, implementing);
         register(type, "interface type");
         abstractTypes.add(new AbstractType(AbstractType.Kind.INTERFACE, generated,
-                text.docs(type.base, description(type), type.directives), components(type, fields(type)), generatedNames(type.implemented), members,
+                text.docs(type.base, description(type), type.directives), components(type, fields(type)), generatedNames(directlyImplemented(type)), members,
                 sealed(members, implementing.size()), text.directives(type.directives), type.origin));
     }
 
@@ -1329,6 +1407,43 @@ final class Lowering {
             }
         }
         return contracts;
+    }
+
+    private List<Field> withResults(MergedType type, List<Field> fields) {
+        if (options.dataFetcherResultFields().isEmpty() || options.mode() == Mode.CLIENT) {
+            return fields;
+        }
+        List<Field> result = new ArrayList<>(fields.size());
+        for (Field field : fields) {
+            ResultShape shape = field.arguments().isEmpty() ? resultShape(type.name, field) : ResultShape.NONE;
+            if (shape != ResultShape.NONE && declaredByInterface(type, field.sdlName())) {
+                error(Diagnostic.INVALID_OPTION_VALUE, "The option dataFetcherResultFields selects '" + type.name + "." + field.sdlName()
+                        + "' (" + field.origin() + "), which an interface that the type implements declares as well, so the model"
+                        + " property cannot hold a DataFetcherResult. " + SUPPORTED_RESULT_TARGETS, field.origin());
+                shape = ResultShape.NONE;
+            }
+            result.add(shape == ResultShape.NONE ? field : new Field(field.sdlName(), field.name(), field.type(), field.boxed(),
+                    field.arguments(), field.docs(), field.directives(), field.origin(), shape));
+        }
+        return result;
+    }
+
+    private boolean declaredByInterface(MergedType type, String field) {
+        for (String name : type.implemented) {
+            MergedType parent = schema.types.get(name);
+            if (parent != null && parent.kind == Kind.INTERFACE && names.containsKey(name)
+                    && parent.fields.stream().anyMatch(it -> it.getName().equals(field))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean selectsExistingField(String entry) {
+        String coordinate = entry.endsWith("[]") ? entry.substring(0, entry.length() - 2) : entry;
+        int dot = coordinate.indexOf('.');
+        MergedType owner = dot < 0 ? null : schema.types.get(coordinate.substring(0, dot));
+        return owner != null && owner.fields.stream().anyMatch(it -> it.getName().equals(coordinate.substring(dot + 1)));
     }
 
     private ContractMethod method(Operation operation, MergedType type, Field field) {
