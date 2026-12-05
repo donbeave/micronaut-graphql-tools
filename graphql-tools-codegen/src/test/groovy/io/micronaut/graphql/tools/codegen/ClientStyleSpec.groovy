@@ -206,21 +206,36 @@ class ClientStyleSpec extends Specification {
         'PairC' | 'name: String, nameInput: String'                | 1
         'PairD' | 'name: String! = "x", nameInput: String'         | 1
         'PairE' | 'name: String, nameInput: String, builder: Int'  | 0
+        'PairF' | 'name: String!, nameInput: String'               | 0
     }
 
     def "setter clash diagnostics name the field once and are in a stable order"() {
         given:
+        def keys = ['zeta', 'mu', 'alpha', 'omega', 'delta', 'kappa', 'beta', 'sigma', 'gamma', 'theta', 'lambda', 'epsilon']
         def work = Files.createTempDirectory('client-style')
-        Files.writeString(work.resolve('schema.graphqls'), 'type Query { find(filter: Pair): Int }\ninput Pair { b: String, bInput: String, a: String, aInput: String }')
+        Files.writeString(work.resolve('schema.graphqls'), 'type Query { find(filter: Pair): Int }\ninput Pair { ' + keys.collect { "${it}: String, ${it}Input: String" }.join(', ') + ' }')
         Files.writeString(work.resolve('a.graphql'), 'query Find($filter: Pair) { find(filter: $filter) }')
 
         when:
         def found = run(work, ClientStyle.APOLLO_LEGACY).diagnostics().findAll { it.code() == 'client-name-collision' }
 
         then:
-        found.size() == 2
-        found[0].message().contains("'a' and 'aInput'")
-        found[1].message().contains("'b' and 'bInput'")
+        found.size() == keys.size()
+        found.collect { (it.message() =~ /^The fields '(\w+)'/)[0][1] } == keys.sort(false)
+    }
+
+    def "an operation whose variables name and nameInput may be left out fails with client-name-collision"() {
+        given:
+        def work = Files.createTempDirectory('client-style')
+        Files.writeString(work.resolve('schema.graphqls'), 'type Query { find(name: String, nameInput: String): Int }')
+        Files.writeString(work.resolve('a.graphql'), 'query Find($name: String, $nameInput: String) { find(name: $name, nameInput: $nameInput) }')
+
+        when:
+        def found = run(work, ClientStyle.APOLLO_LEGACY).diagnostics().findAll { it.code() == 'client-name-collision' }
+
+        then:
+        found.size() == 1
+        found[0].message().contains("The variables 'name' and 'nameInput'")
     }
 
     def "an enum type named Builder fails with client-name-collision in the legacy style only"() {
