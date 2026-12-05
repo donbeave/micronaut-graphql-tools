@@ -15,9 +15,18 @@
  */
 package example.library
 
+import example.guard.ClassSecuredQuery
+import example.guard.RootAdminQuery
+import example.guard.StrictSecuredQuery
+import example.guard.SuppressedAdminQuery
+import example.guard.ViaBaseQuery
+import example.guard.ViaDeepBaseQuery
+import example.guard.ViaPlainBaseQuery
 import graphql.GraphQL
 import graphql.schema.GraphQLSchema
 import io.micronaut.context.ApplicationContext
+import io.micronaut.security.annotation.Secured
+import io.micronaut.security.rules.SecurityRule
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -31,6 +40,58 @@ class SecuredSuspendRootTest {
     // The implementation class carries JvmSuppressWildcards, so its Continuation parameter is not the one of the contract stub under kapt
     @Test
     fun anAnonymousRequestForASuspendRootFieldOfAnImplementationWithSuppressedWildcardsIsRejected() = assertRejected("suppressedAdmin")
+
+    // The implementation is inherited from a base class that carries JvmSuppressWildcards: the executable method of the bean is the one of the base
+    @Test
+    fun anAnonymousRequestForASuspendRootFieldImplementedByASuppressedBaseClassIsRejected() = assertRejected("viaBase")
+
+    @Test
+    fun anAnonymousRequestForASuspendRootFieldImplementedByAPlainBaseClassIsRejected() = assertRejected("viaPlainBase")
+
+    @Test
+    fun anAnonymousRequestForASuspendRootFieldImplementedBySeveralLevelsOfBaseClassesIsRejected() = assertRejected("viaDeepBase")
+
+    @Test
+    fun anAnonymousRequestForAFieldWhoseImplementationHasAStricterGuardIsRejected() = assertRejected("strictSecured")
+
+    // What the security module reads is the Secured values of the executable method. The expectations are what KSP writes, and the suite
+    // runs with either processor, so that kapt must give the same values, never fewer. A class-level IS_AUTHENTICATED is no reason to
+    // lose the ADMIN of the contract: the values are the union that KSP gives.
+    @Test
+    fun theGuardValuesOfAnImplementationWithAClassLevelGuardAreThoseOfKsp() =
+        assertGuard(ClassSecuredQuery::class.java, "classSecured", "ADMIN", SecurityRule.IS_AUTHENTICATED)
+
+    @Test
+    fun theGuardValuesOfAnImplementationWithASuppressedBaseClassAreThoseOfKsp() = assertGuard(ViaBaseQuery::class.java, "viaBase", "ADMIN")
+
+    @Test
+    fun theGuardValuesOfAnImplementationWithAPlainBaseClassAreThoseOfKsp() = assertGuard(ViaPlainBaseQuery::class.java, "viaPlainBase", "ADMIN")
+
+    @Test
+    fun theGuardValuesOfAnImplementationWithSeveralLevelsOfBaseClassesAreThoseOfKsp() =
+        assertGuard(ViaDeepBaseQuery::class.java, "viaDeepBase", "ADMIN")
+
+    @Test
+    fun theGuardValuesOfAnImplementationWithAMethodLevelGuardAreItsOwn() = assertGuard(StrictSecuredQuery::class.java, "strictSecured", "SUPER")
+
+    @Test
+    fun theGuardValuesOfTheEarlierCasesAreThoseOfKsp() {
+        assertGuard(RootAdminQuery::class.java, "rootAdmin", "ADMIN")
+        assertGuard(SuppressedAdminQuery::class.java, "suppressedAdmin", "ADMIN")
+    }
+
+    private fun assertGuard(bean: Class<*>, method: String, vararg expected: String) {
+        ApplicationContext.run().use { context ->
+            assertEquals(expected.toList().sorted(), securedValues(context, bean, method))
+        }
+    }
+
+    private fun securedValues(context: ApplicationContext, bean: Class<*>, method: String): List<String> {
+        @Suppress("UNCHECKED_CAST")
+        val definition = context.getBeanDefinition(bean as Class<Any>)
+        val executable = definition.executableMethods.first { it.methodName == method }
+        return executable.annotationMetadata.stringValues(Secured::class.java).sorted()
+    }
 
     private fun assertRejected(field: String) {
         ApplicationContext.run().use { context ->

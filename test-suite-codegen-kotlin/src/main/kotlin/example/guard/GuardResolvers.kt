@@ -15,8 +15,15 @@
  */
 package example.guard
 
+import example.guard.resolver.ClassSecuredQueryResolver
 import example.guard.resolver.RootAdminQueryResolver
+import example.guard.resolver.StrictSecuredQueryResolver
 import example.guard.resolver.SuppressedAdminQueryResolver
+import example.guard.resolver.ViaBaseQueryResolver
+import example.guard.resolver.ViaDeepBaseQueryResolver
+import example.guard.resolver.ViaPlainBaseQueryResolver
+import io.micronaut.security.annotation.Secured
+import io.micronaut.security.rules.SecurityRule
 import jakarta.inject.Singleton
 
 // Implements a generated contract whose method carries a Secured annotation: the guard is read from the contract, as for any resolver
@@ -33,3 +40,48 @@ class RootAdminQuery : RootAdminQueryResolver {
 class SuppressedAdminQuery : SuppressedAdminQueryResolver {
     override suspend fun suppressedAdmin(): String = "suppressed-admin"
 }
+
+// A class-level Secured on the implementation is not a guard of the method: the guard of the contract still reaches it
+
+@Singleton
+@JvmSuppressWildcards
+@Secured(SecurityRule.IS_AUTHENTICATED)
+class ClassSecuredQuery : ClassSecuredQueryResolver {
+    override suspend fun classSecured(): String = "class-secured"
+}
+
+// A Secured of the method itself replaces the one of the contract, whichever processor reads it
+
+@Singleton
+@JvmSuppressWildcards
+class StrictSecuredQuery : StrictSecuredQueryResolver {
+    @Secured("SUPER")
+    override suspend fun strictSecured(): String = "strict-secured"
+}
+
+// The implementation is inherited from a base class: the executable method of the bean is the one of the base
+
+@JvmSuppressWildcards
+abstract class ViaBaseBase : ViaBaseQueryResolver {
+    override suspend fun viaBase(): String = "via-base"
+}
+
+@Singleton
+class ViaBaseQuery : ViaBaseBase()
+
+abstract class ViaPlainBaseBase : ViaPlainBaseQueryResolver {
+    override suspend fun viaPlainBase(): String = "via-plain-base"
+}
+
+@Singleton
+class ViaPlainBaseQuery : ViaPlainBaseBase()
+
+@JvmSuppressWildcards
+abstract class ViaDeepBaseRoot : ViaDeepBaseQueryResolver {
+    override suspend fun viaDeepBase(): String = "via-deep-base"
+}
+
+abstract class ViaDeepBaseMiddle : ViaDeepBaseRoot()
+
+@Singleton
+class ViaDeepBaseQuery : ViaDeepBaseMiddle()
