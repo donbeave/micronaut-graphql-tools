@@ -572,10 +572,48 @@ final class Lowering {
                                 + "' (" + type.origin + ") implements '" + implemented + "', which is " + article(target.kind)
                                 + ", not an interface. Only an interface can be implemented.", type.origin);
                     }
+                }
+                for (String implemented : directlyImplemented(type)) {
                     implementers.computeIfAbsent(implemented, key -> new ArrayList<>()).add(type.name);
                 }
             }
         }
+    }
+
+    /**
+     * The interfaces that the type lists, without those that another listed interface already implements, directly or through
+     * other interfaces. A type that reaches an interface through two paths lists both for the schema, but it must extend only
+     * the nearest one, or a class that implements it inherits the same members twice. Only a generated interface implies another:
+     * an interface that a type mapping points at a hand-written class is not extended by the generated code, so it removes nothing.
+     */
+    private List<String> directlyImplemented(MergedType type) {
+        List<String> direct = new ArrayList<>();
+        for (String candidate : type.implemented) {
+            boolean implied = false;
+            for (String other : type.implemented) {
+                if (!other.equals(candidate) && implementsTransitively(other, candidate, new HashSet<>())) {
+                    implied = true;
+                    break;
+                }
+            }
+            if (!implied) {
+                direct.add(candidate);
+            }
+        }
+        return direct;
+    }
+
+    private boolean implementsTransitively(String type, String target, Set<String> seen) {
+        MergedType merged = schema.types.get(type);
+        if (merged == null || names.get(type) == null || !seen.add(type)) {
+            return false;
+        }
+        for (String parent : merged.implemented) {
+            if (parent.equals(target) || implementsTransitively(parent, target, seen)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String article(Kind kind) {
@@ -643,6 +681,7 @@ final class Lowering {
         if (!names.containsKey(type.name)) {
             return;
         }
+        checkLegacyBuilder("enum type", type);
         List<EnumValue> values = new ArrayList<>(type.values.size());
         for (EnumValueDefinition value : type.values) {
             Origin origin = SchemaLoader.origin(value);
@@ -657,6 +696,14 @@ final class Lowering {
                 text.directives(type.directives), type.origin));
     }
 
+    private void checkLegacyBuilder(String kind, MergedType type) {
+        if (options.mode() == Mode.CLIENT && options.clientStyle() == ClientStyle.APOLLO_LEGACY
+                && "Builder".equals(names.get(type.name).simpleName())) {
+            error(Diagnostic.CLIENT_NAME_COLLISION, "The " + kind + " '" + type.name + "' (" + type.origin + ") generates the class Builder,"
+                    + " which the nested Builder of every input record and request class hides. Rename the type in the schema.", type.origin);
+        }
+    }
+
     private void inputType(MergedType type, List<InputType> inputs) {
         if (!names.containsKey(type.name)) {
             return;
@@ -665,6 +712,7 @@ final class Lowering {
         if (options.mode() == Mode.CLIENT) {
             checkClientNames("fields", type.name, type.inputFields.stream().map(InputValueDefinition::getName).toList(), type.origin);
         }
+        checkLegacyBuilder("input type", type);
         for (InputValueDefinition field : type.inputFields) {
             Origin origin = SchemaLoader.origin(field);
             checkInputField(type.name, field.getName(), origin);
@@ -771,7 +819,7 @@ final class Lowering {
             return;
         }
         List<Field> fields = components(type, fields(type));
-        List<Names> implemented = generatedNames(type.implemented);
+        List<Names> implemented = generatedNames(directlyImplemented(type));
         Docs docs = text.docs(type.base, description(type), type.directives);
         List<AppliedDirective> directives = text.directives(type.directives);
         if (selectedObjects.contains(type.name)) {
@@ -797,7 +845,7 @@ final class Lowering {
         warnMappedMembers(type, implementing);
         register(type, "interface type");
         abstractTypes.add(new AbstractType(AbstractType.Kind.INTERFACE, generated,
-                text.docs(type.base, description(type), type.directives), components(type, fields(type)), generatedNames(type.implemented), members,
+                text.docs(type.base, description(type), type.directives), components(type, fields(type)), generatedNames(directlyImplemented(type)), members,
                 sealed(members, implementing.size()), text.directives(type.directives), type.origin));
     }
 
