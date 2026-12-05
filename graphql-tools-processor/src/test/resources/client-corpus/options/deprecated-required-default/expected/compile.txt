@@ -1,1 +1,1 @@
-client-schema-invalid books -
+client-schema-invalid books <client>/books/schema.graphqls:7:3
