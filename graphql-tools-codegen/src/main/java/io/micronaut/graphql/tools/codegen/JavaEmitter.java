@@ -67,6 +67,7 @@ final class JavaEmitter implements Emitter {
     static final ClassName DEPRECATED = ClassName.get(Deprecated.class);
     static final ClassName INTROSPECTED = ClassName.get("io.micronaut.core.annotation", "Introspected");
     static final ClassName GRAPHQL_TYPE = ClassName.get("io.micronaut.graphql.tools.annotation", "GraphQLType");
+    static final ClassName GRAPHQL_FIELD = ClassName.get("io.micronaut.graphql.tools.annotation", "GraphQLField");
     private static final String DEPRECATED_DIRECTIVE = "deprecated";
     private static final String GENERATOR = "io.micronaut.graphql.tools.codegen";
     private static final ClassName STRING = ClassName.get(String.class);
@@ -291,8 +292,8 @@ final class JavaEmitter implements Emitter {
         TypeSpec.Builder spec = TypeSpec.classBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
         generated(spec, options);
         List<Field> properties = type.fields().stream().filter(field -> field.arguments().isEmpty()).toList();
-        boolean needsExactFieldNames = properties.stream().anyMatch(JavaEmitter::getterChangesPropertyName);
-        spec.addAnnotation(beanIntrospection(properties, needsExactFieldNames));
+        boolean needsExactFieldNames = properties.stream().anyMatch(field -> readsFieldDirectly(field, options));
+        spec.addAnnotation(beanIntrospection(properties, needsExactFieldNames, options));
         annotateModel(spec, type.directives(), options);
         if (!names.sdlName().equals(names.simpleName())) {
             spec.addAnnotation(AnnotationSpec.builder(GRAPHQL_TYPE).addMember("name", "$S", names.sdlName()).build());
@@ -307,7 +308,7 @@ final class JavaEmitter implements Emitter {
         JavaTypes types = new JavaTypes(options.nullableAnnotation());
         for (Field field : properties) {
             FieldSpec.Builder property = FieldSpec.builder(types.component(field), field.name());
-            boolean fieldAccess = getterChangesPropertyName(field);
+            boolean fieldAccess = readsFieldDirectly(field, options);
             if (!fieldAccess) {
                 property.addModifiers(Modifier.PRIVATE);
             } else if (field.docs().deprecation() != null) {
@@ -323,6 +324,9 @@ final class JavaEmitter implements Emitter {
             boolean mappedDeprecated = DeprecatedAnnotationMapping.mapsTo(field.directives(), options,
                     DeprecatedAnnotationMapping.JAVA_ANNOTATION);
             documentation(getter, field.docs(), mappedDeprecated);
+            if (getterChangesPropertyName(field) && !readsFieldDirectly(field, options)) {
+                getter.addAnnotation(AnnotationSpec.builder(GRAPHQL_FIELD).addMember("value", "$S", field.name()).build());
+            }
             directiveAnnotations(field.directives(), options).forEach(getter::addAnnotation);
             spec.addMethod(getter.build());
             MethodSpec.Builder setter = MethodSpec.methodBuilder(setter(field.name()))
@@ -372,27 +376,42 @@ final class JavaEmitter implements Emitter {
         return source(names.packageName(), spec);
     }
 
-    private static AnnotationSpec beanIntrospection(List<Field> properties, boolean needsExactFieldNames) {
+    private static AnnotationSpec beanIntrospection(List<Field> properties, boolean needsExactFieldNames, Options options) {
         AnnotationSpec.Builder introspected = AnnotationSpec.builder(INTROSPECTED);
         if (needsExactFieldNames) {
             ClassName accessKind = INTROSPECTED.nestedClass("AccessKind");
             introspected.addMember("accessKind", "$T.METHOD", accessKind)
                     .addMember("accessKind", "$T.FIELD", accessKind);
-            properties.forEach(field -> introspected.addMember("includes", "$S", field.name()));
+            properties.forEach(field -> introspected.addMember("includes", "$S",
+                    readsFieldDirectly(field, options) ? field.name() : propertyOfGetter(field.name())));
         }
         return introspected.build();
     }
 
+    /**
+     * A field whose getter would rename the introspected property is read directly, so that the property keeps the SDL name. Where
+     * the schema applies a directive that maps to an annotation, the property stays the one of the getter instead (the annotation
+     * is on the getter, and a mapped annotation such as a security guard need not apply to a field) and the getter names the field
+     * it binds with {@code @GraphQLField}.
+     */
+    private static boolean readsFieldDirectly(Field field, Options options) {
+        return getterChangesPropertyName(field) && directiveAnnotations(field.directives(), options).isEmpty();
+    }
+
     private static boolean getterChangesPropertyName(Field field) {
-        String getterSuffix = getter(field.name()).substring("get".length());
+        return !field.name().equals(propertyOfGetter(field.name()));
+    }
+
+    private static String propertyOfGetter(String name) {
+        String getterSuffix = getter(name).substring("get".length());
         if (getterSuffix.length() > 1 && Character.isUpperCase(getterSuffix.charAt(0))
                 && Character.isUpperCase(getterSuffix.charAt(1))) {
-            return !field.name().equals(getterSuffix);
+            return getterSuffix;
         }
         if (!getterSuffix.isEmpty() && Character.isUpperCase(getterSuffix.charAt(0))) {
             getterSuffix = Character.toLowerCase(getterSuffix.charAt(0)) + getterSuffix.substring(1);
         }
-        return !field.name().equals(getterSuffix);
+        return getterSuffix;
     }
 
     private String inputFile(InputType type, Options options) {

@@ -16,10 +16,15 @@
 package example.library;
 
 import example.generated.probe.model.NameProbe;
+import example.generated.probe.model.SecretProbe;
 import io.micronaut.core.beans.BeanIntrospection;
+import io.micronaut.graphql.tools.annotation.GraphQLField;
+import io.micronaut.graphql.tools.internal.model.ModelMemberIndex;
 import io.micronaut.core.beans.BeanProperty;
+import io.micronaut.security.annotation.Secured;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -65,5 +70,24 @@ class CapitalizedBeanIntrospectionTest {
                 () -> assertEquals("unusual value", unusual.get(probe)),
                 () -> assertEquals("title value", title.get(probe)),
                 () -> assertEquals("title value", probe.getTitle()));
+    }
+
+    @Test
+    void everyPropertyBoundToAProtectedCapitalizedFieldCarriesTheMappedSecuredAnnotation() {
+        BeanIntrospection<Object> introspection = (BeanIntrospection<Object>) (BeanIntrospection<?>) BeanIntrospection.getIntrospection(SecretProbe.class);
+        ModelMemberIndex index = new ModelMemberIndex(introspection);
+        for (String name : List.of("Secret", "URL", "ALL_CAPS", "nAME", "secret2")) {
+            List<BeanProperty<Object, Object>> bound = index.properties(name);
+            assertEquals(1, bound.size(), name);
+            assertEquals(List.of("ADMIN"), List.of(bound.get(0).getAnnotationMetadata().stringValues(Secured.class)), name);
+        }
+        List<BeanProperty<Object, Object>> plain = index.properties("Plain");
+        assertEquals(1, plain.size());
+        assertEquals(List.of(), List.of(plain.get(0).getAnnotationMetadata().stringValues(Secured.class)));
+        assertEquals(Set.of("Secret", "URL", "ALL_CAPS", "nAME", "secret2", "Plain"),
+                introspection.getBeanProperties().stream().map(property -> {
+                    String declared = property.getAnnotationMetadata().stringValue(GraphQLField.class).orElse(null);
+                    return declared != null ? declared : property.getName();
+                }).collect(Collectors.toSet()));
     }
 }

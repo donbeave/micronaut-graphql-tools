@@ -23,6 +23,7 @@ dependencies {
     runtimeOnly(mn.micronaut.jackson.databind)
     annotationProcessor(projects.micronautGraphqlToolsProcessor)
     testImplementation(projects.micronautGraphqlToolsCodegen)
+    testImplementation(mnSecurity.micronaut.security)
     runtimeOnly(mnLogging.logback.classic)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
@@ -76,7 +77,9 @@ val generateServerCode = tasks.register<GenerateServerCode>("generateServerCode"
 val generateCapitalizedBean = tasks.register<GenerateServerCode>("generateCapitalizedBean") {
     description = "Generates a focused bean model for property-name introspection tests."
     schemaDirectory.set(layout.projectDirectory.dir("src/test/schema/capitalized-bean"))
-    generatorOptions.set(listOf("packageName=example.generated.probe", "modelStyle=BEAN"))
+    generatorOptions.set(listOf(
+        "packageName=example.generated.probe", "modelStyle=BEAN",
+        "directiveAnnotations.admin=io.micronaut.security.annotation.Secured(\"ADMIN\")"))
     launcher.set(rootProject.layout.projectDirectory.file("config/server-codegen/GenerateServerCode.java"))
     generatorClasspath.from(serverCodegen)
     sourcesDirectory.set(layout.buildDirectory.dir("generated/testServerCode/java"))
