@@ -80,6 +80,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -681,7 +682,11 @@ final class Lowering {
                     text.directives(field.getDirectives()), origin));
         }
         if (options.mode() == Mode.CLIENT) {
-            checkLegacySetters("fields", type.name, fields.stream().collect(Collectors.toMap(f -> ClientIdentifiers.of(f.name()), InputField::presence, (a, b) -> a)), type.origin);
+            Map<String, Presence> positions = fields.stream().collect(Collectors.toMap(f -> ClientIdentifiers.of(f.name()), InputField::presence, (a, b) -> a, TreeMap::new));
+            // a record with a component named builder gets no builder, so its setters cannot clash
+            if (!positions.containsKey("builder")) {
+                checkLegacySetters("fields", type.name, positions, type.origin);
+            }
         }
         register(type, "input type");
         checkWidth(type, fields);

@@ -297,7 +297,7 @@ final class ClientLowering {
             variables.add(new Variable(variable.getName(), type, defaultValue, Presence.of(type, defaultValue != null), at));
         }
         lowering.checkLegacySetters("variables", name, variables.stream().collect(Collectors.toMap(
-                v -> ClientIdentifiers.of(v.name()), Variable::presence, (a, b) -> a)), origin);
+                v -> ClientIdentifiers.of(v.name()), Variable::presence, (a, b) -> a, TreeMap::new)), origin);
         String root = rootType(kind);
         io.micronaut.graphql.tools.codegen.ir.client.SelectionSet selection = selection(assembled.operation().getSelectionSet(), root, origin);
         Flat flat = flatten(List.of(new Sub(assembled.operation().getSelectionSet(), false)), root);
