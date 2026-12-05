@@ -48,8 +48,10 @@ import io.micronaut.sourcegen.javapoet.TypeSpec;
 import javax.lang.model.element.Modifier;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -119,8 +121,18 @@ final class JavaEmitter implements Emitter {
             packages.add(names.packageName());
             modelPackages.add(names.packageName());
         }
+        Map<String, AbstractType> abstractsByName = new HashMap<>();
+        ir.abstractTypes().forEach(type -> abstractsByName.put(qualified(type.names()), type));
         for (ModelType type : ir.models()) {
             Names names = type.names();
+            if (groovy) {
+                boolean bean = options.modelStyle() == ModelStyle.BEAN;
+                files.add(new GeneratedFile(path(names.packageName(), names.simpleName(), true),
+                        source(names.packageName(), GroovyClasses.model(type, abstractsByName, options, bean))));
+                packages.add(names.packageName());
+                modelPackages.add(names.packageName());
+                continue;
+            }
             String source = options.modelStyle() == ModelStyle.BEAN ? beanFile(type, options) : recordFile(type, options);
             files.add(new GeneratedFile(path(names.packageName(), names.simpleName(), groovy), source));
             packages.add(names.packageName());
@@ -251,9 +263,6 @@ final class JavaEmitter implements Emitter {
 
     private String recordFile(ModelType type, Options options) {
         Names names = type.names();
-        if (groovy) {
-            return source(names.packageName(), GroovyClasses.model(type, options, false));
-        }
         TypeSpec.Builder spec = TypeSpec.recordBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC);
         generated(spec, options);
         spec.addAnnotation(INTROSPECTED);
@@ -299,9 +308,6 @@ final class JavaEmitter implements Emitter {
 
     private String beanFile(ModelType type, Options options) {
         Names names = type.names();
-        if (groovy) {
-            return source(names.packageName(), GroovyClasses.model(type, options, true));
-        }
         TypeSpec.Builder spec = TypeSpec.classBuilder(names.simpleName()).addModifiers(Modifier.PUBLIC, Modifier.FINAL);
         generated(spec, options);
         spec.addAnnotation(INTROSPECTED);
