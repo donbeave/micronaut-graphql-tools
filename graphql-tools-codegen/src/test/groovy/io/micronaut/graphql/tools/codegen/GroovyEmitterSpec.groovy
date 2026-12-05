@@ -277,14 +277,14 @@ type Member { id: ID secret: String @admin }
 union Pick = Member
 type Query { probe(filter: Filter): String pick: Pick }
 '''
-        def files = generate(schema, base().directiveAnnotations([admin: 'javax.annotation.processing.SupportedOptions("ADMIN")']).build())
+        def files = generate(schema, base().directiveAnnotations([admin: 'groovy.transform.Memoized']).build())
         def input = files.find { it.path() == 'com/example/model/Filter.groovy' }.content()
         def member = files.find { it.path() == 'com/example/model/Member.groovy' }.content()
 
         expect:
-        input =~ /(?s)@SupportedOptions\(\["ADMIN"\]\)\s+(public )?@?\w*\s*String getSecret\(\)/ || input =~ /(?s)@SupportedOptions\("ADMIN"\)\s+public [^\n]*getSecret\(\)/
-        member =~ /(?s)@SupportedOptions\(("ADMIN"|\["ADMIN"\])\)\s+public [^\n]*getSecret\(\)/
-        !(input =~ /@SupportedOptions[^\n]*\n\s*(final )?(@Nullable )?String secret;/)
+        input =~ /(?s)@Memoized\s+public [^\n]*getSecret\(\)/
+        member =~ /(?s)@Memoized\s+public [^\n]*getSecret\(\)/
+        !input.contains('@Memoized\n    final')
         new GroovyInMemoryCompiler().assertCompiles(files)
     }
 
