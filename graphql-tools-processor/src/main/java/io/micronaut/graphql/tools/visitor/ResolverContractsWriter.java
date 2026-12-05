@@ -24,6 +24,7 @@ import io.micronaut.inject.ast.ClassElement;
 import io.micronaut.inject.ast.ElementQuery;
 import io.micronaut.inject.ast.MethodElement;
 import io.micronaut.inject.ast.ParameterElement;
+import io.micronaut.inject.visitor.VisitorContext;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -65,9 +66,10 @@ final class ResolverContractsWriter {
      * Writes the contracts of the class, when it has any.
      *
      * @param element a class for which {@link #applies} holds
+     * @param context the context that an error of a guard that cannot be attached is reported to, whatever the checks are
      */
-    static void write(ClassElement element) {
-        copyContractGuards(element);
+    static void write(ClassElement element, VisitorContext context) {
+        copyContractGuards(element, context);
         // contract binary name -> model class name
         TreeMap<String, String> contracts = new TreeMap<>();
         Deque<ClassElement> types = new ArrayDeque<>(List.of(element));
@@ -106,15 +108,24 @@ final class ResolverContractsWriter {
     }
 
     /**
-     * Writes the {@code @Secured} of a contract method onto the method of the class that implements it, when the compiler's
+     * Writes the {@code @Secured} of a contract method onto the method that implements it for the bean, when the compiler's
      * own merge of the two did not. Under kapt the stub of a {@code suspend} method differs from the stub of its contract
      * in the type arguments of the {@code Continuation} parameter (a class or contract marked
      * {@code @JvmSuppressWildcards} makes them differ), Micronaut then treats the two as unrelated methods, and a guard that
      * only the contract declares would be dropped, leaving the field open. The methods are matched on the name and the
-     * erased parameter types, which the stubs share.
+     * erased parameter types, which the stubs share, or by Micronaut's own override test (a generic contract).
+     * <p>
+     * The implementation is searched in all the methods of the bean, the inherited ones included: the executable method of
+     * a bean that inherits the implementation of a contract is the method of the superclass, and its metadata is the one
+     * that is annotated. Only an annotation of the method itself counts as a guard of the implementation, never one of its
+     * class; an implementation that declares its own {@code @Secured} keeps it, as the merge of the compiler gives it.
+     * <p>
+     * A contract method with a guard for which no implementation can be found fails the compilation: a guard is never
+     * left off silently.
+     *
      */
-    private static void copyContractGuards(ClassElement element) {
-        Map<String, AnnotationValue<?>> guards = new LinkedHashMap<>();
+    private static void copyContractGuards(ClassElement element, VisitorContext context) {
+        Map<String, GuardedMethod> guards = new LinkedHashMap<>();
         Deque<ClassElement> types = new ArrayDeque<>(element.getInterfaces());
         element.getSuperType().ifPresent(types::add);
         Set<String> visited = new HashSet<>();
@@ -125,7 +136,8 @@ final class ResolverContractsWriter {
             }
             if (type.isInterface()) {
                 for (MethodElement method : type.getEnclosedElements(ElementQuery.ALL_METHODS.onlyInstance().onlyDeclared())) {
-                    method.findDeclaredAnnotation(SECURED).ifPresent(guard -> guards.putIfAbsent(signature(method), guard));
+                    method.findDeclaredAnnotation(SECURED)
+                            .ifPresent(guard -> guards.putIfAbsent(signature(method), new GuardedMethod(type, method, guard)));
                 }
             }
             type.getSuperType().ifPresent(types::add);
@@ -134,18 +146,39 @@ final class ResolverContractsWriter {
         if (guards.isEmpty()) {
             return;
         }
-        for (MethodElement method : element.getEnclosedElements(ElementQuery.ALL_METHODS.onlyInstance().onlyDeclared())) {
-            AnnotationValue<?> guard = guards.get(signature(method));
-            if (guard != null && !method.hasAnnotation(SECURED)) {
-                method.annotate(guard);
+        Set<String> implemented = new HashSet<>();
+        for (MethodElement method : element.getEnclosedElements(ElementQuery.ALL_METHODS.onlyInstance())) {
+            if (method.isAbstract()) {
+                continue;
+            }
+            for (Map.Entry<String, GuardedMethod> entry : guards.entrySet()) {
+                GuardedMethod guarded = entry.getValue();
+                if (entry.getKey().equals(signature(method)) || method.overrides(guarded.method())) {
+                    implemented.add(entry.getKey());
+                    if (!method.hasDeclaredAnnotation(SECURED)) {
+                        method.annotate(guarded.guard());
+                    }
+                }
             }
         }
+        for (Map.Entry<String, GuardedMethod> entry : guards.entrySet()) {
+            if (!implemented.contains(entry.getKey())) {
+                GuardedMethod guarded = entry.getValue();
+                context.fail("[graphql-tools] The contract method " + guarded.owner().getName() + "#"
+                        + guarded.method().getName() + " of " + element.getName() + " is guarded with @Secured, but the processor found no method "
+                        + "of the class that implements it, so it cannot attach the guard to the method that the field calls. "
+                        + "Implement the method in the class or in a superclass with the same parameter types", element);
+            }
+        }
+    }
+
+    private record GuardedMethod(ClassElement owner, MethodElement method, AnnotationValue<?> guard) {
     }
 
     private static String signature(MethodElement method) {
         StringBuilder out = new StringBuilder(method.getName()).append('(');
         for (ParameterElement parameter : method.getParameters()) {
-            out.append(parameter.getType().getName()).append(',');
+            out.append(parameter.getType().getName()).append("[]".repeat(parameter.getType().getArrayDimensions())).append(',');
         }
         return out.append(')').toString();
     }
