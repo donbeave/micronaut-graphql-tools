@@ -39,6 +39,8 @@ java {
 
 graalvmNative.toolchainDetection = false
 graalvmNative.binaries.configureEach { buildArgs.add("-H:+SharedArenaSupport") }
+// Micronaut Security (test-only here) keeps AuthenticationMode constants in condition annotation metadata; the graphql-tools-security module ships this flag, which this suite does not depend on.
+graalvmNative.binaries.configureEach { buildArgs.add("--initialize-at-build-time=io.micronaut.security.authentication.AuthenticationMode") }
 
 micronaut {
     version.set(libs.versions.micronaut.platform)
