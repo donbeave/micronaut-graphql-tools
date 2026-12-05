@@ -413,19 +413,23 @@ final class KotlinEmitter implements Emitter {
     }
 
     // Introspection does not inherit annotations from an interface getter, so the property carries those of every same-named interface
-    // field. The nearest declaration wins per annotation type: an annotation that is already present is not repeated.
+    // field. Across the levels of a parent chain the nearest declaration wins per annotation type; siblings at one level never hide each
+    // other, so differing values of one type are all kept and a non-repeatable annotation fails at compile time instead of dropping a guard.
     private static List<AnnotationSpec> getterAnnotations(Field field, List<Names> supertypes, Map<String, AbstractType> abstractTypes,
             Options options, boolean deprecated) {
         List<AnnotationSpec> annotations = new ArrayList<>(directiveAnnotations(field.directives(), options, "get", deprecated));
         Set<String> taken = new HashSet<>();
         annotations.forEach(spec -> taken.add(spec.getTypeName().toString()));
-        List<Names> pending = new ArrayList<>(supertypes);
+        List<Names> level = new ArrayList<>(supertypes);
         Set<String> seen = new HashSet<>();
-        while (!pending.isEmpty()) {
-            Names next = pending.remove(0);
-            AbstractType found = abstractTypes.get(next.qualifiedName());
-            if (found != null && seen.add(next.qualifiedName())) {
-                Set<String> added = new HashSet<>();
+        while (!level.isEmpty()) {
+            List<Names> next = new ArrayList<>();
+            Set<String> added = new HashSet<>();
+            for (Names names : level) {
+                AbstractType found = abstractTypes.get(names.qualifiedName());
+                if (found == null || !seen.add(names.qualifiedName())) {
+                    continue;
+                }
                 for (Field declared : found.fields()) {
                     if (declared.arguments().isEmpty() && declared.name().equals(field.name())) {
                         for (AnnotationSpec spec : directiveAnnotations(declared.directives(), options, "get", deprecated)) {
@@ -436,9 +440,10 @@ final class KotlinEmitter implements Emitter {
                         }
                     }
                 }
-                taken.addAll(added);
-                pending.addAll(found.implemented());
+                next.addAll(found.implemented());
             }
+            taken.addAll(added);
+            level = next;
         }
         return annotations;
     }

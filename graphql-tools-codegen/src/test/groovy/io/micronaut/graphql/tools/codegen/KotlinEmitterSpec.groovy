@@ -214,6 +214,56 @@ type Query {
 '''
 
     @Unroll
+    def "sibling interfaces at one level never hide each other's mapped annotation on the #style property"() {
+        given:
+        def schema = '''directive @secured(role: String) on FIELD_DEFINITION
+
+interface A { f: String @secured(role: "A") g: String @secured(role: "S") h: String @secured(role: "S") }
+interface B { f: String @secured(role: "B") g: String @secured(role: "S") }
+interface C { h: String @secured(role: "S") }
+type T implements A & B & C { f: String g: String h: String }
+type Query { t: T }
+'''
+        def options = contractOptions().modelStyle(style).directiveAnnotations([secured: 'com.example.Secured("{{role}}")']).build()
+        def generator = GraphQLCodeGenerator.builder().withSchemaFiles(write('schema.graphqls', schema))
+                .withOutputDirectory(dir.resolve('out')).withOptions(options).build()
+        def result = generator.toIr()
+        def t = Emitters.forLanguage(Language.KOTLIN).emit(result.ir(), options).find { it.path() == 'com/example/model/T.kt' }.content()
+
+        expect:
+        !result.hasErrors()
+        t =~ /(?s)@get:Secured\("A"\)\s+@get:Secured\("B"\)\s+override (val|var) f/
+        t.count('@get:Secured("S")') == 2
+        t =~ /(?s)@get:Secured\("S"\)\s+override (val|var) g/
+        t =~ /(?s)@get:Secured\("S"\)\s+override (val|var) h/
+
+        where:
+        style << [ModelStyle.RECORD, ModelStyle.BEAN]
+    }
+
+    def "across levels of a parent chain the nearest annotation wins, and a diamond keeps the nearer one"() {
+        given:
+        def schema = '''directive @secured(role: String) on FIELD_DEFINITION
+
+interface Base { f: String @secured(role: "BASE") }
+interface Mid implements Base { f: String @secured(role: "MID") }
+interface Side implements Base { f: String }
+type T implements Mid & Side { f: String }
+type Query { t: T }
+'''
+        def options = contractOptions().directiveAnnotations([secured: 'com.example.Secured("{{role}}")']).build()
+        def generator = GraphQLCodeGenerator.builder().withSchemaFiles(write('schema.graphqls', schema))
+                .withOutputDirectory(dir.resolve('out')).withOptions(options).build()
+        def result = generator.toIr()
+        def t = Emitters.forLanguage(Language.KOTLIN).emit(result.ir(), options).find { it.path() == 'com/example/model/T.kt' }.content()
+
+        expect:
+        !result.hasErrors()
+        t.contains('@get:Secured("MID")')
+        !t.contains('"BASE"')
+    }
+
+    @Unroll
     def "a mapped directive annotation of an interface field reaches the #style property of every implementer, at any depth"() {
         given:
         def schema = '''directive @admin on FIELD_DEFINITION
